@@ -1,0 +1,64 @@
+id: caching
+title: Caching
+area: caching
+order: 1
+summary: Keep copies of hot data in fast memory so most reads never reach the slow, expensive store.
+why: >-
+  Databases are durable but slow per request (milliseconds, limited connections). Real traffic is skewed: a small
+  share of keys gets most reads. Serving those from memory (well under a millisecond) cuts latency and lets a
+  modest database survive huge read loads.
+how: |
+  **Cache-aside (lazy loading)**, the most common pattern: the app checks the cache; on a *hit* it's done; on a
+  *miss* it reads the database, then stores the result in the cache with a TTL. Only data that's actually read gets
+  cached.
+
+  **Writes.** *Write-through* updates the cache and the database together (fresh, but every write pays twice).
+  *Write-back* writes the cache first and flushes later (fast writes, but data can be lost if the cache dies). With
+  cache-aside, the usual move is to **delete** the cache entry on write, so the next read reloads it.
+
+  **Eviction.** Memory is finite. *LRU* evicts the least recently used key; *LFU* the least frequently used. TTLs
+  bound how stale an entry can get.
+
+  **Hit ratio** is what matters: at 95% hits, the database sees 1 in 20 reads.
+
+  **Thundering herd.** When a hot key expires, thousands of requests miss at once and hammer the database. Fixes:
+  let one request refill while others wait (request coalescing), refresh before expiry, or add jitter to TTLs.
+tradeoffs:
+  use_when:
+    - Reads far outnumber writes, and some staleness (seconds to minutes) is acceptable.
+    - The same keys are read again and again.
+  avoid_when:
+    - Every read must see the latest write (account balances at checkout).
+    - Access is uniformly random over a huge key space, so the hit ratio would be poor.
+  alternatives:
+    - {name: "Read replicas", note: "More database copies for reads; fresher than a cache but slower and costlier per read."}
+    - {name: "CDN", note: "A cache at the network edge for static or public responses."}
+anchors:
+  - Product pages, profiles and feeds are usually served from an in-memory cache.
+  - Browsers and CDNs cache static files such as images and scripts.
+questions:
+  - q: "Why delete the cache entry on write instead of updating it?"
+    a: "Two concurrent writers can update the cache in the wrong order and leave a stale value forever. Deleting means the next read loads the current value from the database."
+  - q: "The cache dies. What happens?"
+    a: "Every read falls through to the database at once. Size the database (or replicas) to survive a cold cache, replicate the cache, and warm it gradually."
+pitfalls:
+  - Treating the cache as the source of truth; it can lose data at any time.
+  - No TTL, so stale values live forever after a missed invalidation.
+  - Caching per-user data with a key that forgets the user ID, and showing one user's data to another.
+quiz:
+  - question: In cache-aside, what happens on a miss?
+    options:
+      - {text: "Read the database, then put the value in the cache", correct: true, why: "That's the lazy-loading step: the next read for this key is a hit."}
+      - {text: "Return an error and retry later", correct: false, why: "A miss is normal; the app falls back to the database."}
+      - {text: "The cache fetches from the database itself", correct: false, why: "That's read-through; in cache-aside the application does it."}
+  - question: A hot key expires and the database spikes. What's this called, and a fix?
+    options:
+      - {text: "Thundering herd; let one request refill while others wait", correct: true, why: "Coalescing turns thousands of misses into one database read."}
+      - {text: "Cache stampede is impossible with LRU", correct: false, why: "Eviction policy doesn't prevent simultaneous misses on an expired key."}
+      - {text: "Write-back; switch to write-through", correct: false, why: "Write policy is unrelated to many readers missing at once."}
+  - question: Which data is the worst fit for a cache?
+    options:
+      - {text: "A balance that must be exact at checkout", correct: true, why: "Any staleness is unacceptable there; read it from the source of truth."}
+      - {text: "A popular product's description", correct: false, why: "Read often, changes rarely: ideal for caching."}
+      - {text: "A user's avatar URL", correct: false, why: "Minutes of staleness are harmless."}
+related: [consistent-hashing, sharding]

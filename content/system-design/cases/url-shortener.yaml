@@ -1,0 +1,249 @@
+id: url-shortener
+title: URL shortener
+level: starter
+order: 1
+summary: >-
+  Turn a long link into a short code, and send anyone who opens the code to the original link. Reads outnumber writes
+  a hundred to one, so the design is about fast lookups and short, unique codes.
+concepts: [estimation, load-balancing, caching, sharding, consistent-hashing]
+
+requirements:
+  functional:
+    - Given a long URL, return a short code (and accept an optional custom alias).
+    - Opening the short link redirects to the long URL.
+    - Links can expire; the owner can delete a link.
+    - Count clicks per link (the counts may lag by a minute).
+  non_functional:
+    - Redirects are fast (under ~50 ms on our side) and highly available, since broken links are visible everywhere.
+    - Codes are short and hard to guess in order.
+    - A code, once issued, never points somewhere else.
+  out_of_scope:
+    - User accounts and a dashboard UI.
+    - Spam and malware checks on the target URLs.
+  why: >-
+    The ratio of reads to writes and the "never reuse a code" rule drive everything: the first says cache aggressively,
+    the second says the code generator must never hand out the same code twice, even across machines.
+
+estimation:
+  inputs:
+    writes_per_day: {value: 100000000, label: "New links per day", min: 1000000, max: 1000000000}
+    read_write_ratio: {value: 100, label: "Redirects per new link", min: 1, max: 1000}
+    record_bytes: {value: 500, label: "Bytes per stored link", min: 100, max: 2000}
+    years: {value: 5, label: "Years to keep links", min: 1, max: 20}
+    cache_fraction: {value: 0.2, label: "Share of a day's redirects worth caching", min: 0.05, max: 1}
+    server_qps: {value: 10000, label: "Redirects one server can handle per second", min: 1000, max: 100000}
+  outputs:
+    - {id: write_qps, label: "Writes per second", formula: "writes_per_day / 86400", unit: qps, stated: 1200,
+       note: "A day has about 86,400 seconds; round it to 100,000 on a whiteboard."}
+    - {id: read_qps, label: "Redirects per second", formula: "write_qps * read_write_ratio", unit: qps, stated: 120000}
+    - {id: peak_qps, label: "Peak redirects per second", formula: "read_qps * 2", unit: qps, stated: 230000,
+       note: "Traffic isn't flat; assume the busiest hour runs at about twice the average."}
+    - {id: total_links, label: "Links stored", formula: "writes_per_day * 365 * years", unit: count, stated: 180000000000}
+    - {id: storage, label: "Storage", formula: "total_links * record_bytes", unit: bytes, stated: 90000000000000,
+       note: "About 90 TB: too much for one machine, so the data will be split across several."}
+    - {id: code_length, label: "Code length (letters and digits)", formula: "ceil(log2(total_links) / log2(62))",
+       unit: count, stated: 7, note: "62 characters per position; 62^7 is about 3.5 trillion codes."}
+    - {id: cache_bytes, label: "Cache size", formula: "read_qps * 86400 * cache_fraction * record_bytes", unit: bytes,
+       stated: 1000000000000, note: "Popular links get most clicks, so a small hot set covers most redirects."}
+    - {id: servers, label: "Redirect servers at peak", formula: "ceil(peak_qps / server_qps)", unit: count, stated: 24}
+
+api:
+  - method: POST
+    path: /api/links
+    request: '{"url": "https://example.com/a/very/long/path?with=params", "alias": null, "expires_at": null}'
+    response: '201 {"code": "aZ3k9Qx", "short_url": "https://sho.rt/aZ3k9Qx"}'
+    notes: Rejects an alias that's taken (409). Idempotency key optional, so a retried create doesn't make two codes.
+  - method: GET
+    path: /{code}
+    response: '302, Location: https://example.com/a/very/long/path?with=params'
+    notes: 404 for an unknown or expired code. 302 (temporary) so browsers come back to us and clicks get counted.
+  - method: DELETE
+    path: /api/links/{code}
+    response: '204'
+    notes: Also deletes the cache entry, or the link keeps working until the entry expires.
+
+data_model:
+  entities:
+    - name: links
+      key: code
+      fields:
+        - [code, "string(7)", "primary key; the shard is picked from it"]
+        - [url, text, "the long URL"]
+        - [owner_id, id, "optional"]
+        - [created_at, timestamp, ""]
+        - [expires_at, timestamp, "null for never"]
+    - name: click_events
+      key: "(code, minute)"
+      fields:
+        - [code, "string(7)", ""]
+        - [minute, timestamp, "clicks are counted per minute"]
+        - [count, int, ""]
+  why: >-
+    Every read is "find the URL for this code": a single-key lookup with no joins. A key-value store sharded by code
+    fits that exactly and grows by adding nodes. Click counts go to a separate analytics store so a burst of clicks
+    never slows down redirects.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: app, type: service, at: [2, 1], note: "Stateless; ~24 instances at peak"}
+  - {id: idgen, type: id_generator, at: [2, 0]}
+  - {id: cache, type: cache, at: [3, 0]}
+  - {id: db, type: kv_store, at: [3, 1], note: "Sharded by code"}
+  - {id: queue, type: queue, at: [3, 2]}
+  - {id: worker, type: worker, at: [4, 2]}
+  - {id: analytics, type: analytics, at: [5, 2]}
+
+edges:
+  - [client, lb]
+  - [lb, app]
+  - [app, idgen]
+  - [app, cache]
+  - [app, db]
+  - [app, queue]
+  - [queue, worker]
+  - [worker, analytics]
+
+stages:
+  - add: [client, lb, app, db]
+    title: One service, one store
+    say: >-
+      Start simple: a few identical servers behind a load balancer, and one database. Create writes a row; redirect
+      reads it. This handles thousands of requests a second, which is a fine first version.
+  - add: [idgen]
+    title: Unique codes from a counter
+    trigger: "Two servers picked the same random code for different links."
+    say: >-
+      Random codes collide more often than you'd think once there are billions of them, and checking the database
+      before every insert is slow. An ID generator hands each server a block of numbers (say 1,000 at a time); each
+      number, written in base 62, is a code no one else will ever get.
+  - add: [cache]
+    title: Cache the hot links
+    trigger: "120,000 redirects a second; the database is at 90% CPU serving the same few links."
+    say: >-
+      Reads are 100 times writes and a small share of links gets most clicks. Put an in-memory cache in front of the
+      database: check it first, and only on a miss read the database and fill the cache. Most redirects never touch
+      the database.
+  - add: [queue, worker, analytics]
+    title: Count clicks off the request path
+    trigger: "Writing a click counter on every redirect doubles database writes and adds latency."
+    say: >-
+      The redirect only needs to drop a small event on a queue and answer. Workers read the queue, add up clicks per
+      link per minute and write the totals to an analytics store. If they fall behind, counts lag but redirects stay
+      fast.
+
+flows:
+  - id: create
+    title: Create a short link
+    steps:
+      - {from: client, to: lb, ms: 20, say: "The client posts the long URL. Most of these 20 ms is the network to us."}
+      - {from: lb, to: app, ms: 1, say: "The load balancer picks a healthy server."}
+      - {from: app, to: idgen, ms: 0, say: "The server takes the next number from the block it already holds. No network call most of the time; one call per 1,000 links to fetch a new block."}
+      - {from: app, to: db, ms: 5, say: "It writes code → URL. The code decides which shard stores it."}
+      - {from: app, to: lb, ms: 1, say: "It answers 201 with the short link."}
+      - {from: lb, to: client, ms: 20, say: "The client gets the code."}
+  - id: redirect-hit
+    title: Redirect (cache hit)
+    steps:
+      - {from: client, to: lb, ms: 20, say: "Someone opens the short link."}
+      - {from: lb, to: app, ms: 1, say: "Any server can handle it; they hold no state."}
+      - {from: app, to: cache, ms: 1, say: "The cache has the code: about 1 ms in memory. This is the common case."}
+      - {from: app, to: queue, ms: 1, async: true, say: "A click event goes on the queue. The server doesn't wait for it to be counted."}
+      - {from: app, to: lb, ms: 1, say: "302 with the long URL in the Location header."}
+      - {from: lb, to: client, ms: 20, say: "The browser follows the Location header to the original site."}
+  - id: redirect-miss
+    title: Redirect (cache miss)
+    steps:
+      - {from: client, to: lb, ms: 20, say: "Someone opens a link that hasn't been clicked lately."}
+      - {from: lb, to: app, ms: 1, say: "A server picks it up."}
+      - {from: app, to: cache, ms: 1, say: "The cache doesn't have it: a miss."}
+      - {from: app, to: db, ms: 5, say: "Read the row from the shard that owns this code."}
+      - {from: app, to: cache, ms: 1, say: "Store it in the cache with a TTL, so the next click is a hit."}
+      - {from: app, to: queue, ms: 1, async: true, say: "Record the click, without waiting."}
+      - {from: app, to: lb, ms: 1, say: "302 to the long URL."}
+      - {from: lb, to: client, ms: 20, say: "Done; a miss costs a few milliseconds more than a hit."}
+
+deep_dives:
+  - title: How to make the code
+    body: >-
+      Three common answers. **Hash the URL** (e.g. take 7 characters of a hash): the same URL always gets the same
+      code, but different URLs can collide and you must detect and retry. **Random code**: simple, but needs a
+      uniqueness check on every insert, and collisions grow with the table. **Counter in base 62**: never collides
+      and needs no check; the catch is that codes are sequential and guessable, which you can fix by scrambling the
+      number with a reversible permutation before encoding it.
+    options:
+      - {name: Hash and truncate, pros: "Same URL, same code; no coordination", cons: "Collisions need detection and retry"}
+      - {name: Random, pros: "Unpredictable codes", cons: "A lookup before every insert; collisions grow over time"}
+      - {name: Counter blocks + base 62, pros: "No collisions, no checks, cheap", cons: "Guessable unless scrambled; needs an ID service"}
+  - title: 301 or 302?
+    body: >-
+      A 301 (permanent) lets browsers remember the redirect and skip us next time: less traffic, but we stop seeing
+      clicks. A 302 (temporary) brings every click through us, which costs capacity but keeps analytics and lets an
+      owner delete or change a link. Pick 302 when counting matters.
+  - title: Splitting the data
+    body: >-
+      90 TB won't fit on one machine. Shard by code: every request already carries the code, so each one goes to
+      exactly one shard. Hashing the code spreads keys evenly; consistent hashing means adding a shard moves only
+      about 1/N of the keys instead of nearly all of them.
+
+failures:
+  - kill: [cache]
+    title: The cache cluster goes down
+    say: >-
+      Every redirect now reads the database: 120,000 reads a second land on shards sized for a few thousand misses.
+      Latency climbs and requests time out, and client retries add even more load. Defend with cache replicas, a
+      database sized to survive a cold cache for a while, and request coalescing so many misses for one code become
+      one read.
+  - kill: [idgen]
+    title: The ID generator is down
+    say: >-
+      Redirects don't notice. Creates keep working while servers still hold unused numbers from their blocks; once a
+      block runs out, that server's creates fail. Larger blocks buy more time, and running two generators with
+      separate ranges removes the single point of failure.
+  - kill: [worker]
+    title: The click workers stop
+    say: >-
+      Redirects are unaffected, because they only enqueue. Events pile up in the queue and click counts go stale.
+      When workers return, they catch up from where they left off. The queue must keep events long enough to cover
+      the outage.
+
+follow_ups:
+  - q: How would you support custom aliases?
+    a: >-
+      Store them in the same table and reserve them with a conditional insert ("only if this code doesn't exist").
+      Keep aliases out of the counter's character space (e.g. require a minimum length or a different format) so a
+      generated code can never collide with one.
+  - q: How do expired links get cleaned up?
+    a: >-
+      Check expires_at on read and answer 404, so correctness doesn't depend on cleanup. Delete expired rows lazily
+      on read and with a slow background sweep; the cache TTL should not outlive the link.
+  - q: What if one link goes viral?
+    a: >-
+      It's one key, so it sits on one cache node. A cache handles that well, but at extreme rates add a small
+      in-process cache on each server, or serve the redirect from a CDN edge.
+
+rubric:
+  - Asks about the read/write ratio and scale before drawing anything.
+  - Estimates storage (tens of TB) and concludes the data must be sharded.
+  - Explains how codes stay unique across servers (counter blocks, or collision handling).
+  - Puts a cache in front of the store and explains cache-aside reads.
+  - Chooses 301 vs 302 on purpose and explains the analytics trade-off.
+  - Moves click counting off the redirect path.
+  - Covers at least one failure (cache down, ID service down) and its mitigation.
+
+quiz:
+  - question: Why does a counter in base 62 need no uniqueness check?
+    options:
+      - {text: "Each number is handed out once, so each code is too", correct: true, why: "The ID generator never gives the same number twice, and base 62 encoding is one-to-one."}
+      - {text: "Base 62 hashing has no collisions", correct: false, why: "Base 62 isn't a hash; it's just writing a number with 62 digits. Uniqueness comes from the counter."}
+      - {text: "The database rejects duplicates anyway", correct: false, why: "It would, but then you'd need retry logic. The point is that duplicates can't happen at all."}
+  - question: Reads are 100× writes. What's the first component to add after the basic design?
+    options:
+      - {text: "A cache in front of the store", correct: true, why: "Most redirects hit a small set of popular links, so a cache absorbs most reads cheaply."}
+      - {text: "A message queue for creates", correct: false, why: "Creates are only ~1,200 a second; they aren't the bottleneck."}
+      - {text: "More database replicas only", correct: false, why: "Replicas help, but a cache serves hot keys from memory at a fraction of the cost."}
+  - question: The analytics workers are down for an hour. What do users see?
+    options:
+      - {text: "Nothing; redirects still work and counts catch up later", correct: true, why: "Clicks were queued, not counted inline, so only the counts lag."}
+      - {text: "Redirects fail", correct: false, why: "Redirects only enqueue an event; they don't wait for workers."}
+      - {text: "Clicks during the outage are lost", correct: false, why: "They wait in the queue, as long as it keeps events longer than the outage."}

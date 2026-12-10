@@ -10,10 +10,12 @@ import difflib
 import sys
 from pathlib import Path
 
+import sd_lib
 from content_lib import (CONTENT, ROOT, build_spec, build_viz, dump_json, load_problem, load_yaml,
                          mutant_signature, problem_dirs, read, render_lesson)
 
 OUT = ROOT / "app" / "src" / "generated" / "content.json"
+SD_OUT = ROOT / "app" / "src" / "generated" / "sd.json"  # system design: loaded lazily by its own pages
 HARNESS_FILES = sorted(p.name for p in (ROOT / "harness").glob("*.py"))
 PASSTHROUGH = ["id", "title", "difficulty", "pattern", "subpattern", "lists", "leetcode_url", "statement",
                "examples", "constraints", "recognition", "pattern_quiz", "approach_quiz", "hints", "pseudocode",
@@ -92,15 +94,17 @@ def build() -> str:
 
 
 def main() -> None:
-    content = build()
+    outputs = {OUT: build(), SD_OUT: dump_json(sd_lib.build()) + "\n"}
     if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text(encoding="utf-8") != content:
-            raise SystemExit("content.json is out of date: run `python3 scripts/build_content.py` and commit it.")
-        print("content.json is up to date")
+        for path, content in outputs.items():
+            if not path.exists() or path.read_text(encoding="utf-8") != content:
+                raise SystemExit(f"{path.name} is out of date: run `python3 scripts/build_content.py` and commit it.")
+        print("content.json and sd.json are up to date")
         return
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(content, encoding="utf-8")
-    print(f"Wrote {OUT.relative_to(ROOT)} ({len(content) // 1024} KB)")
+    for path, content in outputs.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        print(f"Wrote {path.relative_to(ROOT)} ({len(content) // 1024} KB)")
 
 
 if __name__ == "__main__":

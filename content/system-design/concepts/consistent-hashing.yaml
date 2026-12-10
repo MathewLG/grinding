@@ -1,0 +1,59 @@
+id: consistent-hashing
+title: Consistent hashing
+area: data
+order: 4
+summary: Map keys and servers onto the same ring, so adding or removing a server moves only a small share of keys.
+why: >-
+  With hash(key) mod N, going from 4 to 5 servers changes the server of about 80% of keys. For a cache that's a
+  sudden flood of misses; for a database it's moving almost all the data. Consistent hashing limits the move to
+  about 1/N of the keys.
+how: |
+  Picture a ring of hash values. Each **server** is hashed to a point on it; each **key** is hashed too and belongs
+  to the first server clockwise from it.
+
+  Add a server: it takes over only the keys between it and the previous server; nothing else moves. Remove one:
+  only its keys move, to its clockwise neighbour.
+
+  With few servers, the points land unevenly and one server owns a big arc. **Virtual nodes** fix that: each server
+  is placed at many points (say 100–200), so arcs average out, and a removed server's keys spread across many
+  neighbours instead of all landing on one.
+
+  Replication fits naturally: store each key on the next R distinct servers clockwise.
+tradeoffs:
+  use_when:
+    - Servers come and go (scaling, failures) and moving keys is expensive.
+    - Distributed caches and key-value stores.
+  avoid_when:
+    - The set of servers is fixed, where plain hashing is simpler.
+    - You need range scans over keys; hashing scatters neighbouring keys.
+  alternatives:
+    - {name: "Fixed partitions", note: "Split into many partitions up front (e.g. 1,024) and move whole partitions between servers."}
+    - {name: "Rendezvous hashing", note: "Each key picks the server with the highest hash(key, server); also moves ~1/N keys."}
+anchors:
+  - Distributed caches use it to decide which node holds a key.
+  - Leaderless key-value databases use it to place keys and their replicas.
+questions:
+  - q: "4 servers become 5. How many keys move with mod N vs consistent hashing?"
+    a: "mod N: about 4/5 of them. Consistent hashing: about 1/5, only the ones the new server takes over."
+  - q: "Why virtual nodes?"
+    a: "A handful of points on a ring leaves very uneven arcs. Many points per server even out the load and spread a failed server's keys across many others."
+pitfalls:
+  - Thinking it removes rebalancing. It limits how many keys move; they still move.
+  - Too few virtual nodes, so one server owns far more than its share.
+quiz:
+  - question: A key belongs to which server?
+    options:
+      - {text: "The first server clockwise from the key's hash", correct: true, why: "That's the ownership rule on the ring."}
+      - {text: "hash(key) mod number of servers", correct: false, why: "That's plain modular hashing, which reshuffles on resize."}
+      - {text: "The least loaded server", correct: false, why: "Placement is by position on the ring, not load."}
+  - question: Adding a 5th server moves roughly what share of keys?
+    options:
+      - {text: "About 1/5", correct: true, why: "The new server takes over its share; all other keys stay put."}
+      - {text: "About 4/5", correct: false, why: "That's what mod N does."}
+      - {text: "None", correct: false, why: "The new server must take some keys, or it would sit idle."}
+  - question: What do virtual nodes fix?
+    options:
+      - {text: "Uneven arcs, so load spreads more evenly", correct: true, why: "Many points per server average out the gaps."}
+      - {text: "Hash collisions between keys", correct: false, why: "Colliding keys just share a server; that's fine."}
+      - {text: "The need to move keys at all", correct: false, why: "Keys still move; virtual nodes spread where they go."}
+related: [sharding, caching, load-balancing]

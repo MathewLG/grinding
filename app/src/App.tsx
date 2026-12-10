@@ -7,6 +7,7 @@ import { ProblemPage } from "./pages/ProblemPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { Settings } from "./pages/Settings";
 import { Today } from "./pages/Today";
+import { SdCasePage, SdConceptPage } from "./pages/SdPages";
 
 export function App() {
   const route = useRoute();
@@ -18,6 +19,8 @@ export function App() {
     case "review": return <ReviewPage id={route.id} format={route.format} />;
     case "drill": return <Drill pattern={route.pattern} />;
     case "inbox": return <Inbox />;
-    default: return <Home />;
+    case "sd-concept": return <SdConceptPage id={route.id} />;
+    case "sd-case": return <SdCasePage id={route.id} />;
+    default: return <Home track={route.name === "home" ? route.track : undefined} />;
   }
 }

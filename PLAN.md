@@ -123,8 +123,23 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 ## M4 — Full core content ✅
 - ✅ All NeetCode 150, in batches per pattern (see "Content after M1")
 
-## M5 / M6 — System design ⬜
-- Diagram renderer, flow animation, staged evolution, estimation calculator, simulations, SD drills, concept pages and case studies
+## M5 — System design foundations 🚧
+- ✅ Content pipeline: `content/system-design/` (components.yaml catalog, concepts/*.yaml, cases/*.yaml), built into a
+  lazily loaded `sd.json` and verified by `verify_content.py` (`sd` alone checks only this): flows and failures use
+  existing components and edges, every stage after the first says what broke, estimation formulas evaluate and the
+  stated whiteboard numbers are within 25%, quizzes have one correct option with reasons, concept links resolve,
+  bullets stay text.
+- ✅ Architecture diagram (grid layout, shapes per component type, tap for role/scaling/failure), staged evolution with
+  "what broke" banners, request-flow animation with accumulated latency (async hops dashed), failure injection.
+- ✅ Estimation calculator: editable inputs, formulas shown, whiteboard rounding (same grammar as CI, no eval).
+- ✅ Pages: System design tab on the home page (`#/design`), concept pages, case study pages (10 framework sections).
+- ✅ Content: URL shortener case study; concepts: estimation, load balancing, caching, sharding, consistent hashing.
+- ⬜ Simulations: consistent hashing, caching (LRU/LFU, hit ratio), replication lag, rate limiters, sharding, queues
+- ⬜ Auto-graded SD drills (estimation, decision quiz, spot the bottleneck, order the flow, match) in the review queue
+- ⬜ ~15 concept pages and 5 starter case studies in total
+
+## M6 — System design depth ⬜
+- All concept pages, ~25 case studies, design worksheet + diagram builder, mock interview script, SD heatmap
 
 ## M7 — Extended tier & polish ⬜
 - Extended problems, PWA/offline service worker, mock interviews, stats, accessibility pass

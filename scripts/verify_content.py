@@ -21,6 +21,7 @@ import os
 import sys
 import traceback
 
+import sd_lib
 from content_lib import build_spec, build_viz, load_problem, mutant_signature, problem_dirs, render_lesson
 from harness import runner
 from harness.viz import run_viz
@@ -152,7 +153,7 @@ def main() -> int:
     wanted = set(sys.argv[1:])
     failures = 0
     for d in problem_dirs():
-        if wanted and d.name not in wanted:
+        if wanted and d.name not in wanted:  # `verify_content.py sd` checks only the system design content
             continue
         try:
             errs = check_problem(load_problem(d))
@@ -163,7 +164,13 @@ def main() -> int:
         for e in errs:
             print(f"   - {e}")
         failures += bool(errs)
-    print(f"\n{failures} problem(s) failed" if failures else "\nAll problems verified")
+    if not wanted or "sd" in wanted:
+        sd_errs = sd_lib.verify()
+        print(f"[{'ok' if not sd_errs else 'FAIL'}] system design content")
+        for e in sd_errs:
+            print(f"   - {e}")
+        failures += bool(sd_errs)
+    print(f"\n{failures} check(s) failed" if failures else "\nAll problems verified")
     return 1 if failures else 0
 
 
