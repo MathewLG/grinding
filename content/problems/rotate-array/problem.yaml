@@ -1,0 +1,182 @@
+id: rotate-array
+title: Rotate Array
+difficulty: medium
+pattern: arrays-hashing
+subpattern: reversal trick
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/rotate-array/
+
+statement: |
+  Rotate `nums` to the right by `k` steps, **in place**: each step moves the last value to the front. Return
+  nothing. `k` can be larger than the length.
+examples:
+  - input: {nums: [1, 2, 3, 4, 5, 6, 7], k: 3}
+    output: [5, 6, 7, 1, 2, 3, 4]
+  - input: {nums: [-1, -100, 3, 99], k: 2}
+    output: [3, 99, -1, -100]
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "0 ≤ k ≤ 10^5"
+
+signature:
+  fn: rotate
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: None
+  mutates: nums
+
+recognition: >
+  **Rotate in place with O(1) extra space**: a rotation swaps two blocks, and reversing the whole array then
+  each block swaps them while keeping each block's order.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "It's array index manipulation: block reversals in place."}
+  - {pattern: two-pointers, why: "Each reversal does use two pointers; the key idea is the three reversals."}
+  - {pattern: math-geometry, why: "The cyclic-replacement solution uses gcd, but the reversal trick is simpler."}
+  - {pattern: stack, why: "Nothing is processed last-in-first-out."}
+
+approach_quiz:
+  - question: "Why take `k %= n` first?"
+    options:
+      - {text: "Rotating by n gives back the same array, so only k mod n matters", correct: true, why: "It also keeps indices like k - 1 inside the array."}
+      - {text: "To make k even", why: "Parity doesn't matter."}
+      - {text: "It's only an optimization", why: "Without it, k > n breaks the block boundaries."}
+  - question: "Reverse all, then the first k, then the rest. Why does that rotate right?"
+    options:
+      - {text: "Reversing all puts the last k values in front (backwards); reversing each block restores their order", correct: true, why: "The two blocks swap places and keep their internal order."}
+      - {text: "It sorts the array", why: "No ordering is involved."}
+      - {text: "It only works when k divides n", why: "It works for any k."}
+
+lesson:
+  intuition: |
+    A right rotation by k splits the array into two blocks, `A` (first n - k values) and `B` (last k), and turns
+    `A B` into `B A`. With `[1..7]` and k = 3, `A = [1, 2, 3, 4]` and `B = [5, 6, 7]`.
+  brute_force: |
+    Move the last value to the front, k times, shifting everything right by one each time.
+
+    {{brute}}
+  bottleneck: |
+    Each single step shifts all n values, so the total is **O(n · k)**. A copy into a new list is O(n), but uses
+    O(n) extra space.
+  key_insight: |
+    **Reversing `A B` gives `rev(B) rev(A)`.** The blocks have swapped places, each one backwards. Reversing the first
+    k values and then the remaining n - k fixes both: `B A`. Three reversals, each in place with swaps.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Each reversal only reorders values inside its range.** After the first, positions `[0, k)` hold exactly the
+    values of B; the next two reversals don't move anything across the boundary k, they only fix the order.
+  complexity: |
+    - **Time O(n):** about n swaps in total (n/2 + k/2 + (n - k)/2).
+    - **Space O(1):** two indices per reversal.
+  edge_cases: |
+    - **k larger than n** (`[1, 2]`, k = 5): same as k = 1.
+    - **k = 0 or a multiple of n:** nothing changes.
+    - **One element:** nothing changes.
+
+hints:
+  - "A right rotation turns blocks A B (A = first n - k, B = last k) into B A."
+  - "What does reversing the whole array do to the two blocks?"
+  - "Reverse all, then reverse [0, k-1], then reverse [k, n-1]. Remember k %= n."
+pseudocode: |
+  ```
+  k %= n
+  reverse(0, n - 1)
+  reverse(0, k - 1)
+  reverse(k, n - 1)
+  ```
+scaffold: |
+  class Solution:
+      def rotate(self, nums: List[int], k: int) -> None:
+          n = len(nums)
+          k %= n
+
+          def reverse(l, r):
+              while l < r:
+                  nums[l], nums[r] = nums[r], nums[l]
+                  l += 1
+                  r -= 1
+
+          reverse(0, n - 1)  # the last k values move to the front, backwards
+          reverse(___)  # fix the order of the first k
+          reverse(___)  # fix the order of the rest
+scaffold_answers: ["0, k - 1", "k, n - 1"]
+
+walkthrough:
+  - title: "Normalize k and write a reversal helper"
+    explain: "Rotating by n changes nothing, so keep k mod n. The helper reverses nums[l..r] with swaps."
+    code: |
+      class Solution:
+          def rotate(self, nums: List[int], k: int) -> None:
+              n = len(nums)
+              k %= n
+
+              def reverse(l, r):
+                  while l < r:
+                      nums[l], nums[r] = nums[r], nums[l]
+                      l += 1
+                      r -= 1
+  - title: "Three reversals"
+    explain: "Reversing all brings the last k to the front, backwards; reversing each block restores its order."
+    code: |
+      class Solution:
+          def rotate(self, nums: List[int], k: int) -> None:
+              n = len(nums)
+              k %= n
+
+              def reverse(l, r):
+                  while l < r:
+                      nums[l], nums[r] = nums[r], nums[l]
+                      l += 1
+                      r -= 1
+
+              reverse(0, n - 1)  # the last k values move to the front, backwards
+              reverse(0, k - 1)  # fix the order of the first k
+              reverse(k, n - 1)  # fix the order of the rest
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n · k)", space: "O(1)"}
+
+faq:
+  - q: "Why not `nums = nums[-k:] + nums[:-k]`?"
+    a: "That rebinds the local name to a new list; the caller's list doesn't change. `nums[:] = nums[-k:] + nums[:-k]` works (after k %= n), but uses O(n) extra space."
+  - q: "What about k = 0 after the modulo?"
+    a: "reverse(0, -1) does nothing and reverse(0, n - 1) undoes the first reversal, so the array is unchanged, as it should be."
+follow_ups:
+  - q: "Rotate left by k?"
+    a: "Reverse the first k, reverse the rest, then reverse everything (or rotate right by n - k)."
+  - q: "Another O(1)-space method?"
+    a: "Cyclic replacements: move each value to (i + k) mod n, following cycles; there are gcd(n, k) cycles."
+key_points:
+  - "Right rotation: A B → B A."
+  - "Reverse all, then the first k, then the rest."
+  - "Take k mod n first."
+  - "O(n) time, O(1) extra space."
+
+tests:
+  - {input: {nums: [1, 2, 3, 4, 5, 6, 7], k: 3}, tags: [basic], visible: true}
+  - {input: {nums: [-1, -100, 3, 99], k: 2}, tags: [basic], visible: true}
+  - {input: {nums: [1, 2], k: 5}, tags: [k-large], visible: true}
+  - {input: {nums: [1, 2, 3], k: 0}, tags: [k-zero]}
+  - {input: {nums: [7], k: 3}, tags: [single, k-large]}
+  - {input: {nums: [1, 2, 3, 4, 5], k: 7}, tags: [k-large]}
+  - {input: {nums: [1, 2, 3, 4, 5, 6], k: 1}, tags: [basic]}
+  - {generated: {n: 4000, k: 2000, seed: 5}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 3, 4, 5, 6, 7], k: 3}}
+  - {label: "k larger than n", input: {nums: [1, 2, 3, 4, 5], k: 7}}
+
+common_mistakes:
+  - id: no-mod
+    file: mutants/no_mod.py
+    tags: [k-large]
+    message: "You don't reduce k modulo n, so with k > n the block boundary falls outside the array."
+    fix_hint: "Start with `k %= len(nums)`."
+  - id: rotates-left
+    file: mutants/rotates_left.py
+    tags: [basic]
+    message: "Your second and third reversals use the boundary n - k, which rotates **left** instead of right."
+    fix_hint: "After reversing everything, the first block has length k: reverse [0, k-1] and [k, n-1]."

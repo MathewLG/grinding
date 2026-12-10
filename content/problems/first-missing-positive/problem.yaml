@@ -1,0 +1,187 @@
+id: first-missing-positive
+title: First Missing Positive
+difficulty: hard
+pattern: arrays-hashing
+subpattern: index as hash key
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/first-missing-positive/
+
+statement: |
+  Return the **smallest positive integer** that doesn't appear in `nums`. The array is unsorted and can contain
+  negatives, zeros, repeats and large values. Use O(n) time and O(1) extra space (you may modify `nums`).
+examples:
+  - input: {nums: [1, 2, 0]}
+    output: 3
+  - input: {nums: [3, 4, -1, 1]}
+    output: 2
+  - input: {nums: [7, 8, 9, 11, 12]}
+    output: 1
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "-2^31 ≤ nums[i] ≤ 2^31 − 1"
+
+signature:
+  fn: firstMissingPositive
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Smallest missing positive" with **O(1) extra space**: the answer is in 1..n+1, so the array's own indices can
+  serve as the hash set. Put value x at index x - 1 (cyclic placement), then scan.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "It's a hash set membership question, with the array itself as the set."}
+  - {pattern: binary-search, why: "The array isn't sorted, and sorting costs O(n log n)."}
+  - {pattern: heap, why: "A heap gives order but costs O(n log n) and O(n) space."}
+  - {pattern: two-pointers, why: "There's no pair or partition structure to exploit."}
+
+approach_quiz:
+  - question: "Why is the answer always between 1 and n + 1?"
+    options:
+      - {text: "n values can cover at most 1..n; if they do, n + 1 is missing", correct: true, why: "So values outside 1..n can be ignored."}
+      - {text: "Because values are at most n", why: "Values can be anything, like 10^9."}
+      - {text: "Because the array is a permutation", why: "It can have repeats and negatives."}
+  - question: "During placement, why loop with `while` instead of `if`?"
+    options:
+      - {text: "The value swapped into slot i may also need to go home", correct: true, why: "Keep placing until slot i holds something unplaceable or correct."}
+      - {text: "To sort the whole array", why: "Values outside 1..n are left anywhere."}
+      - {text: "It's an infinite loop otherwise", why: "The duplicate check is what prevents infinite loops."}
+
+lesson:
+  intuition: |
+    With a hash set, this is easy: put all values in, then try 1, 2, 3… The answer is at most n + 1, so the set
+    only needs to remember 1..n. An array of length n can do that if slot x - 1 stands for "x is present". And
+    you already have an array of length n.
+  brute_force: |
+    Try 1, 2, 3… and search the list for each.
+
+    {{brute}}
+  bottleneck: |
+    Each `x in nums` is a linear search. When nums is a permutation of 1..n, that's n searches of up to n elements:
+    **O(n²)**. A real set fixes the time but costs O(n) space.
+  key_insight: |
+    **Swap every value x in 1..n into index x - 1.** Each swap puts at least one value home for good, so there are
+    at most n swaps in total. Afterwards, the first index i with `nums[i] != i + 1` means i + 1 is missing; if
+    every slot is right, the answer is n + 1.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Once a value x sits at index x - 1, it never moves again.** Swaps only move values that aren't home, and the
+    duplicate check `nums[nums[i] - 1] != nums[i]` stops swapping a value with an identical copy forever.
+  complexity: |
+    - **Time O(n):** the inner `while` can look nested, but each swap sends a value home for good, so at most n
+      swaps happen across the whole loop. Plus one O(n) scan.
+    - **Space O(1):** the array is reused as the set.
+  edge_cases: |
+    - **Already 1..n** (`[1, 2, 0]` has 1 and 2): the answer is n + 1 only if all of 1..n are there; here it's 3.
+    - **No 1 at all** (`[7, 8, 9]`): answer 1.
+    - **Duplicates** (`[1, 1]`): the second 1 sees that index 0 already holds 1 and stops.
+
+hints:
+  - "What range must the answer fall in?"
+  - "Could index x - 1 of the array record whether x is present?"
+  - "Swap nums[i] into index nums[i] - 1 while it's in 1..n and not already there; then find the first index i with nums[i] != i + 1."
+pseudocode: |
+  ```
+  for i in 0..n-1:
+      while 1 <= nums[i] <= n and nums[nums[i]-1] != nums[i]:
+          swap nums[i] with nums[nums[i]-1]
+  for i in 0..n-1:
+      if nums[i] != i + 1: return i + 1
+  return n + 1
+  ```
+scaffold: |
+  class Solution:
+      def firstMissingPositive(self, nums: List[int]) -> int:
+          n = len(nums)
+          for i in range(n):
+              # send nums[i] to its home index nums[i] - 1 until this slot holds something unplaceable
+              while ___:
+                  j = nums[i] - 1
+                  nums[i], nums[j] = nums[j], nums[i]
+          for i in range(n):
+              if nums[i] != i + 1:
+                  return i + 1  # first slot without its value
+          return ___
+scaffold_answers: ["1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]", "n + 1"]
+
+walkthrough:
+  - title: "Send every value home"
+    explain: "Value x lives at index x - 1. Keep swapping until slot i holds a value that's out of range, already home, or a duplicate."
+    code: |
+      class Solution:
+          def firstMissingPositive(self, nums: List[int]) -> int:
+              n = len(nums)
+              for i in range(n):
+                  # send nums[i] to its home index nums[i] - 1 until this slot holds something unplaceable
+                  while 1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]:
+                      j = nums[i] - 1
+                      nums[i], nums[j] = nums[j], nums[i]
+  - title: "Find the first empty home"
+    explain: "The first index whose value isn't i + 1 names the missing number; if all are home, it's n + 1."
+    code: |
+      class Solution:
+          def firstMissingPositive(self, nums: List[int]) -> int:
+              n = len(nums)
+              for i in range(n):
+                  # send nums[i] to its home index nums[i] - 1 until this slot holds something unplaceable
+                  while 1 <= nums[i] <= n and nums[nums[i] - 1] != nums[i]:
+                      j = nums[i] - 1
+                      nums[i], nums[j] = nums[j], nums[i]
+              for i in range(n):
+                  if nums[i] != i + 1:
+                      return i + 1  # first slot without its value
+              return n + 1
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why compute j before swapping?"
+    a: "In `nums[i], nums[nums[i] - 1] = ...`, Python assigns nums[i] first, so the second index would use the new value. Saving j avoids that trap."
+  - q: "Is there another O(1)-space trick?"
+    a: "Yes: replace out-of-range values with n + 1, then mark x present by making nums[x - 1] negative. The first positive index i gives i + 1."
+follow_ups:
+  - q: "You may not modify the input?"
+    a: "Then O(1) space isn't possible in general; use a set (O(n) space) or sort a copy."
+key_points:
+  - "The answer is in 1..n+1, so only values 1..n matter."
+  - "Use index x - 1 as the 'x is present' flag: swap values home."
+  - "Stop swapping on duplicates, or the loop never ends."
+  - "Each swap fixes a value for good: O(n) total, O(1) space."
+
+tests:
+  - {input: {nums: [1, 2, 0]}, tags: [basic], visible: true}
+  - {input: {nums: [3, 4, -1, 1]}, tags: [placement], visible: true}
+  - {input: {nums: [7, 8, 9, 11, 12]}, tags: [no-one], visible: true}
+  - {input: {nums: [1]}, tags: [all-present]}
+  - {input: {nums: [2, 1]}, tags: [all-present, placement]}
+  - {input: {nums: [1, 1]}, tags: [duplicates]}
+  - {input: {nums: [3, 1, 2]}, tags: [placement, all-present]}
+  - {input: {nums: [2, 3, 4, 1]}, tags: [placement, all-present]}
+  - {input: {nums: [-5, 0, 2, 2]}, tags: [duplicates, no-one]}
+  - {generated: {n: 10000, perm: true, seed: 9}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 2", input: {nums: [3, 4, -1, 1]}}
+  - {label: "All present", input: {nums: [2, 3, 4, 1]}}
+
+common_mistakes:
+  - id: single-swap
+    file: mutants/single_swap.py
+    tags: [placement]
+    message: "You swap only once per index, so the value that arrives at slot i is never sent home."
+    fix_hint: "Use `while`, not `if`: keep swapping until slot i holds a value you can't place."
+  - id: returns-n
+    file: mutants/returns_n.py
+    tags: [all-present]
+    message: "When every value 1..n is present you return n, but n is there. The answer is n + 1."
+    fix_hint: "Return `n + 1` after the scan."
+  - id: zero-based
+    file: mutants/zero_based.py
+    tags: [basic, placement]
+    message: "You return the index i of the first wrong slot, but slot i stands for the value i + 1."
+    fix_hint: "Return `i + 1`."

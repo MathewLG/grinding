@@ -1,0 +1,222 @@
+id: insert-delete-getrandom-o1
+title: Insert Delete GetRandom O(1)
+difficulty: medium
+pattern: arrays-hashing
+subpattern: array + index map
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/insert-delete-getrandom-o1/
+
+statement: |
+  Design a class `RandomizedSet` that stores a set of integers, with **every operation in O(1) average time**:
+
+  - `insert(val)` adds `val` if it's missing. Returns `True` if it was added, `False` if it was already there.
+  - `remove(val)` deletes `val` if it's present. Returns `True` if it was removed, `False` otherwise.
+  - `getRandom()` returns one of the current values, each with the same probability. It's only called when the
+    set isn't empty.
+
+  **How tests are written:** `ops` lists the calls in order and `args` lists each call's arguments. The expected
+  output lists each call's return value, with `null` for the constructor. Any value of the set is accepted for
+  `getRandom`.
+examples:
+  - input: {ops: [RandomizedSet, insert, remove, insert, getRandom, remove, insert, getRandom], args: [[], [1], [2], [2], [], [1], [2], []]}
+    output: [null, true, false, true, 2, true, false, 2]
+    explanation: "After inserting 1 and 2, getRandom may return either (2 here). Once 1 is removed, 2 is the only value, so getRandom must return 2."
+constraints:
+  - "-2^31 ≤ val ≤ 2^31 − 1"
+  - "At most 2 · 10^5 calls; getRandom is only called on a non-empty set."
+
+signature:
+  design: RandomizedSet
+  methods:
+    - {name: __init__, params: []}
+    - {name: insert, params: [{name: val, type: int}], returns: bool}
+    - {name: remove, params: [{name: val, type: int}], returns: bool}
+    - {name: getRandom, params: [], returns: int}
+
+recognition: >
+  "O(1) insert, delete **and** uniform random pick" asks for two structures: a **list** (random index in O(1))
+  and a **hash map from value to index** (find in O(1)). Delete by swapping with the last element.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "An array for random access plus a hash map of positions."}
+  - {pattern: linked-list, why: "A linked list can delete in O(1), but picking a random node needs O(n) walking."}
+  - {pattern: trees, why: "A balanced tree gives O(log n), not O(1)."}
+  - {pattern: heap, why: "There's no ordering requirement."}
+
+approach_quiz:
+  - question: "Why isn't a Python set enough?"
+    options:
+      - {text: "A set can't pick a uniform random element in O(1)", correct: true, why: "`random.choice` needs indexing; converting the set to a list is O(n)."}
+      - {text: "A set can't remove in O(1)", why: "It can, on average."}
+      - {text: "A set allows duplicates", why: "It doesn't."}
+  - question: "How do you delete from the middle of the list in O(1)?"
+    options:
+      - {text: "Move the last value into the hole, fix its index in the map, then pop the end", correct: true, why: "Popping the end is O(1), and the order of a set doesn't matter."}
+      - {text: "`list.remove(val)`", why: "That searches and shifts: O(n)."}
+      - {text: "Leave a None in the hole", why: "Then getRandom can land on holes and isn't uniform over real values."}
+
+lesson:
+  intuition: |
+    A list is great at "give me the element at index 7" (that's how you pick at random) but bad at "find 42 and
+    delete it". A hash map is the opposite. Use both, and keep them in sync.
+  brute_force: |
+    Keep only a list, and search it for every insert and remove.
+
+    {{brute}}
+  bottleneck: |
+    `val in self.vals` and `self.vals.remove(val)` scan the list: **O(n) per call**, so 10⁴ inserts and removes cost
+    around 10⁸ steps.
+  key_insight: |
+    **Store each value's index in a map, and delete by swapping with the last element.** To remove `val` at index
+    `i`, copy the last value into `vals[i]`, update its index in `pos`, and pop the end. Order inside a set doesn't
+    matter, so this reshuffle is free, and the list never has holes, so `random.choice` stays uniform.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`pos[x] == k` exactly when `vals[k] == x`**, and `vals` holds each value of the set once. Every operation
+    restores this, including the moved last value in `remove`.
+  complexity: |
+    - **Time O(1) average** per call: hash map lookups, an append, a pop from the end, and one random index.
+    - **Space O(n)** for the list and the map.
+  edge_cases: |
+    - **Removing the last value itself:** the "swap" copies it onto itself, then it's popped and deleted. Updating
+      `pos[last]` before `del pos[val]` matters: the other order would put it back in the map.
+    - **Inserting a value that's already there:** return False, change nothing.
+    - **Removing a missing value:** return False.
+
+hints:
+  - "Which structure picks a uniform random element in O(1)? Which one finds a value in O(1)?"
+  - "Keep a list of values and a map value → index."
+  - "To remove from the middle, move the last value into the hole and pop the end. Don't forget to fix the moved value's index."
+pseudocode: |
+  ```
+  insert(val): if val in pos: return False
+               pos[val] = len(vals); vals.append(val); return True
+  remove(val): if val not in pos: return False
+               i = pos[val]; last = vals[-1]
+               vals[i] = last; pos[last] = i
+               vals.pop(); del pos[val]; return True
+  getRandom(): return random.choice(vals)
+  ```
+scaffold: |
+  class RandomizedSet:
+      def __init__(self):
+          self.vals = []
+          self.pos = {}
+
+      def insert(self, val: int) -> bool:
+          if val in self.pos:
+              return False  # already present
+          self.pos[val] = len(self.vals)
+          self.vals.append(val)
+          return True
+
+      def remove(self, val: int) -> bool:
+          if val not in self.pos:
+              return False  # nothing to remove
+          i = self.pos[val]
+          last = self.vals[-1]
+          self.vals[i] = last  # move the last value into the hole
+          ___
+          self.vals.pop()
+          del self.pos[val]
+          return True
+
+      def getRandom(self) -> int:
+          return random.choice(self.vals)
+scaffold_answers: ["self.pos[last] = i"]
+
+walkthrough:
+  - title: "A list and a map of positions"
+    explain: "insert appends and records the index; a value already in pos is rejected."
+    code: |
+      class RandomizedSet:
+          def __init__(self):
+              self.vals = []
+              self.pos = {}
+
+          def insert(self, val: int) -> bool:
+              if val in self.pos:
+                  return False  # already present
+              self.pos[val] = len(self.vals)
+              self.vals.append(val)
+              return True
+  - title: "Remove by swapping with the last, pick by index"
+    explain: "The last value fills the hole and its index is updated; then the end is popped. The list has no holes, so random.choice is uniform."
+    code: |
+      class RandomizedSet:
+          def __init__(self):
+              self.vals = []
+              self.pos = {}
+
+          def insert(self, val: int) -> bool:
+              if val in self.pos:
+                  return False  # already present
+              self.pos[val] = len(self.vals)
+              self.vals.append(val)
+              return True
+
+          def remove(self, val: int) -> bool:
+              if val not in self.pos:
+                  return False  # nothing to remove
+              i = self.pos[val]
+              last = self.vals[-1]
+              self.vals[i] = last  # move the last value into the hole
+              self.pos[last] = i
+              self.vals.pop()
+              del self.pos[val]
+              return True
+
+          def getRandom(self) -> int:
+              return random.choice(self.vals)
+
+complexity:
+  solution: {time: "O(1) average per call", space: "O(n)"}
+  brute: {time: "O(n) per insert/remove", space: "O(n)"}
+
+faq:
+  - q: "Why does the order of `pos[last] = i` and `del pos[val]` matter?"
+    a: "When val is the last value, last == val. Deleting first and then setting pos[last] would put val back into the map even though it's gone from the list."
+  - q: "Is `random.choice` really O(1)?"
+    a: "Yes: it draws one random index and reads the list at that index."
+follow_ups:
+  - q: "Allow duplicates (a multiset), still O(1)?"
+    a: "Map each value to a **set** of indices. Remove any one index from val's set, move the last element into it, and update the last element's index set (remove the old last index, add the new one)."
+key_points:
+  - "List for O(1) random access, map value → index for O(1) lookup."
+  - "Delete by moving the last value into the hole and popping the end."
+  - "Update the moved value's index before deleting the removed one."
+  - "No holes in the list, so getRandom stays uniform."
+
+tests:
+  - {input: {ops: [RandomizedSet, insert, remove, insert, getRandom, remove, insert, getRandom], args: [[], [1], [2], [2], [], [1], [2], []]}, tags: [basic], visible: true}
+  - {input: {ops: [RandomizedSet, insert, insert, remove, insert], args: [[], [5], [5], [5], [5]]}, tags: [duplicate], visible: true}
+  - {input: {ops: [RandomizedSet, insert, insert, insert, remove, getRandom, getRandom], args: [[], [1], [2], [3], [1], [], []]}, tags: [middle-remove], visible: true}
+  - {input: {ops: [RandomizedSet, insert, insert, insert, remove, remove, getRandom], args: [[], [1], [2], [3], [1], [3], []]}, tags: [middle-remove, index-update]}
+  - {input: {ops: [RandomizedSet, insert, insert, remove, remove, insert, getRandom], args: [[], [7], [8], [7], [8], [9], []]}, tags: [index-update]}
+  - {input: {ops: [RandomizedSet, insert, remove, remove, insert, getRandom], args: [[], [4], [4], [4], [4], []]}, tags: [remove-last]}
+  - {input: {ops: [RandomizedSet, remove, insert, getRandom], args: [[], [0], [-3], []]}, tags: [missing]}
+  - {generated: {n: 24000, seed: 3, heavy: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [RandomizedSet, insert, remove, insert, getRandom, remove, insert, getRandom], args: [[], [1], [2], [2], [], [1], [2], []]}}
+  - {label: "Remove from the middle", input: {ops: [RandomizedSet, insert, insert, insert, remove, remove, getRandom], args: [[], [1], [2], [3], [1], [3], []]}}
+
+common_mistakes:
+  - id: stale-index
+    file: mutants/stale_index.py
+    tags: [index-update]
+    message: "You move the last value into the hole but don't update its index in `pos`, so a later remove of that value deletes the wrong slot."
+    fix_hint: "After `self.vals[i] = last`, set `self.pos[last] = i`."
+  - id: pop-last
+    file: mutants/pop_last.py
+    tags: [middle-remove]
+    message: "`remove` just pops the end of the list, which deletes the wrong value whenever `val` isn't last."
+    fix_hint: "Copy the last value into val's index first, then pop."
+  - id: allows-duplicates
+    file: mutants/allows_duplicates.py
+    tags: [duplicate]
+    message: "`insert` doesn't check whether the value is already there, so it returns True and stores a second copy."
+    fix_hint: "Return False when `val in self.pos`."

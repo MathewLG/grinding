@@ -203,4 +203,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     prefix, summary ranges
   - ✅ Batch 2 (Two Pointers, complete): is subsequence, valid palindrome II, merge sorted array, merge strings
     alternately, boats to save people, 4Sum
+  - ✅ Batch 3 (Arrays & Hashing, complete): sort colors, subarray sum equals k, insert delete getrandom O(1),
+    rotate array, first missing positive
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
