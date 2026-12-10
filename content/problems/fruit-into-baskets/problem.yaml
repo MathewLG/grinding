@@ -1,0 +1,183 @@
+id: fruit-into-baskets
+title: Fruit Into Baskets
+difficulty: medium
+pattern: sliding-window
+subpattern: at most k distinct
+lists: [extended]
+leetcode_url: https://leetcode.com/problems/fruit-into-baskets/
+
+statement: |
+  A row of trees: `fruits[i]` is the fruit type of tree i. You have **two baskets**, and each basket holds only
+  one type (as many fruits as you like). Start at any tree and walk right, picking exactly one fruit per tree,
+  until you reach a tree whose type fits in neither basket. Return the most fruits you can pick.
+
+  In other words: the length of the longest contiguous subarray with **at most 2 distinct values**.
+examples:
+  - input: {fruits: [1, 2, 1]}
+    output: 3
+  - input: {fruits: [0, 1, 2, 2]}
+    output: 3
+  - input: {fruits: [1, 2, 3, 2, 2]}
+    output: 4
+constraints:
+  - "1 ≤ fruits.length ≤ 10^5"
+  - "0 ≤ fruits[i] < fruits.length"
+
+signature:
+  fn: totalFruit
+  params: [{name: fruits, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Longest contiguous stretch with **at most k distinct values**" (here k = 2): a variable sliding window with a
+  count map, shrinking from the left whenever a (k+1)-th type enters.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "Grow right, shrink left while there are more than 2 types."}
+  - {pattern: arrays-hashing, why: "The count map is a tool inside the window, not the whole idea."}
+  - {pattern: greedy, why: "The window is greedy in spirit, but the pattern is sliding window."}
+  - {pattern: dp-1d, why: "A DP over 'last two types' works but is fiddly; the window is the standard tool."}
+
+approach_quiz:
+  - question: "A third type enters the window. What do you do?"
+    options:
+      - {text: "Move l right, decrementing counts, until one type disappears", correct: true, why: "Then the window has 2 types again and is as long as possible."}
+      - {text: "Restart the window at r", why: "You'd lose the fruits of the type that can stay."}
+      - {text: "Remove the type with the smallest count", why: "The window must stay contiguous: you can only drop from the left."}
+  - question: "When does a type leave the count map?"
+    options:
+      - {text: "When its count reaches 0", correct: true, why: "Otherwise len(count) overstates the number of types in the window."}
+      - {text: "Never", why: "Then the window looks like it has too many types forever."}
+      - {text: "As soon as it's decremented", why: "Other fruits of that type may still be in the window."}
+
+lesson:
+  intuition: |
+    Walk right picking fruit. When a third type shows up, you have to give up the oldest picks until one of the two
+    earlier types is completely gone from your baskets. Then continue.
+  brute_force: |
+    From every start, walk right until a third type appears.
+
+    {{brute}}
+  bottleneck: |
+    With only two types in long runs, every start walks to the end: **O(n²)**.
+  key_insight: |
+    **The best window ending at r+1 never starts before the best window ending at r.** So keep one window
+    `[l..r]` and a count per type; when the count map has 3 keys, advance l (deleting a type when its count hits
+    0). l and r only move right.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the inner loop, `fruits[l..r]` has at most 2 types and l is as small as possible for r**, and `count`
+    holds exactly the types in the window with their counts.
+  complexity: |
+    - **Time O(n):** each index enters and leaves the window once.
+    - **Space O(1):** at most 3 keys in the map.
+  edge_cases: |
+    - **One type only:** the whole row.
+    - **Third type in the middle** (`[1, 2, 3, 2, 2]`): the window restarts after the last 1, keeping 2, 3, 2, 2.
+    - **Alternating three types:** windows stay short.
+
+hints:
+  - "Rephrase: longest subarray with at most 2 distinct values."
+  - "Keep a window and a count per type. What breaks the window?"
+  - "While there are 3 types, decrement fruits[l]'s count (delete at 0) and move l."
+pseudocode: |
+  ```
+  count = {}; l = 0; best = 0
+  for r, f in fruits:
+      count[f] += 1
+      while len(count) > 2:
+          count[fruits[l]] -= 1; delete if 0; l += 1
+      best = max(best, r - l + 1)
+  ```
+scaffold: |
+  class Solution:
+      def totalFruit(self, fruits: List[int]) -> int:
+          count = {}
+          l = 0
+          best = 0
+          for r, f in enumerate(fruits):
+              count[f] = count.get(f, 0) + 1
+              while ___:
+                  g = fruits[l]
+                  count[g] -= 1
+                  if count[g] == 0:
+                      del count[g]  # that type left the window
+                  l += 1
+              best = max(best, r - l + 1)
+          return best
+scaffold_answers: ["len(count) > 2"]
+
+walkthrough:
+  - title: "A window with per-type counts"
+    explain: "count's keys are the types in the window."
+    code: |
+      class Solution:
+          def totalFruit(self, fruits: List[int]) -> int:
+              count = {}
+              l = 0
+              best = 0
+  - title: "Grow, shrink past a third type, measure"
+    explain: "When a third type appears, drop fruits from the left until a type vanishes. Then the window is valid."
+    code: |
+      class Solution:
+          def totalFruit(self, fruits: List[int]) -> int:
+              count = {}
+              l = 0
+              best = 0
+              for r, f in enumerate(fruits):
+                  count[f] = count.get(f, 0) + 1
+                  while len(count) > 2:
+                      g = fruits[l]
+                      count[g] -= 1
+                      if count[g] == 0:
+                          del count[g]  # that type left the window
+                      l += 1
+                  best = max(best, r - l + 1)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Could the window shrink only once with `if`?"
+    a: "Surprisingly, yes: then the window never gets shorter, it just slides, and best still ends up right. But the window may be invalid in between, so the `while` version is easier to reason about."
+  - q: "Why is the map size O(1)?"
+    a: "It never holds more than 3 types: the third is removed before the next fruit arrives."
+follow_ups:
+  - q: "At most k baskets?"
+    a: "Replace 2 with k. Time stays O(n); the map holds up to k + 1 keys."
+key_points:
+  - "It's 'longest subarray with at most 2 distinct values'."
+  - "Count per type; delete a type when its count reaches 0."
+  - "Shrink while 3 types are in the window."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {fruits: [1, 2, 1]}, tags: [basic], visible: true}
+  - {input: {fruits: [0, 1, 2, 2]}, tags: [shrink], visible: true}
+  - {input: {fruits: [1, 2, 3, 2, 2]}, tags: [shrink], visible: true}
+  - {input: {fruits: [3, 3, 3, 1, 2, 1, 1, 2, 3, 3, 4]}, tags: [shrink, multi-step]}
+  - {input: {fruits: [5]}, tags: [single]}
+  - {input: {fruits: [1, 1, 2, 2, 3, 3]}, tags: [multi-step]}
+  - {input: {fruits: [0, 1, 0, 2, 0, 2, 2]}, tags: [shrink]}
+  - {generated: {n: 4000, two: true, seed: 14}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 3", input: {fruits: [1, 2, 3, 2, 2]}}
+  - {label: "Several shrinks", input: {fruits: [1, 1, 2, 2, 3, 3]}}
+
+common_mistakes:
+  - id: keeps-zero-counts
+    file: mutants/keeps_zero_counts.py
+    tags: [shrink]
+    message: "You decrement counts but never delete types that reach 0, so the map still reports 3 types and the window shrinks too far."
+    fix_hint: "`del count[g]` when its count drops to 0."
+  - id: last-two-runs
+    file: mutants/last_two_runs.py
+    tags: [multi-step]
+    message: "You restart the count at 2 when a third type appears, but the valid window can include a longer run of the previous type."
+    fix_hint: "Track counts in a window and shrink from the left instead of resetting."

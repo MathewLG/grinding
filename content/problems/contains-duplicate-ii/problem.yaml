@@ -1,0 +1,170 @@
+id: contains-duplicate-ii
+title: Contains Duplicate II
+difficulty: easy
+pattern: sliding-window
+subpattern: fixed-size window set
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/contains-duplicate-ii/
+
+statement: |
+  Return `True` if two **different** indices `i` and `j` have `nums[i] == nums[j]` and `|i - j| ≤ k`.
+  Otherwise return `False`.
+examples:
+  - input: {nums: [1, 2, 3, 1], k: 3}
+    output: true
+  - input: {nums: [1, 0, 1, 1], k: 1}
+    output: true
+  - input: {nums: [1, 2, 3, 1, 2, 3], k: 2}
+    output: false
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "-10^9 ≤ nums[i] ≤ 10^9"
+  - "0 ≤ k ≤ 10^5"
+
+signature:
+  fn: containsNearbyDuplicate
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: bool
+
+recognition: >
+  "Duplicate **within distance k**": only the last k values matter, so keep them in a set and slide it forward
+  (a fixed-size window).
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "A window of the last k values, as a set."}
+  - {pattern: arrays-hashing, why: "Close: a map of last-seen indices also works. The window view keeps memory at O(k)."}
+  - {pattern: two-pointers, why: "Sorting would destroy the index distances."}
+  - {pattern: heap, why: "No ordering by value is needed."}
+
+approach_quiz:
+  - question: "How big should the set be when you check nums[i]?"
+    options:
+      - {text: "The k values just before i", correct: true, why: "Those are exactly the indices j with i - j ≤ k."}
+      - {text: "k + 1 values", why: "Then a copy k + 1 positions back would wrongly count."}
+      - {text: "All earlier values", why: "That answers the plain Contains Duplicate, ignoring k."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(n)", correct: true, why: "Each value is added and removed once, O(1) each on average."}
+      - {text: "O(n · k)", why: "That's comparing against each of the last k one by one."}
+      - {text: "O(n log n)", why: "No sorting is needed."}
+
+lesson:
+  intuition: |
+    Walk the array holding a short memory: the last k values you saw. If the current value is in that memory,
+    its copy is close enough. If not, remember it and forget the value that just became too old.
+  brute_force: |
+    For each i, compare with the next k values.
+
+    {{brute}}
+  bottleneck: |
+    That's **O(n · k)** comparisons, up to O(n²) when k is large and there's no duplicate.
+  key_insight: |
+    **Neighbouring checks share almost everything.** The k values before i and the k values before i + 1 differ by
+    one added and one removed value. A set updated that way answers "is x among them?" in O(1).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **When nums[i] is checked, `window` holds exactly `nums[max(0, i-k) .. i-1]`.** All are distinct (otherwise we'd
+    have returned), so a set loses nothing.
+  complexity: |
+    - **Time O(n):** one pass, O(1) average set operations.
+    - **Space O(min(n, k)):** the window.
+  edge_cases: |
+    - **k = 0:** indices must differ, so the answer is always False; the window is emptied right after each add.
+    - **Copy exactly k apart** (`[1, 2, 3, 1]`, k = 3): counts.
+    - **Copy k + 1 apart:** doesn't count.
+
+hints:
+  - "Which earlier values can pair with nums[i]?"
+  - "Only the last k. Keep them in a set."
+  - "Check, add nums[i], and if the set has more than k values, remove nums[i - k]."
+pseudocode: |
+  ```
+  window = {}
+  for i, x in nums:
+      if x in window: return True
+      add x
+      if size > k: remove nums[i - k]
+  return False
+  ```
+scaffold: |
+  class Solution:
+      def containsNearbyDuplicate(self, nums: List[int], k: int) -> bool:
+          window = set()
+          for i, x in enumerate(nums):
+              if x in window:
+                  return True  # a copy within the last k positions
+              window.add(x)
+              if ___:
+                  window.remove(___)  # slid out of range
+          return False
+scaffold_answers: ["len(window) > k", "nums[i - k]"]
+
+walkthrough:
+  - title: "Check against the window"
+    explain: "window holds the last k values; a hit means a copy is at most k back."
+    code: |
+      class Solution:
+          def containsNearbyDuplicate(self, nums: List[int], k: int) -> bool:
+              window = set()
+              for i, x in enumerate(nums):
+                  if x in window:
+                      return True  # a copy within the last k positions
+  - title: "Slide it"
+    explain: "Add the current value, and drop the one that's now k + 1 behind the next index."
+    code: |
+      class Solution:
+          def containsNearbyDuplicate(self, nums: List[int], k: int) -> bool:
+              window = set()
+              for i, x in enumerate(nums):
+                  if x in window:
+                      return True  # a copy within the last k positions
+                  window.add(x)
+                  if len(window) > k:
+                      window.remove(nums[i - k])  # slid out of range
+              return False
+
+complexity:
+  solution: {time: "O(n)", space: "O(min(n, k))"}
+  brute: {time: "O(n · k)", space: "O(1)"}
+
+faq:
+  - q: "Is a map of last-seen indices better?"
+    a: "It's equally O(n) and simpler to reason about (`i - last[x] <= k`), but uses O(n) memory. The window keeps only k values."
+  - q: "Why remove nums[i - k]?"
+    a: "After adding index i, the next check is for index i + 1, which may only look back to i + 1 - k. So index i - k leaves."
+follow_ups:
+  - q: "Contains Duplicate III: values within t of each other, indices within k?"
+    a: "Bucket values into buckets of size t + 1 inside the same sliding window; a match is in the same or a neighbouring bucket."
+key_points:
+  - "Only the last k values can pair with the current one."
+  - "Keep them in a set; check, add, then evict nums[i - k]."
+  - "O(n) time, O(k) space."
+
+tests:
+  - {input: {nums: [1, 2, 3, 1], k: 3}, tags: [basic, exact-k], visible: true}
+  - {input: {nums: [1, 0, 1, 1], k: 1}, tags: [basic], visible: true}
+  - {input: {nums: [1, 2, 3, 1, 2, 3], k: 2}, tags: [too-far], visible: true}
+  - {input: {nums: [1, 2, 1], k: 0}, tags: [k-zero, too-far]}
+  - {input: {nums: [5], k: 4}, tags: [single]}
+  - {input: {nums: [4, 1, 2, 4], k: 2}, tags: [too-far]}
+  - {input: {nums: [9, 9], k: 1}, tags: [basic, exact-k]}
+  - {generated: {n: 5000, k: 5000, distinct: true, seed: 12}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 3, 1], k: 3}}
+  - {label: "Too far apart", input: {nums: [1, 2, 3, 1, 2, 3], k: 2}}
+
+common_mistakes:
+  - id: window-too-big
+    file: mutants/window_too_big.py
+    tags: [too-far]
+    message: "Your window keeps k + 1 values, so copies k + 1 positions apart are reported."
+    fix_hint: "Evict as soon as the set holds more than k values: remove nums[i - k]."
+  - id: any-duplicate
+    file: mutants/any_duplicate.py
+    tags: [too-far]
+    message: "You only check whether any value repeats, ignoring the distance limit k."
+    fix_hint: "Only values in the last k positions count."
