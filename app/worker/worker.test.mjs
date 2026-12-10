@@ -89,5 +89,10 @@ const m = mergeDocs(
 );
 check(m.progress.map((p) => p.v).join() === "new,keep", "merge keeps the newest record");
 check(m.attempts.length === 2 && m.code.length === 1, "merge combines attempts without duplicates");
+const q = mergeDocs(
+  { progress: [], code: [], attempts: [], questions: [{ id: "q1", updatedAt: 1, text: "why?" }] },
+  { progress: [], code: [], attempts: [], questions: [{ id: "q1", updatedAt: 4, text: "why?", deleted: true }, { id: "q2", updatedAt: 2 }] },
+);
+check(q.questions.length === 2 && q.questions[0].deleted === true, "merge keeps the newest question, including deletions");
 
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }

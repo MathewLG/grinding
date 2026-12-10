@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { useEffect, useState } from "react";
+import { review, suggestedGrade, type Grade, type SrsCard } from "./srs";
 
 export type Status = "new" | "attempted" | "learned" | "solved" | "mastered";
 
@@ -13,20 +14,38 @@ export interface ProblemProgress {
   firstSolvedAt?: number;
   lastSolvedAt?: number;
   patternGuess?: string;
+  /** Spaced repetition (SPEC §9.1). cardBefore lets the self-rating after a solve replace the suggested grade. */
+  card?: SrsCard;
+  cardBefore?: SrsCard;
+  lastGrade?: Grade;
+  /** Failed submits and the first run in the current attempt cycle, for the suggested grade. */
+  fails?: number;
+  cycleStart?: number;
+  /** Parked by the daily session's overflow rule: comes back first tomorrow. */
+  parkedAt?: number;
   updatedAt: number;
 }
 
 export interface SavedCode { id: string; code: string; updatedAt: number }
-export interface Attempt { id?: number; problemId: string; at: number; mode: "run" | "submit"; status: string; passed: number; total: number; rung: number }
+export interface Attempt {
+  id?: number; problemId: string; at: number; mode: "run" | "submit" | "review"; status: string; passed: number; total: number; rung: number;
+  /** Reviews only: the format (pattern-id, approach, parsons, spot-bug, complexity, resolve) and the grade 1–4. */
+  format?: string;
+  grade?: number;
+}
+/** "I still don't get…" (SPEC §11.2). Deleting sets `deleted` so other devices learn about it. */
+export interface Question { id: string; problemId: string; text: string; createdAt: number; updatedAt: number; resolved?: boolean; deleted?: boolean }
 
 class GrindingDB extends Dexie {
   progress!: Table<ProblemProgress, string>;
   code!: Table<SavedCode, string>;
   attempts!: Table<Attempt, number>;
+  questions!: Table<Question, string>;
 
   constructor() {
     super("grinding");
     this.version(1).stores({ progress: "id, status, updatedAt", code: "id", attempts: "++id, problemId, at" });
+    this.version(2).stores({ questions: "id, problemId, updatedAt" });
   }
 }
 
@@ -64,9 +83,15 @@ export function climbTo(id: string, rung: number) {
 
 export async function recordAttempt(a: Omit<Attempt, "id">, accepted: boolean) {
   await db.attempts.add(a);
-  if (a.mode !== "submit") { notify(); return wrote(); }
+  if (a.mode !== "submit") {
+    const p = await getProgress(a.problemId);
+    if (p.cycleStart === undefined) await updateProgress(a.problemId, () => ({ cycleStart: a.at }));
+    else { notify(); wrote(); }
+    return;
+  }
   await updateProgress(a.problemId, (p) => {
-    if (!accepted) return { attempts: p.attempts + 1, status: p.status === "new" ? "attempted" : p.status };
+    const cycleStart = p.cycleStart ?? a.at;
+    if (!accepted) return { attempts: p.attempts + 1, fails: (p.fails ?? 0) + 1, cycleStart, status: p.status === "new" ? "attempted" : p.status };
     const unaided = p.rung === 0;
     const now = Date.now();
     // Mastered = an unaided solve on a later day than the first solve (SPEC §8).
@@ -74,6 +99,7 @@ export async function recordAttempt(a: Omit<Attempt, "id">, accepted: boolean) {
     let status: Status = p.rung >= 5 ? "learned" : "solved";
     if (unaided && (laterDay || p.status === "mastered")) status = "mastered";
     if (p.status === "mastered" && !unaided) status = "solved";
+    const grade = suggestedGrade(p.rung, p.fails ?? 0, (now - cycleStart) / 60000);
     return {
       attempts: p.attempts + 1,
       solvedCount: p.solvedCount + 1,
@@ -81,13 +107,78 @@ export async function recordAttempt(a: Omit<Attempt, "id">, accepted: boolean) {
       firstSolvedAt: p.firstSolvedAt ?? now,
       lastSolvedAt: now,
       status,
+      cardBefore: p.card,
+      card: review(p.card, grade, now),
+      lastGrade: grade,
+      fails: 0,
+      cycleStart: undefined,
+      parkedAt: undefined,
     };
   });
 }
 
+/** The learner's own rating after a solve replaces the suggested one. */
+export function regradeSolve(id: string, grade: Grade) {
+  return updateProgress(id, (p) => ({ card: review(p.cardBefore, grade, p.lastSolvedAt ?? Date.now()), lastGrade: grade }));
+}
+
+/** A review in a fast format (SPEC §9.1). Formats about the problem's solution move its schedule; the pattern-ID
+ * drill only feeds pattern-recognition accuracy. */
+export async function recordReview(problemId: string, format: string, grade: Grade, moveCard = true) {
+  const now = Date.now();
+  await db.attempts.add({ problemId, at: now, mode: "review", status: format, passed: grade >= 3 ? 1 : 0, total: 1, rung: 0, format, grade });
+  if (moveCard) await updateProgress(problemId, (p) => ({ cardBefore: p.card, card: review(p.card, grade, now), lastGrade: grade }));
+  else { notify(); wrote(); }
+}
+
+export function park(id: string) {
+  return updateProgress(id, () => ({ parkedAt: Date.now() }));
+}
+
 /** Start a fresh attempt cycle (e.g. a retry from scratch): resets the rung, keeps history. */
 export function startFresh(id: string) {
-  return updateProgress(id, () => ({ rung: 0 }));
+  return updateProgress(id, () => ({ rung: 0, fails: 0, cycleStart: undefined }));
+}
+
+export function useAttempts(filter?: (a: Attempt) => boolean): Attempt[] {
+  const [rows, setRows] = useState<Attempt[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => db.attempts.toArray().then((r) => alive && setRows(filter ? r.filter(filter) : r));
+    load();
+    const off = onDbChange(load);
+    return () => { alive = false; off(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return rows;
+}
+
+// ---- questions inbox ----
+export async function addQuestion(problemId: string, text: string) {
+  const now = Date.now();
+  await db.questions.put({ id: `${problemId}-${now.toString(36)}`, problemId, text, createdAt: now, updatedAt: now });
+  notify();
+  wrote();
+}
+
+export async function updateQuestion(id: string, patch: Partial<Question>) {
+  const q = await db.questions.get(id);
+  if (!q) return;
+  await db.questions.put({ ...q, ...patch, updatedAt: Date.now() });
+  notify();
+  wrote();
+}
+
+export function useQuestions(): Question[] {
+  const [rows, setRows] = useState<Question[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => db.questions.toArray().then((r) => alive && setRows(r.filter((q) => !q.deleted).sort((a, b) => b.createdAt - a.createdAt)));
+    load();
+    const off = onDbChange(load);
+    return () => { alive = false; off(); };
+  }, []);
+  return rows;
 }
 
 export function useProgress(id: string): ProblemProgress {
@@ -124,18 +215,20 @@ export async function saveCode(id: string, code: string) {
 }
 
 export async function exportData(): Promise<string> {
-  const [progress, code, attempts] = await Promise.all([db.progress.toArray(), db.code.toArray(), db.attempts.toArray()]);
-  return JSON.stringify({ app: "grinding", version: 1, exportedAt: new Date().toISOString(), progress, code, attempts }, null, 2);
+  const [progress, code, attempts, questions] = await Promise.all([
+    db.progress.toArray(), db.code.toArray(), db.attempts.toArray(), db.questions.toArray()]);
+  return JSON.stringify({ app: "grinding", version: 2, exportedAt: new Date().toISOString(), progress, code, attempts, questions }, null, 2);
 }
 
 export async function importData(json: string) {
   const data = JSON.parse(json);
   if (data.app !== "grinding") throw new Error("Not a Grinding export file");
-  await db.transaction("rw", db.progress, db.code, db.attempts, async () => {
-    await Promise.all([db.progress.clear(), db.code.clear(), db.attempts.clear()]);
+  await db.transaction("rw", [db.progress, db.code, db.attempts, db.questions], async () => {
+    await Promise.all([db.progress.clear(), db.code.clear(), db.attempts.clear(), db.questions.clear()]);
     await db.progress.bulkPut(data.progress ?? []);
     await db.code.bulkPut(data.code ?? []);
     await db.attempts.bulkPut(data.attempts ?? []);
+    await db.questions.bulkPut(data.questions ?? []);
   });
   notify();
   wrote();

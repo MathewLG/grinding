@@ -29,7 +29,7 @@ export interface Spec {
 export interface QuizOption { text?: string; pattern?: string; correct?: boolean; why: string }
 export interface ApproachQuestion { question: string; options: QuizOption[] }
 export interface WalkStep { title: string; explain: string; code: string }
-export interface Mistake { id: string; tags: string[]; message: string; fix_hint: string; failed: string[] }
+export interface Mistake { id: string; tags: string[]; message: string; fix_hint: string; failed: string[]; code?: string; bug_lines?: number[] }
 
 export interface VizStruct {
   name: string;

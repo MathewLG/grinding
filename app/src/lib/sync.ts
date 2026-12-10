@@ -2,7 +2,7 @@
 // exchanges the whole (small) dataset with the Worker's /api/sync when online. You sign in
 // with GitHub (the Worker's /api/login), which leaves an HttpOnly session cookie that these requests carry.
 import { useEffect, useState } from "react";
-import { db, notify, onLocalWrite, type Attempt, type ProblemProgress, type SavedCode } from "./db";
+import { db, notify, onLocalWrite, type Attempt, type ProblemProgress, type Question, type SavedCode } from "./db";
 import { attemptKey, cleanDoc, type SyncDoc } from "./merge";
 
 export type SyncState =
@@ -20,27 +20,31 @@ const set = (s: SyncState) => { state = s; subs.forEach((fn) => fn(s)); };
 const userOf = (s: SyncState) => ("user" in s ? s.user : undefined);
 
 async function localDoc(): Promise<SyncDoc> {
-  const [progress, code, attempts] = await Promise.all([db.progress.toArray(), db.code.toArray(), db.attempts.toArray()]);
-  return cleanDoc({ progress, code, attempts });
+  const [progress, code, attempts, questions] = await Promise.all([
+    db.progress.toArray(), db.code.toArray(), db.attempts.toArray(), db.questions.toArray()]);
+  return cleanDoc({ progress, code, attempts, questions });
 }
 
 /** Write the merged server document into IndexedDB wherever it is newer than (or missing from) the local copy. */
 async function applyRemote(doc: SyncDoc) {
   let changed = false;
-  await db.transaction("rw", db.progress, db.code, db.attempts, async () => {
-    const [progress, code, attempts] = await Promise.all([db.progress.toArray(), db.code.toArray(), db.attempts.toArray()]);
+  await db.transaction("rw", [db.progress, db.code, db.attempts, db.questions], async () => {
+    const [progress, code, attempts, questions] = await Promise.all([
+      db.progress.toArray(), db.code.toArray(), db.attempts.toArray(), db.questions.toArray()]);
     const newer = <T extends { id: string; updatedAt: number }>(local: T[], remote: T[]) => {
       const have = new Map(local.map((r) => [r.id, r.updatedAt]));
       return remote.filter((r) => (have.get(r.id) ?? -Infinity) < r.updatedAt);
     };
     const p = newer(progress, doc.progress as unknown as ProblemProgress[]);
     const c = newer(code, doc.code as unknown as SavedCode[]);
+    const q = newer(questions, doc.questions as unknown as Question[]);
     const known = new Set(attempts.map((a) => attemptKey(a)));
     const a = (doc.attempts as unknown as Attempt[]).filter((r) => !known.has(attemptKey(r)));
     if (p.length) await db.progress.bulkPut(p);
     if (c.length) await db.code.bulkPut(c);
+    if (q.length) await db.questions.bulkPut(q);
     if (a.length) await db.attempts.bulkAdd(a.map(({ id: _id, ...rest }) => rest));
-    changed = p.length + c.length + a.length > 0;
+    changed = p.length + c.length + a.length + q.length > 0;
   });
   if (changed) notify();
 }

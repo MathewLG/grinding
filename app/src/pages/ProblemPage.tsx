@@ -6,6 +6,7 @@ import { href } from "../lib/router";
 import type { Problem, RunResult, SmallFailure } from "../types";
 import { CodeEditor, type CodeEditorHandle } from "../components/CodeEditor";
 import { Debrief } from "../components/Debrief";
+import { OverflowBanner } from "../components/OverflowBanner";
 import { Ladder, LESSON_RUNG, RungMeter, VIZ_RUNG } from "../components/Ladder";
 import { Lesson } from "../components/Lesson";
 import { Markdown } from "../components/Markdown";
@@ -146,6 +147,7 @@ function ProblemView({ problem }: { problem: Problem }) {
         setNotice("Added as a custom input. Press Run to try it.");
       }}
       onJumpToLine={() => { if (!desktop) setMobile("code"); editor.current?.focus(); }}>
+      <OverflowBanner problemId={problem.id} solved={accepted} onClimb={() => openTab("hints")} />
       {accepted && <Debrief problem={problem} progress={progress} onOpen={openTab} code={code ?? ""} />}
     </Results>
   );
