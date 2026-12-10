@@ -73,6 +73,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Trie primitive (`v.trie`): characters on nodes, word ends highlighted
 - ✅ Recursion-tree primitive (`v.calls`): call nodes labelled with their state, solutions outlined, built as the search runs
 - ✅ Heap primitive (`v.heap`): a heapq list drawn as its implicit tree, with an optional display mapping (e.g. negated max-heaps)
+- ✅ Graph primitive (`v.graph`): nodes on a circle, directed arrows, node and edge marks; graph-node inputs (`GraphNode`) for Clone Graph
 - ⬜ More primitives: window bracket (range rendering exists)
 - ✅ Class-design problems (`signature.design`): operation sequences (`ops`/`args`) or method pipelines (encode → decode)
 - ✅ Content: the first 34 problems: every NeetCode 150 problem in Arrays & Hashing, Two Pointers, Sliding Window, Stack and Binary Search
@@ -83,6 +84,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Tries: all 3, plus a pattern guide (63 problems in total)
 - ✅ Heap / Priority Queue: all 7, plus a pattern guide (70 problems in total)
 - ✅ Backtracking: all 9, plus a pattern guide (79 problems in total)
+- ✅ Graphs: all 13, plus a pattern guide (92 problems in total). Problems with several valid answers can ship a `checker.py`
 
 ## M2 — Retention ✅
 - ✅ FSRS scheduling per problem (ts-fsrs, whole days, fuzzed); the grade is suggested from rung, failed submits and time, and the debrief's self-rating replaces it

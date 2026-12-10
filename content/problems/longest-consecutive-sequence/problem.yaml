@@ -200,7 +200,7 @@ common_mistakes:
     file: mutants/duplicates_break.py
     tags: [duplicates]
     message: "**Duplicates break your runs.** After sorting, `[1, 2, 2, 3]` has 2 followed by 2, which isn't +1, so your count resets."
-    fix_hint: "Skip equal neighbours without resetting, or use a set so duplicates disappear."
+    fix_hint: "Skip equal neighbors without resetting, or use a set so duplicates disappear."
   - id: empty-returns-one
     file: mutants/empty_returns_one.py
     tags: [empty]

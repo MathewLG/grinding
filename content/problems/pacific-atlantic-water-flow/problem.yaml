@@ -1,0 +1,219 @@
+id: pacific-atlantic-water-flow
+title: Pacific Atlantic Water Flow
+difficulty: medium
+pattern: graphs
+subpattern: search backwards from the targets
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/pacific-atlantic-water-flow/
+
+statement: |
+  An island is a grid of land heights `heights`. The **Pacific** touches the top and left edges, the **Atlantic**
+  the bottom and right edges. Rain on a cell flows to a neighboring cell (up, down, left, right) if that neighbor
+  is **not higher**, and from an edge cell into the adjacent ocean. Return the coordinates `[r, c]` of every cell
+  from which water can reach **both** oceans, in any order.
+examples:
+  - input: {heights: [[1, 2, 2, 3, 5], [3, 2, 3, 4, 4], [2, 4, 5, 3, 1], [6, 7, 1, 4, 5], [5, 1, 1, 2, 4]]}
+    output: [[0, 4], [1, 3], [1, 4], [2, 2], [3, 0], [3, 1], [4, 0]]
+    explanation: "From (2, 2), height 5, water can go up-left to the Pacific and right/down to the Atlantic."
+  - input: {heights: [[1]]}
+    output: [[0, 0]]
+    explanation: "A single cell touches all four edges."
+  - input: {heights: [[2, 1], [1, 2]]}
+    output: [[0, 0], [0, 1], [1, 0], [1, 1]]
+    explanation: "Every cell is on an edge of both oceans."
+constraints:
+  - "1 ≤ rows, cols ≤ 200, 0 ≤ heights[r][c] ≤ 10⁵"
+
+signature:
+  fn: pacificAtlantic
+  params: [{name: heights, type: "List[List[int]]"}]
+  returns: "List[List[int]]"
+  compare: unordered
+
+recognition: >
+  "Which cells can reach a **target region**?" Searching forward from every cell repeats work. Flip it: search
+  **backwards from the targets** (the ocean borders), moving to cells from which water could have come. Do it once
+  per ocean and intersect.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Two traversals from the ocean borders, each walking uphill; the answer is the intersection of the reached sets."}
+  - {pattern: dp-2d, why: "Flow can go in any direction around obstacles, so there's no sweep order for a DP."}
+  - {pattern: backtracking, why: "There's no path to build or undo; we only need reachability."}
+  - {pattern: two-pointers, why: "Nothing to scan from both ends in order."}
+
+approach_quiz:
+  - question: "Searching backwards from the Pacific border, when may we step from (r, c) to a neighbor?"
+    options:
+      - {text: "When the neighbor is at least as high: its water can flow down into (r, c)", correct: true, why: "Reversing the flow reverses the inequality."}
+      - {text: "When the neighbor is lower", why: "That's the forward direction of the flow."}
+      - {text: "Always", why: "Water can't climb, so not every neighbor drains here."}
+  - question: "Why is the backwards search faster than checking every cell?"
+    options:
+      - {text: "Two traversals visit each cell at most twice in total, instead of one traversal per cell", correct: true, why: "O(R · C) instead of O((R · C)²)."}
+      - {text: "It visits fewer edges per cell", why: "Each traversal still looks at four neighbors per cell; the saving is in the number of traversals."}
+      - {text: "It isn't; it's just simpler", why: "On a flat plateau, per-cell searches take quadratic time."}
+
+lesson:
+  intuition: |
+    Rather than asking every cell "can your water get to the ocean?", stand in the ocean and look inland. A border
+    cell drains into the ocean. A neighbor at least as high drains into that border cell, so it reaches the ocean
+    too. Spreading this way finds every cell that drains to the Pacific; do the same from the Atlantic; the cells
+    found both times are the answer.
+  brute_force: |
+    From each cell, follow the water downhill and see which edges it touches:
+
+    {{brute}}
+
+    One search per cell: O((R · C)²) when the land is flat and every search covers the whole island.
+  bottleneck: |
+    The per-cell searches overlap almost entirely. There are only two targets, so two searches from the targets,
+    with the flow reversed, cover everything.
+  key_insight: |
+    - `reach(starts)`: DFS/BFS from the given border cells, stepping to a neighbor when
+      `heights[neighbor] >= heights[current]`.
+    - Pacific starts: top row and left column. Atlantic starts: bottom row and right column.
+    - Return the intersection.
+  optimal: |
+    {{solution}}
+
+    - `>=`, not `>`: water flows across equal heights.
+  invariant: |
+    **A cell is in reach(starts) exactly when some non-increasing path leads from it to one of the starts.** The
+    search only steps from a reached cell to a neighbor that is at least as high, which is that path in reverse.
+  complexity: |
+    - **Time O(R · C):** each search visits each cell once.
+    - **Space O(R · C)** for the two sets and the stack.
+  edge_cases: |
+    - **One row or one column:** every cell touches both oceans.
+    - **Flat plateau:** every cell qualifies.
+    - **Corners** (top-right, bottom-left) border both oceans.
+
+hints:
+  - "Checking each cell separately repeats a lot of work. What if you started from the oceans instead?"
+  - "Going backwards from an ocean, which neighbors could have sent their water to the current cell?"
+  - "Two searches from the borders, stepping to neighbors with height ≥ current. Answer: cells reached by both."
+pseudocode: |
+  ```
+  reach(starts):
+    seen = starts; stack = starts
+    while stack: pop (r, c); for each unseen neighbor with height ≥ heights[r][c]: add, push
+    return seen
+  pacific = reach(top row + left column)
+  atlantic = reach(bottom row + right column)
+  return pacific ∩ atlantic
+  ```
+scaffold: |
+  class Solution:
+      def pacificAtlantic(self, heights: list[list[int]]) -> list[list[int]]:
+          rows, cols = len(heights), len(heights[0])
+
+          def reach(starts):
+              seen = set(starts)
+              stack = list(starts)
+              while stack:
+                  r, c = stack.pop()
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if (0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen
+                              and ___):
+                          seen.add((nr, nc))
+                          stack.append((nr, nc))
+              return seen
+
+          pacific = reach([(0, c) for c in range(cols)] + [(r, 0) for r in range(rows)])
+          atlantic = reach(___)
+          return [[r, c] for r, c in sorted(pacific & atlantic)]
+scaffold_answers: ["heights[nr][nc] >= heights[r][c]", "[(rows - 1, c) for c in range(cols)] + [(r, cols - 1) for r in range(rows)]"]
+
+walkthrough:
+  - title: "Search uphill from a set of border cells"
+    explain: "reach(starts) collects every cell whose water can flow down to one of the starts."
+    code: |
+      class Solution:
+          def pacificAtlantic(self, heights: list[list[int]]) -> list[list[int]]:
+              rows, cols = len(heights), len(heights[0])
+
+              def reach(starts):  # every cell whose water can flow down to one of these border cells
+                  seen = set(starts)
+                  stack = list(starts)
+                  while stack:
+                      r, c = stack.pop()
+                      for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                          if (0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen
+                                  and heights[nr][nc] >= heights[r][c]):  # going uphill from the ocean = water flows down here
+                              seen.add((nr, nc))
+                              stack.append((nr, nc))
+                  return seen
+
+              # next: one search per ocean
+  - title: "One search per ocean, then intersect"
+    explain: "The Pacific borders are the top row and left column; the Atlantic, the bottom row and right column."
+    code: |
+      class Solution:
+          def pacificAtlantic(self, heights: list[list[int]]) -> list[list[int]]:
+              rows, cols = len(heights), len(heights[0])
+
+              def reach(starts):  # every cell whose water can flow down to one of these border cells
+                  seen = set(starts)
+                  stack = list(starts)
+                  while stack:
+                      r, c = stack.pop()
+                      for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                          if (0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen
+                                  and heights[nr][nc] >= heights[r][c]):  # going uphill from the ocean = water flows down here
+                              seen.add((nr, nc))
+                              stack.append((nr, nc))
+                  return seen
+
+              pacific = reach([(0, c) for c in range(cols)] + [(r, 0) for r in range(rows)])  # top and left edges
+              atlantic = reach([(rows - 1, c) for c in range(cols)] + [(r, cols - 1) for r in range(rows)])  # bottom, right
+              return [[r, c] for r, c in sorted(pacific & atlantic)]
+
+complexity:
+  solution: {time: "O(R · C)", space: "O(R · C)"}
+  brute: {time: "O((R · C)²)", space: "O(R · C)"}
+
+faq:
+  - q: "Why does the result need sorting?"
+    a: "It doesn't; any order is accepted. Sorting just makes the output stable."
+follow_ups:
+  - q: "Count cells that reach at least one ocean."
+    a: "Return the size of the union instead of the intersection."
+key_points:
+  - "Reachability to a target region → search backwards from the target."
+  - "Reverse the flow: step to neighbors with height ≥ current."
+  - "Two searches, one per ocean; intersect."
+  - "O(R · C)."
+
+tests:
+  - {input: {heights: [[1, 2, 2, 3, 5], [3, 2, 3, 4, 4], [2, 4, 5, 3, 1], [6, 7, 1, 4, 5], [5, 1, 1, 2, 4]]}, tags: [basic, direction, edges], visible: true}
+  - {input: {heights: [[1]]}, tags: [single], visible: true}
+  - {input: {heights: [[2, 1], [1, 2]]}, tags: [edges], visible: true}
+  - {input: {heights: [[3, 3, 3], [3, 1, 3], [3, 3, 3]]}, tags: [direction, flat]}
+  - {input: {heights: [[1, 1], [1, 1], [1, 1]]}, tags: [flat]}
+  - {input: {heights: [[1, 2, 3], [8, 9, 4], [7, 6, 5]]}, tags: [direction, edges]}
+  - {input: {heights: [[5, 4, 3], [4, 4, 2], [3, 2, 1]]}, tags: [flat, direction]}
+  - {input: {heights: [[1, 2, 1], [3, 9, 3], [1, 2, 1]]}, tags: [edges, direction]}
+  - {generated: {rows: 30, cols: 30, flat: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Example 1", input: {heights: [[1, 2, 2, 3, 5], [3, 2, 3, 4, 4], [2, 4, 5, 3, 1], [6, 7, 1, 4, 5], [5, 1, 1, 2, 4]]}}
+  - {label: "A pit in the middle", input: {heights: [[3, 3, 3], [3, 1, 3], [3, 3, 3]]}}
+
+common_mistakes:
+  - id: walks-downhill
+    file: mutants/walks_downhill.py
+    tags: [direction]
+    message: "The search from the ocean steps to LOWER neighbors, which is the forward flow direction. Going backwards from the ocean, you must climb."
+    fix_hint: "Step when heights[nr][nc] >= heights[r][c]."
+  - id: strictly-uphill
+    file: mutants/strictly_uphill.py
+    tags: [flat]
+    message: "Requiring a strictly higher neighbor stops at plateaus, although water flows across cells of equal height."
+    fix_hint: "Use >=, not >."
+  - id: wrong-atlantic-edge
+    file: mutants/wrong_atlantic_edge.py
+    tags: [edges]
+    message: "The Atlantic search only starts from the bottom row and forgets the right column, so cells draining east are missed."
+    fix_hint: "Seed the Atlantic with the bottom row and the right column."

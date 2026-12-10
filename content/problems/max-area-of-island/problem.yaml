@@ -1,0 +1,209 @@
+id: max-area-of-island
+title: Max Area of Island
+difficulty: medium
+pattern: graphs
+subpattern: flood fill with a size
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/max-area-of-island/
+
+statement: |
+  You get a grid of `1` (land) and `0` (water). An island is a group of land cells connected up, down, left or
+  right. Its **area** is its number of cells. Return the largest area of any island, or `0` if there is no land.
+examples:
+  - input: {grid: [[1, 1, 0, 0], [1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 1, 0]]}
+    output: 4
+    explanation: "The top-left island has 3 cells; the bottom-right one has 4."
+  - input: {grid: [[0, 0], [0, 0]]}
+    output: 0
+  - input: {grid: [[1, 0, 1], [0, 1, 0]]}
+    output: 1
+    explanation: "Diagonal cells aren't connected: three islands of area 1."
+constraints:
+  - "1 ≤ rows, cols ≤ 300"
+
+signature:
+  fn: maxAreaOfIsland
+  params: [{name: grid, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  Number of Islands, but you need each component's **size**. Flood each island once and count the cells you mark;
+  keep the maximum.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Each island is a connected component; flood it, counting cells, and keep the largest."}
+  - {pattern: dp-2d, why: "Area isn't a local property: an island can wind in every direction."}
+  - {pattern: sliding-window, why: "Islands aren't rectangles or contiguous runs."}
+  - {pattern: backtracking, why: "Cells stay marked after counting; nothing is undone."}
+
+approach_quiz:
+  - question: "When should a cell be counted?"
+    options:
+      - {text: "Exactly when it's marked as visited", correct: true, why: "Marking happens once per cell, so the count is exact."}
+      - {text: "Every time it's seen as a neighbor", why: "A cell is a neighbor of up to four cells; it would be counted several times."}
+      - {text: "Only when it has no land neighbors", why: "That counts only the island's tips."}
+  - question: "The flood starts at (r, c) with the size at 0 and adds 1 per pushed neighbor. What's wrong?"
+    options:
+      - {text: "The starting cell is never counted: every area is one too small", correct: true, why: "Start the size at 1."}
+      - {text: "Nothing", why: "A single-cell island would get area 0."}
+      - {text: "Neighbors are counted twice", why: "Marking on push prevents that."}
+
+lesson:
+  intuition: |
+    In example 1, the scan meets (0, 0) first: flood it and count 3 cells. Later it meets (1, 3): flood and count
+    4 cells. The answer is the bigger count, 4. It's the Number of Islands scan, with a counter inside the flood.
+  brute_force: |
+    Flooding from every land cell separately (without remembering earlier floods) finds every island's size, but
+    re-floods each island once per cell: O((R · C)²) for one big island.
+  bottleneck: |
+    Each island only needs to be measured once. Erasing cells as they're counted means each cell is visited once.
+  key_insight: |
+    - Scan the cells. At unvisited land, start a flood with `size = 1` and mark the cell.
+    - Pop cells; for each land neighbor, mark it, `size += 1`, push it.
+    - `best = max(best, size)` after each island.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **During a flood, size equals the number of cells of this island marked so far.** Every cell is marked exactly
+    once (when pushed), so when the stack empties, size is the island's area.
+  complexity: |
+    - **Time O(R · C):** every cell is scanned once and marked at most once.
+    - **Space O(R · C)** for the stack in the worst case.
+  edge_cases: |
+    - **No land:** 0.
+    - **Single cells:** area 1, not 0.
+    - **The largest island isn't the last one found:** keep a running maximum.
+
+hints:
+  - "This is Number of Islands plus one number per island. Which number, and when do you update it?"
+  - "Count a cell at the moment you mark it as visited. Don't forget the starting cell."
+  - "For each unvisited 1: flood with a stack, size starts at 1 and grows per marked neighbor; best = max(best, size)."
+pseudocode: |
+  ```
+  for each cell with 1:
+    mark it; size = 1; stack = [cell]
+    while stack: pop; for each land neighbor: mark, size += 1, push
+    best = max(best, size)
+  return best
+  ```
+scaffold: |
+  class Solution:
+      def maxAreaOfIsland(self, grid: list[list[int]]) -> int:
+          rows, cols = len(grid), len(grid[0])
+          best = 0
+
+          def area(r, c):
+              grid[r][c] = 0
+              stack = [(r, c)]
+              size = ___
+              while stack:
+                  r, c = stack.pop()
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                          grid[nr][nc] = 0
+                          size += 1
+                          stack.append((nr, nc))
+              return size
+
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == 1:
+                      best = ___
+          return best
+scaffold_answers: ["1", "max(best, area(r, c))"]
+
+walkthrough:
+  - title: "Measure an island while erasing it"
+    explain: "Count the starting cell, then each land neighbor as it's marked and pushed."
+    code: |
+      class Solution:
+          def maxAreaOfIsland(self, grid: list[list[int]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              best = 0
+
+              def area(r, c):  # erase the island containing (r, c) and return how many cells it had
+                  grid[r][c] = 0
+                  stack = [(r, c)]
+                  size = 1  # the starting cell
+                  while stack:
+                      r, c = stack.pop()
+                      for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                          if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                              grid[nr][nc] = 0  # mark when pushing, so each cell is counted once
+                              size += 1
+                              stack.append((nr, nc))
+                  return size
+  - title: "Keep the largest"
+    explain: "Scan all cells; each unvisited land cell starts an island whose area updates the maximum."
+    code: |
+      class Solution:
+          def maxAreaOfIsland(self, grid: list[list[int]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              best = 0
+
+              def area(r, c):  # erase the island containing (r, c) and return how many cells it had
+                  grid[r][c] = 0
+                  stack = [(r, c)]
+                  size = 1  # the starting cell
+                  while stack:
+                      r, c = stack.pop()
+                      for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                          if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                              grid[nr][nc] = 0  # mark when pushing, so each cell is counted once
+                              size += 1
+                              stack.append((nr, nc))
+                  return size
+
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == 1:
+                          best = max(best, area(r, c))  # a new island: keep the largest size
+              return best
+
+complexity:
+  solution: {time: "O(R · C)", space: "O(R · C)"}
+
+faq:
+  - q: "Can I count on pop instead of on push?"
+    a: "Yes, as long as each cell is pushed once (mark on push) and you count every popped cell including the start. Mixing the two styles is where off-by-ones appear."
+follow_ups:
+  - q: "You may turn one 0 into 1. What's the largest island possible?"
+    a: "Making A Large Island: label each island with an id and its area, then for each 0 sum the areas of its distinct neighboring islands + 1."
+key_points:
+  - "Number of Islands with a counter per flood."
+  - "Count when marking; start at 1."
+  - "Keep a running maximum."
+  - "O(R · C)."
+
+tests:
+  - {input: {grid: [[1, 1, 0, 0], [1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 1, 0]]}, tags: [basic, order], visible: true}
+  - {input: {grid: [[0, 0], [0, 0]]}, tags: [water], visible: true}
+  - {input: {grid: [[1, 0, 1], [0, 1, 0]]}, tags: [diagonal, single], visible: true}
+  - {input: {grid: [[1]]}, tags: [single]}
+  - {input: {grid: [[1, 1, 1], [0, 0, 0], [1, 0, 1]]}, tags: [order, basic]}
+  - {input: {grid: [[1, 0], [0, 1], [1, 0]]}, tags: [diagonal]}
+  - {input: {grid: [[1, 1], [1, 1]]}, tags: [basic]}
+  - {generated: {rows: 200, cols: 200, land: 0.6, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {grid: [[1, 1, 0, 0], [1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 1, 0]]}}
+  - {label: "Corners don't connect", input: {grid: [[1, 0, 1], [0, 1, 0]]}}
+
+common_mistakes:
+  - id: forgets-start-cell
+    file: mutants/forgets_start_cell.py
+    tags: [single]
+    message: "The flood counts only the neighbors it marks, not the starting cell: every area is one short and single cells get 0."
+    fix_hint: "Start size at 1."
+  - id: diagonals-connect
+    file: mutants/diagonals_connect.py
+    tags: [diagonal]
+    message: "Diagonal cells are treated as connected, merging islands that only touch at a corner."
+    fix_hint: "Use the four directions only."
+  - id: last-island
+    file: mutants/last_island.py
+    tags: [order]
+    message: "best is overwritten by each island's area, so the answer is the last island found, not the largest."
+    fix_hint: "best = max(best, area(r, c))."

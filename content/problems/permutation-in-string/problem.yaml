@@ -57,7 +57,7 @@ lesson:
 
     {{brute}}
   bottleneck: |
-    There are about n windows, and each is sorted from scratch: O(n · k log k). But neighbouring windows **share k − 1
+    There are about n windows, and each is sorted from scratch: O(n · k log k). But neighboring windows **share k − 1
     letters**. Going from `db` to `ba` only adds an `a` and drops a `d`. Recomputing the rest is wasted work.
   key_insight: |
     Keep a running count of the current window. Sliding right is **two updates**: count the letter entering on the right,

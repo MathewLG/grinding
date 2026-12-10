@@ -97,6 +97,12 @@ class Viz:
         getter = root if callable(root) else (lambda r=root: r)
         return self._register("tree", name, getter, ids={}, **opts)
 
+    def graph(self, name: str, nodes: Any, edges: Any, directed: bool = False, **opts: Any) -> Any:
+        """A graph drawn with its nodes on a circle. `nodes` is a list of labels and `edges` a list of [a, b] pairs
+        (both may change between steps). Pointers and marks name node labels; a mark keyed by an (a, b) tuple
+        colours that edge."""
+        return self._register("graph", name, (nodes, edges), directed=directed, **opts)
+
     def heap(self, name: str, obj: Any, show: Any = None, **opts: Any) -> Any:
         """A list kept as a binary heap (heapq), drawn as the tree it encodes: index i has children 2i+1 and 2i+2.
         Pointers and marks name list indices. `show` maps an item to what is drawn (e.g. lambda x: -x for a
@@ -249,6 +255,18 @@ class Viz:
             if s["kind"] == "tree":
                 structs.append({"name": name, "kind": "tree",
                                 **self._tree_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
+                continue
+            if s["kind"] == "graph":
+                nodes, edges = value
+                entry_g: Dict[str, Any] = {"name": name, "kind": "graph", "value": {
+                    "nodes": _jsonable(list(nodes)), "edges": _jsonable([list(e) for e in edges]),
+                    "directed": bool(s["opts"].get("directed"))}}
+                if pointers and name in pointers:
+                    entry_g["pointers"] = {k: _jsonable(x) for k, x in pointers[name].items()}
+                if marks and name in marks:
+                    entry_g["marks"] = _sorted_marks([_jsonable(list(k) if isinstance(k, tuple) else k), m]
+                                                     for k, m in marks[name].items())
+                structs.append(entry_g)
                 continue
             if s["kind"] == "heap":
                 structs.append({"name": name, "kind": "heap",

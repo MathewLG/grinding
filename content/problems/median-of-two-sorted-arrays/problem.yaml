@@ -79,7 +79,7 @@ lesson:
 
     When it's wrong, it tells you which way to go: if **A[i−1] > B[j]**, A gave too many (decrease i); if
     **B[j−1] > A[i]**, A gave too few (increase i). That's a binary search over i in [0, len(A)].
-    Missing neighbours at the edges (i = 0, i = len(A), …) are treated as −∞ / +∞ so the checks always work.
+    Missing neighbors at the edges (i = 0, i = len(A), …) are treated as −∞ / +∞ so the checks always work.
   optimal: |
     {{solution}}
 

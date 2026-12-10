@@ -1,0 +1,232 @@
+id: word-ladder
+title: Word Ladder
+difficulty: hard
+pattern: graphs
+subpattern: BFS shortest path (implicit graph)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/word-ladder/
+
+statement: |
+  A ladder from `beginWord` to `endWord` is a sequence of words where each word differs from the previous one in
+  exactly one letter, and every word after `beginWord` is in `wordList`. Return the number of words in the shortest
+  ladder (including both ends), or 0 if there's none. All words have the same length and use lowercase letters.
+examples:
+  - input: {beginWord: "cold", endWord: "warm", wordList: ["cord", "card", "ward", "warm", "worm"]}
+    output: 5
+    explanation: "cold → cord → card → ward → warm."
+  - input: {beginWord: "hit", endWord: "cog", wordList: ["hot", "dot", "dog", "lot"]}
+    output: 0
+    explanation: "\"cog\" isn't in the list, so no ladder can end there."
+  - input: {beginWord: "aaa", endWord: "bbb", wordList: ["aab", "abb", "bbb", "aba"]}
+    output: 4
+    explanation: "aaa → aab → abb → bbb. Each step changes one letter."
+constraints:
+  - "1 ≤ word length ≤ 10, 1 ≤ wordList.length ≤ 5000; words in wordList are distinct; beginWord ≠ endWord"
+
+signature:
+  fn: ladderLength
+  params: [{name: beginWord, type: str}, {name: endWord, type: str}, {name: wordList, type: "List[str]"}]
+  returns: int
+
+recognition: >
+  "**Fewest steps**" where each step moves to a neighbor (one letter changed): shortest path in an **unweighted
+  graph**, so **BFS**. The graph isn't given; you build neighbors on the fly, and grouping words by wildcard patterns
+  ("h*t") avoids comparing every pair.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Words are nodes, one-letter changes are edges, and the shortest ladder is a BFS shortest path."}
+  - {pattern: backtracking, why: "Exploring all ladders is exponential; BFS finds the shortest without enumerating paths."}
+  - {pattern: dp-1d, why: "There's no natural order of subproblems; the graph can have cycles."}
+  - {pattern: tries, why: "A trie can find words matching a pattern, but the core of the problem is the BFS."}
+
+approach_quiz:
+  - question: "Why BFS and not DFS?"
+    options:
+      - {text: "BFS visits words in order of distance, so the first time it reaches endWord is via a shortest ladder", correct: true, why: "All edges cost 1, so levels equal distances."}
+      - {text: "DFS can't handle cycles", why: "It can, with a seen set; but the first ladder DFS finds needn't be shortest."}
+      - {text: "BFS uses less memory", why: "It usually uses more; it's chosen for correctness of the shortest path."}
+  - question: "How do the 'h*t' buckets help?"
+    options:
+      - {text: "Words in the same bucket are one letter apart, so neighbors are listed without comparing every pair", correct: true, why: "Each word belongs to L buckets; no N × N comparisons."}
+      - {text: "They sort the words", why: "Order isn't involved."}
+      - {text: "They remove duplicates", why: "The words are already distinct."}
+
+lesson:
+  intuition: |
+    Example 1: from "cold", the only word one letter away is "cord". From "cord": "card" (and "cold", already used).
+    Then "ward", then "warm": 5 words. If we explore all words 2 steps away before any 3 steps away (breadth-first),
+    the first time we touch "warm" is guaranteed to be through a shortest ladder.
+  brute_force: |
+    BFS, finding neighbors by comparing the current word with every word in the list:
+
+    {{brute}}
+
+    Each of N popped words compares against N words of length L: O(N² · L).
+  bottleneck: |
+    Most comparisons are with words that differ in many letters. Instead, index the words by **wildcard patterns**:
+    "cord" belongs to "*ord", "c*rd", "co*d" and "cor*". Neighbors of a word are exactly the other words in its
+    patterns' buckets.
+  key_insight: |
+    - Build `buckets[pattern]` for every word in the list.
+    - BFS from `beginWord` with `(word, steps)`; for each pattern of the popped word, queue unseen words in that bucket.
+    - **Empty each bucket after scanning it**: every word in it is already queued, so it never needs scanning again.
+  optimal: |
+    {{solution}}
+
+    - `steps` counts words, so the start is 1 and each move adds 1.
+  invariant: |
+    **The queue holds words in nondecreasing order of `steps`**, and a word is marked seen when first queued, which
+    is at its shortest distance.
+  complexity: |
+    - **Time O(N · L²)** for N words of length L: building the patterns costs L per pattern, L patterns per word, and
+      emptying buckets means each bucket entry is read once.
+    - **Space O(N · L²)** for the buckets' keys and entries.
+  edge_cases: |
+    - **endWord not in the list:** 0 immediately.
+    - **beginWord not in the list:** fine; it's only the start.
+    - **No ladder:** the queue empties; return 0.
+
+hints:
+  - "Think of words as nodes and one-letter changes as edges. What finds the fewest edges?"
+  - "Finding neighbors by comparing with every word is slow. Which words share 'h_t'?"
+  - "Bucket words by patterns like 'h*t'; BFS from beginWord counting words; empty each bucket after use."
+pseudocode: |
+  ```
+  if endWord not in wordList: return 0
+  buckets[pattern] = words matching it
+  queue = [(beginWord, 1)]; seen = {beginWord}
+  while queue:
+    word, steps = pop front
+    if word == endWord: return steps
+    for each pattern of word:
+      queue unseen words in buckets[pattern] with steps + 1; empty the bucket
+  return 0
+  ```
+scaffold: |
+  from collections import defaultdict, deque
+
+
+  class Solution:
+      def ladderLength(self, beginWord: str, endWord: str, wordList: list[str]) -> int:
+          if endWord not in wordList:
+              return 0
+          buckets = defaultdict(list)
+          for word in wordList:
+              for i in range(len(word)):
+                  buckets[___].append(word)
+          seen = {beginWord}
+          queue = deque([(beginWord, ___)])
+          while queue:
+              word, steps = queue.popleft()
+              if word == endWord:
+                  return steps
+              for i in range(len(word)):
+                  key = word[:i] + "*" + word[i + 1:]
+                  for nxt in buckets[key]:
+                      if nxt not in seen:
+                          seen.add(nxt)
+                          queue.append((nxt, ___))
+                  buckets[key] = []
+          return 0
+scaffold_answers: ['word[:i] + "*" + word[i + 1:]', "1", "steps + 1"]
+
+walkthrough:
+  - title: "Index words by wildcard patterns"
+    explain: "Each word goes into L buckets; two words share a bucket exactly when they differ in that one position."
+    code: |
+      from collections import defaultdict, deque
+
+
+      class Solution:
+          def ladderLength(self, beginWord: str, endWord: str, wordList: list[str]) -> int:
+              if endWord not in wordList:
+                  return 0
+              buckets = defaultdict(list)  # "h*t" -> every word that matches it, i.e. neighbors of each other
+              for word in wordList:
+                  for i in range(len(word)):
+                      buckets[word[:i] + "*" + word[i + 1:]].append(word)
+              # next: breadth-first search from beginWord
+  - title: "BFS level by level"
+    explain: "Pop in order of ladder length, queue unseen bucket-mates, and empty each bucket once it's been used."
+    code: |
+      from collections import defaultdict, deque
+
+
+      class Solution:
+          def ladderLength(self, beginWord: str, endWord: str, wordList: list[str]) -> int:
+              if endWord not in wordList:
+                  return 0
+              buckets = defaultdict(list)  # "h*t" -> every word that matches it, i.e. neighbors of each other
+              for word in wordList:
+                  for i in range(len(word)):
+                      buckets[word[:i] + "*" + word[i + 1:]].append(word)
+              seen = {beginWord}
+              queue = deque([(beginWord, 1)])  # (word, how many words in the ladder so far)
+              while queue:
+                  word, steps = queue.popleft()
+                  if word == endWord:
+                      return steps  # BFS reaches each word first by a shortest ladder
+                  for i in range(len(word)):
+                      key = word[:i] + "*" + word[i + 1:]
+                      for nxt in buckets[key]:
+                          if nxt not in seen:
+                              seen.add(nxt)
+                              queue.append((nxt, steps + 1))
+                      buckets[key] = []  # all its words are queued now: never scan this bucket again
+              return 0  # the queue ran dry without reaching endWord
+
+complexity:
+  solution: {time: "O(N · L²)", space: "O(N · L²)"}
+  brute: {time: "O(N² · L)", space: "O(N)"}
+
+faq:
+  - q: "Why not try all 26 letters at each position?"
+    a: "That also works: L × 26 candidates per word, each looked up in a set. Buckets avoid generating words that don't exist."
+  - q: "Why mark words seen when queued, not when popped?"
+    a: "Otherwise the same word can be queued many times by different neighbors at the same level, blowing up the queue."
+follow_ups:
+  - q: "Return all shortest ladders (Word Ladder II)."
+    a: "BFS recording each word's parents at its level, then backtrack from endWord to build every path."
+  - q: "Make it faster on big inputs."
+    a: "Bidirectional BFS: expand from both ends, always the smaller frontier, until they meet."
+key_points:
+  - "Fewest one-letter changes = BFS on an implicit graph."
+  - "Wildcard buckets list neighbors without pairwise comparisons."
+  - "Count words, not changes: start at 1."
+  - "Empty used buckets; mark seen on enqueue."
+
+tests:
+  - {input: {beginWord: "cold", endWord: "warm", wordList: ["cord", "card", "ward", "warm", "worm"]}, tags: [basic], visible: true}
+  - {input: {beginWord: "hit", endWord: "cog", wordList: ["hot", "dot", "dog", "lot"]}, tags: [missing-end], visible: true}
+  - {input: {beginWord: "aaa", endWord: "bbb", wordList: ["aab", "abb", "bbb", "aba"]}, tags: [basic], visible: true}
+  - {input: {beginWord: "a", endWord: "c", wordList: ["a", "b", "c"]}, tags: [basic, short]}
+  - {input: {beginWord: "abb", endWord: "aba", wordList: ["bba", "cac", "aab", "aac"]}, tags: [missing-end]}
+  - {input: {beginWord: "hot", endWord: "dog", wordList: ["hot", "dog"]}, tags: [unreachable]}
+  - {input: {beginWord: "cba", endWord: "aaa", wordList: ["aac", "bba", "cbc", "abc", "aaa", "aba"]}, tags: [shortest]}
+  - {input: {beginWord: "abb", endWord: "bba", wordList: ["acb", "aca", "bca", "bbb", "bba"]}, tags: [shortest]}
+  - {input: {beginWord: "aaaa", endWord: "bbbb", wordList: ["aaab", "aabb", "abbb", "bbbb", "baaa", "bbaa", "bbba", "abaa", "abab"]}, tags: [shortest]}
+  - {generated: {length: 4, letters: 8, full: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+small_inputs: {letters: 2}
+
+viz_inputs:
+  - {label: "cold → warm", input: {beginWord: "cold", endWord: "warm", wordList: ["cord", "card", "ward", "warm", "worm"]}}
+  - {label: "Several ladders", input: {beginWord: "aaa", endWord: "bbb", wordList: ["aab", "abb", "bbb", "aba"]}}
+
+common_mistakes:
+  - id: counts-changes
+    file: mutants/counts_changes.py
+    tags: [basic]
+    message: "The start is counted as 0, so the result is the number of changes, one less than the number of words."
+    fix_hint: "Start beginWord with 1: the ladder already has one word."
+  - id: stack-not-queue
+    file: mutants/stack_not_queue.py
+    tags: [shortest]
+    message: "Popping from the end makes it a depth-first search; the first ladder found isn't necessarily the shortest."
+    fix_hint: "Use queue.popleft() so words are processed level by level."
+  - id: no-end-check
+    file: mutants/no_end_check.py
+    tags: [missing-end]
+    message: "endWord is reachable even though it isn't in wordList; the last word of a ladder must come from the list."
+    fix_hint: "Return 0 right away if endWord not in wordList."

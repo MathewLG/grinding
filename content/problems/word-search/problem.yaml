@@ -8,7 +8,7 @@ leetcode_url: https://leetcode.com/problems/word-search/
 
 statement: |
   Given a grid of letters `board` and a string `word`, return `True` if `word` can be spelled along a path of
-  cells: start anywhere, then move up, down, left or right to a neighbouring cell for each next letter. A cell may
+  cells: start anywhere, then move up, down, left or right to a neighboring cell for each next letter. A cell may
   be used **at most once** in the path.
 examples:
   - input: {board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCCED}
@@ -34,7 +34,7 @@ recognition: >
   which is backtracking on a grid.
 
 pattern_quiz:
-  - {pattern: backtracking, correct: true, why: "Extend the path one matching neighbour at a time, mark cells while they're on the path, and unmark when backing up."}
+  - {pattern: backtracking, correct: true, why: "Extend the path one matching neighbor at a time, mark cells while they're on the path, and unmark when backing up."}
   - {pattern: graphs, why: "A plain BFS/DFS marks cells visited forever; here a cell can be reused by a different path, so visits must be undone."}
   - {pattern: dp-2d, why: "The 'no reuse' rule depends on the whole path so far, so there's no small state to memoize."}
   - {pattern: tries, why: "A trie helps when searching many words at once (Word Search II); for one word it adds nothing."}
@@ -53,9 +53,9 @@ approach_quiz:
 
 lesson:
   intuition: |
-    Spell ABCCED on the example board. Only (0,0) holds A, so start there. Its neighbours include B at (0,1): step.
+    Spell ABCCED on the example board. Only (0,0) holds A, so start there. Its neighbors include B at (0,1): step.
     From B, C at (0,2): step. Now we need another C: (1,2) is below. Then E at (2,2), then D at (2,1): done. Had a
-    step failed, we would back up one cell and try a different neighbour. The cells on the current path can't be
+    step failed, we would back up one cell and try a different neighbor. The cells on the current path can't be
     reused, but once we back up, they're free again.
   brute_force: |
     Listing every simple path in the grid and comparing it with the word is hopeless: there are exponentially many.
@@ -68,7 +68,7 @@ lesson:
     `dfs(r, c, i)`: can `word[i:]` be spelled starting at (r, c)?
     - `i == len(word)`: True.
     - Off the board, or `board[r][c] != word[i]`: False.
-    - Otherwise mark the cell (`'#'`), try the four neighbours with i + 1, restore the letter, return the result.
+    - Otherwise mark the cell (`'#'`), try the four neighbors with i + 1, restore the letter, return the result.
   optimal: |
     {{solution}}
 
@@ -88,14 +88,14 @@ lesson:
 hints:
   - "From a matching cell, which cells can hold the next letter?"
   - "A path may not reuse a cell, but a different path may. How do you mark a cell only while it's on the current path?"
-  - "dfs(r, c, i): True at i == len(word); False if out of bounds or wrong letter; mark '#', try 4 neighbours, restore, return."
+  - "dfs(r, c, i): True at i == len(word); False if out of bounds or wrong letter; mark '#', try 4 neighbors, restore, return."
 pseudocode: |
   ```
   dfs(r, c, i):
     if i == len(word): return True
     if out of bounds or board[r][c] != word[i]: return False
     mark board[r][c]
-    found = dfs of the 4 neighbours with i + 1
+    found = dfs of the 4 neighbors with i + 1
     restore board[r][c]
     return found
   return any(dfs(r, c, 0) for every cell)
@@ -132,7 +132,7 @@ walkthrough:
                       return True  # every letter is matched
                   if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
                       return False  # off the board, or the wrong letter (cells on the path hold '#')
-                  # next: explore the neighbours
+                  # next: explore the neighbors
 
               return any(dfs(r, c, 0) for r in range(rows) for c in range(cols))
   - title: "Mark, explore four ways, restore"
@@ -197,7 +197,7 @@ common_mistakes:
     file: mutants/reuses_cell.py
     tags: [reuse]
     message: "Cells aren't marked, so the path can step back onto a cell it already used: ABA is 'found' on the row A B."
-    fix_hint: "Set board[r][c] = '#' before exploring the neighbours."
+    fix_hint: "Set board[r][c] = '#' before exploring the neighbors."
   - id: forgets-restore
     file: mutants/forgets_restore.py
     tags: [restore]

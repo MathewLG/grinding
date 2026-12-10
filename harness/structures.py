@@ -26,11 +26,18 @@ class TreeNode:
 
 
 class Node:
-    """A linked-list node with an extra `random` pointer (Copy List with Random Pointer)."""
-    def __init__(self, x: int = 0, next: "Optional[Node]" = None, random: "Optional[Node]" = None):
+    """Two problems' `Node`: a linked-list node with a `random` pointer (Copy List with Random Pointer), and a graph
+    node with a list of `neighbors` (Clone Graph). Node(val), Node(val, next, random) and Node(val, neighbors) work."""
+    def __init__(self, x: int = 0, next: Any = None, random: "Optional[Node]" = None,
+                 neighbors: "Optional[List[Node]]" = None, val: Any = None):
+        if val is not None:
+            x = val
+        if isinstance(next, list):  # Node(val, neighbors), as written for graph problems
+            next, neighbors = None, next
         self.val = x
         self.next = next
         self.random = random
+        self.neighbors = neighbors if neighbors is not None else []
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"Node({self.val})"
@@ -141,12 +148,50 @@ def _base(type_str: str) -> str:
     return t
 
 
+def list_to_graph(adj: Optional[List[List[int]]]) -> Optional[Node]:
+    """Adjacency lists of nodes 1..n ([[2, 4], [1, 3], ...]) -> node 1 of a connected graph (None if empty)."""
+    nodes = [Node(i + 1) for i in range(len(adj or []))]
+    for i, nbrs in enumerate(adj or []):
+        nodes[i].neighbors = [nodes[j - 1] for j in nbrs]
+    for n in nodes:
+        _INPUT_NODES.add(n)
+    return nodes[0] if nodes else None
+
+
+def graph_to_list(node: Optional[Node]) -> List[List[int]]:
+    """Node reachable graph -> adjacency lists ordered by value 1..n. Rejects original (input) nodes."""
+    if node is None:
+        return []
+    seen: Dict[int, Node] = {}
+    queue = deque([node])
+    seen[id(node)] = node
+    while queue:
+        n = queue.popleft()
+        if n in _INPUT_NODES:
+            raise ValueError(f"The returned graph contains an ORIGINAL node (value {n.val!r}): "
+                             "the answer must be made of new nodes, a deep copy")
+        for m in getattr(n, "neighbors", None) or []:
+            if id(m) not in seen:
+                seen[id(m)] = m
+                queue.append(m)
+    by_val: Dict[Any, Node] = {}
+    for n in seen.values():
+        if n.val in by_val:
+            raise ValueError(f"The returned graph has two different nodes with value {n.val!r}")
+        by_val[n.val] = n
+    if sorted(by_val) != list(range(1, len(by_val) + 1)):
+        raise ValueError("The returned graph's values should be 1..n, like the input's")
+    return [[m.val for m in by_val[v].neighbors] for v in range(1, len(by_val) + 1)]
+
+
 def deserialize(value: Any, type_str: str) -> Any:
     t = _base(type_str)
     if t == "ListNode":
         return list_to_linked(value)
     if t == "Node":
         return list_to_random(value)
+    if t == "GraphNode":
+        return list_to_graph(value)
     if t == "TreeNode":
         return list_to_tree(value)
     if t == "List[ListNode]":
@@ -193,8 +238,10 @@ def build_args(params: List[Dict[str, Any]], raw_input: Dict[str, Any]) -> List[
 def serialize(value: Any, type_str: Optional[str] = None) -> Any:
     """Python object -> JSON-friendly value (used for actual outputs). With the declared return type, an empty
     linked list or tree (None) becomes []."""
-    if value is None and type_str and _base(type_str) in ("ListNode", "TreeNode", "Node"):
+    if value is None and type_str and _base(type_str) in ("ListNode", "TreeNode", "Node", "GraphNode"):
         return []
+    if type_str and _base(type_str) == "GraphNode":
+        return graph_to_list(value)
     if isinstance(value, ListNode):
         return linked_to_list(value)
     if isinstance(value, Node):

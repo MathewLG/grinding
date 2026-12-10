@@ -41,7 +41,7 @@ approach_quiz:
     options:
       - {text: "min(tallest bar on its left, tallest bar on its right) − height[i]", correct: true, why: "Water rises until it would spill over the lower of the two highest walls around it. Counting bar i itself in both maxima keeps this ≥ 0."}
       - {text: "max(tallest left, tallest right) − height[i]", why: "Water spills over the *lower* wall, so the level is the min of the two."}
-      - {text: "height[i−1] + height[i+1] − height[i]", why: "Only the tallest walls on each side matter, not the immediate neighbours."}
+      - {text: "height[i−1] + height[i+1] − height[i]", why: "Only the tallest walls on each side matter, not the immediate neighbors."}
   - question: "With two pointers, why can we settle bar l when height[l] < height[r]?"
     options:
       - {text: "There's a wall at least height[r] on the right, so left_max is the limiting side", correct: true, why: "The right side's true max is ≥ height[r] > left_max, so the water level at l is decided by left_max alone."}
@@ -174,7 +174,7 @@ faq:
     a: "Keep a stack of indices with decreasing heights. When a taller bar arrives, pop the bottom of a dip and add the water layer bounded by the new bar and the bar below it on the stack. It's O(n), and it fills water horizontally, layer by layer."
 follow_ups:
   - q: "Trapping Rain Water II: a 2D height map."
-    a: "Use a min-heap of boundary cells and a BFS inward. The lowest boundary decides how much water its neighbours can hold."
+    a: "Use a min-heap of boundary cells and a BFS inward. The lowest boundary decides how much water its neighbors can hold."
   - q: "Return the water above each bar."
     a: "Write each amount into an array instead of summing."
 key_points:

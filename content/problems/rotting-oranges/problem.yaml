@@ -1,0 +1,224 @@
+id: rotting-oranges
+title: Rotting Oranges
+difficulty: medium
+pattern: graphs
+subpattern: multi-source BFS by layers
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/rotting-oranges/
+
+statement: |
+  A grid holds `0` (empty cell), `1` (fresh orange) and `2` (rotten orange). Every minute, each fresh orange that is
+  next to a rotten one (up, down, left or right) becomes rotten. Return the number of minutes until no fresh orange
+  is left, or `-1` if some fresh orange can never rot.
+examples:
+  - input: {grid: [[2, 1, 1], [1, 1, 0], [0, 1, 1]]}
+    output: 4
+    explanation: "The rot spreads from the top-left corner and reaches the bottom-right orange at minute 4."
+  - input: {grid: [[2, 1, 1], [0, 1, 1], [1, 0, 1]]}
+    output: -1
+    explanation: "The orange at (2, 0) has no neighbors that could rot it."
+  - input: {grid: [[0, 2]]}
+    output: 0
+    explanation: "No fresh orange to begin with: 0 minutes."
+constraints:
+  - "1 ≤ rows, cols ≤ 100; cells are 0, 1 or 2"
+
+signature:
+  fn: orangesRotting
+  params: [{name: grid, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  Something **spreads one step per time unit from several sources at once**, and you need the time until it's
+  done. That's a multi-source BFS processed **layer by layer**: each layer is one minute.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Seed a queue with all rotten oranges; each BFS layer is a minute; count layers and check for leftover fresh oranges."}
+  - {pattern: dp-2d, why: "The time an orange rots depends on paths in all directions, not on a fixed sweep order."}
+  - {pattern: greedy, why: "Nothing is chosen; the spread is fixed by the rules."}
+  - {pattern: sliding-window, why: "There's no window over a sequence."}
+
+approach_quiz:
+  - question: "How do you count minutes with a single queue?"
+    options:
+      - {text: "Process exactly len(queue) oranges per round: those are the ones that rotted last minute", correct: true, why: "Freezing the layer size separates minute k from minute k + 1."}
+      - {text: "Add 1 per popped orange", why: "That counts oranges, not minutes."}
+      - {text: "Add 1 per newly rotten orange", why: "Several oranges rot in the same minute."}
+  - question: "The queue empties and 2 fresh oranges remain. What's the answer?"
+    options:
+      - {text: "-1: they can never be reached", correct: true, why: "Nothing rotten is left to spread."}
+      - {text: "The minutes counted so far", why: "That ignores the oranges that never rot."}
+      - {text: "minutes + 2", why: "They won't rot at all."}
+
+lesson:
+  intuition: |
+    In example 1 the only rotten orange is at (0, 0). Minute 1: its neighbors (0, 1) and (1, 0) rot. Minute 2:
+    their fresh neighbors (0, 2) and (1, 1) rot. Minute 3: (2, 1). Minute 4: (2, 2). Each minute is the set of
+    oranges that rotted the previous minute passing it on: BFS layers.
+  brute_force: |
+    Simulate minute by minute, scanning the whole grid each minute for fresh oranges next to rotten ones:
+
+    {{brute}}
+
+    Up to R + C minutes (or R · C on winding paths), each costing O(R · C).
+  bottleneck: |
+    Each minute only the oranges that **just** rotted can infect anyone new, yet the scan looks at every cell. A
+    queue of the newly rotten oranges touches each orange once.
+  key_insight: |
+    - Queue every rotten orange; count the fresh ones.
+    - While the queue isn't empty and fresh oranges remain: process exactly `len(queue)` oranges (one minute),
+      rotting and enqueuing their fresh neighbors; then `minutes += 1`.
+    - Return `minutes` if no fresh orange is left, else -1.
+  optimal: |
+    {{solution}}
+
+    - Stopping when `fresh == 0` avoids counting a final minute in which nothing rots.
+  invariant: |
+    **At the start of each round, the queue holds exactly the oranges that rotted in the previous minute**, and
+    `fresh` is the number of oranges still fresh.
+  complexity: |
+    - **Time O(R · C):** each cell is enqueued at most once.
+    - **Space O(R · C)** for the queue.
+  edge_cases: |
+    - **No fresh oranges:** 0, even with no rotten ones.
+    - **Fresh oranges but no rotten ones:** -1.
+    - **Isolated fresh orange:** -1.
+
+hints:
+  - "Which oranges can rot a neighbor at minute k + 1?"
+  - "Put every rotten orange in a queue. How do you tell where one minute ends and the next begins?"
+  - "Count fresh oranges; per minute, pop len(queue) oranges and rot their fresh neighbors; stop when fresh is 0 or the queue is empty."
+pseudocode: |
+  ```
+  queue = all rotten; fresh = count of 1s; minutes = 0
+  while queue and fresh:
+    repeat len(queue) times:
+      pop (r, c); rot each fresh neighbor, fresh -= 1, push it
+    minutes += 1
+  return minutes if fresh == 0 else -1
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def orangesRotting(self, grid: list[list[int]]) -> int:
+          rows, cols = len(grid), len(grid[0])
+          queue = deque()
+          fresh = 0
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == 2:
+                      queue.append((r, c))
+                  elif grid[r][c] == 1:
+                      fresh += 1
+          minutes = 0
+          while queue and fresh:
+              for _ in range(___):
+                  r, c = queue.popleft()
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                          grid[nr][nc] = 2
+                          fresh -= 1
+                          queue.append((nr, nc))
+              minutes += 1
+          return ___
+scaffold_answers: ["len(queue)", "minutes if fresh == 0 else -1"]
+
+walkthrough:
+  - title: "All rotten oranges start together"
+    explain: "Queue every rotten orange and count the fresh ones."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def orangesRotting(self, grid: list[list[int]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              queue = deque()
+              fresh = 0
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == 2:
+                          queue.append((r, c))  # every rotten orange spreads at the same time
+                      elif grid[r][c] == 1:
+                          fresh += 1
+              # next: spread minute by minute
+  - title: "One BFS layer per minute"
+    explain: "Pop exactly the oranges that rotted last minute; their fresh neighbors rot now. Stop when nothing fresh remains."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def orangesRotting(self, grid: list[list[int]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              queue = deque()
+              fresh = 0
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == 2:
+                          queue.append((r, c))  # every rotten orange spreads at the same time
+                      elif grid[r][c] == 1:
+                          fresh += 1
+              minutes = 0
+              while queue and fresh:
+                  for _ in range(len(queue)):  # exactly the oranges that rotted last minute
+                      r, c = queue.popleft()
+                      for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                          if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                              grid[nr][nc] = 2  # rots now; it will spread next minute
+                              fresh -= 1
+                              queue.append((nr, nc))
+                  minutes += 1
+              return minutes if fresh == 0 else -1  # some orange no rot can reach
+
+complexity:
+  solution: {time: "O(R · C)", space: "O(R · C)"}
+  brute: {time: "O((R · C)²)", space: "O(R · C)"}
+
+faq:
+  - q: "Could I store the minute with each orange instead of using layers?"
+    a: "Yes: push (r, c, minute) and return the largest minute seen. Same complexity."
+follow_ups:
+  - q: "Some cells are walls that block the rot."
+    a: "Walls are already handled: only cells equal to 1 are infected."
+key_points:
+  - "Spread from many sources, one step per unit of time → multi-source BFS."
+  - "One layer (len(queue) pops) = one minute."
+  - "Track fresh count; -1 if any remain."
+  - "O(R · C)."
+
+tests:
+  - {input: {grid: [[2, 1, 1], [1, 1, 0], [0, 1, 1]]}, tags: [basic, layers], visible: true}
+  - {input: {grid: [[2, 1, 1], [0, 1, 1], [1, 0, 1]]}, tags: [unreachable], visible: true}
+  - {input: {grid: [[0, 2]]}, tags: [nothing-fresh], visible: true}
+  - {input: {grid: [[1]]}, tags: [unreachable]}
+  - {input: {grid: [[2, 1, 1, 1, 2]]}, tags: [layers, basic]}
+  - {input: {grid: [[2, 2], [1, 1]]}, tags: [layers]}
+  - {input: {grid: [[2, 1]]}, tags: [basic]}
+  - {input: {grid: [[0]]}, tags: [nothing-fresh]}
+  - {generated: {rows: 80, cols: 80, corner: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Example 1", input: {grid: [[2, 1, 1], [1, 1, 0], [0, 1, 1]]}}
+  - {label: "Unreachable orange", input: {grid: [[2, 1, 1], [0, 1, 1], [1, 0, 1]]}}
+
+common_mistakes:
+  - id: ignores-unreachable
+    file: mutants/ignores_unreachable.py
+    tags: [unreachable]
+    message: "The minutes are returned even when fresh oranges remain that the rot can never reach; the answer should be -1."
+    fix_hint: "Return -1 if fresh > 0 at the end."
+  - id: extra-minute
+    file: mutants/extra_minute.py
+    tags: [basic, layers]
+    message: "The loop keeps going after the last orange rots, processing the final layer in a minute in which nothing changes: one minute too many."
+    fix_hint: "Loop while queue and fresh."
+  - id: minute-per-orange
+    file: mutants/minute_per_orange.py
+    tags: [layers]
+    message: "A minute is counted for every popped orange instead of every layer, so oranges that rot at the same time add separate minutes."
+    fix_hint: "Process len(queue) oranges per minute."

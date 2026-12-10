@@ -1,6 +1,6 @@
 class Solution:
     def combinationSum2(self, candidates: list[int], target: int) -> list[list[int]]:
-        candidates = sorted(candidates)  # equal values become neighbours
+        candidates = sorted(candidates)  # equal values become neighbors
         out = []
         path = []
 
