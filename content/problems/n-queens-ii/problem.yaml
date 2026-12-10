@@ -1,0 +1,215 @@
+id: n-queens-ii
+title: N-Queens II
+difficulty: hard
+pattern: backtracking
+subpattern: constraint placement
+lists: [top150, neet250]
+leetcode_url: https://leetcode.com/problems/n-queens-ii/
+
+statement: |
+  Place `n` chess queens on an `n × n` board so that no two attack each other (no shared row, column or
+  diagonal). Return **how many** such placements exist.
+examples:
+  - input: {n: 4}
+    output: 2
+    explanation: "There are two placements, mirror images of each other."
+  - input: {n: 1}
+    output: 1
+  - input: {n: 3}
+    output: 0
+    explanation: "On a 3 × 3 board some pair always attacks."
+constraints:
+  - "1 ≤ n ≤ 9 (10 in our perf test)"
+
+signature:
+  fn: totalNQueens
+  params: [{name: n, type: int}]
+  returns: int
+
+recognition: >
+  Same constraint search as N-Queens (one queen per row, no shared column or diagonal), but the answer is a count.
+  The search is unchanged; each call returns how many completions it found instead of writing boards.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Place a queen per row, skip attacked cells, add up the completions of each branch."}
+  - {pattern: dp-1d, why: "Counting suggests DP, but the attacked lines depend on every earlier queen, so there's no small state to reuse."}
+  - {pattern: math-geometry, why: "No closed formula is known for the number of placements; you have to search."}
+  - {pattern: graphs, why: "Conflicts form a graph, but counting independent placements on it is this same search."}
+
+approach_quiz:
+  - question: "What does backtrack(r) return?"
+    options:
+      - {text: "The number of ways to fill rows r..n−1, given the queens already placed above", correct: true, why: "A full board (r == n) is 1 way; otherwise sum over each safe column."}
+      - {text: "Whether a solution exists", why: "That answers yes/no; the problem wants how many."}
+      - {text: "The board after placing row r", why: "No board is needed when you only count."}
+  - question: "Why must the sets be cleaned up after each recursive call?"
+    options:
+      - {text: "The next column in the same row must see only the queens above it, not the one just removed", correct: true, why: "Leftover entries make free cells look attacked, so placements are missed."}
+      - {text: "To save memory", why: "The sets have at most n entries each; it's about correctness."}
+      - {text: "They don't; only the count matters", why: "Stale entries block valid placements and the count comes out too low."}
+
+lesson:
+  intuition: |
+    Recall N-Queens on 4 × 4: put a queen in row 0, cross off its column and two diagonals, move to row 1, and back
+    up whenever a row has no safe cell. That search found 2 boards. If you only need the number 2, there's no need
+    to build boards: let every call report how many full placements it reached.
+  brute_force: |
+    Every placement has one queen per row and per column, so it's a permutation of columns. Try all n! of them and
+    count those where the r − c values and the r + c values are all distinct. For n = 10 that's 3.6 million
+    permutations, each checked in O(n).
+  bottleneck: |
+    Most permutations fail on the first two or three rows, but the brute force still finishes each one. Checking
+    as you place queens cuts a branch the moment it conflicts.
+  key_insight: |
+    `backtrack(r)` returns the number of completions:
+    - `r == n` → **1** (a full placement).
+    - Otherwise, for each column c not attacked (sets `cols`, `diag` of r − c, `anti` of r + c): mark, add
+      `backtrack(r + 1)`, unmark.
+  optimal: |
+    {{solution}}
+
+    - The count bubbles up: the answer is backtrack(0).
+  invariant: |
+    **When backtrack(r) is called, the sets hold exactly the lines of the queens in rows 0..r−1, and they hold the
+    same again when it returns.** So each column of row r is tested against the right queens.
+  complexity: |
+    - **Time O(n!)** as a loose bound: row r has at most n − r free columns. Pruning by diagonals makes the real
+      count far smaller (about 35,000 calls for n = 10).
+    - **Space O(n)** for the sets and the recursion.
+  edge_cases: |
+    - **n = 1:** 1.
+    - **n = 2 and n = 3:** 0; the search simply never reaches r == n.
+    - **Bigger n:** the count grows fast (n = 8 gives 92).
+
+hints:
+  - "Start from N-Queens. What part of it isn't needed when you only count?"
+  - "Make the recursive function return a number. What does a call at r == n return?"
+  - "count = sum of backtrack(r + 1) over the safe columns of row r; remember to undo the sets after each call."
+pseudocode: |
+  ```
+  backtrack(r):
+    if r == n: return 1
+    count = 0
+    for c in 0..n-1:
+      if c, r-c or r+c is attacked: continue
+      mark c, r-c, r+c
+      count += backtrack(r + 1)
+      unmark c, r-c, r+c
+    return count
+  ```
+scaffold: |
+  class Solution:
+      def totalNQueens(self, n: int) -> int:
+          cols, diag, anti = set(), set(), set()
+
+          def backtrack(r):
+              if r == n:
+                  return ___
+              count = 0
+              for c in range(n):
+                  if c in cols or ___ in diag or ___ in anti:
+                      continue
+                  cols.add(c)
+                  diag.add(r - c)
+                  anti.add(r + c)
+                  count += backtrack(r + 1)
+                  cols.remove(c)
+                  diag.remove(r - c)
+                  anti.remove(r + c)
+              return count
+
+          return backtrack(0)
+scaffold_answers: ["1", "r - c", "r + c"]
+
+walkthrough:
+  - title: "A full board counts as one"
+    explain: "backtrack(r) answers: how many ways can rows r..n−1 be filled? Past the last row there's exactly one way: the placement is done."
+    code: |
+      class Solution:
+          def totalNQueens(self, n: int) -> int:
+              cols, diag, anti = set(), set(), set()  # columns and diagonals already attacked
+
+              def backtrack(r):  # how many ways to finish, given safe queens in rows 0..r-1
+                  if r == n:
+                      return 1  # a queen in every row: one complete placement
+                  count = 0
+                  # next: try each column of row r
+                  return count
+
+              return backtrack(0)
+  - title: "Try each safe column, add, undo"
+    explain: "Skip attacked columns in O(1) with the three sets. For a safe one, mark its lines, add the completions below, and unmark."
+    code: |
+      class Solution:
+          def totalNQueens(self, n: int) -> int:
+              cols, diag, anti = set(), set(), set()  # columns and diagonals already attacked
+
+              def backtrack(r):  # how many ways to finish, given safe queens in rows 0..r-1
+                  if r == n:
+                      return 1  # a queen in every row: one complete placement
+                  count = 0
+                  for c in range(n):
+                      if c in cols or r - c in diag or r + c in anti:
+                          continue  # attacked by a queen in an earlier row
+                      cols.add(c)
+                      diag.add(r - c)  # r - c is the same along a "\" diagonal
+                      anti.add(r + c)  # r + c is the same along a "/" diagonal
+                      count += backtrack(r + 1)
+                      cols.remove(c)  # undo: free the queen's lines for the next column
+                      diag.remove(r - c)
+                      anti.remove(r + c)
+                  return count
+
+              return backtrack(0)
+
+complexity:
+  solution: {time: "O(n!)", space: "O(n)"}
+
+faq:
+  - q: "Can I just call the N-Queens solution and return len(result)?"
+    a: "Yes, it's correct, but it builds every board as strings only to throw them away. Counting skips that work."
+  - q: "How do the fastest solutions do it?"
+    a: "Same search with three integers as bitmasks instead of sets: the free columns of a row are ~(cols | diag | anti) & ((1 << n) − 1), and the lowest set bit is picked with x & −x."
+follow_ups:
+  - q: "Use symmetry to halve the work."
+    a: "Mirror images pair up: count placements with the row-0 queen in the left half, double it, and add the middle column separately for odd n."
+  - q: "Return one placement only."
+    a: "Stop at the first r == n and return the board; the search then ends early."
+key_points:
+  - "N-Queens search, returning counts instead of boards."
+  - "Base case r == n returns 1; others sum their safe branches."
+  - "Sets of columns, r − c and r + c give O(1) attack checks."
+  - "Always undo the sets after the recursive call."
+
+tests:
+  - {input: {n: 4}, tags: [basic, diagonal, column, undo], visible: true}
+  - {input: {n: 1}, tags: [single], visible: true}
+  - {input: {n: 3}, tags: [none, diagonal], visible: true}
+  - {input: {n: 2}, tags: [none, column]}
+  - {input: {n: 5}, tags: [basic, diagonal, undo]}
+  - {input: {n: 6}, tags: [basic, column, undo]}
+  - {input: {n: 8}, tags: [basic]}
+  - {generated: {n: 10}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "n = 4", input: {n: 4}}
+  - {label: "n = 3 (none)", input: {n: 3}}
+
+common_mistakes:
+  - id: ignores-anti-diagonal
+    file: mutants/ignores_anti_diagonal.py
+    tags: [diagonal]
+    message: "Only \\ diagonals (r − c) are tracked, so queens that share a / diagonal (r + c) are counted as safe."
+    fix_hint: "Also keep a set of r + c and skip columns in it."
+  - id: ignores-columns
+    file: mutants/ignores_columns.py
+    tags: [column]
+    message: "Columns aren't tracked, so placements with several queens in one column are counted."
+    fix_hint: "Keep a set of used columns and skip c when it's in it."
+  - id: no-undo
+    file: mutants/no_undo.py
+    tags: [undo]
+    message: "The sets aren't cleaned up after the recursive call, so the next column sees queens that were already removed and valid placements are missed."
+    fix_hint: "Remove c, r − c and r + c from the sets after count += backtrack(r + 1)."
