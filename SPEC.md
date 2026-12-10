@@ -1,6 +1,7 @@
-# Grinding — Product & Technical Spec (v0.3)
+# Grinding — Product & Technical Spec (v0.4)
 
-> A personal web app to **learn** the patterns behind the core ~150 interview problems, then **stay sharp** on them.
+> A personal web app to **learn** and **stay sharp** on the two halves of technical interviews:
+> **coding patterns** (the NeetCode 150, which contains the Blind 75, plus extended problems) and **system design** (§12).
 > Desktop-first coding, with a mobile version built for practice away from the keyboard.
 > **All guidance is written ahead of time and shipped with the app.** There are no AI calls at runtime, no API key, no usage costs and no backend.
 
@@ -14,7 +15,8 @@
 3. **Real practice loop.** Read → plan → code → run → understand the failure → fix → review later.
 4. **Never leave you stuck.** A graduated support ladder takes you from a nudge to a full guided build-up. Then the problem comes back later so you solve it **unaided**.
 5. **Retention** through spaced repetition, in a **30-minute daily session**.
-6. **Desktop and mobile both work well.** Desktop is the full coding experience. Mobile is designed around what a phone is good at.
+6. **System design is a full track** (§12), with interactive architecture diagrams, simulations of the core concepts and staged case studies.
+7. **Desktop and mobile both work well.** Desktop is the full coding experience. Mobile is designed around what a phone is good at.
 
 ### Non-goals
 - AI at runtime (an explicit decision, see §11). Multiple users, accounts, social features.
@@ -30,9 +32,16 @@
 
 ## 2. Content scope
 
-### 2.1 Problem set
-- **150 problems** across 18 pattern groups. It's our own curated union of the popular study lists, tagged with each list (`list:blind75`, `list:top150`, `list:neet150`) so you can filter by the one you follow.
-- Later: +50 "stretch" problems that are harder variants of each pattern.
+### 2.1 Problem set (in tiers)
+
+| Tier | List | Size | Notes |
+|---|---|---|---|
+| **Core** | **NeetCode 150** | 150 | Includes all of the **Blind 75** (tagged `blind75`). This is the main path, in pattern order. |
+| **Extended** | NeetCode 250 additions + LeetCode Top Interview 150 problems not already covered | ~100–150 | Extra practice per pattern; unlocked per pattern once you reach a mastery threshold on its core problems. |
+| **Stretch** | Hand-picked harder variants | open-ended | Added over time, often from questions inbox topics. |
+
+- Every problem is tagged with every list it belongs to (`blind75`, `neet150`, `neet250`, `top150`). You can filter by any list or follow one exclusively. The home screen shows progress per list (for example "Blind 75: 41/75").
+- The core tier is authored first. The roadmap and pacing figures below refer to the core 150.
 
 ### 2.2 Pattern taxonomy
 
@@ -327,11 +336,11 @@ A **step-by-step player** that shows the algorithm running on a concrete input:
 | Block | Time | What |
 |---|---|---|
 | Warm-up | ~5 min | Due reviews in fast formats. Works well on a phone. |
-| Main | ~20 min | **One** problem: a due retry → a due re-solve → the next new problem. |
+| Main | ~20 min | Coding days: **one** problem (a due retry → a due re-solve → the next new problem). System design days: one concept or one case-study chunk (§12.6). |
 | Wrap-up | ~5 min | Debrief, explain it back, one flashcard. |
 
 - **Overflow rule:** if the problem isn't solved by about minute 25, you're offered a rung climb or **park**, which brings it back first tomorrow. Stopping on time keeps the habit.
-- **Pacing:** about 1 new problem on most days covers all 150 in roughly **5–6 months**, reviews included. Easy problems can be paired two in a day. An optional interview date compresses the plan and prioritizes weak patterns.
+- **Pacing:** with the weekly mix of 4 coding days and 2 system design days (§12.6), the core 150 take roughly **8–9 months**, reviews included. That's at about 1 new problem per coding day; easy problems can be paired two in a day, and a coding-only setting brings it back to about 5–6 months. Easy problems can be paired two in a day. An optional interview date compresses the plan and prioritizes weak patterns.
 - **Phone-only days:** warm-up + drills + reading and visualizing the next problem, which is then pinned for your next desktop session.
 - **Missed days:** reviews that pile up are capped and spread over the following days.
 
@@ -345,7 +354,7 @@ A **step-by-step player** that shows the algorithm running on a concrete input:
 - Focus mode, an optional interview timer, and CodeMirror 6 with optional Vim keybindings.
 
 ### 10.2 Mobile
-- Built around **reading, watching, recalling**, with coding still possible.
+- Built around **reading, watching, recalling**, with coding still possible. **System design suits a phone particularly well**: concept pages, simulations (touch sliders), staged diagrams with pinch-zoom, and auto-graded drills. Only the design worksheet and diagram builder need a desktop.
 - Tabs: Problem · Lesson · Visualize · Code · Results.
 - Native-feeling drills: pattern ID, Parsons, spot the bug, visual recall, flashcards. Swipe gestures.
 - Coding: CodeMirror 6 with a **symbol bar** above the keyboard (`( ) [ ] { } : = < > " ' tab undo`) and snippets.
@@ -375,12 +384,171 @@ A **step-by-step player** that shows the algorithm running on a concrete input:
 
 ---
 
-## 12. Content creation pipeline
+## 12. System design track
+
+A second track, as important as the coding one for interviews. It has the same principles: everything is written ahead of time and verified, it's **visual first**, and it's practiced actively with spaced repetition.
+
+### 12.1 Curriculum
+
+**A. Foundations: the building blocks** (each is a *Concept Page*)
+
+| Area | Concepts |
+|---|---|
+| Basics | client–server, DNS, HTTP/TLS, latency numbers every engineer should know, back-of-the-envelope estimation |
+| Traffic | load balancers (L4/L7, algorithms), reverse proxy, API gateway, CDN, rate limiting (token bucket, leaky bucket, sliding window) |
+| Caching | cache-aside / write-through / write-back, eviction (LRU/LFU), invalidation, stampede/thundering herd, hot keys |
+| Data | SQL vs NoSQL, indexing (B-tree, LSM), replication (leader-follower, multi-leader, leaderless), partitioning/sharding, consistent hashing, transactions & isolation |
+| Distributed systems | CAP / PACELC, consistency models, quorums (N/R/W), leader election & consensus (Raft-level intuition), clocks (Lamport, vector), idempotency, exactly-once vs at-least-once delivery |
+| Async | message queues, pub/sub, logs/streams (partitions, consumer groups, offsets), backpressure, retries + DLQ, outbox pattern |
+| Storage & search | blob/object storage, inverted index, geospatial (geohash, quadtree), time-series, Bloom filters, count-min sketch, HyperLogLog |
+| Communication | REST vs gRPC vs GraphQL, pagination, polling / long polling / SSE / WebSockets, webhooks |
+| Architecture | monolith vs microservices, event-driven, CQRS / event sourcing, saga, service discovery |
+| Operations | observability (metrics, logs, traces), SLIs/SLOs, availability math (nines), failover, multi-region, security basics (authN/authZ, encryption) |
+
+**B. The interview framework:** a repeatable 45-minute structure that every case study follows:
+1. Clarify requirements (functional / non-functional)
+2. Estimate (QPS, storage, bandwidth)
+3. API
+4. Data model
+5. High-level design
+6. Deep dives
+7. Bottlenecks, failure modes, trade-offs
+8. Wrap-up
+
+**C. Case studies** (~25, ordered easy → hard; written in our own words):
+- **Starter:** URL shortener, paste bin, rate limiter, unique ID generator, key-value store.
+- **Core:** news feed, chat/messaging, notification system, web crawler, typeahead/autocomplete, distributed cache, leaderboard.
+- **Advanced:** video streaming, file sync/storage, ride sharing, proximity search, ticket booking (contention), payment system (idempotency, ledgers), distributed message queue, metrics & monitoring, search engine, collaborative document editing, top-K / heavy hitters, ad-click aggregation, hotel reservation, stock exchange / matching engine.
+
+Concepts link to the case studies that use them, and case studies link back. They form a graph, much like patterns and problems in the coding track.
+
+### 12.2 Concept Page
+- **One-sentence summary** + **why it exists** (the problem it solves).
+- **Interactive simulation** (§12.4) as the centerpiece.
+- **How it works:** a written explanation with diagrams.
+- **Trade-offs table:** when to use it, when not to, and the alternatives.
+- **Real-world anchors:** "where you'd see this", described generically, without naming vendors' internal designs.
+- **Common interview questions + model answers.**
+- **Pitfalls & misconceptions** ("Consistent hashing doesn't remove rebalancing; it limits how many keys move").
+- **Check:** 3–5 quiz questions; then it's added to spaced review.
+
+### 12.3 Case study page
+Each case study is a **guided, staged build-up**. The design *evolves*, and every new component is motivated by a concrete problem:
+
+1. **Requirements:** functional and non-functional, plus what's explicitly out of scope, and *why these questions matter*.
+2. **Estimation:** an interactive calculator (§12.4) with the formulas shown.
+3. **API:** endpoints with request/response examples.
+4. **Data model:** tables or documents, key choice and access patterns, with *why this store*.
+5. **Architecture, in stages:** for example, v1 a single server → v2 add a cache because reads dominate 100:1 → v3 shard because the data reaches 50 TB → v4 an async pipeline for fan-out. Each stage is a diagram step with narration explaining **what broke and how this fixes it**.
+6. **Request flows:** animated paths for the key operations (e.g. "create short URL", "redirect"), hop by hop with narration.
+7. **Deep dives:** 2–4 per case study (e.g. "celebrity problem: fan-out on write vs read", "hot partition", "exactly-once payment"). Each one has its own diagram and alternatives with trade-offs.
+8. **Failure scenarios:** "What happens if the cache cluster dies? If a region goes down?" These are shown in the diagram by **killing components**.
+9. **Trade-offs summary + follow-up questions** with model answers.
+10. **Rubric:** key points an interviewer expects, used for self-assessment.
+
+### 12.4 System design visualizations
+These are built on the same player engine as the coding visualizations (frames + narration + step/scrub), with a new set of primitives:
+
+| Visualization | What you see / do |
+|---|---|
+| **Architecture diagram** | Components (client, DNS, CDN, LB, service, cache, DB primary/replica, shard, queue, worker, blob store, search index) laid out as a graph; pan/zoom; tap a component to see its role, scaling notes and failure modes |
+| **Request flow animation** | A request token travels hop by hop, with latency accumulated on each hop; cache hit vs miss paths; sync vs async branches |
+| **Staged evolution** | The diagram morphs from stage to stage (components fade in), with a "what broke" banner and the metrics that triggered the change |
+| **Failure injection** | Kill a node/AZ/region and watch failover, replication catch-up, retries, or data loss |
+| **Concept simulations** | Small interactive models with sliders and buttons: |
+| · consistent hashing | ring with nodes + virtual nodes; add/remove a node and see which keys move |
+| · replication & lag | write to the leader, watch followers catch up; read-your-writes violations highlighted |
+| · quorum | sliders for N/R/W; animated reads/writes showing when stale reads are possible |
+| · sharding | key distribution, hot-spot formation, resharding |
+| · caching | cache-aside flow, eviction (LRU/LFU) with live hit-ratio counter, thundering herd |
+| · rate limiters | token bucket / sliding window with a request stream; allowed vs rejected |
+| · load balancing | round robin vs least connections vs consistent hashing under uneven load |
+| · queues/streams | producers → partitions → consumer group; consumer lag; rebalancing; DLQ |
+| · CAP / partitions | split the network; choose CP or AP; see which requests fail or diverge |
+| · fan-out | push vs pull feed generation; the celebrity problem with a follower slider |
+| · geospatial | geohash grid / quadtree subdividing as points are added; nearby search |
+| · probabilistic structures | Bloom filter bits; count-min sketch; false-positive rate vs size |
+| · clocks | Lamport / vector clocks on a message sequence diagram |
+| **Estimation calculator** | Inputs (DAU, actions/user, read:write, object size, retention) → QPS, peak QPS, storage/yr, bandwidth, cache size, number of servers. The formulas are visible, and the numbers are rounded the way you'd do it on a whiteboard |
+| **Sequence diagrams** | For protocols such as two-phase commit, saga, OAuth, WebSocket handshake, idempotent retry |
+
+All of these are **deterministic simulations defined by data** (component specs, flows, stages, simulation parameters), rendered in SVG. They're fully offline and precomputed where possible, and interactive where the inputs are sliders.
+
+### 12.5 Practicing system design without AI
+- **Design drill (desktop):** a case study prompt + a timer (35–45 min). You fill a **structured worksheet** that follows the framework steps: requirements, estimates, API, data model, components, deep dive. Optionally you **sketch the architecture** with a simple diagram builder (drag components, connect them). Then you get a **side-by-side comparison** with the reference design and a **rubric checklist** to grade yourself. The self-grade feeds the scheduler.
+- **Auto-graded drills** (great on mobile):
+  - **Estimation drills:** "100M DAU, 10 posts/day each, 1 KB each: storage per year?" A numeric answer within a tolerance (order of magnitude counts), with a worked solution.
+  - **Decision quizzes:** a scenario → a choice (SQL vs NoSQL, push vs pull, strong vs eventual consistency, queue vs synchronous call), with an explanation for every option.
+  - **Spot the bottleneck:** a diagram + traffic numbers; tap the component that fails first.
+  - **What happens if…:** a failure scenario; pick the outcome.
+  - **Order the flow:** arrange the hops of a request in the right order (the system design version of a Parsons puzzle).
+  - **Match the concept:** problem ↔ technique (for example "hot key" ↔ "key salting / local cache").
+  - **Flashcards:** concepts, latency numbers, availability nines.
+- **Mock interview script:** a timed run through a case study where follow-up questions are revealed at intervals ("Now 10× the traffic." "A region fails."). You answer in writing, then compare with the model answers.
+
+### 12.6 Progress & scheduling
+- **Concept mastery** (quiz + review performance) and **case-study mastery** (rubric score from drills over time) go into a **system design heatmap** next to the coding one.
+- Concepts and case studies go into the same FSRS queue as problems.
+- **Weekly default within the 30-minute budget** (configurable):
+  - **4 coding days**
+  - **2 system design days**: one concept, or one case-study chunk (a case study spans 2–3 sessions: requirements & estimation → architecture stages → deep dives)
+  - **1 light day**: reviews only, mixed
+
+  The 5-minute warm-up always mixes due items from both tracks.
+
+### 12.7 Content model (sketch)
+
+```yaml
+# content/system-design/case-studies/url-shortener/case.yaml
+id: url-shortener
+level: starter
+concepts: [hashing-ids, caching/cache-aside, data/sharding, traffic/rate-limiting]
+requirements: {functional: [...], non_functional: [...], out_of_scope: [...]}
+estimation:
+  inputs: {dau: 100e6, writes_per_user_day: 0.1, read_write_ratio: 100, record_bytes: 500, years: 5}
+  outputs:                       # formulas are evaluated, displayed, and checked in CI
+    write_qps: "dau * writes_per_user_day / 86400"
+    read_qps:  "write_qps * read_write_ratio"
+    storage:   "dau * writes_per_user_day * 365 * years * record_bytes"
+api: [...]
+data_model: [...]
+components:                      # diagram nodes
+  - {id: lb, type: load_balancer}
+  - {id: app, type: service, replicas: 3}
+  - {id: cache, type: cache}
+  - {id: db, type: kv_store, shards: 4}
+stages:                          # staged evolution
+  - {add: [client, app, db], say: "Start simple: one service, one database."}
+  - {add: [cache], trigger: "reads are 100× writes; the DB is at 80% CPU", say: ...}
+flows:                           # animated request paths
+  redirect:
+    - {from: client, to: lb, say: ...}
+    - {from: lb, to: app}
+    - {from: app, to: cache, branch: {hit: ..., miss: [...]}}
+deep_dives: [...]
+failures: [{kill: cache, say: ...}]
+follow_ups: [{q: ..., a: ...}]
+rubric: [...]
+quizzes: [...]
+```
+
+Concept pages use the same idea: `concept.md` + `sim.yaml` (simulation type + parameters + scripted scenarios) + `quiz.yaml`.
+
+**CI checks for system design content:**
+- Every flow and stage refers to existing components and edges.
+- Estimation formulas evaluate, and the stated rounded numbers match them.
+- The simulation scenarios' scripted assertions hold (e.g. "adding node D moves ≈1/4 of keys").
+- Quiz answers exist, and the explanation for each option is present.
+- Concept ↔ case-study links resolve.
+
+---
+
+## 13. Content creation pipeline
 
 Writing all of this for 150 problems is the biggest piece of work, so it gets a pipeline:
 
-1. **Seed list:** 150 ids with pattern assignments and order (`content/seed-list.yaml`).
-2. **Authoring in Claude Code sessions,** in batches of about 5–10 problems per pattern. For each problem: statement, explanation (§5.1), hints, pseudocode, scaffold, walkthrough, solutions, visualization script, tests + generator, common mistakes + mutants, FAQ, follow-ups, key points, flashcards.
+1. **Seed list:** problem ids with tier, list tags, pattern and order (`content/seed-list.yaml`). The system design list of concepts and case studies has its own seed (`content/system-design/seed.yaml`).
+2. **Authoring in Claude Code sessions,** in batches of about 5–10 problems per pattern. For each problem: statement, explanation (§5.1), hints, pseudocode, scaffold, walkthrough, solutions, visualization script, tests + generator, common mistakes + mutants, FAQ, follow-ups, key points, flashcards. For system design: concept pages + simulation specs + quizzes, and case studies (§12.7), checked by the CI rules in §12.7.
 3. **CI verification** (CPython, the same harness as the app):
    - The schema is valid, and every referenced file exists.
    - Every reference solution passes every test, and the brute force **fails** the perf tests.
@@ -395,14 +563,15 @@ Writing all of this for 150 problems is the biggest piece of work, so it gets a 
 
 ---
 
-## 13. Architecture
+## 14. Architecture
 
 ```
 ┌──────────────────── Browser (installable PWA) ─────────────────────┐
 │ React + TypeScript (Vite) · Tailwind · CodeMirror 6                │
 │ ├─ Content bundle (YAML → JSON) + prebuilt visualization frames    │
 │ ├─ Pyodide worker: harness, tracer, viz scripts, shrinker          │
-│ ├─ Visualizer: SVG renderer library (§6.4)                         │
+│ ├─ Visualizer: SVG renderer library (§6.4) + SD primitives (§12.4) │
+│ ├─ SD simulations: small deterministic TS models (ring, quorum…)   │
 │ ├─ IndexedDB (Dexie): progress, code, notes, questions inbox       │
 │ └─ ts-fsrs scheduler                                               │
 └────────────────────────────────────────────────────────────────────┘
@@ -420,12 +589,17 @@ Devices: JSON export/import in v1; optional private GitHub Gist sync later.
   seed-list.yaml
   patterns/<id>.md   (+ template viz)
   problems/<id>/     problem.yaml, solution.py, brute.py, viz.py, gen.py, mutants/*.py
+  system-design/
+    seed.yaml
+    concepts/<id>/   concept.md, sim.yaml, quiz.yaml
+    case-studies/<id>/ case.yaml, *.md
+/app/src/sd          diagram renderer, flow animator, simulations, estimation calculator
 /scripts             build-content (YAML → JSON, prebuild frames), verify-content (CI)
 ```
 
 ---
 
-## 14. Roadmap
+## 15. Roadmap
 
 | Milestone | Scope |
 |---|---|
@@ -433,12 +607,14 @@ Devices: JSON export/import in v1; optional private GitHub Gist sync later.
 | **M1: Core loop** | Run/submit, tagged diagnostics, mutants, perf tests, shrinker, ladder, approach quiz, lesson view, pattern pages. Primitives for the first patterns (pointers, window, linked list, tree). **First 30 problems.** |
 | **M2: Retention** | FSRS, the 30-minute session builder, review formats, heatmap, export/import, questions inbox. |
 | **M3: Visual depth** | Remaining primitives (graph, grid, heap, DP table, recursion tree, trie, union-find, intervals, bits), Predict and Compare modes, visualizing your code. |
-| **M4: Full content** | All 150 problems, CI verified, authored pattern by pattern. |
-| **M5: Polish** | PWA/offline, Gist sync, interview mock, stats, accessibility pass. |
+| **M4: Full core content** | All core 150 problems (NeetCode 150, including the Blind 75 first), CI verified, authored pattern by pattern. |
+| **M5: System design foundations** | Diagram renderer, flow animation, staged evolution, estimation calculator, first simulations (consistent hashing, caching, replication, rate limiter, sharding, queues), auto-graded SD drills, **~15 concept pages + 5 starter case studies**. |
+| **M6: System design depth** | All concept pages, the ~25 case studies, failure injection, design worksheet + simple diagram builder, mock interview script, SD heatmap. |
+| **M7: Extended tier & polish** | Extended problems, PWA/offline polish, Gist sync, coding interview mock, stats, accessibility pass. |
 
 ---
 
-## 15. More ideas worth considering
+## 16. More ideas worth considering
 - **Pattern ID drills as a main mode.** Recognition is most of the battle, and it's cheap to practice on a phone.
 - **Mistake journal:** automatically collects your recurring bug types across problems (off-by-one, empty input, mutating while iterating) from the tags of your failing tests.
 - **Interleaved sessions:** mixed-pattern sets with the pattern hidden.
@@ -449,7 +625,7 @@ Devices: JSON export/import in v1; optional private GitHub Gist sync later.
 
 ---
 
-## 16. Decisions log
+## 17. Decisions log
 
 | Topic | Decision |
 |---|---|
@@ -459,5 +635,7 @@ Devices: JSON export/import in v1; optional private GitHub Gist sync later.
 | Architecture | Static PWA, no backend, local storage, fully offline |
 | Hosting | Cloudflare Pages |
 | Daily budget | 30 minutes (§9.2) |
-| Problem list | Own curated 150, tagged with the popular lists *(default, not yet confirmed)* |
-| Signature features | Step-by-step visualizations + derivation-style explanations |
+| Problem list | Core: **NeetCode 150** (includes the Blind 75). Extended: NeetCode 250 additions + Top Interview 150 extras. Stretch: open-ended |
+| System design | Full second track: ~60 concept pages, ~25 case studies, interactive diagrams and simulations, auto-graded drills (§12) |
+| Weekly mix | 4 coding days, 2 system design days, 1 light day (configurable) |
+| Signature features | Step-by-step algorithm visualizations, system design simulations, derivation-style explanations |
