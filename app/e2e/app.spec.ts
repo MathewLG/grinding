@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { mutant, setCode, solution } from "./helpers";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { mutant, root, setCode, solution } from "./helpers";
 
 test("home lists the curriculum and progress", async ({ page }) => {
   await page.goto("/");
@@ -98,4 +100,13 @@ test("class-design problems run operation sequences and diagnose mistakes", asyn
   await setCode(page, solution("min-stack"));
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("heading", { name: "Accepted" })).toBeVisible({ timeout: 60_000 });
+});
+
+test("a linear scan on a binary-search problem is caught by the read counter", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/#/problem/binary-search");
+  await setCode(page, readFileSync(join(root, "content", "problems", "binary-search", "brute.py"), "utf8"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Time limit exceeded" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/reads too much of the input/)).toBeVisible();
 });

@@ -145,7 +145,14 @@ function TestRow({ t, defaultOpen, onJumpToLine }: { t: TestResult; defaultOpen:
               {t.actual !== undefined && <Field label="Your output"><Value v={t.actual} tone={t.passed ? undefined : "bad"} /></Field>}
             </>
           )}
-          {t.tle && (
+          {t.tle && t.too_many_reads && (
+            <p className="rounded-md border border-warn/40 bg-warn/10 p-2">
+              Correct, but it reads too much of the input: <b>{t.reads?.toLocaleString()}</b> element reads against a limit of{" "}
+              <b>{t.read_limit?.toLocaleString()}</b>{t.read_target ? <> ({t.read_target})</> : null}.
+              A linear scan touches every element; this problem expects you to <b>discard half of the remaining range</b> with each look.
+            </p>
+          )}
+          {t.tle && !t.too_many_reads && (
             <p className="rounded-md border border-warn/40 bg-warn/10 p-2">
               Correct, but too slow: <b>{t.ms} ms</b> against a budget of <b>{t.budget_ms} ms</b> (the reference took {t.ref_ms} ms on this device).
               The logic is probably right, but the <b>time complexity</b> is too high. Look for a nested loop or a repeated scan you could replace with a lookup.

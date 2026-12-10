@@ -63,10 +63,12 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Lesson view (derivation structure), FAQ and follow-ups, debrief (optimal complexity, explain-it-back rubric, next problem)
 - ✅ Side-by-side comparison of your code with the reference in the debrief
 - ✅ Smallest failing input: search over small generated inputs (CI proves every mutant is exposed by one), shown with "Add as custom input"
+- ✅ Perf timing measures only the solution call (not input copying)
+- ✅ Read-count complexity check (`probe`): input lists count element reads, so O(log n) problems reject linear scans deterministically
 - ⬜ Growth-curve complexity check (time at n, 2n, 4n, 8n)
 - ⬜ More primitives: window bracket (range rendering exists), linked list, tree
 - ✅ Class-design problems (`signature.design`): operation sequences (`ops`/`args`) or method pipelines (encode → decode)
-- 🚧 Content: the first 30 problems (Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search). Done: 25
+- 🚧 Content: the first 30 problems (Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search). Done: 27
 
 ## M2 — Retention ⬜
 - ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox

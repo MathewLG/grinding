@@ -1,0 +1,193 @@
+id: search-a-2d-matrix
+title: Search a 2D Matrix
+difficulty: medium
+pattern: binary-search
+subpattern: search a virtual flattened array
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/search-a-2d-matrix/
+
+statement: |
+  You're given an `m × n` integer matrix in which:
+  - every row is sorted in increasing order, and
+  - the first value of each row is greater than the last value of the row above it.
+
+  Return `true` if `target` is in the matrix and `false` otherwise, in **O(log(m · n))** time.
+  The tests count how many values you read from the matrix.
+examples:
+  - input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 3}
+    output: true
+  - input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 13}
+    output: false
+constraints:
+  - "1 ≤ m, n ≤ 100 (the perf test is larger)"
+  - "-10^4 ≤ matrix[i][j], target ≤ 10^4"
+
+signature:
+  fn: searchMatrix
+  params: [{name: matrix, type: "List[List[int]]"}, {name: target, type: int}]
+  returns: bool
+
+recognition: >
+  Reading the matrix row by row gives **one sorted list**. You don't need to build it: position p of that list is
+  `matrix[p // n][p % n]`, so binary-search the positions directly.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Row-by-row order is fully sorted, so one binary search over positions 0..m·n−1 finds the target in O(log(m·n))."}
+  - {pattern: two-pointers, why: "The staircase walk from the top-right corner is O(m + n). It's the right tool when only the rows and the columns are separately sorted (Search a 2D Matrix II)."}
+  - {pattern: arrays-hashing, why: "Putting everything in a set costs O(m·n), far more than O(log(m·n))."}
+  - {pattern: graphs, why: "There's no need to explore neighbours. The global sorted order gives direct access."}
+
+approach_quiz:
+  - question: "Which cell holds position p of the row-by-row order, for an m × n matrix?"
+    options:
+      - {text: "matrix[p // n][p % n]", correct: true, why: "Each row holds n values, so p // n full rows come before it, and p % n is its column."}
+      - {text: "matrix[p // m][p % m]", why: "That divides by the number of rows. It only works when the matrix is square."}
+      - {text: "matrix[p % n][p // n]", why: "That swaps row and column."}
+  - question: "Is flattening the matrix into a list first acceptable?"
+    options:
+      - {text: "It's correct, but copying m·n values is O(m·n), which defeats the O(log) goal", correct: true, why: "Index arithmetic gives the same sorted order without copying anything."}
+      - {text: "Yes, it's O(log(m·n))", why: "Building the list touches every value."}
+      - {text: "No, flattening breaks the sorting", why: "Flattening keeps the order. The problem is the cost."}
+
+lesson:
+  intuition: |
+    Read the example matrix row by row: 1, 3, 5, 7, 10, 11, 16, 20, 23, 30, 34, 60. Because each row starts above the
+    previous row's end, that's **one sorted list** of 12 values, and searching a sorted list is binary search. The only
+    question is how to find "the 6th value" without building the list: row 6 // 4 = 1, column 6 % 4 = 2, which is 16.
+  brute_force: |
+    Check every cell.
+
+    {{brute}}
+  bottleneck: |
+    Scanning reads all m · n values (10⁴ for a 100 × 100 matrix) and ignores the ordering completely. Even the
+    two-step approach (binary-search the row, then the column) is fine, but you can do it in one step.
+  key_insight: |
+    Treat positions `0 .. m·n − 1` as indices into a virtual sorted array and run ordinary binary search on them. Convert
+    a position to a cell with `row = p // n`, `col = p % n`. No copying, no special cases.
+  optimal: |
+    {{solution}}
+
+    - `cols` (n) is the row length, so it's what you divide by.
+    - Everything else is the standard `l <= r` binary search.
+  invariant: |
+    **If target is present, its position (in row-by-row order) lies in [l, r].** The mapping p → (p // n, p % n) visits
+    the cells in exactly that sorted order, so discarding a half is safe, just as in plain binary search.
+  complexity: |
+    - **Time O(log(m · n)):** a binary search over m·n positions.
+    - **Space O(1).**
+  edge_cases: |
+    - **One row or one column:** the formula still works.
+    - **Target smaller than matrix[0][0] or larger than the last value.**
+    - **A non-square matrix:** dividing by the number of rows instead of columns breaks here.
+
+hints:
+  - "Write the matrix out row by row. What do you notice about the resulting sequence?"
+  - "Binary-search positions 0..m·n−1 of that sequence. How do you turn a position into a (row, column)?"
+  - "Position p is matrix[p // n][p % n], where n = number of columns."
+pseudocode: |
+  ```
+  l, r = 0, m*n - 1
+  while l <= r:
+      mid = (l + r) // 2
+      value = matrix[mid // n][mid % n]
+      if value == target: return true
+      if value < target: l = mid + 1 else: r = mid - 1
+  return false
+  ```
+scaffold: |
+  class Solution:
+      def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+          rows, cols = len(matrix), len(matrix[0])
+          l, r = 0, ___
+          while l <= r:
+              mid = (l + r) // 2
+              value = ___
+              if value == target:
+                  return True
+              if value < target:
+                  l = mid + 1
+              else:
+                  r = mid - 1
+          return False
+scaffold_answers: ["rows * cols - 1", "matrix[mid // cols][mid % cols]"]
+
+walkthrough:
+  - title: "Search the positions of the row-by-row order"
+    explain: "There are rows × cols positions. Binary search them like a normal sorted array."
+    code: |
+      class Solution:
+          def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+              rows, cols = len(matrix), len(matrix[0])
+              l, r = 0, rows * cols - 1  # positions 0..rows*cols-1, reading the matrix row by row
+  - title: "Convert a position to a cell"
+    explain: "Each row has `cols` values: position mid is in row mid // cols, at column mid % cols. The rest is standard binary search."
+    code: |
+      class Solution:
+          def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+              rows, cols = len(matrix), len(matrix[0])
+              l, r = 0, rows * cols - 1  # positions 0..rows*cols-1, reading the matrix row by row
+              while l <= r:
+                  mid = (l + r) // 2
+                  value = matrix[mid // cols][mid % cols]  # position -> (row, column)
+                  if value == target:
+                      return True
+                  if value < target:
+                      l = mid + 1
+                  else:
+                      r = mid - 1
+              return False
+
+complexity:
+  solution: {time: "O(log(m · n))", space: "O(1)"}
+  brute: {time: "O(m · n)", space: "O(1)"}
+
+faq:
+  - q: "Is two binary searches (first the row, then the column) also fine?"
+    a: "Yes: log m + log n = log(m·n), the same complexity. It's slightly more code and has more boundary cases."
+  - q: "What if only each row and each column are sorted, without the 'next row starts higher' rule?"
+    a: "Then row-by-row order isn't sorted. Start at the top-right corner: too big → move left, too small → move down. That's O(m + n) (Search a 2D Matrix II)."
+key_points:
+  - "Row-by-row reading gives one sorted sequence."
+  - "Position p ↔ matrix[p // cols][p % cols]: divide by the row length."
+  - "One binary search: O(log(m·n)), no copying."
+
+tests:
+  - {input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 3}, tags: [basic, non-square], visible: true}
+  - {input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 13}, tags: [missing], visible: true}
+  - {input: {matrix: [[5]], target: 5}, tags: [single], visible: true}
+  - {input: {matrix: [[1], [3]], target: 3}, tags: [one-column]}
+  - {input: {matrix: [[1, 3, 5]], target: 5}, tags: [one-row]}
+  - {input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 34}, tags: [non-square]}
+  - {input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 61}, tags: [missing]}
+  - {input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 0}, tags: [missing]}
+  - {input: {matrix: [[1, 2], [4, 6], [8, 9]], target: 6}, tags: [non-square]}
+  - {input: {matrix: [[1, 2], [4, 6], [8, 9]], target: 9}, tags: [non-square]}
+  - {generated: {n: 90000, rows: 300, cols: 300, seed: 25, last: true}, tags: [perf]}
+
+perf: {ratio: 50, floor_ms: 200}
+
+probe:
+  params: [matrix]
+  limit: "2 * log2(n) + 6"
+  target: "binary search needs about 2·log₂(m·n)"
+
+viz_inputs:
+  - {label: "Example 1", input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 3}}
+  - {label: "Not present", input: {matrix: [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target: 13}}
+
+common_mistakes:
+  - id: divides-by-rows
+    file: mutants/divides_by_rows.py
+    tags: [non-square]
+    message: "Your position → cell conversion divides by the **number of rows**. Each row holds `cols` values, so divide by cols. The bug only shows on non-square matrices."
+    fix_hint: "`matrix[mid // cols][mid % cols]`."
+  - id: first-column-only
+    file: mutants/first_column_only.py
+    tags: [basic, non-square, one-row]
+    message: "You find the right **row** but only check its first value. You still need to search inside that row."
+    fix_hint: "Binary-search within the chosen row too, or search the whole flattened range at once."
+  - id: strict-loop
+    file: mutants/strict_loop.py
+    tags: [single, one-column, one-row]
+    message: "`while l < r` stops with **one candidate unchecked** (l == r). A 1 × 1 matrix containing the target returns false."
+    fix_hint: "Use `while l <= r`."

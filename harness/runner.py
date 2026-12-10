@@ -25,6 +25,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from . import compare as cmp
 from .errors import USER_FILENAME, describe
+from . import probe as probes
 from .structures import ListNode, TreeNode, deserialize, serialize
 
 STDOUT_LIMIT = 4_000
@@ -114,9 +115,23 @@ def generate_input(generator_code: str, params: Dict[str, Any]) -> Dict[str, Any
     return ns["generate"](rng, **p)
 
 
-def call(func: Callable, spec: Dict, raw_input: Dict[str, Any]):
+def call(func: Callable, spec: Dict, raw_input: Dict[str, Any], clock: Optional[List[float]] = None,
+         counter: Optional[probes.Counter_] = None):
+    """Run func on a fresh copy of the input. If `clock` is given, the time spent inside func alone
+    (not copying or converting the input and output) is appended to it, in milliseconds. If `counter` is given,
+    the inputs named in spec["probe"]["params"] are wrapped so element reads are counted."""
     args = [deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in spec["params"]]
-    out = func(*args)
+    if counter is not None and spec.get("probe"):
+        names = [p["name"] for p in spec["params"]]
+        for name in spec["probe"]["params"]:
+            i = names.index(name)
+            args[i] = probes.wrap(args[i], counter)
+    t0 = time.perf_counter()
+    try:
+        out = func(*args)
+    finally:
+        if clock is not None:
+            clock.append((time.perf_counter() - t0) * 1000)
     mutated = spec.get("mutates")
     if mutated:
         idx = [p["name"] for p in spec["params"]].index(mutated)
@@ -185,9 +200,9 @@ def _run_one(spec, test, user_fn, reference, code, progress, timed=False) -> Dic
     expected = test.get("expected")
     ref_ms = None
     if "expected" not in test or timed:
-        t0 = time.perf_counter()
+        ref_clock: List[float] = []
         try:
-            expected = call(reference, spec, raw)
+            expected = call(reference, spec, raw, ref_clock)
         except BaseException as exc:  # noqa: BLE001 - custom input outside the constraints
             return {
                 "id": test["id"], "tags": test.get("tags", []), "visible": True, "input": raw,
@@ -196,7 +211,7 @@ def _run_one(spec, test, user_fn, reference, code, progress, timed=False) -> Dic
                           "explain": "The reference solution can't run on this input. "
                                      "Check that it matches the problem's constraints and parameter types."},
             }
-        ref_ms = (time.perf_counter() - t0) * 1000
+        ref_ms = ref_clock[0]
 
     out: Dict[str, Any] = {
         "id": test["id"], "tags": test.get("tags", []), "visible": bool(test.get("visible")),
@@ -204,16 +219,17 @@ def _run_one(spec, test, user_fn, reference, code, progress, timed=False) -> Dic
         "passed": False, "stdout": "",
     }
     buf = io.StringIO()
-    t0 = time.perf_counter()
+    clock: List[float] = []
+    counter = probes.Counter_() if timed and spec.get("probe") else None
     try:
         with redirect_stdout(buf):
-            actual = call(user_fn, spec, raw)
+            actual = call(user_fn, spec, raw, clock, counter)
     except BaseException as exc:  # noqa: BLE001
         out["error"] = describe(exc, code)
-        out["ms"] = round((time.perf_counter() - t0) * 1000, 2)
+        out["ms"] = round(clock[0], 2) if clock else 0
         out["stdout"] = buf.getvalue()[:STDOUT_LIMIT]
         return out
-    elapsed = (time.perf_counter() - t0) * 1000
+    elapsed = clock[0]
     out["ms"] = round(elapsed, 2)
     out["stdout"] = buf.getvalue()[:STDOUT_LIMIT]
     correct = outputs_equal(spec, raw, expected, actual)
@@ -228,6 +244,15 @@ def _run_one(spec, test, user_fn, reference, code, progress, timed=False) -> Dic
         if correct and elapsed > budget:
             out["tle"] = True
             return out
+        if correct and counter is not None:
+            limit = probes.read_limit(spec["probe"], raw)
+            out["reads"] = counter.reads
+            out["read_limit"] = limit
+            out["read_target"] = spec["probe"].get("target", "")
+            if counter.reads > limit:
+                out["tle"] = True
+                out["too_many_reads"] = True
+                return out
     else:
         out["actual"] = actual
     out["passed"] = correct

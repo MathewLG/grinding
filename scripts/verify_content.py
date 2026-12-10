@@ -63,6 +63,10 @@ def check_problem(meta) -> list[str]:
             perf = [t for t in r["tests"] if "perf" in t["tags"]]
             if r["status"] != "tle":
                 errs.append(f"brute force should exceed the perf budget but got {r['status']}")
+            elif perf and perf[0].get("too_many_reads"):
+                if perf[0]["reads"] < 3 * perf[0]["read_limit"]:
+                    errs.append(f"brute force reads only {perf[0]['reads']} elements against a limit of "
+                                f"{perf[0]['read_limit']} (need >= 3x): increase the perf test size")
             elif perf and perf[0]["ms"] < 3 * perf[0]["budget_ms"]:
                 # Faster machines (CI) shrink this margin; demand a comfortable one.
                 errs.append(f"brute force exceeds the perf budget by only {perf[0]['ms'] / perf[0]['budget_ms']:.1f}x "

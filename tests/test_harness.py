@@ -175,3 +175,26 @@ class Codec:
     assert runner.run_suite(spec, codec, "run")["status"] == "accepted"
     res = runner.run_suite(spec, cheat, "run")
     assert res["status"] == "runtime_error" and "must return a str" in res["tests"][0]["error"]["message"]
+
+
+def test_read_counter_separates_log_from_linear():
+    ref = '''
+class Solution:
+    def search(self, nums, target):
+        i = bisect.bisect_left(nums, target)
+        return i if i < len(nums) and nums[i] == target else -1
+'''
+    linear = "class Solution:\n    def search(self, nums, target):\n        return nums.index(target) if target in nums else -1\n"
+    loop = ("class Solution:\n    def search(self, nums, target):\n        for i, x in enumerate(nums):\n"
+            "            if x == target:\n                return i\n        return -1\n")
+    nums = list(range(0, 200000, 2))
+    spec = {"fn": "search", "reference": ref, "compare": "exact",
+            "params": [{"name": "nums", "type": "List[int]"}, {"name": "target", "type": "int"}],
+            "perf": {"ratio": 1000, "floor_ms": 10000},  # timing can't fail: only the read count decides
+            "probe": {"params": ["nums"], "limit": "2 * log2(n) + 4", "target": "O(log n)"},
+            "tests": [{"id": "t1", "input": {"nums": nums, "target": 199998}, "tags": ["perf"], "visible": False}]}
+    assert runner.run_suite(spec, ref, "submit")["status"] == "accepted"
+    for code in (linear, loop):
+        res = runner.run_suite(spec, code, "submit")
+        assert res["status"] == "tle" and res["tests"][0]["too_many_reads"], res
+        assert res["tests"][0]["reads"] >= 100000

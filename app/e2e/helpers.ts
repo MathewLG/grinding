@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 export const solution = (id: string) => readFileSync(join(root, "content", "problems", id, "solution.py"), "utf8");
 export const mutant = (id: string, name: string) => readFileSync(join(root, "content", "problems", id, "mutants", `${name}.py`), "utf8");

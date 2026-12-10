@@ -78,6 +78,8 @@ def build_spec(meta: Dict[str, Any], compute_expected: bool = True) -> Dict[str,
         spec["generator"] = files["gen"]
     if "checker" in files:
         spec["checker"] = files["checker"]
+    if meta.get("probe"):
+        spec["probe"] = meta["probe"]
     if meta.get("small_inputs"):
         spec["small_inputs"] = meta["small_inputs"]
     ref = runner.load_entry(spec, files["solution"], "<reference>")

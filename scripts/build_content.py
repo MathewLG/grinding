@@ -13,7 +13,7 @@ from content_lib import (CONTENT, ROOT, build_spec, build_viz, dump_json, load_p
                          mutant_signature, problem_dirs, read, render_lesson)
 
 OUT = ROOT / "app" / "src" / "generated" / "content.json"
-HARNESS_FILES = ["__init__.py", "structures.py", "compare.py", "errors.py", "runner.py", "viz.py"]
+HARNESS_FILES = sorted(p.name for p in (ROOT / "harness").glob("*.py"))
 PASSTHROUGH = ["id", "title", "difficulty", "pattern", "subpattern", "lists", "leetcode_url", "statement",
                "examples", "constraints", "recognition", "pattern_quiz", "approach_quiz", "hints", "pseudocode",
                "scaffold", "walkthrough", "complexity", "faq", "follow_ups", "key_points"]

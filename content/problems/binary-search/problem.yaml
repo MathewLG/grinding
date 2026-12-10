@@ -1,0 +1,210 @@
+id: binary-search
+title: Binary Search
+difficulty: easy
+pattern: binary-search
+subpattern: classic search for a value
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/binary-search/
+
+statement: |
+  You're given a list of **distinct** integers `nums` sorted in increasing order, and an integer `target`.
+  Return the index of `target` in `nums`, or `-1` if it isn't there.
+
+  Your solution must run in **O(log n)** time. The tests count how many elements you read from `nums`.
+examples:
+  - input: {nums: [-1, 0, 3, 5, 9, 12], target: 9}
+    output: 4
+  - input: {nums: [-1, 0, 3, 5, 9, 12], target: 2}
+    output: -1
+    explanation: "2 would sit between 0 and 3, but it isn't in the list."
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "-10^4 < nums[i], target < 10^4 (the perf test uses a wider range)"
+  - "All values are distinct and sorted in increasing order."
+
+signature:
+  fn: search
+  params: [{name: nums, type: "List[int]"}, {name: target, type: int}]
+  returns: int
+
+recognition: >
+  **Sorted input** and an **O(log n)** requirement: compare with the middle element and throw away the half that can't
+  contain the answer.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Comparing target with the middle element tells you which half it must be in. Halving the range each step gives O(log n)."}
+  - {pattern: two-pointers, why: "Two pointers walking inward one step at a time is O(n), which is too slow here."}
+  - {pattern: arrays-hashing, why: "Building a value → index map takes O(n) time, which already breaks the O(log n) requirement."}
+  - {pattern: sliding-window, why: "There's no contiguous range property to maintain."}
+
+approach_quiz:
+  - question: "nums[mid] < target. Which part can you discard?"
+    options:
+      - {text: "nums[l..mid]: everything up to and including mid", correct: true, why: "The list is sorted, so all of those are ≤ nums[mid] < target."}
+      - {text: "nums[mid..r]", why: "Those are the larger values. That's where the target could be."}
+      - {text: "Only nums[mid]", why: "Correct but wasteful: you'd be doing a linear scan."}
+  - question: "Why `while l <= r` rather than `while l < r` in this version?"
+    options:
+      - {text: "When l == r one candidate is still unchecked", correct: true, why: "The range [l, r] is inclusive. With `<`, a one-element range is never examined."}
+      - {text: "To avoid an infinite loop", why: "Both versions terminate here, because l or r moves past mid every step."}
+      - {text: "It doesn't matter", why: "It does: with `<`, searching [5] for 5 returns −1."}
+
+lesson:
+  intuition: |
+    Guessing a number between 1 and 100 with "higher/lower" hints, you'd start at 50: one question eliminates half the
+    possibilities. A sorted list gives the same hints. Look at the middle element: if it's smaller than the target,
+    **everything to its left is smaller too**, so the target can only be on the right.
+  brute_force: |
+    Check every element from left to right.
+
+    {{brute}}
+  bottleneck: |
+    A scan reads up to n elements and ignores the sorting. Each comparison can only rule out **one** element, when it
+    could rule out **half** of them.
+  key_insight: |
+    Keep a range `[l, r]` that must contain the target if it's present. Compare with `nums[mid]`:
+    - equal → done;
+    - smaller → the target is right of mid: `l = mid + 1`;
+    - bigger → the target is left of mid: `r = mid - 1`.
+
+    The range halves each step, so after about log₂(n) steps (17 for n = 10⁵) it's empty or we've found the target.
+  optimal: |
+    {{solution}}
+
+    - `l <= r` keeps going while the inclusive range still has at least one element.
+    - `mid ± 1` excludes mid itself, which we've already checked. That guarantees progress.
+    - In Python `(l + r) // 2` can't overflow. In Java or C++ write `l + (r - l) // 2`.
+  invariant: |
+    **If target is in nums, its index is in [l, r].** That's true at the start (the whole list). Each update discards
+    only indices whose values are on the wrong side of target, because the list is sorted. When l > r the range is
+    empty, so target isn't present.
+  complexity: |
+    - **Time O(log n):** the range size at least halves every iteration.
+    - **Space O(1).**
+
+    The tests check this by counting reads: a linear scan reads up to n = 100,000 elements, while binary search reads about 2 · log₂(n) ≈ 34.
+  edge_cases: |
+    - **One element:** l = r = 0, so the loop runs once.
+    - **Target smaller than everything, or larger than everything:** r or l runs off the end and the loop stops, returning −1.
+    - **Target at index 0 or n − 1.**
+
+hints:
+  - "The list is sorted. What does comparing target with the middle element tell you?"
+  - "Keep a range [l, r] where target must be. After checking nums[mid], which half can you drop?"
+  - "while l <= r: mid = (l + r) // 2; equal → return mid; nums[mid] < target → l = mid + 1; else r = mid − 1. Return −1."
+pseudocode: |
+  ```
+  l, r = 0, n - 1
+  while l <= r:
+      mid = (l + r) // 2
+      if nums[mid] == target: return mid
+      if nums[mid] < target: l = mid + 1
+      else: r = mid - 1
+  return -1
+  ```
+scaffold: |
+  class Solution:
+      def search(self, nums: List[int], target: int) -> int:
+          l, r = 0, len(nums) - 1
+          while ___:
+              mid = (l + r) // 2
+              if nums[mid] == target:
+                  return mid
+              if nums[mid] < target:
+                  ___
+              else:
+                  ___
+          return -1
+scaffold_answers: ["l <= r", "l = mid + 1", "r = mid - 1"]
+
+walkthrough:
+  - title: "A range that must contain the target"
+    explain: "Start with the whole list. The loop runs while the inclusive range [l, r] is non-empty."
+    code: |
+      class Solution:
+          def search(self, nums: List[int], target: int) -> int:
+              l, r = 0, len(nums) - 1  # target, if present, is somewhere in nums[l..r]
+              while l <= r:
+                  mid = (l + r) // 2
+                  if nums[mid] == target:
+                      return mid
+              return -1
+  - title: "Discard the half that can't contain it"
+    explain: "If the middle is too small, the target is to its right. If too big, to its left. mid itself is excluded either way."
+    code: |
+      class Solution:
+          def search(self, nums: List[int], target: int) -> int:
+              l, r = 0, len(nums) - 1  # target, if present, is somewhere in nums[l..r]
+              while l <= r:
+                  mid = (l + r) // 2
+                  if nums[mid] == target:
+                      return mid
+                  if nums[mid] < target:
+                      l = mid + 1  # nums[mid] and everything left of it are too small
+                  else:
+                      r = mid - 1  # nums[mid] and everything right of it are too big
+              return -1
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Can I just use `bisect`?"
+    a: "In real code, yes: `i = bisect_left(nums, target)` and check `nums[i] == target`. In an interview, write the loop: binary search is the skill being tested, and its variants need the hand-written version."
+  - q: "`while l <= r` or `while l < r`?"
+    a: "They're two different templates. `l <= r` with `mid ± 1` searches for an exact value. `l < r` with `r = mid` finds a boundary, such as the first index where a condition holds. Pick one per problem and stay consistent."
+  - q: "How do the tests know my solution is O(log n)?"
+    a: "On the performance test, nums is a special list that counts element reads. A binary search reads about 34 of 100,000 elements. A scan, `in`, `.index()`, or slicing reads thousands."
+follow_ups:
+  - q: "Return the index where target would be inserted (Search Insert Position)."
+    a: "Return l at the end instead of −1: it's the first index with a value greater than target."
+  - q: "Duplicates allowed: return the first occurrence."
+    a: "On a match, record mid and continue searching left (r = mid − 1). Or use the `l < r` boundary template."
+key_points:
+  - "Sorted + O(log n) → binary search."
+  - "Keep [l, r] containing the target; discard the half on the wrong side of nums[mid]."
+  - "`while l <= r` with mid ± 1 for exact-value search."
+  - "O(log n) time, O(1) space."
+
+tests:
+  - {input: {nums: [-1, 0, 3, 5, 9, 12], target: 9}, tags: [basic], visible: true}
+  - {input: {nums: [-1, 0, 3, 5, 9, 12], target: 2}, tags: [missing], visible: true}
+  - {input: {nums: [5], target: 5}, tags: [single], visible: true}
+  - {input: {nums: [5], target: -5}, tags: [single, missing]}
+  - {input: {nums: [1, 3], target: 3}, tags: [edges]}
+  - {input: {nums: [1, 3], target: 1}, tags: [edges]}
+  - {input: {nums: [2, 4, 6, 8, 10], target: 11}, tags: [missing, edges]}
+  - {input: {nums: [2, 4, 6, 8, 10], target: 0}, tags: [missing, edges]}
+  - {input: {nums: [-9, -4, 0, 7, 13, 21, 40], target: -4}, tags: [basic]}
+  - {input: {nums: [-9, -4, 0, 7, 13, 21, 40], target: 40}, tags: [edges]}
+  - {generated: {n: 100000, seed: 24, lo: -1000000, hi: 1000000, last: true}, tags: [perf]}
+
+perf: {ratio: 50, floor_ms: 200}
+
+probe:
+  params: [nums]
+  limit: "2 * log2(n) + 4"
+  target: "binary search needs about 2·log₂(n)"
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [-1, 0, 3, 5, 9, 12], target: 9}}
+  - {label: "Not present", input: {nums: [-1, 0, 3, 5, 9, 12], target: 2}}
+  - {label: "Longer", input: {nums: [-9, -4, 0, 7, 13, 21, 40, 52, 66, 71, 88], target: 13}}
+
+common_mistakes:
+  - id: strict-loop
+    file: mutants/strict_loop.py
+    tags: [single, edges]
+    message: "With `while l < r` the loop stops while **one candidate is still unchecked** (when l == r). Searching [5] for 5 returns −1."
+    fix_hint: "Use `while l <= r` for this inclusive-range template."
+  - id: returns-insert-point
+    file: mutants/returns_insert_point.py
+    tags: [missing]
+    message: "When the target is **missing** you return l (where it would be inserted) instead of −1."
+    fix_hint: "After the loop, `return -1`."
+  - id: wrong-half
+    file: mutants/wrong_half.py
+    tags: [basic, edges]
+    message: "You discard the **wrong half**. If nums[mid] is bigger than target, the target is to the left, so move r, not l."
+    fix_hint: "`nums[mid] < target` → `l = mid + 1`, otherwise `r = mid - 1`."

@@ -118,6 +118,11 @@ export interface TestResult {
   ref_ms?: number;
   budget_ms?: number;
   tle?: boolean;
+  /** Read-count check (problems with a `probe`): elements of the input read, and the allowed maximum. */
+  reads?: number;
+  read_limit?: number;
+  read_target?: string;
+  too_many_reads?: boolean;
   error?: TestError;
   invalid_input?: boolean;
 }
