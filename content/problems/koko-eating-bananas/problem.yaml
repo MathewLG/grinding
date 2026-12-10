@@ -1,0 +1,206 @@
+id: koko-eating-bananas
+title: Koko Eating Bananas
+difficulty: medium
+pattern: binary-search
+subpattern: binary search on the answer
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/koko-eating-bananas/
+
+statement: |
+  There are piles of bananas: `piles[i]` bananas in pile i. You choose an eating speed `k` (bananas per hour). Each hour,
+  you pick one pile and eat `k` bananas from it. If the pile has fewer than `k` left, you finish it and wait out the rest
+  of that hour.
+
+  Return the **smallest whole-number speed** `k` that lets you finish every pile within `h` hours.
+examples:
+  - input: {piles: [3, 6, 7, 11], h: 8}
+    output: 4
+    explanation: "At k = 4 the piles take 1 + 2 + 2 + 3 = 8 hours. At k = 3 they'd take 1 + 2 + 3 + 4 = 10 hours, too many."
+  - input: {piles: [30, 11, 23, 4, 20], h: 5}
+    output: 30
+    explanation: "5 piles in 5 hours means one pile per hour, so the speed must cover the biggest pile."
+  - input: {piles: [30, 11, 23, 4, 20], h: 6}
+    output: 23
+constraints:
+  - "1 ≤ piles.length ≤ 10^4"
+  - "piles.length ≤ h ≤ 10^9"
+  - "1 ≤ piles[i] ≤ 10^9"
+
+signature:
+  fn: minEatingSpeed
+  params: [{name: piles, type: "List[int]"}, {name: h, type: int}]
+  returns: int
+
+recognition: >
+  "Find the **minimum** value such that a check passes", where a bigger value always passes if a smaller one does:
+  **binary search on the answer**. Each candidate speed is checked in O(n).
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "If speed k is fast enough, every k' > k is too. That monotonic yes/no lets you binary-search k between 1 and max(piles)."}
+  - {pattern: greedy, why: "There's no local choice to make. The order of piles doesn't matter, only the speed."}
+  - {pattern: heap, why: "A heap would help if you chose which pile to eat, but the hours depend only on k."}
+  - {pattern: math-geometry, why: "No closed-form formula gives k. You need a search over k."}
+
+approach_quiz:
+  - question: "How many hours does a pile of p bananas take at speed k?"
+    options:
+      - {text: "ceil(p / k), written (p + k − 1) // k", correct: true, why: "A partial hour still costs a whole hour."}
+      - {text: "p // k", why: "That drops the last partial hour: 7 bananas at speed 4 take 2 hours, not 1."}
+      - {text: "p / k", why: "Hours are whole: you can't move to another pile mid-hour."}
+  - question: "What range of k do you search?"
+    options:
+      - {text: "1 to max(piles)", correct: true, why: "k = max(piles) finishes every pile in one hour, which fits since h ≥ number of piles. Faster can't help."}
+      - {text: "1 to sum(piles)", why: "It works, but speeds above max(piles) never help, so the range is needlessly large."}
+      - {text: "min(piles) to max(piles)", why: "The answer can be below min(piles) when h is large, e.g. piles [10, 10] with h = 20 gives k = 1."}
+
+lesson:
+  intuition: |
+    Faster is always "more feasible": if speed 4 finishes in time, so do 5, 6, …. List the speeds 1, 2, 3, … with a
+    yes/no for "finishes within h hours" and you get `no, no, no, yes, yes, …`. We want the **first yes**. Finding the
+    boundary in a monotonic yes/no sequence is exactly what binary search does.
+  brute_force: |
+    Try k = 1, 2, 3, … until one is fast enough.
+
+    {{brute}}
+  bottleneck: |
+    The answer can be as large as max(piles), up to 10⁹, and each try costs O(n). Trying speeds one by one wastes the
+    monotonicity: a single "too slow" at k rules out every speed below k.
+  key_insight: |
+    **Binary search on the answer.** Keep `[l, r]` with `r` known to work. Test `k = (l + r) // 2`:
+    - fast enough → the answer is k or smaller: `r = k`;
+    - too slow → the answer is bigger: `l = k + 1`.
+
+    When `l == r`, that's the smallest feasible speed. Each test costs O(n), and there are O(log max) tests.
+  optimal: |
+    {{solution}}
+
+    - `(p + k - 1) // k` is ceiling division in integers (no floats).
+    - This is the **boundary template**: `while l < r`, with `r = k` (k might be the answer) and `l = k + 1`.
+  invariant: |
+    **r is always fast enough, and every speed below l is too slow.** Initially r = max(piles) works and nothing is
+    below l = 1. Each step keeps both facts true and shrinks [l, r], so when l == r it's the smallest speed that works.
+  complexity: |
+    - **Time O(n · log M)**, M = max(piles): about 30 checks for M = 10⁹, each summing over n piles.
+    - **Space O(1).**
+  edge_cases: |
+    - **h equals the number of piles:** every pile must take one hour, so k = max(piles).
+    - **h is huge:** k = 1.
+    - **One pile:** k = ceil(p / h).
+    - **Exact fit:** if the hours equal h exactly, that speed is allowed (≤, not <).
+
+hints:
+  - "If Koko can finish at speed k, can she finish at speed k + 1?"
+  - "The answer lies between 1 and max(piles). Can you test a candidate speed quickly, and then halve the range?"
+  - "Binary search k: hours = sum(ceil(p / k)). If hours ≤ h, r = k; else l = k + 1. Return l."
+pseudocode: |
+  ```
+  l, r = 1, max(piles)
+  while l < r:
+      k = (l + r) // 2
+      hours = sum(ceil(p / k) for p in piles)
+      if hours <= h: r = k
+      else: l = k + 1
+  return l
+  ```
+scaffold: |
+  class Solution:
+      def minEatingSpeed(self, piles: List[int], h: int) -> int:
+          l, r = 1, max(piles)
+          while l < r:
+              k = (l + r) // 2
+              hours = sum(___ for p in piles)
+              if ___:
+                  r = k
+              else:
+                  l = k + 1
+          return l
+scaffold_answers: ["(p + k - 1) // k", "hours <= h"]
+
+walkthrough:
+  - title: "The answer's range"
+    explain: "Speed 1 is the slowest possible. max(piles) always works, because each pile takes one hour and h ≥ number of piles."
+    code: |
+      class Solution:
+          def minEatingSpeed(self, piles: List[int], h: int) -> int:
+              l, r = 1, max(piles)  # the answer is in [l, r]: max(piles) is always fast enough
+  - title: "Test the middle speed"
+    explain: "Hours at speed k: each pile takes ceil(p / k). (p + k − 1) // k computes that with integers."
+    code: |
+      class Solution:
+          def minEatingSpeed(self, piles: List[int], h: int) -> int:
+              l, r = 1, max(piles)  # the answer is in [l, r]: max(piles) is always fast enough
+              while l < r:
+                  k = (l + r) // 2
+                  hours = sum((p + k - 1) // k for p in piles)  # ceil(p / k) hours per pile
+  - title: "Keep the half that contains the first 'yes'"
+    explain: "Fast enough: k may be the answer, so keep it (r = k). Too slow: exclude it (l = k + 1)."
+    code: |
+      class Solution:
+          def minEatingSpeed(self, piles: List[int], h: int) -> int:
+              l, r = 1, max(piles)  # the answer is in [l, r]: max(piles) is always fast enough
+              while l < r:
+                  k = (l + r) // 2
+                  hours = sum((p + k - 1) // k for p in piles)  # ceil(p / k) hours per pile
+                  if hours <= h:
+                      r = k  # k works, so the answer is k or slower
+                  else:
+                      l = k + 1  # k is too slow, so the answer is faster
+              return l
+
+complexity:
+  solution: {time: "O(n · log M)", space: "O(1)"}
+  brute: {time: "O(n · M)", space: "O(1)"}
+
+faq:
+  - q: "Why `r = k` and not `r = k - 1`?"
+    a: "k passed, so it might be the answer. Excluding it could skip the minimum. The `l < r` loop with `r = k` / `l = k + 1` always shrinks the range and ends with l == r."
+  - q: "Can the loop get stuck?"
+    a: "No. k = (l + r) // 2 is always < r when l < r, so `r = k` shrinks the range, and `l = k + 1` shrinks it too."
+  - q: "Why not math.ceil(p / k)?"
+    a: "Floats lose precision for big numbers (p up to 10⁹ is still fine, but it's a bad habit). Integer ceiling division is exact."
+follow_ups:
+  - q: "Capacity To Ship Packages Within D Days."
+    a: "The same template: binary-search the capacity between max(weights) and sum(weights), and check feasibility greedily in O(n)."
+  - q: "Split Array Largest Sum."
+    a: "Binary-search the largest allowed subarray sum, and greedily count how many pieces you need."
+key_points:
+  - "Minimum value that passes a monotonic check → binary search on the answer."
+  - "Range: 1 to max(piles). Check: sum of ceil(p / k) ≤ h."
+  - "Boundary template: while l < r; pass → r = k; fail → l = k + 1."
+  - "O(n log M) time."
+
+tests:
+  - {input: {piles: [3, 6, 7, 11], h: 8}, tags: [basic, ceil], visible: true}
+  - {input: {piles: [30, 11, 23, 4, 20], h: 5}, tags: [tight], visible: true}
+  - {input: {piles: [30, 11, 23, 4, 20], h: 6}, tags: [basic, ceil], visible: true}
+  - {input: {piles: [10], h: 3}, tags: [single, ceil]}
+  - {input: {piles: [10, 10], h: 20}, tags: [slow-ok, exact-fit]}
+  - {input: {piles: [1, 1, 1, 1], h: 4}, tags: [slow-ok, exact-fit, tight]}
+  - {input: {piles: [312884470], h: 312884469}, tags: [large, ceil]}
+  - {input: {piles: [5, 5, 5], h: 6}, tags: [exact-fit]}
+  - {input: {piles: [2, 2], h: 3}, tags: [ceil]}
+  - {input: {piles: [1000000000, 999999999], h: 1000000000}, tags: [large, ceil]}
+  - {generated: {n: 200, hi: 20000, tight: true, seed: 26}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {piles: [3, 6, 7, 11], h: 8}}
+  - {label: "One hour per pile", input: {piles: [30, 11, 23, 4, 20], h: 5}}
+
+common_mistakes:
+  - id: floor-hours
+    file: mutants/floor_hours.py
+    tags: [ceil]
+    message: "A partial hour still costs a **whole hour**. With `p // k`, 7 bananas at speed 4 count as 1 hour instead of 2, so you pick speeds that are too slow."
+    fix_hint: "Use ceiling division: `(p + k - 1) // k`."
+  - id: starts-at-zero
+    file: mutants/starts_at_zero.py
+    tags: [slow-ok]
+    message: "Your search range starts at **0**, so when the answer is 1 you end up testing k = 0 and divide by zero."
+    fix_hint: "The slowest real speed is 1: `l = 1`."
+  - id: strict-hours
+    file: mutants/strict_hours.py
+    tags: [exact-fit]
+    message: "Finishing in **exactly h hours** is allowed. Your `hours < h` rejects speeds that fit exactly, so you return a speed that's too fast."
+    fix_hint: "Accept when `hours <= h`."
