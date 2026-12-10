@@ -7,6 +7,7 @@ Usage: python3 scripts/build_content.py [--check]
 from __future__ import annotations
 
 import difflib
+import random
 import sys
 from pathlib import Path
 
@@ -24,6 +25,7 @@ PASSTHROUGH = ["id", "title", "difficulty", "pattern", "subpattern", "lists", "l
 
 def build_problem(d: Path) -> dict:
     meta = load_problem(d)
+    random.seed(meta["id"])  # design problems may call random (e.g. getRandom): keep the output deterministic
     spec = build_spec(meta)
     files = meta["_files"]
     problem = {k: meta[k] for k in PASSTHROUGH if k in meta}
