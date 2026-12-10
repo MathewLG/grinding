@@ -1,0 +1,214 @@
+id: sliding-window-maximum
+title: Sliding Window Maximum
+difficulty: hard
+pattern: sliding-window
+subpattern: monotonic deque
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/sliding-window-maximum/
+
+statement: |
+  You're given a list of integers `nums` and a window size `k`. A window of `k` consecutive elements slides from the
+  left end to the right end, one position at a time.
+
+  Return a list with the **maximum of each window**, in order.
+examples:
+  - input: {nums: [1, 3, -1, -3, 5, 3, 6, 7], k: 3}
+    output: [3, 3, 5, 5, 6, 7]
+    explanation: "Windows: [1,3,−1]→3, [3,−1,−3]→3, [−1,−3,5]→5, [−3,5,3]→5, [5,3,6]→6, [3,6,7]→7."
+  - input: {nums: [1], k: 1}
+    output: [1]
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "-10^4 ≤ nums[i] ≤ 10^4"
+  - "1 ≤ k ≤ nums.length"
+
+signature:
+  fn: maxSlidingWindow
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: "List[int]"
+
+recognition: >
+  A **fixed-size window** that needs its **maximum** after every slide. Adding is easy, but removing the old maximum
+  is the hard part. A deque kept in decreasing order (a **monotonic deque**) answers in O(1) amortized.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "A fixed window slides one step at a time. The monotonic deque is the window's summary, giving the max in O(1)."}
+  - {pattern: heap, why: "A max-heap works in O(n log n) with lazy deletion of expired indices. The deque is O(n) and is the intended solution."}
+  - {pattern: stack, why: "It's related: the back of the deque behaves like a monotonic stack. But you also remove from the front, so you need a deque."}
+  - {pattern: dp-1d, why: "A block-based prefix/suffix maximum trick exists, but the standard tool is the monotonic deque."}
+
+approach_quiz:
+  - question: "A new value x arrives. Why can you discard every older value ≤ x?"
+    options:
+      - {text: "They leave the window before x does, and x is at least as big, so they can never be a maximum again", correct: true, why: "For as long as they're in the window, x is too, and x is at least as large."}
+      - {text: "Because the deque must stay small", why: "Size isn't the reason. The values are provably useless, which is why removing them is safe."}
+      - {text: "You can't, because the window still contains them", why: "They're still in the window, but they'll never be its maximum, and that's all we track."}
+  - question: "Why store indices in the deque instead of values?"
+    options:
+      - {text: "To know when the front has slid out of the window", correct: true, why: "An index ≤ r − k is outside the window. A bare value can't tell you its position, especially with duplicates."}
+      - {text: "Indices are smaller numbers", why: "Size doesn't matter. Positions are needed to detect expiry."}
+      - {text: "The answer is a list of indices", why: "The answer is values. We look them up with nums[dq[0]]."}
+
+lesson:
+  intuition: |
+    When a big number enters the window, every smaller number before it becomes **irrelevant**: it will leave the window
+    first, and until then the big number beats it. In `[1, 3, −1, …]`, once 3 arrives the 1 can never be a maximum
+    again. So keep only the numbers that still have a chance: a list that is **decreasing** from oldest to newest.
+    The oldest of those (the front) is the current maximum.
+  brute_force: |
+    Take the max of every window.
+
+    {{brute}}
+  bottleneck: |
+    Each window costs O(k) to scan, and there are n − k + 1 windows: O(n · k), around 2.5 · 10⁹ for n = 10⁵, k = 5 · 10⁴.
+    Consecutive windows share k − 1 elements, but `max` starts over each time. A heap avoids rescanning, but removing
+    expired elements makes it O(n log n).
+  key_insight: |
+    Keep a **deque of indices whose values decrease** from front to back:
+    - **New value x:** pop from the back every index whose value is ≤ x (they're dominated), then append x's index.
+    - **Expiry:** if the front index has slid out of the window (≤ r − k), pop it from the front.
+    - **Answer:** the front holds the window's maximum.
+
+    Each index is appended once and popped at most once, so the whole pass is O(n) amortized.
+  optimal: |
+    {{solution}}
+
+    - `<=` in the back-pop removes equal values too. The newer copy lasts longer, so the older one is useless.
+    - Only one index can expire per step, so a single `if` suffices for the front.
+    - We start recording when the first full window is complete, at `r = k − 1`.
+  invariant: |
+    **After processing r, dq holds, in increasing index order, exactly the indices i in the window [r−k+1, r] such that
+    nums[i] > every later value in the window.** Those values are strictly decreasing, so the front is the window's maximum.
+    The back-pop keeps the "greater than everything later" property when x arrives, and the front-pop removes the one index that left.
+  complexity: |
+    - **Time O(n):** every index is pushed once and popped at most once, and each `while` iteration is paid for by a pop.
+    - **Space O(k):** the deque only holds indices from the current window. The output list is extra, O(n − k).
+  edge_cases: |
+    - **k = 1:** every element is its own maximum.
+    - **k = n:** one window, holding the overall maximum.
+    - **Decreasing input:** nothing is ever popped from the back, so every element waits its turn and expires from the front.
+    - **Duplicates:** `<=` keeps only the newest copy, which is safe.
+
+hints:
+  - "When a new value arrives, can any older value in the window still become a maximum if it's smaller?"
+  - "Keep only the 'still possible' candidates in a deque, in decreasing order. Where is the maximum then?"
+  - "Store indices. For each r: pop from the back while nums[back] ≤ x; append r; pop the front if it's ≤ r − k; once r ≥ k − 1, record nums[front]."
+pseudocode: |
+  ```
+  dq = empty deque of indices; out = []
+  for r, x in enumerate(nums):
+      while dq and nums[dq.back] <= x: dq.pop_back()
+      dq.push_back(r)
+      if dq.front <= r - k: dq.pop_front()
+      if r >= k - 1: out.append(nums[dq.front])
+  ```
+scaffold: |
+  class Solution:
+      def maxSlidingWindow(self, nums: List[int], k: int) -> List[int]:
+          dq = deque()
+          out = []
+          for r, x in enumerate(nums):
+              while ___:
+                  dq.pop()
+              dq.append(r)
+              if ___:
+                  dq.popleft()
+              if r >= k - 1:
+                  out.append(___)
+          return out
+scaffold_answers: ["dq and nums[dq[-1]] <= x", "dq[0] <= r - k", "nums[dq[0]]"]
+
+walkthrough:
+  - title: "A deque of candidate indices"
+    explain: "dq will hold indices whose values decrease from front to back. The front is always the window's maximum."
+    code: |
+      class Solution:
+          def maxSlidingWindow(self, nums: List[int], k: int) -> List[int]:
+              dq = deque()  # indices; their values decrease from front to back
+              out = []
+  - title: "New value: evict dominated candidates"
+    explain: "Anything ≤ x that came earlier will leave the window before x, so it can never be a maximum. Pop it from the back, then append r."
+    code: |
+      class Solution:
+          def maxSlidingWindow(self, nums: List[int], k: int) -> List[int]:
+              dq = deque()  # indices; their values decrease from front to back
+              out = []
+              for r, x in enumerate(nums):
+                  while dq and nums[dq[-1]] <= x:
+                      dq.pop()  # smaller values can never be a maximum again
+                  dq.append(r)
+  - title: "Expire the front, then record"
+    explain: "If the front index has fallen out of the window, drop it. Once the first full window exists, its max is nums[dq[0]]."
+    code: |
+      class Solution:
+          def maxSlidingWindow(self, nums: List[int], k: int) -> List[int]:
+              dq = deque()  # indices; their values decrease from front to back
+              out = []
+              for r, x in enumerate(nums):
+                  while dq and nums[dq[-1]] <= x:
+                      dq.pop()  # smaller values can never be a maximum again
+                  dq.append(r)
+                  if dq[0] <= r - k:
+                      dq.popleft()  # the front slid out of the window
+                  if r >= k - 1:
+                      out.append(nums[dq[0]])
+              return out
+
+complexity:
+  solution: {time: "O(n)", space: "O(k)"}
+  brute: {time: "O(n · k)", space: "O(1) extra"}
+
+faq:
+  - q: "There's a while loop inside the for loop. Why isn't it O(n · k)?"
+    a: "Count pops, not loop iterations: each index is appended once, so it can be popped at most once. All the while loops together do at most n pops."
+  - q: "Why a deque and not a list?"
+    a: "We remove from both ends. `list.pop(0)` is O(k), while `deque.popleft()` is O(1)."
+  - q: "Would a heap work?"
+    a: "Yes: push (−value, index), and before reading the top, pop entries whose index has expired. That's O(n log n), and fine as a first answer."
+follow_ups:
+  - q: "Sliding window minimum."
+    a: "The same deque with the comparison flipped: pop from the back while nums[back] ≥ x."
+  - q: "Longest subarray where max − min ≤ limit."
+    a: "Keep a max-deque and a min-deque in a variable window, and shrink l while their fronts differ by more than limit."
+key_points:
+  - "A monotonic (decreasing) deque of indices: the front is the max."
+  - "New x pops all ≤ x from the back. They're dominated forever."
+  - "Pop the front when its index leaves the window."
+  - "Amortized O(n): each index is pushed and popped at most once."
+
+tests:
+  - {input: {nums: [1, 3, -1, -3, 5, 3, 6, 7], k: 3}, tags: [basic], visible: true}
+  - {input: {nums: [1], k: 1}, tags: [single], visible: true}
+  - {input: {nums: [9, 8, 7, 6, 5], k: 2}, tags: [falling, expire], visible: true}
+  - {input: {nums: [1, 2, 3, 4], k: 4}, tags: [k-equals-n]}
+  - {input: {nums: [4, 2, 12, 3], k: 1}, tags: [k-one]}
+  - {input: {nums: [7, 2, 4], k: 2}, tags: [expire]}
+  - {input: {nums: [1, -1], k: 1}, tags: [k-one]}
+  - {input: {nums: [5, 5, 5, 1, 5], k: 2}, tags: [duplicates]}
+  - {input: {nums: [10, 1, 2, 3, 4, 5], k: 3}, tags: [expire]}
+  - {input: {nums: [-7, -8, 7, 5, 7, 1, 6, 0], k: 4}, tags: [basic, expire]}
+  - {generated: {n: 30000, k: 15000, seed: 19, lo: -10000, hi: 10000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 3, -1, -3, 5, 3, 6, 7], k: 3}}
+  - {label: "Decreasing (front expires)", input: {nums: [9, 8, 7, 6, 5], k: 2}}
+  - {label: "Big value expires", input: {nums: [10, 1, 2, 3, 4, 5], k: 3}}
+
+common_mistakes:
+  - id: never-expires
+    file: mutants/never_expires.py
+    tags: [expire]
+    message: "A big value stays at the front **after it has left the window**. You never remove expired indices from the front."
+    fix_hint: "Each step, `if dq[0] <= r - k: dq.popleft()`."
+  - id: expires-late
+    file: mutants/expires_late.py
+    tags: [expire]
+    message: "Your expiry check is **off by one**. The window is [r − k + 1, r], so index r − k is already outside it."
+    fix_hint: "Pop when `dq[0] <= r - k`."
+  - id: outputs-too-early
+    file: mutants/outputs_too_early.py
+    tags: [basic, falling, expire]
+    message: "You output a maximum **before the first window is complete**. There are only n − k + 1 windows."
+    fix_hint: "Only append when `r >= k - 1`."

@@ -1,0 +1,235 @@
+id: minimum-window-substring
+title: Minimum Window Substring
+difficulty: hard
+pattern: sliding-window
+subpattern: variable window, shrink while valid
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/minimum-window-substring/
+
+statement: |
+  Given strings `s` and `t`, return the **shortest substring of s** that contains every character of `t`,
+  **including repeats** (if t has two A's, the window needs at least two A's).
+  If no such substring exists, return the empty string `""`.
+
+  If several shortest windows exist, any of them is accepted.
+examples:
+  - input: {s: "ADOBECODEBANC", t: "ABC"}
+    output: "BANC"
+    explanation: "'BANC' contains A, B and C, and no shorter substring does."
+  - input: {s: "a", t: "a"}
+    output: "a"
+  - input: {s: "a", t: "aa"}
+    output: ""
+    explanation: "t needs two a's, but s has only one."
+constraints:
+  - "1 ≤ s.length, t.length ≤ 10^5"
+  - "s and t contain upper- and lower-case English letters."
+
+signature:
+  fn: minWindow
+  params: [{name: s, type: str}, {name: t, type: str}]
+  returns: str
+
+recognition: >
+  **Shortest contiguous substring** that satisfies a coverage rule, where growing a window can only help and
+  shrinking can only hurt: a variable sliding window that grows until valid, then **shrinks while still valid**.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "Grow r until the window covers t, then shrink l as far as possible while it still covers t. Each index enters and leaves once."}
+  - {pattern: arrays-hashing, why: "You'll use a count map, but the core of the solution is how the window moves."}
+  - {pattern: two-pointers, why: "There are two pointers, both moving right around a window. That's the sliding-window shape."}
+  - {pattern: dp-2d, why: "There are no overlapping subproblems that need a table."}
+
+approach_quiz:
+  - question: "How do you know in O(1) whether the window covers t?"
+    options:
+      - {text: "Keep a counter `missing` of t's letters not yet covered", correct: true, why: "Decrease it when an added letter was still needed, and increase it when a removed letter becomes needed again. The window is valid exactly when missing == 0."}
+      - {text: "Compare the window's counts with t's counts every step", why: "That costs O(alphabet) per step. It works, but the missing counter is O(1)."}
+      - {text: "Check whether set(window) contains set(t)", why: "Sets ignore repeats: t = 'AA' needs two A's."}
+  - question: "Once the window covers t, what do you do?"
+    options:
+      - {text: "Record it if it's the shortest, then drop letters from the left while it still covers t", correct: true, why: "For this r, the shortest valid window has the largest possible l, so shrink as far as you can."}
+      - {text: "Return it immediately", why: "A later window may be shorter, like 'BANC' at the end of the example."}
+      - {text: "Restart the window at r + 1", why: "That throws away letters that might be part of the next, shorter window."}
+
+lesson:
+  intuition: |
+    Picture a window sliding over `s`. Stretch its right edge until it contains everything `t` needs. In
+    `"ADOBECODEBANC"` that first happens at `"ADOBEC"`. Now pull the left edge in for as long as nothing needed is
+    lost, then stretch the right edge again. The shortest window ever seen while valid is the answer, here `"BANC"`.
+  brute_force: |
+    From every start i, extend j until the window covers t, and keep the shortest.
+
+    {{brute}}
+  bottleneck: |
+    Every start re-extends from scratch: O(n²) when the needed letters are far apart, 5 · 10⁹ steps for n = 10⁵.
+    Yet when start i's best window ends at j, start i + 1's best window ends at j **or later**. The right end never
+    needs to move back, so redoing it is pure waste.
+  key_insight: |
+    Use one window and two moves:
+    1. **Grow:** add `s[r]`. If t still needed that letter, one fewer letter is `missing`.
+    2. **Shrink:** while `missing == 0`, record the window, then remove `s[l]`. If t needs that letter again, `missing` goes back up and we stop shrinking.
+
+    `need[c]` = how many more c's the window needs. It goes **negative** for spare letters, which is what lets
+    the window drop them without losing coverage.
+  optimal: |
+    {{solution}}
+
+    - `need` starts as the counts of t. Letters not in t start at 0 and go negative as they're added, so they never matter.
+    - `missing` counts only letters that are still needed, so validity is an O(1) check.
+    - Record **before** removing `s[l]`: the window at that moment is valid.
+  invariant: |
+    **`need[c]` = (count of c in t) − (count of c in the window), and `missing` = Σ max(need[c], 0).**
+    So `missing == 0` exactly when the window covers t. For each r, the shrink loop stops at the largest l whose window
+    still covers t, so we record the shortest valid window ending at r, and the minimum over all r is the answer.
+  complexity: |
+    - **Time O(|s| + |t|):** counting t once, then each index of s is added once and removed at most once.
+    - **Space O(alphabet):** the `need` table.
+  edge_cases: |
+    - **t longer than s, or a letter of t missing from s:** `missing` never reaches 0, so return `""`.
+    - **Repeated letters in t** (`t = "aa"`): the window needs two a's, which `need` and `missing` handle naturally.
+    - **The answer is the whole string, or a single character.**
+    - **Upper and lower case** are different letters.
+
+hints:
+  - "Grow a window from the left until it contains all of t. Once it does, which letters could you drop?"
+  - "Track need[c] = how many more c's are needed (negative means spare), plus one number `missing` = letters still uncovered. When is the window valid?"
+  - "For each r: add s[r] (decrement missing if it was needed). While missing == 0: record the window, then remove s[l] (increment missing if it becomes needed) and move l."
+pseudocode: |
+  ```
+  need = counts(t); missing = len(t); l = 0; best = none
+  for r, ch in enumerate(s):
+      if need[ch] > 0: missing -= 1
+      need[ch] -= 1
+      while missing == 0:
+          record [l, r] if shorter
+          need[s[l]] += 1
+          if need[s[l]] > 0: missing += 1
+          l += 1
+  return best window or ""
+  ```
+scaffold: |
+  class Solution:
+      def minWindow(self, s: str, t: str) -> str:
+          need = Counter(t)
+          missing = len(t)
+          l = 0
+          start, size = 0, float("inf")
+          for r, ch in enumerate(s):
+              if need[ch] > 0:
+                  ___
+              need[ch] -= 1
+              while ___:
+                  if r - l + 1 < size:
+                      start, size = l, r - l + 1
+                  need[s[l]] += 1
+                  if ___:
+                      missing += 1
+                  l += 1
+          return "" if size == float("inf") else s[start:start + size]
+scaffold_answers: ["missing -= 1", "missing == 0", "need[s[l]] > 0"]
+
+walkthrough:
+  - title: "What the window still needs"
+    explain: "need[c] counts how many more c's we need (negative = spare). missing counts t's letters not yet covered."
+    code: |
+      class Solution:
+          def minWindow(self, s: str, t: str) -> str:
+              need = Counter(t)  # how many more of each letter the window needs (negative = spare)
+              missing = len(t)  # letters of t not yet covered by the window
+              l = 0
+              start, size = 0, float("inf")
+  - title: "Grow: add s[r]"
+    explain: "If t still needed this letter, one fewer letter is missing. Either way, need[ch] goes down by one."
+    code: |
+      class Solution:
+          def minWindow(self, s: str, t: str) -> str:
+              need = Counter(t)  # how many more of each letter the window needs (negative = spare)
+              missing = len(t)  # letters of t not yet covered by the window
+              l = 0
+              start, size = 0, float("inf")
+              for r, ch in enumerate(s):
+                  if need[ch] > 0:
+                      missing -= 1
+                  need[ch] -= 1
+  - title: "Shrink while the window still covers t"
+    explain: "Record the window, then drop s[l]. If that letter becomes needed again, the window is no longer valid and we go back to growing."
+    code: |
+      class Solution:
+          def minWindow(self, s: str, t: str) -> str:
+              need = Counter(t)  # how many more of each letter the window needs (negative = spare)
+              missing = len(t)  # letters of t not yet covered by the window
+              l = 0
+              start, size = 0, float("inf")
+              for r, ch in enumerate(s):
+                  if need[ch] > 0:
+                      missing -= 1
+                  need[ch] -= 1
+                  while missing == 0:  # the window covers t: try to shrink it
+                      if r - l + 1 < size:
+                          start, size = l, r - l + 1
+                      need[s[l]] += 1
+                      if need[s[l]] > 0:
+                          missing += 1  # we just gave up a letter t needs
+                      l += 1
+              return "" if size == float("inf") else s[start:start + size]
+
+complexity:
+  solution: {time: "O(|s| + |t|)", space: "O(alphabet)"}
+  brute: {time: "O(|s|²)", space: "O(alphabet)"}
+
+faq:
+  - q: "Why can need[c] go negative?"
+    a: "Negative means the window has spare copies of c. Removing a spare copy just brings it back toward 0 without making the window invalid. That's exactly how we know which letters are safe to drop."
+  - q: "Why store start and size instead of the substring?"
+    a: "Slicing creates a new string each time. Remembering two integers and slicing once at the end avoids extra O(n) copies."
+  - q: "Is this the same as Permutation in String?"
+    a: "Close cousin. There, the window has a fixed size and must match t's counts exactly. Here, the window may contain extra letters and its size varies, and we want the smallest."
+follow_ups:
+  - q: "Return the shortest window that contains t as a subsequence (in order)."
+    a: "Different problem (Minimum Window Subsequence): DP, or a forward scan to match t followed by a backward scan to tighten the start."
+  - q: "Count the windows that cover t."
+    a: "For each r, every l up to the shrink point works: add that count per r."
+key_points:
+  - "Grow until valid, shrink while valid, record the shortest."
+  - "need[c] (negative = spare) plus a `missing` counter gives O(1) validity checks."
+  - "Repeats in t count: use counts, not sets."
+  - "O(|s| + |t|) time."
+
+tests:
+  - {input: {s: "ADOBECODEBANC", t: "ABC"}, tags: [basic], visible: true}
+  - {input: {s: "a", t: "a"}, tags: [single], visible: true}
+  - {input: {s: "a", t: "aa"}, tags: [impossible, repeats], visible: true}
+  - {input: {s: "ab", t: "b"}, tags: [single]}
+  - {input: {s: "aa", t: "aa"}, tags: [repeats]}
+  - {input: {s: "abc", t: "d"}, tags: [impossible]}
+  - {input: {s: "aaflslflsldkalskaaa", t: "aaa"}, tags: [repeats, shrink]}
+  - {input: {s: "bba", t: "ab"}, tags: [shrink]}
+  - {input: {s: "acbbaca", t: "aba"}, tags: [repeats, shrink]}
+  - {input: {s: "cabwefgewcwaefgcf", t: "cae"}, tags: [shrink]}
+  - {input: {s: "aAbB", t: "AB"}, tags: [case]}
+  - {generated: {n: 3000, m: 3, seed: 18, alphabet: 10, late: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {s: "ADOBECODEBANC", t: "ABC"}}
+  - {label: "Repeats in t", input: {s: "acbbaca", t: "aba"}}
+  - {label: "Impossible", input: {s: "a", t: "aa"}}
+
+common_mistakes:
+  - id: ignores-counts
+    file: mutants/ignores_counts.py
+    tags: [repeats]
+    message: "You check that each **kind** of letter appears, but t's repeats matter: 'aa' needs two a's."
+    fix_hint: "Track counts: need[c] from Counter(t), and a missing counter."
+  - id: shrink-once
+    file: mutants/shrink_once.py
+    tags: [shrink]
+    message: "Your window isn't minimal: once it covers t you drop **only one** letter from the left. Several spare letters may need to go."
+    fix_hint: "Shrink with `while missing == 0:`, recording the window on each pass."
+  - id: whole-string-fallback
+    file: mutants/whole_string_fallback.py
+    tags: [impossible]
+    message: "When no window covers t, the answer is the **empty string**. Starting `size` at len(s) makes you return the whole of s."
+    fix_hint: "Start with size = infinity and return \"\" if it never changed."
