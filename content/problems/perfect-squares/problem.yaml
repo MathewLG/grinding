@@ -1,0 +1,168 @@
+id: perfect-squares
+title: Perfect Squares
+difficulty: medium
+pattern: dp-1d
+subpattern: unbounded choices
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/perfect-squares/
+
+statement: |
+  A perfect square is a number `k²` for some integer `k ≥ 1` (1, 4, 9, 16, ...). Given `n`, return the smallest
+  count of perfect squares (repeats allowed) that add up to exactly `n`.
+examples:
+  - input: {n: 12}
+    output: 3
+    explanation: "4 + 4 + 4. Starting with the biggest square, 9, leaves 3 = 1 + 1 + 1: four squares, worse."
+  - input: {n: 13}
+    output: 2
+    explanation: "4 + 9."
+  - input: {n: 7}
+    output: 4
+    explanation: "4 + 1 + 1 + 1; no two or three squares add up to 7."
+constraints:
+  - "1 ≤ n ≤ 10^4"
+
+signature:
+  fn: numSquares
+  params: [{name: n, type: int}]
+  returns: int
+
+recognition: >
+  "Fewest pieces adding up to a total, each piece from a fixed set, repeats allowed": the Coin Change shape, with
+  the squares as coins. The best for i comes from the best for i − j² for some square j².
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "fewest[i] = 1 + min over squares j² ≤ i of fewest[i − j²], built for i = 1..n."}
+  - {pattern: greedy, why: "Taking the largest square first fails: 12 = 9 + 1 + 1 + 1 (4 squares) but 4 + 4 + 4 uses 3."}
+  - {pattern: graphs, why: "BFS over remainders also works (each edge subtracts a square), but it's the same recurrence explored by levels."}
+  - {pattern: math-geometry, why: "Lagrange's four-square theorem bounds the answer by 4 and gives an O(√n) test, but that's a specialist trick."}
+
+approach_quiz:
+  - question: "Why doesn't 'take the largest square that fits' work?"
+    options:
+      - {text: "A big square can leave a remainder that needs many small squares; 12 → 9 leaves 3 = 1 + 1 + 1", correct: true, why: "4 + 4 + 4 is better. Only trying every last square finds that."}
+      - {text: "It does work", why: "12 is a counterexample: greedy gives 4, the answer is 3."}
+      - {text: "It only fails for odd n", why: "12 is even."}
+  - question: "What does fewest[0] = 0 mean?"
+    options:
+      - {text: "Zero needs no squares, so a perfect square i gets fewest[i − i] + 1 = 1", correct: true, why: "It's the base every chain of squares ends on."}
+      - {text: "0 can't be made", why: "It's made by the empty sum."}
+      - {text: "It's a placeholder that is never read", why: "It's read whenever i itself is a square."}
+
+lesson:
+  intuition: |
+    Think about the last square in the best sum for 12. It's 1, 4 or 9. If it's 4, the rest adds up to 8, and the
+    rest should itself use as few squares as possible: best(8) = 2 (4 + 4), so 3 in total. If it's 9, the rest is
+    3, best(3) = 3, so 4 in total. Try every last square, keep the minimum, and you need best() for smaller
+    numbers first.
+  brute_force: |
+    Same table, but for each i try every smaller total prev and check whether i − prev is a square: O(n²) checks,
+    32 million for n = 8000, almost all of them failing.
+  bottleneck: |
+    Only the totals exactly one square below i are useful, and there are just √i of them.
+  key_insight: |
+    `fewest[0] = 0`; for i = 1..n, `fewest[i] = min(fewest[i − j²] + 1)` over j with j² ≤ i. Answer: `fewest[n]`.
+  optimal: |
+    {{solution}}
+
+    - Starting each entry at n is safe: n ones always add up to n.
+  invariant: |
+    **When i is computed, fewest[0..i − 1] are already final**, and every way to write i ends with some square j².
+  complexity: |
+    - **Time O(n · √n):** √i candidate squares for each i.
+    - **Space O(n)** for the table.
+  edge_cases: |
+    - **n is a square:** 1.
+    - **n = 1, 2, 3:** 1, 2, 3 (only 1s fit).
+    - **n of the form 4^a(8b + 7), like 7:** needs 4.
+
+hints:
+  - "Is the largest square always part of the best sum? Try 12."
+  - "Suppose the last square in the sum is j². What's left, and how should it be made?"
+  - "fewest[i] = 1 + min(fewest[i − j²]) over j² ≤ i, with fewest[0] = 0."
+pseudocode: |
+  ```
+  fewest = [0] + [n] * n
+  for i in 1..n:
+    for j with j*j <= i:
+      fewest[i] = min(fewest[i], fewest[i - j*j] + 1)
+  return fewest[n]
+  ```
+scaffold: |
+  class Solution:
+      def numSquares(self, n: int) -> int:
+          fewest = [___] + [n] * n
+          for i in range(1, n + 1):
+              j = 1
+              while j * j <= i:
+                  fewest[i] = min(fewest[i], ___)
+                  j += 1
+          return fewest[n]
+scaffold_answers: ["0", "fewest[i - j * j] + 1"]
+
+walkthrough:
+  - title: "Fewest squares for every total"
+    explain: "Build fewest[i] for i = 1..n. The last square is some j² ≤ i; the rest is i − j², already computed."
+    code: |
+      class Solution:
+          def numSquares(self, n: int) -> int:
+              fewest = [0] + [n] * n  # fewest[i]: fewest squares adding up to i (n ones always work)
+              for i in range(1, n + 1):
+                  j = 1
+                  while j * j <= i:
+                      fewest[i] = min(fewest[i], fewest[i - j * j] + 1)  # last square j², on top of the best for i - j²
+                      j += 1
+              return fewest[n]
+
+complexity:
+  solution: {time: "O(n · √n)", space: "O(n)"}
+
+faq:
+  - q: "Is there a faster answer?"
+    a: "Yes, by number theory: the answer is always at most 4 (Lagrange), it's 4 exactly when n = 4^a(8b + 7), and 1 or 2 can be checked in O(√n). Nobody expects you to derive that in an interview."
+  - q: "How is this related to Coin Change?"
+    a: "It's Coin Change with coins 1, 4, 9, ...; because 1 is a coin, every n is reachable."
+follow_ups:
+  - q: "Return the squares themselves."
+    a: "Store which j gave each minimum and walk back from n."
+  - q: "Use cubes instead of squares."
+    a: "Same DP with k³ ≤ i; there's no four-square shortcut then."
+key_points:
+  - "Greedy (largest square first) fails: 12 = 4 + 4 + 4."
+  - "fewest[i] = 1 + min over squares j² ≤ i of fewest[i − j²]."
+  - "fewest[0] = 0 is the base case."
+  - "O(n · √n) time, O(n) space."
+
+tests:
+  - {input: {n: 12}, tags: [basic, greedy-trap], visible: true}
+  - {input: {n: 13}, tags: [basic, base], visible: true}
+  - {input: {n: 7}, tags: [basic, base], visible: true}
+  - {input: {n: 1}, tags: [square]}
+  - {input: {n: 4}, tags: [square, base, exact-square]}
+  - {input: {n: 18}, tags: [greedy-trap]}
+  - {input: {n: 43}, tags: [greedy-trap]}
+  - {input: {n: 100}, tags: [square, exact-square]}
+  - {generated: {value: 8000}, tags: [perf]}
+
+perf: {ratio: 3, floor_ms: 60}
+
+viz_inputs:
+  - {label: "n = 12", input: {n: 12}}
+  - {label: "n = 13", input: {n: 13}}
+
+common_mistakes:
+  - id: greedy-largest
+    file: mutants/greedy_largest.py
+    tags: [greedy-trap]
+    message: "Taking the largest square that fits can leave a remainder that needs many small squares: 12 → 9 + 1 + 1 + 1."
+    fix_hint: "Try every possible last square and keep the best (DP)."
+  - id: skips-exact-square
+    file: mutants/skips_exact_square.py
+    tags: [exact-square]
+    message: "With j² < i, a number never uses itself as one square, so 1, 4, 9, ... are never made by a single square and every entry built on them is wrong."
+    fix_hint: "Loop while j * j <= i."
+  - id: zero-needs-one
+    file: mutants/zero_needs_one.py
+    tags: [base]
+    message: "fewest[0] must be 0 (the empty sum); starting it at 1 adds one phantom square to every answer that reaches 0 directly."
+    fix_hint: "fewest = [0] + [n] * n."

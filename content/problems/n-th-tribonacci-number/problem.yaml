@@ -1,0 +1,169 @@
+id: n-th-tribonacci-number
+title: N-th Tribonacci Number
+difficulty: easy
+pattern: dp-1d
+subpattern: linear recurrence
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/n-th-tribonacci-number/
+
+statement: |
+  The Tribonacci sequence starts `T(0) = 0`, `T(1) = 1`, `T(2) = 1`, and every later value is the sum of the three
+  before it: `T(i) = T(i − 1) + T(i − 2) + T(i − 3)`. Given `n`, return `T(n)`.
+examples:
+  - input: {n: 5}
+    output: 7
+    explanation: "0, 1, 1, 2, 4, 7: T(3) = 0 + 1 + 1 = 2, T(4) = 1 + 1 + 2 = 4, T(5) = 1 + 2 + 4 = 7."
+  - input: {n: 0}
+    output: 0
+  - input: {n: 10}
+    output: 149
+constraints:
+  - "0 ≤ n ≤ 37 (the answer fits in a 32-bit integer)"
+
+signature:
+  fn: tribonacci
+  params: [{name: n, type: int}]
+  returns: int
+
+recognition: >
+  Each value is defined from the previous few values: a recurrence. Computing it top-down repeats work, so fill
+  it bottom-up, and since only the last three values are used, keep just three variables.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "A 1-D recurrence: each answer depends on the three before it; build them in order."}
+  - {pattern: backtracking, why: "Plain recursion follows the definition, but it recomputes the same values exponentially often."}
+  - {pattern: math-geometry, why: "A closed formula exists, but it uses irrational roots and loses exactness; the loop is simpler."}
+  - {pattern: sliding-window, why: "The three-variable window is a nice image, but the idea is a recurrence, not a window over an input array."}
+
+approach_quiz:
+  - question: "Why is the plain recursive definition slow?"
+    options:
+      - {text: "T(n) calls T(n − 1), T(n − 2), T(n − 3), which call overlapping values again: about 1.84ⁿ calls", correct: true, why: "The same small values are recomputed millions of times."}
+      - {text: "Recursion in Python is slow", why: "The issue is the number of calls, not the cost of one."}
+      - {text: "It isn't slow", why: "For n = 30 it makes tens of millions of calls."}
+  - question: "Why do three variables suffice?"
+    options:
+      - {text: "T(i) only needs T(i − 1), T(i − 2) and T(i − 3); older values are never read again", correct: true, why: "So slide a window of three values forward."}
+      - {text: "Because n ≤ 37", why: "It works for any n; the bound only guarantees the answer fits in 32 bits."}
+      - {text: "They don't; you need the whole table", why: "The table works too, but only its last three entries matter."}
+
+lesson:
+  intuition: |
+    Write the sequence out: 0, 1, 1, then 0 + 1 + 1 = 2, then 1 + 1 + 2 = 4, then 1 + 2 + 4 = 7. To get the next
+    number you only ever look at the last three you wrote. That's the whole algorithm.
+  brute_force: |
+    Code the definition directly: T(n) = T(n − 1) + T(n − 2) + T(n − 3) with the base cases. Correct, but each
+    call spawns three more and the same values get recomputed again and again: about 1.84ⁿ calls, over a
+    million for n = 25.
+  bottleneck: |
+    There are only n + 1 different values T(0)..T(n). Computing each once, in increasing order, removes all the
+    repetition.
+  key_insight: |
+    Bottom-up with a sliding window: start with `a, b, c = T(0), T(1), T(2)` and repeat
+    `a, b, c = b, c, a + b + c` (n − 2 times). Handle n < 3 directly.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After k iterations, (a, b, c) = (T(k), T(k + 1), T(k + 2)).** After n − 2 iterations, c = T(n).
+  complexity: |
+    - **Time O(n):** one addition per step.
+    - **Space O(1):** three variables.
+  edge_cases: |
+    - **n = 0, 1, 2:** the starting values 0, 1, 1.
+    - **n = 3:** one iteration, 0 + 1 + 1 = 2.
+
+hints:
+  - "Write the first 7 values by hand. What do you look at to write the next one?"
+  - "Compute values from small to large so each is computed once. How many do you need to keep?"
+  - "Keep a, b, c = T(i − 2), T(i − 1), T(i); update with a, b, c = b, c, a + b + c."
+pseudocode: |
+  ```
+  if n < 3: return [0, 1, 1][n]
+  a, b, c = 0, 1, 1
+  repeat n - 2 times: a, b, c = b, c, a + b + c
+  return c
+  ```
+scaffold: |
+  class Solution:
+      def tribonacci(self, n: int) -> int:
+          if n < 3:
+              return [0, 1, 1][n]
+          a, b, c = 0, 1, 1
+          for _ in range(___):
+              a, b, c = ___
+          return c
+scaffold_answers: ["n - 2", "b, c, a + b + c"]
+
+walkthrough:
+  - title: "The starting values"
+    explain: "The first three values are given, not computed."
+    code: |
+      class Solution:
+          def tribonacci(self, n: int) -> int:
+              if n < 3:
+                  return [0, 1, 1][n]  # the three starting values
+              # next: build the rest from the bottom up
+              return -1
+  - title: "Slide a window of three"
+    explain: "Each step computes the next value from the last three and drops the oldest."
+    code: |
+      class Solution:
+          def tribonacci(self, n: int) -> int:
+              if n < 3:
+                  return [0, 1, 1][n]  # the three starting values
+              a, b, c = 0, 1, 1  # T(i - 2), T(i - 1), T(i) for i = 2
+              for _ in range(n - 2):
+                  a, b, c = b, c, a + b + c  # slide the window of the last three values one step
+              return c
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Is memoized recursion just as good?"
+    a: "It's also O(n) time, with O(n) memory for the cache and the call stack. The loop is shorter and uses O(1) memory."
+  - q: "How is this different from Climbing Stairs?"
+    a: "Same idea with a window of three instead of two."
+follow_ups:
+  - q: "n up to 10^18, answer modulo a prime."
+    a: "Write the step as a 3 × 3 matrix and raise it to the n-th power by repeated squaring: O(log n)."
+  - q: "Sum of the last k values (k-bonacci)."
+    a: "Keep a running sum of the window: add the new value, subtract the one that leaves. O(1) per step."
+key_points:
+  - "Recurrence on the last three values: bottom-up DP."
+  - "Only three variables are needed."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {n: 5}, tags: [basic], visible: true}
+  - {input: {n: 0}, tags: [base], visible: true}
+  - {input: {n: 10}, tags: [basic], visible: true}
+  - {input: {n: 1}, tags: [base]}
+  - {input: {n: 2}, tags: [base]}
+  - {input: {n: 3}, tags: [first-step]}
+  - {input: {n: 4}, tags: [first-step, basic]}
+  - {input: {n: 24}, tags: [basic]}
+  - {generated: {n: 27}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "n = 5", input: {n: 5}}
+  - {label: "n = 8", input: {n: 8}}
+
+common_mistakes:
+  - id: two-terms
+    file: mutants/two_terms.py
+    tags: [basic]
+    message: "Adding only the last two values computes Fibonacci, not Tribonacci: the third term is dropped."
+    fix_hint: "The new value is a + b + c."
+  - id: wrong-start
+    file: mutants/wrong_start.py
+    tags: [first-step]
+    message: "The window starts from the wrong values, so every later term is off."
+    fix_hint: "Start with a, b, c = T(0), T(1), T(2) = 0, 1, 1."
+  - id: one-step-short
+    file: mutants/one_step_short.py
+    tags: [first-step]
+    message: "Looping n − 3 times stops one value early: the answer is T(n − 1)."
+    fix_hint: "From T(2), reaching T(n) takes n − 2 steps."

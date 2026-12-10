@@ -224,4 +224,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     mutation, evaluate division
   - ✅ Batch 12 (Advanced Graphs, complete): path with maximum probability, path with minimum effort, find the
     city with the smallest number of neighbours at a threshold distance
+  - ✅ Batch 13 (1-D DP, complete): N-th Tribonacci number, Pascal's triangle, perfect squares, combination sum IV,
+    delete and earn
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

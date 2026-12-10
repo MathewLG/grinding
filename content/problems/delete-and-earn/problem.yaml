@@ -1,0 +1,177 @@
+id: delete-and-earn
+title: Delete and Earn
+difficulty: medium
+pattern: dp-1d
+subpattern: house robber in disguise
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/delete-and-earn/
+
+statement: |
+  You have a list of positive integers `nums`. In one operation you pick any remaining number `x`, earn `x` points,
+  remove that copy of `x`, and also remove **every** copy of `x − 1` and `x + 1`. Keep going as long as you like.
+  Return the maximum total you can earn.
+examples:
+  - input: {nums: [1, 3, 5]}
+    output: 9
+    explanation: "No two values are neighbours, so take all three: 1 + 3 + 5."
+  - input: {nums: [4, 5, 5, 5, 6]}
+    output: 15
+    explanation: "Taking a 5 removes the 4 and the 6, but the other 5s survive: take all three for 15. Taking 4 and 6 instead earns only 10."
+  - input: {nums: [1, 1, 1, 2, 4, 5, 5, 5, 6]}
+    output: 18
+    explanation: "Take the three 1s (3) and the three 5s (15)."
+constraints:
+  - "1 ≤ nums.length ≤ 2·10^4"
+  - "1 ≤ nums[i] ≤ 10^4"
+
+signature:
+  fn: deleteAndEarn
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  Taking a value forbids its two neighbouring values: "pick items, no two adjacent, maximize the sum" is House
+  Robber, once the list is turned into a row of values 0, 1, 2, ... each worth v × (count of v).
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "Group by value, then House Robber over the values: take v or v − 1, never both."}
+  - {pattern: greedy, why: "Taking the largest value first can delete a richer neighbour group; e.g. [2, 2, 2, 3] → take the 2s (6), not the 3."}
+  - {pattern: backtracking, why: "Trying every take/skip pattern over the values is exponential."}
+  - {pattern: arrays-hashing, why: "Counting per value is the first step, but the decision part is a DP."}
+
+approach_quiz:
+  - question: "Once you take one copy of v, should you take the others?"
+    options:
+      - {text: "Yes: v − 1 and v + 1 are already gone, so the other copies of v cost nothing more", correct: true, why: "So each value is all-or-nothing, worth v × count."}
+      - {text: "No, each copy is a separate decision", why: "Taking more copies of v never removes anything new."}
+      - {text: "Only if v is the largest value", why: "It holds for every value."}
+  - question: "What recurrence decides values in increasing order?"
+    options:
+      - {text: "best(v) = max(best(v − 1), best(v − 2) + points[v])", correct: true, why: "Either skip v, or take it on top of the best that didn't take v − 1."}
+      - {text: "best(v) = best(v − 1) + points[v]", why: "That allows taking v − 1 and v together."}
+      - {text: "best(v) = max(points[v], best(v − 1))", why: "That never combines non-neighbouring values."}
+
+lesson:
+  intuition: |
+    In [1, 1, 1, 2, 4, 5, 5, 5, 6], taking a 5 wipes out the 4 and the 6, but the other 5s survive, and taking them
+    costs nothing more. So think in values: 1 is worth 3, 2 is worth 2, 4 is worth 4, 5 is worth 15, 6 is worth 6.
+    You may take any values as long as no two are consecutive: 1 and 5 give 18.
+  brute_force: |
+    Decide each distinct value, take or skip, never taking two consecutive ones: about 1.6^k combinations for k
+    consecutive distinct values (k = 26 is already 300,000 paths, each recounting copies).
+  bottleneck: |
+    Deciding value v only depends on whether v − 1 was taken. That's House Robber: the best total over values up
+    to v, with and without taking v, is all you need to carry forward.
+  key_insight: |
+    `points[v] = v × count(v)`. Then sweep v = 0..max with two numbers: `skip` (best so far without v) and `take`
+    (best so far taking v): `skip, take = max(skip, take), skip + points[v]`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing v, take is the best total over values ≤ v that takes v, and skip the best that doesn't.**
+  complexity: |
+    - **Time O(n + m)** for n numbers and largest value m: one pass to fill points, one over the values.
+    - **Space O(m)** for points.
+  edge_cases: |
+    - **One number:** its value.
+    - **No neighbouring values:** take everything.
+    - **Many copies of a small value next to one big value:** the copies can be worth more ([2, 2, 2, 3] → 6).
+
+hints:
+  - "If you take one copy of v, does anything stop you from taking the other copies?"
+  - "Turn nums into points[v] = v × count(v). Which famous problem forbids taking neighbours in a row?"
+  - "House Robber over points: skip, take = max(skip, take), skip + points[v]."
+pseudocode: |
+  ```
+  points[v] = v * count(v) for v in 0..max(nums)
+  skip = take = 0
+  for v in 0..max: skip, take = max(skip, take), skip + points[v]
+  return max(skip, take)
+  ```
+scaffold: |
+  class Solution:
+      def deleteAndEarn(self, nums: list[int]) -> int:
+          points = [0] * (max(nums) + 1)
+          for x in nums:
+              points[x] += ___
+          skip, take = 0, 0
+          for v in range(len(points)):
+              skip, take = max(skip, take), ___
+          return max(skip, take)
+scaffold_answers: ["x", "skip + points[v]"]
+
+walkthrough:
+  - title: "Group copies into one value"
+    explain: "Each value is all-or-nothing, worth v × count. Store that in points[v]."
+    code: |
+      class Solution:
+          def deleteAndEarn(self, nums: list[int]) -> int:
+              points = [0] * (max(nums) + 1)  # points[v]: what taking every copy of v earns
+              for x in nums:
+                  points[x] += x
+              # next: House Robber over points
+              return 0
+  - title: "House Robber over the values"
+    explain: "Carry the best totals with and without the previous value; taking v requires skipping v − 1."
+    code: |
+      class Solution:
+          def deleteAndEarn(self, nums: list[int]) -> int:
+              points = [0] * (max(nums) + 1)  # points[v]: what taking every copy of v earns
+              for x in nums:
+                  points[x] += x
+              skip, take = 0, 0  # best totals over values < v, without / with taking v - 1
+              for v in range(len(points)):
+                  skip, take = max(skip, take), skip + points[v]  # taking v rules out taking v - 1
+              return max(skip, take)
+
+complexity:
+  solution: {time: "O(n + m)", space: "O(m)"}
+
+faq:
+  - q: "Values can be up to 10^4 but nums may have few distinct values. Is the array wasteful?"
+    a: "It's at most 10^4 entries, so it's fine. For huge values, sort the distinct values instead and treat a gap bigger than 1 as 'no conflict'."
+  - q: "Why does skip use max(skip, take) from before?"
+    a: "Not taking v leaves you free to have taken v − 1 or not, so keep whichever was better."
+follow_ups:
+  - q: "Taking x removes x − 2 .. x + 2."
+    a: "The same sweep, but taking v builds on the best that skipped v − 1 and v − 2: carry three states."
+  - q: "Values up to 10^9."
+    a: "Sort the distinct values; between consecutive ones, a gap of 1 means conflict, a larger gap means free."
+key_points:
+  - "Taking one copy of v makes the other copies free: group by value."
+  - "points[v] = v × count(v)."
+  - "Then House Robber: no two consecutive values."
+  - "O(n + max value)."
+
+tests:
+  - {input: {nums: [1, 3, 5]}, tags: [basic, largest], visible: true}
+  - {input: {nums: [4, 5, 5, 5, 6]}, tags: [copies, neighbours], visible: true}
+  - {input: {nums: [1, 1, 1, 2, 4, 5, 5, 5, 6]}, tags: [copies, neighbours], visible: true}
+  - {input: {nums: [5]}, tags: [single, largest]}
+  - {input: {nums: [2, 2, 2, 3]}, tags: [copies, neighbours]}
+  - {input: {nums: [8, 10, 4, 9, 1, 3, 5, 9, 4, 10]}, tags: [basic, copies, neighbours, largest]}
+  - {input: {nums: [7, 8]}, tags: [neighbours, largest]}
+  - {generated: {n: 300, hi: 26, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 3", input: {nums: [1, 1, 1, 2, 4, 5, 5, 5, 6]}}
+  - {label: "Copies beat a bigger value", input: {nums: [2, 2, 2, 3]}}
+
+common_mistakes:
+  - id: ignores-copies
+    file: mutants/ignores_copies.py
+    tags: [copies]
+    message: "points[x] = x counts each value once, but taking v lets you take all its copies: their points must add up."
+    fix_hint: "points[x] += x."
+  - id: ignores-neighbours
+    file: mutants/ignores_neighbours.py
+    tags: [neighbours]
+    message: "Taking v on top of max(skip, take) allows taking v − 1 too, which taking v would have deleted."
+    fix_hint: "take = skip + points[v], building only on totals that skipped v − 1."
+  - id: drops-largest
+    file: mutants/drops_largest.py
+    tags: [largest]
+    message: "The sweep stops before the largest value, so it's never considered."
+    fix_hint: "Loop over range(len(points)), up to and including max(nums)."
