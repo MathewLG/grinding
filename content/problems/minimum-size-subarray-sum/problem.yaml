@@ -1,0 +1,178 @@
+id: minimum-size-subarray-sum
+title: Minimum Size Subarray Sum
+difficulty: medium
+pattern: sliding-window
+subpattern: variable window, shrink while valid
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/minimum-size-subarray-sum/
+
+statement: |
+  `nums` holds **positive** integers. Return the length of the shortest contiguous subarray whose sum is **at
+  least** `target`, or `0` if no subarray reaches it.
+examples:
+  - input: {target: 7, nums: [2, 3, 1, 2, 4, 3]}
+    output: 2
+  - input: {target: 4, nums: [1, 4, 4]}
+    output: 1
+  - input: {target: 11, nums: [1, 1, 1, 1, 1, 1, 1, 1]}
+    output: 0
+constraints:
+  - "1 ≤ target ≤ 10^9"
+  - "1 ≤ nums.length ≤ 10^5"
+  - "1 ≤ nums[i] ≤ 10^4"
+
+signature:
+  fn: minSubArrayLen
+  params: [{name: target, type: int}, {name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Shortest contiguous subarray with sum ≥ target" and **all values positive**: growing the window only raises the
+  sum and shrinking only lowers it, so a variable sliding window finds every candidate in O(n).
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "Grow r until the sum is enough, then shrink l while it stays enough."}
+  - {pattern: arrays-hashing, why: "Prefix sums + hash map count exact sums; here it's 'at least', and positivity allows a window."}
+  - {pattern: binary-search, why: "Binary search on prefix sums gives O(n log n); the window is O(n)."}
+  - {pattern: dp-1d, why: "There's no choice to optimize over subproblems."}
+
+approach_quiz:
+  - question: "Once the window sums to ≥ target, what next?"
+    options:
+      - {text: "Record its length, then shrink from the left while it's still ≥ target", correct: true, why: "Each shrink tries a shorter window ending at r."}
+      - {text: "Stop: this is the answer", why: "A later, shorter window may exist (example 1: [4, 3])."}
+      - {text: "Restart from r + 1", why: "That skips windows that overlap."}
+  - question: "Why does this need positive values?"
+    options:
+      - {text: "So removing from the left always lowers the sum, and adding always raises it", correct: true, why: "That monotonicity makes the shrink/grow decisions safe."}
+      - {text: "It doesn't", why: "With negatives, a window that's too small might still become valid by shrinking."}
+      - {text: "To avoid overflow", why: "Python ints don't overflow."}
+
+lesson:
+  intuition: |
+    Stretch a rubber band along the array. Pull the right end until the covered sum is big enough. Then pull the
+    left end in as far as you can while it's still big enough: that's the shortest window ending here. Repeat.
+  brute_force: |
+    For each start, extend until the sum reaches target, and keep the shortest.
+
+    {{brute}}
+  bottleneck: |
+    When no window works (or the shortest is long), each start walks far: **O(n²)**.
+  key_insight: |
+    **The left edge never needs to move back.** If `[l..r]` is the shortest valid window ending at r, then any valid
+    window ending later starts at l or further right (positive values). So l and r both only move forward:
+    at most 2n moves in total.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the inner loop, `total = sum(nums[l..r]) < target`**, and every valid window ending at or before r has
+    already been measured.
+  complexity: |
+    - **Time O(n):** r moves n times, l moves at most n times.
+    - **Space O(1).**
+  edge_cases: |
+    - **Impossible** (`target = 11`, eight 1s): best stays at its sentinel; return 0.
+    - **One element suffices** (`[1, 4, 4]`, target 4): length 1.
+    - **Whole array needed:** the window grows to n and shrinks once.
+
+hints:
+  - "All values are positive. What happens to the sum as you add or remove elements?"
+  - "Grow the window on the right; when the sum reaches target, try shrinking from the left."
+  - "Use `while total >= target`: record r - l + 1, subtract nums[l], l += 1."
+pseudocode: |
+  ```
+  l = 0; total = 0; best = ∞
+  for r in range(n):
+      total += nums[r]
+      while total >= target:
+          best = min(best, r - l + 1)
+          total -= nums[l]; l += 1
+  return best if best < ∞ else 0
+  ```
+scaffold: |
+  class Solution:
+      def minSubArrayLen(self, target: int, nums: List[int]) -> int:
+          l = 0
+          total = 0
+          best = len(nums) + 1
+          for r, x in enumerate(nums):
+              total += x
+              while ___:
+                  best = min(best, r - l + 1)
+                  total -= nums[l]
+                  l += 1  # try a shorter window
+          return best if best <= len(nums) else 0
+scaffold_answers: ["total >= target"]
+
+walkthrough:
+  - title: "A window and a sentinel"
+    explain: "best = n + 1 means 'nothing found yet'."
+    code: |
+      class Solution:
+          def minSubArrayLen(self, target: int, nums: List[int]) -> int:
+              l = 0
+              total = 0
+              best = len(nums) + 1
+  - title: "Grow on the right, shrink on the left"
+    explain: "Every time the window is valid, measure it and drop its leftmost value."
+    code: |
+      class Solution:
+          def minSubArrayLen(self, target: int, nums: List[int]) -> int:
+              l = 0
+              total = 0
+              best = len(nums) + 1
+              for r, x in enumerate(nums):
+                  total += x
+                  while total >= target:
+                      best = min(best, r - l + 1)
+                      total -= nums[l]
+                      l += 1  # try a shorter window
+              return best if best <= len(nums) else 0
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why `while` and not `if` for shrinking?"
+    a: "Adding one big value can make several left values unnecessary at once. With [1, 1, 1, 7] and target 7, the window must shrink three times."
+  - q: "Can l pass r?"
+    a: "Only right after a single value ≥ target is measured with length 1; then total becomes 0 and the loop stops, so it's harmless."
+follow_ups:
+  - q: "What if values can be negative?"
+    a: "The window breaks. Use prefix sums with a monotonic deque of candidate starts (Shortest Subarray with Sum at Least K), O(n)."
+  - q: "An O(n log n) alternative?"
+    a: "Prefix sums are increasing, so for each start binary-search the first end whose prefix reaches prefix[start] + target."
+key_points:
+  - "Positive values make the window sum monotonic."
+  - "Grow r; while valid, record the length and shrink l."
+  - "Both pointers only move forward: O(n)."
+  - "Return 0 when no window reaches target."
+
+tests:
+  - {input: {target: 7, nums: [2, 3, 1, 2, 4, 3]}, tags: [basic], visible: true}
+  - {input: {target: 4, nums: [1, 4, 4]}, tags: [single], visible: true}
+  - {input: {target: 11, nums: [1, 1, 1, 1, 1, 1, 1, 1]}, tags: [impossible], visible: true}
+  - {input: {target: 7, nums: [1, 1, 1, 7]}, tags: [shrink]}
+  - {input: {target: 15, nums: [1, 2, 3, 4, 5]}, tags: [whole]}
+  - {input: {target: 5, nums: [2, 2, 2, 4, 1, 5]}, tags: [shrink]}
+  - {input: {target: 100, nums: [3]}, tags: [impossible]}
+  - {generated: {n: 5000, hi: 3, target: 1000000000, seed: 13}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {target: 7, nums: [2, 3, 1, 2, 4, 3]}}
+  - {label: "Shrink several times", input: {target: 7, nums: [1, 1, 1, 7]}}
+
+common_mistakes:
+  - id: if-not-while
+    file: mutants/if_not_while.py
+    tags: [shrink]
+    message: "You shrink at most once per step, so after a big value arrives the window stays longer than needed."
+    fix_hint: "Shrink in a `while total >= target` loop."
+  - id: no-zero
+    file: mutants/no_zero.py
+    tags: [impossible]
+    message: "When no window reaches target you return the sentinel instead of 0."
+    fix_hint: "Return 0 if best was never updated."

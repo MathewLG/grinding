@@ -1,0 +1,184 @@
+id: find-all-anagrams-in-a-string
+title: Find All Anagrams in a String
+difficulty: medium
+pattern: sliding-window
+subpattern: fixed-size window counts
+lists: [extended]
+leetcode_url: https://leetcode.com/problems/find-all-anagrams-in-a-string/
+
+statement: |
+  Return every start index `i` such that the substring of `s` of length `len(p)` starting at `i` is an
+  **anagram** of `p` (the same letters with the same counts, in any order). Return the indices in increasing order.
+examples:
+  - input: {s: "cbaebabacd", p: "abc"}
+    output: [0, 6]
+  - input: {s: "abab", p: "ab"}
+    output: [0, 1, 2]
+constraints:
+  - "1 ≤ s.length, p.length ≤ 3·10^4"
+  - "Both contain lowercase English letters."
+
+signature:
+  fn: findAnagrams
+  params: [{name: s, type: str}, {name: p, type: str}]
+  returns: "List[int]"
+
+recognition: >
+  "Substrings of a **fixed length** that are a permutation of p": slide a window of length len(p) and keep
+  its letter counts, updating one letter in and one letter out per step.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "Fixed-length window with incremental letter counts."}
+  - {pattern: arrays-hashing, why: "Counting is part of it, but recounting each window from scratch is the slow version."}
+  - {pattern: two-pointers, why: "The two ends move together at a fixed distance: that's a window."}
+  - {pattern: backtracking, why: "Generating permutations of p is factorial."}
+
+approach_quiz:
+  - question: "When the window slides one step right, what changes?"
+    options:
+      - {text: "One letter enters on the right and one leaves on the left", correct: true, why: "So two counts change, O(1) work."}
+      - {text: "All counts must be recomputed", why: "That's O(len(p)) per step."}
+      - {text: "Nothing, if the letters are the same", why: "Counts still change unless the entering and leaving letters match."}
+  - question: "Comparing two lists of 26 counts costs…"
+    options:
+      - {text: "O(1): the alphabet size is fixed", correct: true, why: "26 comparisons per step, whatever n is."}
+      - {text: "O(n)", why: "The lists don't grow with n."}
+      - {text: "O(len(p))", why: "Counts are indexed by letter, not by position."}
+
+lesson:
+  intuition: |
+    An anagram is a bag of letters. Instead of checking each substring separately, keep the bag of the current
+    window and slide it: put in the letter that enters, take out the one that leaves, and compare with p's bag.
+  brute_force: |
+    Sort every window of length len(p) and compare it with sorted(p).
+
+    {{brute}}
+  bottleneck: |
+    That's **O(n · m log m)** with m = len(p): each window is rebuilt from scratch even though it shares m - 1
+    letters with the previous one.
+  key_insight: |
+    **Neighbouring windows differ by one letter in and one letter out.** Keep 26 counts for the window and 26 for p.
+    Each step updates two counts, and comparing the count lists is O(26) = O(1).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing r (once r ≥ m - 1), `have` holds the letter counts of `s[r-m+1 .. r]`.** The window
+    is an anagram exactly when `have == need`.
+  complexity: |
+    - **Time O(n + m):** one pass over s with O(1) work per step (26 is a constant), plus counting p.
+    - **Space O(1):** two arrays of 26 counts (the output aside).
+  edge_cases: |
+    - **p longer than s:** the window never fills; return [].
+    - **Overlapping matches** (`"abab"`, `"ab"`): every start counts, so [0, 1, 2].
+    - **Repeated letters in p:** counts, not sets, handle them.
+
+hints:
+  - "All windows have the same length len(p). How does a window differ from the next?"
+  - "Keep letter counts for the window and for p."
+  - "Add s[r], remove s[r - m] once r ≥ m, and record r - m + 1 when the counts are equal."
+pseudocode: |
+  ```
+  need = counts(p); have = zeros
+  for r in range(len(s)):
+      have[s[r]] += 1
+      if r >= m: have[s[r - m]] -= 1
+      if have == need: record r - m + 1
+  ```
+scaffold: |
+  class Solution:
+      def findAnagrams(self, s: str, p: str) -> List[int]:
+          m = len(p)
+          need = [0] * 26
+          have = [0] * 26
+          for ch in p:
+              need[ord(ch) - 97] += 1
+          out = []
+          for r, ch in enumerate(s):
+              have[ord(ch) - 97] += 1
+              if ___:
+                  have[ord(s[r - m]) - 97] -= 1  # the letter that left the window
+              if have == need:
+                  out.append(___)
+          return out
+scaffold_answers: ["r >= m", "r - m + 1"]
+
+walkthrough:
+  - title: "Count p's letters"
+    explain: "need is the target bag; have will be the window's bag."
+    code: |
+      class Solution:
+          def findAnagrams(self, s: str, p: str) -> List[int]:
+              m = len(p)
+              need = [0] * 26
+              have = [0] * 26
+              for ch in p:
+                  need[ord(ch) - 97] += 1
+  - title: "Slide a window of length m"
+    explain: "Add the entering letter, remove the one m positions back, and compare the bags."
+    code: |
+      class Solution:
+          def findAnagrams(self, s: str, p: str) -> List[int]:
+              m = len(p)
+              need = [0] * 26
+              have = [0] * 26
+              for ch in p:
+                  need[ord(ch) - 97] += 1
+              out = []
+              for r, ch in enumerate(s):
+                  have[ord(ch) - 97] += 1
+                  if r >= m:
+                      have[ord(s[r - m]) - 97] -= 1  # the letter that left the window
+                  if have == need:
+                      out.append(r - m + 1)
+              return out
+
+complexity:
+  solution: {time: "O(n + m)", space: "O(1)"}
+  brute: {time: "O(n · m log m)", space: "O(m)"}
+
+faq:
+  - q: "Could a match be recorded before the window is full?"
+    a: "No: before r = m - 1 the window has fewer than m letters, so its counts can't sum to len(p) and can't equal need."
+  - q: "How is this different from Permutation in String?"
+    a: "Same window; that one returns True at the first match, this one collects every start."
+follow_ups:
+  - q: "Avoid the 26-step comparison?"
+    a: "Track `matches`, the number of letters whose counts agree, and update it when a count changes. A window matches when matches == 26."
+key_points:
+  - "Fixed-length window of len(p)."
+  - "Update two counts per step: letter in, letter out."
+  - "Compare count arrays: O(26) = O(1)."
+  - "O(n) time, O(1) extra space."
+
+tests:
+  - {input: {s: "cbaebabacd", p: "abc"}, tags: [basic], visible: true}
+  - {input: {s: "abab", p: "ab"}, tags: [overlap], visible: true}
+  - {input: {s: "a", p: "ab"}, tags: [p-longer], visible: true}
+  - {input: {s: "aaab", p: "ab"}, tags: [shrink]}
+  - {input: {s: "baa", p: "aa"}, tags: [shrink, repeats]}
+  - {input: {s: "abcabc", p: "cab"}, tags: [overlap]}
+  - {input: {s: "xyz", p: "a"}, tags: [none]}
+  - {generated: {n: 20000, m: 2000, alphabet: 2}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {s: "cbaebabacd", p: "abc"}}
+  - {label: "Overlapping", input: {s: "abab", p: "ab"}}
+
+common_mistakes:
+  - id: never-shrinks
+    file: mutants/never_shrinks.py
+    tags: [shrink]
+    message: "You never remove the letter that leaves the window, so the counts describe a prefix of s, not a window."
+    fix_hint: "Once r ≥ len(p), decrement the count of s[r - len(p)]."
+  - id: window-off-by-one
+    file: mutants/window_off_by_one.py
+    tags: [shrink]
+    message: "Your window holds len(p) + 1 letters, so its counts can never equal p's."
+    fix_hint: "Remove s[r - m] as soon as r ≥ m."
+  - id: start-index
+    file: mutants/start_index.py
+    tags: [basic]
+    message: "You record r - m, one before the window's real start."
+    fix_hint: "The window ending at r starts at r - m + 1."

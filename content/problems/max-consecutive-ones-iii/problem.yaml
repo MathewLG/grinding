@@ -1,0 +1,178 @@
+id: max-consecutive-ones-iii
+title: Max Consecutive Ones III
+difficulty: medium
+pattern: sliding-window
+subpattern: at most k bad elements
+lists: [extended]
+leetcode_url: https://leetcode.com/problems/max-consecutive-ones-iii/
+
+statement: |
+  `nums` contains only 0s and 1s. You may turn **at most `k`** of the 0s into 1s. Return the length of the
+  longest run of consecutive 1s you can get.
+examples:
+  - input: {nums: [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], k: 2}
+    output: 6
+  - input: {nums: [0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1], k: 3}
+    output: 10
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "nums[i] is 0 or 1"
+  - "0 ≤ k ≤ nums.length"
+
+signature:
+  fn: longestOnes
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: int
+
+recognition: >
+  "Longest stretch after fixing at most k bad elements" is "longest window with **at most k bad elements**": a
+  variable sliding window that counts the bad ones.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "Grow right; shrink left while the window has more than k zeros."}
+  - {pattern: greedy, why: "Choosing which zeros to flip is exactly what the window decides; there's no separate greedy rule."}
+  - {pattern: dp-1d, why: "A DP over flips used is O(n · k); the window is O(n)."}
+  - {pattern: binary-search, why: "Binary search on the answer works in O(n log n), but the window is simpler and faster."}
+
+approach_quiz:
+  - question: "How do you rephrase 'flip at most k zeros'?"
+    options:
+      - {text: "Find the longest window with at most k zeros", correct: true, why: "Flipping its zeros makes it all 1s, and no longer run is possible."}
+      - {text: "Find the k longest runs of 1s", why: "The flips must join runs that are next to each other."}
+      - {text: "Flip the first k zeros", why: "The best zeros to flip depend on where the long runs are."}
+  - question: "While shrinking, when does `zeros` go down?"
+    options:
+      - {text: "Only when the value leaving on the left is a 0", correct: true, why: "Dropping a 1 doesn't free a flip."}
+      - {text: "On every step", why: "Then zeros undercounts and the window gets too long."}
+      - {text: "Never", why: "Then the window can only ever shrink to empty."}
+
+lesson:
+  intuition: |
+    Each window you could turn into all 1s has at most k zeros inside. So slide a window and keep its zero count
+    under control: grow on the right, and when the zeros exceed k, give back from the left.
+  brute_force: |
+    From each start, extend until a (k+1)-th zero appears.
+
+    {{brute}}
+  bottleneck: |
+    When k is large or zeros are rare, each start walks far: **O(n²)**.
+  key_insight: |
+    **The best window ending at r + 1 can't start before the best window ending at r**, because adding an element
+    only adds zeros. So one window with two forward-moving pointers and a zero counter covers every candidate.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the inner loop, `nums[l..r]` has `zeros ≤ k`** and l is the smallest start that allows it.
+  complexity: |
+    - **Time O(n):** l and r each move at most n times.
+    - **Space O(1).**
+  edge_cases: |
+    - **k = 0:** the longest run of 1s already there.
+    - **k ≥ number of zeros:** the whole array.
+    - **All zeros:** the answer is k (capped by n).
+
+hints:
+  - "Which windows can become all 1s?"
+  - "Those with at most k zeros. Count zeros as the window grows."
+  - "While zeros > k, move l right, decrementing zeros only when nums[l] is 0."
+pseudocode: |
+  ```
+  l = 0; zeros = 0; best = 0
+  for r in range(n):
+      if nums[r] == 0: zeros += 1
+      while zeros > k:
+          if nums[l] == 0: zeros -= 1
+          l += 1
+      best = max(best, r - l + 1)
+  ```
+scaffold: |
+  class Solution:
+      def longestOnes(self, nums: List[int], k: int) -> int:
+          l = 0
+          zeros = 0
+          best = 0
+          for r, x in enumerate(nums):
+              if x == 0:
+                  zeros += 1
+              while zeros > k:
+                  if ___:
+                      zeros -= 1  # one flip is given back
+                  l += 1
+              best = max(best, r - l + 1)
+          return best
+scaffold_answers: ["nums[l] == 0"]
+
+walkthrough:
+  - title: "Count zeros in a growing window"
+    explain: "Each 0 that enters needs a flip."
+    code: |
+      class Solution:
+          def longestOnes(self, nums: List[int], k: int) -> int:
+              l = 0
+              zeros = 0
+              best = 0
+              for r, x in enumerate(nums):
+                  if x == 0:
+                      zeros += 1
+  - title: "Give back flips from the left"
+    explain: "While there are too many zeros, move l; a 0 leaving frees a flip. Then measure."
+    code: |
+      class Solution:
+          def longestOnes(self, nums: List[int], k: int) -> int:
+              l = 0
+              zeros = 0
+              best = 0
+              for r, x in enumerate(nums):
+                  if x == 0:
+                      zeros += 1
+                  while zeros > k:
+                      if nums[l] == 0:
+                          zeros -= 1  # one flip is given back
+                      l += 1
+                  best = max(best, r - l + 1)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Do I need to actually flip anything?"
+    a: "No. The window's length is the run you'd get after flipping its zeros; the array never changes."
+  - q: "How is this like Longest Repeating Character Replacement?"
+    a: "Same shape: a window may contain at most k 'bad' elements. There, bad means 'not the most frequent letter'; here, it's 0."
+follow_ups:
+  - q: "Max Consecutive Ones II (k = 1) as a stream, without storing the array?"
+    a: "Remember the index of the last 0 instead of the whole window: when a new 0 arrives, l jumps to just after the previous 0."
+key_points:
+  - "Rephrase: longest window with at most k zeros."
+  - "Count zeros entering on the right; free one only when a 0 leaves on the left."
+  - "Both pointers move forward: O(n) time, O(1) space."
+
+tests:
+  - {input: {nums: [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], k: 2}, tags: [basic], visible: true}
+  - {input: {nums: [0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1], k: 3}, tags: [basic, shrink], visible: true}
+  - {input: {nums: [1, 0, 1, 1, 0, 1], k: 0}, tags: [k-zero], visible: true}
+  - {input: {nums: [0, 0, 0], k: 2}, tags: [all-zero]}
+  - {input: {nums: [0, 1, 0], k: 5}, tags: [all-flipped]}
+  - {input: {nums: [1, 1, 0, 1, 1, 1, 0, 0, 1], k: 1}, tags: [shrink]}
+  - {input: {nums: [1, 0, 1, 0, 1, 1, 1], k: 1}, tags: [shrink]}
+  - {generated: {n: 4000, k: 4000, ones: 0.9, seed: 15}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], k: 2}}
+  - {label: "No flips", input: {nums: [1, 0, 1, 1, 0, 1], k: 0}}
+
+common_mistakes:
+  - id: always-decrements
+    file: mutants/always_decrements.py
+    tags: [shrink]
+    message: "While shrinking you decrement zeros for every value that leaves, even 1s, so the window ends up holding more than k zeros."
+    fix_hint: "Decrement only when nums[l] == 0."
+  - id: run-plus-k
+    file: mutants/run_plus_k.py
+    tags: [basic]
+    message: "You take the longest run of 1s and add k, but the k flips must be zeros adjacent to that run, and they may join several runs."
+    fix_hint: "Slide a window that holds at most k zeros and measure it."

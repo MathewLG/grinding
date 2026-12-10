@@ -205,4 +205,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     alternately, boats to save people, 4Sum
   - ✅ Batch 3 (Arrays & Hashing, complete): sort colors, subarray sum equals k, insert delete getrandom O(1),
     rotate array, first missing positive
+  - ✅ Batch 4 (Sliding Window, complete): contains duplicate II, minimum size subarray sum, find all anagrams,
+    fruit into baskets, max consecutive ones III
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
