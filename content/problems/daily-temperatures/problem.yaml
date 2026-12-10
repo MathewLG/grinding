@@ -1,0 +1,205 @@
+id: daily-temperatures
+title: Daily Temperatures
+difficulty: medium
+pattern: stack
+subpattern: monotonic stack (next greater element)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/daily-temperatures/
+
+statement: |
+  `temperatures[i]` is the temperature on day i. For each day, find how many days you'd wait until a **strictly
+  warmer** day. If no warmer day ever comes, the answer for that day is 0.
+
+  Return the list of waits.
+examples:
+  - input: {temperatures: [73, 74, 75, 71, 69, 72, 76, 73]}
+    output: [1, 1, 4, 2, 1, 1, 0, 0]
+    explanation: "Day 2 (75°) waits until day 6 (76°): 4 days. Days 6 and 7 never see anything warmer."
+  - input: {temperatures: [30, 40, 50, 60]}
+    output: [1, 1, 1, 0]
+  - input: {temperatures: [30, 60, 90]}
+    output: [1, 1, 0]
+constraints:
+  - "1 ≤ temperatures.length ≤ 10^5"
+  - "30 ≤ temperatures[i] ≤ 100"
+
+signature:
+  fn: dailyTemperatures
+  params: [{name: temperatures, type: "List[int]"}]
+  returns: "List[int]"
+
+recognition: >
+  "For each element, the **next** element that is **greater**" is the textbook use of a **monotonic stack**: unresolved
+  elements wait on a stack, and each new element resolves every waiting element it beats.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "Days waiting for a warmer day sit on a stack. A warm day pops (and answers) every cooler day on top. Each day is pushed and popped once."}
+  - {pattern: sliding-window, why: "There's no fixed or growing window. Each day's answer can be arbitrarily far away."}
+  - {pattern: two-pointers, why: "Two pointers can't tell, for every day at once, where its next warmer day is."}
+  - {pattern: binary-search, why: "Temperatures aren't sorted, so there's nothing monotonic to search."}
+
+approach_quiz:
+  - question: "Day i is warmer than the day on top of the stack. What do you do?"
+    options:
+      - {text: "Pop it and set its answer to i − (its index), then check the new top too", correct: true, why: "Day i is the first warmer day for every cooler day still waiting, starting from the top."}
+      - {text: "Push day i on top of it", why: "First resolve the cooler waiting days: day i is their answer."}
+      - {text: "Pop only one day", why: "Several waiting days may all be cooler than day i, and it answers all of them."}
+  - question: "What's always true about the temperatures on the stack, from bottom to top?"
+    options:
+      - {text: "They never increase", correct: true, why: "A warmer day would have popped the cooler ones before being pushed. That's why it's called a monotonic stack."}
+      - {text: "They're sorted ascending", why: "The opposite: a warmer arrival removes the cooler days below it."}
+      - {text: "There's no pattern", why: "The order is exactly what makes the pops correct."}
+
+lesson:
+  intuition: |
+    Walk through the days. Some days are **still waiting** for a warmer one. When a new day arrives, it's the answer
+    for every waiting day that's cooler. In `[73, 74, 75, 71, 69, 72, 76, 73]`, days 71 and 69 both wait, and then 72
+    arrives and answers both. The days still waiting always have **non-increasing** temperatures, because a warmer one
+    would have answered the cooler ones before it. So the coolest waiting day is always the most recent one: that's a stack.
+  brute_force: |
+    For each day, scan forward until a warmer day.
+
+    {{brute}}
+  bottleneck: |
+    On a long cooling streak, every day scans to the end: O(n²), 5 · 10⁹ steps for n = 10⁵. The scans overlap: when day
+    i scans past day j, it learns things about j's future that j will rediscover on its own scan.
+  key_insight: |
+    Turn it around: instead of each day **looking ahead**, let each new day **answer the days behind it**. Keep the
+    unanswered days on a stack. A new day pops every cooler day from the top (setting `answer[j] = i − j`), then waits
+    itself. Each day is pushed once and popped at most once, so the total work is O(n).
+  optimal: |
+    {{solution}}
+
+    - The stack stores **indices**, because we need distances.
+    - `<` (strictly warmer): equal temperatures don't count, so the earlier day keeps waiting.
+    - Days left on the stack at the end never got warmer and keep their default answer, 0.
+  invariant: |
+    **The stack holds exactly the days before i that haven't seen a warmer day yet, with temperatures non-increasing
+    from bottom to top.** A new day pops the cooler ones (for them, it's the first warmer day, because they were still
+    waiting) and stops at the first day that's at least as warm. Everything below that day is at least as warm too.
+  complexity: |
+    - **Time O(n):** each index is pushed once and popped at most once. The inner while loop's total work is bounded by the pops.
+    - **Space O(n):** the stack, which holds every day on a cooling streak.
+  edge_cases: |
+    - **Strictly decreasing temperatures:** nothing is ever popped, so all answers are 0.
+    - **Equal temperatures** (`[70, 70, 71]`): 70 isn't warmer than 70, so both wait for 71: `[2, 1, 0]`.
+    - **One day:** `[0]`.
+
+hints:
+  - "Instead of each day looking ahead, could each new day answer the earlier days that are still waiting?"
+  - "Keep the waiting days on a stack. When a warmer day arrives, which of them does it answer?"
+  - "for i, t: while stack and temps[stack[-1]] < t: j = stack.pop(); answer[j] = i − j. Then push i."
+pseudocode: |
+  ```
+  answer = [0] * n; stack = []
+  for i, t in enumerate(temps):
+      while stack and temps[stack.top] < t:
+          j = stack.pop(); answer[j] = i - j
+      stack.push(i)
+  return answer
+  ```
+scaffold: |
+  class Solution:
+      def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+          answer = [0] * len(temperatures)
+          stack = []
+          for i, t in enumerate(temperatures):
+              while ___:
+                  j = stack.pop()
+                  answer[j] = ___
+              ___
+          return answer
+scaffold_answers: ["stack and temperatures[stack[-1]] < t", "i - j", "stack.append(i)"]
+
+walkthrough:
+  - title: "Answers default to 0; a stack of waiting days"
+    explain: "Days that never find a warmer day keep 0. The stack holds indices of days still waiting."
+    code: |
+      class Solution:
+          def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+              answer = [0] * len(temperatures)
+              stack = []  # indices of days still waiting for a warmer day
+  - title: "Each new day answers the cooler waiting days"
+    explain: "While the top day is cooler than today, today is its first warmer day. Pop it and record the distance."
+    code: |
+      class Solution:
+          def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+              answer = [0] * len(temperatures)
+              stack = []  # indices of days still waiting for a warmer day
+              for i, t in enumerate(temperatures):
+                  while stack and temperatures[stack[-1]] < t:
+                      j = stack.pop()
+                      answer[j] = i - j  # day i is the first warmer day after day j
+  - title: "Then today waits too"
+    explain: "Push today's index. It's no warmer than whatever is below it now, so the stack stays non-increasing."
+    code: |
+      class Solution:
+          def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+              answer = [0] * len(temperatures)
+              stack = []  # indices of days still waiting for a warmer day
+              for i, t in enumerate(temperatures):
+                  while stack and temperatures[stack[-1]] < t:
+                      j = stack.pop()
+                      answer[j] = i - j  # day i is the first warmer day after day j
+                  stack.append(i)
+              return answer
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(1) extra"}
+
+faq:
+  - q: "A while loop inside a for loop: why is this O(n)?"
+    a: "Count pops: each index is pushed once, so it can be popped at most once. All the while-loop iterations together are at most n pops."
+  - q: "Can it be done right to left?"
+    a: "Yes: scan from the end, keeping a stack of candidate warmer days. Pop days that are not warmer than today; the top is then today's answer. Same complexity."
+  - q: "Why indices, not temperatures?"
+    a: "The answer is a distance, i − j, so you need positions. You can read the temperature as temperatures[j] whenever you need it."
+follow_ups:
+  - q: "Next Greater Element in a circular array."
+    a: "Loop over 2n indices (i % n), pushing only during the first pass."
+  - q: "Previous smaller element for each position."
+    a: "The same monotonic stack, with the comparison flipped, reading the top after popping."
+  - q: "Stock Span: consecutive previous days with a price ≤ today's."
+    a: "A monotonic stack of (price, span) pairs. Pop while ≤ today, summing their spans."
+key_points:
+  - "'Next greater element' → monotonic stack of unresolved indices."
+  - "Each new element resolves the smaller ones on top."
+  - "Strictly warmer: equal temperatures keep waiting."
+  - "O(n): every index is pushed and popped at most once."
+
+tests:
+  - {input: {temperatures: [73, 74, 75, 71, 69, 72, 76, 73]}, tags: [basic, far], visible: true}
+  - {input: {temperatures: [30, 40, 50, 60]}, tags: [rising], visible: true}
+  - {input: {temperatures: [30, 60, 90]}, tags: [rising], visible: true}
+  - {input: {temperatures: [90, 80, 70]}, tags: [falling]}
+  - {input: {temperatures: [50]}, tags: [single]}
+  - {input: {temperatures: [70, 70, 71]}, tags: [equal]}
+  - {input: {temperatures: [55, 38, 53, 81, 61, 93, 97, 32, 43, 78]}, tags: [far]}
+  - {input: {temperatures: [40, 40, 40]}, tags: [equal, falling]}
+  - {input: {temperatures: [89, 62, 70, 58, 47, 47, 46, 76, 100, 70]}, tags: [far, equal]}
+  - {generated: {n: 5000, seed: 20, falling: true, lo: 30, hi: 100}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {temperatures: [73, 74, 75, 71, 69, 72, 76, 73]}}
+  - {label: "Equal temperatures", input: {temperatures: [70, 70, 71]}}
+  - {label: "Cooling streak", input: {temperatures: [90, 80, 70, 95]}}
+
+common_mistakes:
+  - id: equal-counts
+    file: mutants/equal_counts.py
+    tags: [equal]
+    message: "You treat an **equal** temperature as warmer. The problem asks for a strictly warmer day: 70° → 70° isn't an answer."
+    fix_hint: "Pop while `temperatures[stack[-1]] < t` (strictly less)."
+  - id: stores-index
+    file: mutants/stores_index.py
+    tags: [basic, rising]
+    message: "You store the **index** of the warmer day, but the answer is the **number of days to wait**."
+    fix_hint: "Record `i - j`, not `i`."
+  - id: next-day-only
+    file: mutants/next_day_only.py
+    tags: [far]
+    message: "You only compare with the **next** day. The warmer day can be many days later."
+    fix_hint: "Keep unresolved days on a stack and let each new day resolve every cooler one."

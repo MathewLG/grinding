@@ -66,7 +66,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ⬜ Growth-curve complexity check (time at n, 2n, 4n, 8n)
 - ⬜ More primitives: window bracket (range rendering exists), linked list, tree
 - ✅ Class-design problems (`signature.design`): operation sequences (`ops`/`args`) or method pipelines (encode → decode)
-- 🚧 Content: the first 30 problems (Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search). Done: 20
+- 🚧 Content: the first 30 problems (Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search). Done: 22
 
 ## M2 — Retention ⬜
 - ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox
