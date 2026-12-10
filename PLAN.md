@@ -150,8 +150,23 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   5 case studies: URL shortener, paste bin, rate limiter, unique ID generator, distributed key-value store. Case
   components can override their catalog label (e.g. "Node 1").
 
-## M6 — System design depth ⬜
-- All concept pages, ~25 case studies, design worksheet + diagram builder, mock interview script, SD heatmap
+## M6 — System design depth 🚧
+- ✅ Design worksheet (`#/design/worksheet/<case>`, desktop): 40-minute timer, the six framework sections as text
+  saved to the device (and synced, via the code table), a diagram builder (pick a component, click a grid cell; click
+  two components to connect), then a side-by-side comparison with the reference (requirements, estimates, API, data
+  model, final diagram with "in both / only in the reference / only in yours", deep dives) and a rubric self-grade
+  that feeds FSRS (format `worksheet`, rubric share stored on the attempt).
+- ✅ Mock interview (`#/design/mock/<case>`): 45 minutes; the brief, then follow-ups and failures alternate as time
+  passes (or on "Next question now"); written answers, model answers and the rubric at the end (format `mock`).
+- ✅ SD heatmap on the System design tab: concept mastery per area (from FSRS stability) and per case study, with the
+  best worksheet/mock rubric score.
+- ✅ More auto-graded drills: "What happens if…" (pick a failure's outcome) and "Match the concept" (four summaries ↔
+  concepts) join the rotation.
+- ⬜ Core case studies: news feed, chat, notifications, web crawler, typeahead, distributed cache, leaderboard
+- ⬜ Advanced case studies (14)
+- ⬜ Remaining concept pages from SPEC §12.1
+- ⬜ Remaining simulations: quorum, load balancing, CAP, fan-out, geospatial, probabilistic structures, clocks
+- ⬜ "Spot the bottleneck" drill (needs authored traffic numbers per case)
 
 ## M7 — Extended tier & polish ⬜
 - Extended problems, PWA/offline service worker, mock interviews, stats, accessibility pass

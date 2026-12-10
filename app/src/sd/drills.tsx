@@ -18,6 +18,8 @@ export function Drill({ format, ...p }: DrillProps & { format: SdFormat }) {
     case "flashcard": return <FlashcardDrill {...p} />;
     case "estimate": return <EstimateDrill {...p} />;
     case "order-flow": return <OrderFlowDrill {...p} />;
+    case "what-if": return <WhatIfDrill {...p} />;
+    case "match": return <MatchDrill {...p} />;
   }
 }
 
@@ -169,6 +171,77 @@ export function OrderFlowDrill({ sd, id, seed, onDone }: DrillProps) {
       {!solved && <Button variant="primary" className="self-start" onClick={check}>Check</Button>}
       {result && !solved && <p className="text-sm text-bad">{result.filter((r) => !r).length} hop(s) are out of place (red).</p>}
       {solved && <GradeNote grade={grade} onSave={() => onDone(grade)}>{`Solved after ${checks} check${checks > 1 ? "s" : ""}.`}</GradeNote>}
+    </div>
+  );
+}
+
+const firstSentences = (text: string, n = 2) => (text.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [text]).slice(0, n).join("").trim();
+
+/** A component fails: pick what happens. The wrong options are what happens when other parts fail. */
+export function WhatIfDrill({ sd, id, seed, onDone }: DrillProps) {
+  const c: Case = sd.cases[id];
+  const f = c.failures[seed % c.failures.length];
+  const opts = useMemo(() => {
+    const others = [...c.failures.filter((x) => x !== f), ...sd.case_order.filter((k) => k !== id).flatMap((k) => sd.cases[k].failures)];
+    const wrong = shuffle(others, seed + 3).slice(0, 2).map((x) => ({ text: firstSentences(x.say), correct: false }));
+    return shuffle([{ text: firstSentences(f.say), correct: true }, ...wrong], seed);
+  }, [c, f, sd, id, seed]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const ok = picked !== null && opts[picked].correct;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">{c.title}</p>
+      <p className="font-semibold">What happens if… {f.title.charAt(0).toLowerCase() + f.title.slice(1)}?</p>
+      <div className="flex flex-col gap-2">
+        {opts.map((o, i) => (
+          <button key={i} disabled={picked !== null} onClick={() => setPicked(i)} aria-pressed={picked === i}
+            className={cx("w-full rounded-md border px-3 py-2 text-left text-sm",
+              picked !== null && o.correct ? "border-ok bg-ok/10" : picked === i ? "border-bad bg-bad/10" : "border-line hover:border-line-strong")}>
+            {o.text}
+          </button>
+        ))}
+      </div>
+      {picked !== null && (
+        <>
+          <div className="rounded-lg border border-line bg-surface p-3 text-sm"><Markdown text={f.say} /></div>
+          <GradeNote grade={ok ? 3 : 1} onSave={() => onDone(ok ? 3 : 1)}>{ok ? "Right." : "Not this one."}</GradeNote>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Match problems to techniques: four concept summaries, each to be paired with its concept. */
+export function MatchDrill({ sd, id, seed, onDone }: DrillProps) {
+  const set = useMemo(() => {
+    const others = shuffle(sd.concept_order.filter((k) => k !== id), seed).slice(0, 3);
+    return shuffle([id, ...others], seed + 1);
+  }, [sd, id, seed]);
+  const names = useMemo(() => shuffle(set, seed + 2), [set, seed]);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState(0);
+  const [result, setResult] = useState<Record<string, boolean> | null>(null);
+  const solved = result !== null && set.every((k) => result[k]);
+  const check = () => { setChecked(checked + 1); setResult(Object.fromEntries(set.map((k) => [k, pick[k] === k]))); };
+  const grade: Grade = checked <= 1 ? 3 : checked === 2 ? 2 : 1;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">Match each description to the concept it describes.</p>
+      <ul className="flex flex-col gap-2">
+        {set.map((k, i) => (
+          <li key={k} className={cx("flex flex-col gap-1.5 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between", result ? (result[k] ? "border-ok/60" : "border-bad/60") : "border-line")}>
+            <span className="text-sm"><InlineMarkdown text={sd.concepts[k].summary} /></span>
+            <select value={pick[k] ?? ""} disabled={solved} aria-label={`Concept for description ${i + 1}`} onChange={(e) => { setPick({ ...pick, [k]: e.target.value }); setResult(null); }}
+              className="shrink-0 rounded-md border border-line bg-canvas px-2 py-1 text-sm">
+              <option value="">Choose…</option>
+              {names.map((n) => <option key={n} value={n}>{sd.concepts[n].title}</option>)}
+            </select>
+          </li>
+        ))}
+      </ul>
+      {!solved && <Button variant="primary" className="self-start" disabled={set.some((k) => !pick[k])} onClick={check}>Check</Button>}
+      {result && !solved && <p className="text-sm text-bad">{set.filter((k) => !result[k]).length} wrong (red). Change them and check again.</p>}
+      {solved && <GradeNote grade={grade} onSave={() => onDone(grade)}>{`All matched after ${checked} check${checked > 1 ? "s" : ""}.`}</GradeNote>}
     </div>
   );
 }

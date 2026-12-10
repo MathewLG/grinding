@@ -124,9 +124,9 @@ export function regradeSolve(id: string, grade: Grade) {
 
 /** A review in a fast format (SPEC §9.1). Formats about the problem's solution move its schedule; the pattern-ID
  * drill only feeds pattern-recognition accuracy. */
-export async function recordReview(problemId: string, format: string, grade: Grade, moveCard = true) {
+export async function recordReview(problemId: string, format: string, grade: Grade, moveCard = true, score?: { passed: number; total: number }) {
   const now = Date.now();
-  await db.attempts.add({ problemId, at: now, mode: "review", status: format, passed: grade >= 3 ? 1 : 0, total: 1, rung: 0, format, grade });
+  await db.attempts.add({ problemId, at: now, mode: "review", status: format, passed: score?.passed ?? (grade >= 3 ? 1 : 0), total: score?.total ?? 1, rung: 0, format, grade });
   if (moveCard) await updateProgress(problemId, (p) => ({ cardBefore: p.card, card: review(p.card, grade, now), lastGrade: grade }));
   else { notify(); wrote(); }
 }
