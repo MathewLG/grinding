@@ -1,0 +1,43 @@
+summary: "Index arithmetic on grids and numbers: rotate and spiral a matrix, simulate digit math, square-and-multiply powers."
+idea: |
+  These problems have no single data-structure trick. Instead, the work is in **getting the arithmetic exactly
+  right**: which index maps to which, where a loop must stop, how a carry moves.
+
+  Common tools:
+
+  - **Matrix index maps.** Rotating 90° clockwise sends (r, c) to (c, n - 1 - r). It equals a transpose
+    ((r, c) ↔ (c, r)) followed by reversing every row. Spirals walk boundaries (top, bottom, left, right) and shrink
+    them after each side.
+  - **Using the data as storage.** To get O(1) extra space, store flags inside the matrix itself (the first row and
+    column in Set Matrix Zeroes).
+  - **Digit arithmetic.** Process digits from the least significant end, carrying as you go (Plus One, Multiply
+    Strings: digit i times digit j lands at position i + j).
+  - **Repeated squaring.** x^n = (x^(n/2))², so a power takes O(log n) multiplications.
+  - **Cycle detection on numbers.** A sequence of numbers that must repeat can use a set or Floyd's fast/slow
+    pointers (Happy Number).
+  - **Geometry by counting.** Instead of searching shapes, count points and derive the missing corners (Detect
+    Squares).
+
+  The recipe: work a 3×3 or 2-digit example by hand, write the index formula, then test it on the edges (1×1,
+  carry out of the top digit, negative exponents).
+signals:
+  - "The input is a matrix to rotate, spiral, or mark in place."
+  - "Numbers as strings or digit arrays that are too big for built-ins (or built-ins are banned)."
+  - "Powers, digits, squares of digits, repeated operations on one number."
+  - "Points on a plane, axis-aligned shapes."
+template: |
+  # walk a matrix boundary by boundary
+  top, bottom, left, right = 0, rows - 1, 0, cols - 1
+  while top <= bottom and left <= right:
+      ...                      # one side at a time
+      top += 1; bottom -= 1; left += 1; right -= 1
+complexity: "Matrix work is O(rows · cols); digit math is O(digits) or O(d1 · d2); fast power is O(log n)."
+pitfalls:
+  - "Off-by-one at the boundaries of a spiral (a single remaining row or column)."
+  - "Overwriting values you still need while editing in place."
+  - "Forgetting the final carry (999 + 1 = 1000)."
+  - "Negative exponents and n = 0 in powers."
+related:
+  - "Two Pointers: in-place swaps (transpose, reversing rows)."
+  - "Linked List: Floyd's cycle detection appears in Happy Number."
+  - "Bit Manipulation: fast power reads the exponent's bits."

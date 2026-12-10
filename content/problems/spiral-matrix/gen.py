@@ -1,0 +1,5 @@
+def generate(rng, n=3, m=0):
+    """An n × m matrix (m from 1 to 4 when 0) of numbers from 1 to 99."""
+    n = max(1, n)
+    m = m or rng.randint(1, 4)
+    return {"matrix": [[rng.randint(1, 99) for _ in range(m)] for _ in range(n)]}

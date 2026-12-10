@@ -1,0 +1,165 @@
+id: rotate-image
+title: Rotate Image
+difficulty: medium
+pattern: math-geometry
+subpattern: transpose + mirror
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/rotate-image/
+
+statement: |
+  Rotate the `n × n` matrix 90° clockwise **in place**: change `matrix` itself, without building another matrix.
+examples:
+  - input: {matrix: [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}
+    output: [[7, 4, 1], [8, 5, 2], [9, 6, 3]]
+  - input: {matrix: [[1, 2], [3, 4]]}
+    output: [[3, 1], [4, 2]]
+  - input: {matrix: [[5]]}
+    output: [[5]]
+constraints:
+  - "1 ≤ n ≤ 20, -1000 ≤ matrix[i][j] ≤ 1000"
+
+signature:
+  fn: rotate
+  params: [{name: matrix, type: "List[List[int]]"}]
+  returns: None
+  mutates: matrix
+
+recognition: >
+  **Rotate a square matrix in place**: a 90° turn is a transpose followed by reversing each row, and both are simple
+  in-place swaps.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "An index map, (r, c) → (c, n - 1 - r), split into two in-place steps."}
+  - {pattern: two-pointers, why: "Reversing a row uses two pointers, but the insight is the transpose + mirror decomposition."}
+  - {pattern: arrays-hashing, why: "No lookups are needed."}
+  - {pattern: graphs, why: "The grid isn't explored, only rearranged."}
+
+approach_quiz:
+  - question: "Which two steps make a 90° clockwise turn?"
+    options:
+      - {text: "Transpose, then reverse each row", correct: true, why: "(r, c) → (c, r) → (c, n - 1 - r)."}
+      - {text: "Transpose, then reverse the order of the rows", why: "That's a counterclockwise turn."}
+      - {text: "Reverse each row, then reverse each column", why: "That's a 180° turn."}
+  - question: "Why does the transpose loop start j at i + 1?"
+    options:
+      - {text: "So each pair is swapped exactly once", correct: true, why: "Swapping (i, j) and then (j, i) again would undo it."}
+      - {text: "To skip the first column", why: "It skips the diagonal and the lower half, not a column."}
+      - {text: "For speed only", why: "Without it the result is wrong, not just slower."}
+
+lesson:
+  intuition: |
+    [[1, 2, 3], [4, 5, 6], [7, 8, 9]] should become [[7, 4, 1], [8, 5, 2], [9, 6, 3]]: the first row is the first
+    column read bottom-up. Transposing gives [[1, 4, 7], [2, 5, 8], [3, 6, 9]]: rows are columns, but top-down.
+    Reversing each row gives exactly the answer.
+  brute_force: |
+    Shift each ring of the matrix one step clockwise, side - 1 times:
+
+    {{brute}}
+
+    O(n³) moves.
+  bottleneck: |
+    Each element is moved many times, one step at a time. A rotation is a fixed index map, so every element can go
+    to its place in O(1) moves: either a 4-way swap per cycle, or the transpose + mirror split.
+  key_insight: |
+    - Transpose: swap matrix[i][j] and matrix[j][i] for j > i.
+    - Reverse every row.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the transpose loop, matrix[r][c] holds the original matrix[c][r]; after reversing rows it holds the
+    original matrix[n - 1 - c][r], which is the clockwise rotation.**
+  complexity: |
+    - **Time O(n²):** each element is swapped a constant number of times.
+    - **Space O(1):** only swaps.
+  edge_cases: |
+    - **1 × 1:** nothing changes.
+    - **Even and odd n:** the same code; the diagonal stays put during the transpose.
+
+hints:
+  - "Write where (r, c) ends up after a clockwise turn."
+  - "Can you split that map into two simpler in-place operations?"
+  - "Transpose (swap across the diagonal), then reverse each row."
+pseudocode: |
+  ```
+  for i in 0..n-1:
+    for j in i+1..n-1: swap m[i][j], m[j][i]
+  for row in m: reverse(row)
+  ```
+scaffold: |
+  class Solution:
+      def rotate(self, matrix: list[list[int]]) -> None:
+          n = len(matrix)
+          for i in range(n):
+              for j in range(___):
+                  matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]
+          for row in matrix:
+              ___
+scaffold_answers: ["i + 1, n", "row.reverse()"]
+
+walkthrough:
+  - title: "Transpose"
+    explain: "Rows become columns; swap each pair across the diagonal once."
+    code: |
+      class Solution:
+          def rotate(self, matrix: list[list[int]]) -> None:
+              n = len(matrix)
+              for i in range(n):
+                  for j in range(i + 1, n):  # transpose: swap across the main diagonal, each pair once
+                      matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]
+              # next: mirror each row
+  - title: "Mirror each row"
+    explain: "The transposed rows are the columns read top-down; clockwise needs them bottom-up."
+    code: |
+      class Solution:
+          def rotate(self, matrix: list[list[int]]) -> None:
+              n = len(matrix)
+              for i in range(n):
+                  for j in range(i + 1, n):  # transpose: swap across the main diagonal, each pair once
+                      matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]
+              for row in matrix:
+                  row.reverse()  # then mirror left-right: together, a 90° clockwise turn
+
+complexity:
+  solution: {time: "O(n²)", space: "O(1)"}
+  brute: {time: "O(n³)", space: "O(n)"}
+
+faq:
+  - q: "Can it be done in one pass?"
+    a: "Yes: for each layer, rotate groups of four cells (top → right → bottom → left) with one temporary."
+  - q: "Why not build a new matrix?"
+    a: "The problem asks for in place; the copy uses O(n²) extra space."
+follow_ups:
+  - q: "Rotate counterclockwise."
+    a: "Transpose, then reverse the order of the rows (or reverse each column)."
+  - q: "Rotate a non-square matrix."
+    a: "It can't stay in place: the shape changes to cols × rows."
+key_points:
+  - "Clockwise: (r, c) → (c, n - 1 - r)."
+  - "Transpose with j > i."
+  - "Then reverse each row."
+  - "O(n²) time, O(1) space."
+
+tests:
+  - {input: {matrix: [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}, tags: [basic, direction], visible: true}
+  - {input: {matrix: [[1, 2], [3, 4]]}, tags: [basic, direction], visible: true}
+  - {input: {matrix: [[5]]}, tags: [single], visible: true}
+  - {input: {matrix: [[5, 1, 9, 11], [2, 4, 8, 10], [13, 3, 6, 7], [15, 14, 12, 16]]}, tags: [basic]}
+  - {generated: {n: 200}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "3 × 3", input: {matrix: [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}}
+  - {label: "2 × 2", input: {matrix: [[1, 2], [3, 4]]}}
+
+common_mistakes:
+  - id: double-swap
+    file: mutants/double_swap.py
+    tags: [basic]
+    message: "The transpose loop visits every pair twice, so the second swap undoes the first."
+    fix_hint: "Start j at i + 1."
+  - id: counterclockwise
+    file: mutants/counterclockwise.py
+    tags: [direction]
+    message: "Reversing the order of the rows after a transpose turns the matrix counterclockwise."
+    fix_hint: "Reverse each row instead."

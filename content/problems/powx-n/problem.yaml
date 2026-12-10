@@ -1,0 +1,177 @@
+id: powx-n
+title: Pow(x, n)
+difficulty: medium
+pattern: math-geometry
+subpattern: exponentiation by squaring
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/powx-n/
+
+statement: |
+  Compute `x` raised to the integer power `n` without a built-in power function. `n` may be negative or zero.
+examples:
+  - input: {x: 2.0, n: 10}
+    output: 1024.0
+  - input: {x: 2.1, n: 3}
+    output: 9.261
+  - input: {x: 2.0, n: -2}
+    output: 0.25
+    explanation: "2⁻² = 1 / 2² = 1/4."
+constraints:
+  - "-100 < x < 100, -2³¹ ≤ n ≤ 2³¹ - 1, x ≠ 0 or n > 0, |result| ≤ 10⁴"
+  - "Answers within 10⁻⁵ are accepted."
+
+signature:
+  fn: myPow
+  params: [{name: x, type: float}, {name: n, type: int}]
+  returns: float
+  compare: float
+
+recognition: >
+  **A huge exponent**: x^n = (x²)^(n/2), so square the base and halve the exponent, multiplying in an extra x when
+  the exponent is odd. O(log n) multiplications.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Exponentiation by squaring: arithmetic on the exponent's bits."}
+  - {pattern: bit-manipulation, why: "The loop reads n's bits, but the idea is the power identity."}
+  - {pattern: binary-search, why: "Halving the exponent looks similar, but nothing is being searched."}
+  - {pattern: dp-1d, why: "Only O(log n) values are needed, computed in a chain."}
+
+approach_quiz:
+  - question: "How does x¹³ split up?"
+    options:
+      - {text: "x⁸ · x⁴ · x¹, because 13 = 1101 in binary", correct: true, why: "Each set bit k contributes x^(2^k)."}
+      - {text: "x⁶ · x⁶", why: "That's x¹²; odd exponents need one more x."}
+      - {text: "13 multiplications of x", why: "That's the brute force."}
+  - question: "How do you handle a negative n?"
+    options:
+      - {text: "Use 1/x as the base and -n as the exponent", correct: true, why: "x^-n = (1/x)^n."}
+      - {text: "Compute x^|n| and negate it", why: "2⁻² is 0.25, not -4."}
+      - {text: "Ignore the sign", why: "That gives x^|n|."}
+
+lesson:
+  intuition: |
+    2¹⁰: 10 is 1010 in binary, so 2¹⁰ = 2⁸ · 2². Square 2 repeatedly: 2, 4, 16, 256 (that's 2¹, 2², 2⁴, 2⁸). Multiply
+    the ones whose bit is set: 4 · 256 = 1024. Four squarings instead of ten multiplications.
+  brute_force: |
+    Multiply x by itself |n| times:
+
+    {{brute}}
+
+    O(n): two billion multiplications for n = 2³¹ - 1.
+  bottleneck: |
+    The brute force multiplies the same partial products again and again. Since x^(2k) = (x^k)², each squaring
+    doubles the exponent, so about log₂ n squarings reach any n.
+  key_insight: |
+    - If n < 0: x = 1/x, n = -n.
+    - While n: if n is odd, result *= x; x *= x; n //= 2.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **result · x^n always equals the original x^n** (with the sign already handled): squaring x while halving n, and
+    moving a factor into result on odd n, keep the product the same.
+  complexity: |
+    - **Time O(log n):** one squaring per bit of n.
+    - **Space O(1)** iteratively (O(log n) if written recursively).
+  edge_cases: |
+    - **n = 0:** 1.
+    - **Negative n:** invert the base.
+    - **n = -2³¹:** in Python -n is fine; in fixed-width languages it overflows, so use a 64-bit copy.
+
+hints:
+  - "How can you get x⁸ with only three multiplications?"
+  - "x^n = (x²)^(n/2) when n is even. What about odd n?"
+  - "Loop over the bits of n: multiply result by x when the bit is 1, square x every time."
+pseudocode: |
+  ```
+  if n < 0: x = 1/x; n = -n
+  result = 1
+  while n:
+    if n odd: result *= x
+    x *= x; n >>= 1
+  return result
+  ```
+scaffold: |
+  class Solution:
+      def myPow(self, x: float, n: int) -> float:
+          if n < 0:
+              x, n = ___
+          result = 1.0
+          while n:
+              if n & 1:
+                  ___
+              x *= x
+              n >>= 1
+          return result
+scaffold_answers: ["1 / x, -n", "result *= x"]
+
+walkthrough:
+  - title: "Handle a negative exponent"
+    explain: "x^-n is (1/x)^n, so the rest only needs n ≥ 0."
+    code: |
+      class Solution:
+          def myPow(self, x: float, n: int) -> float:
+              if n < 0:
+                  x, n = 1 / x, -n  # x to the -n is (1 / x) to the n
+              result = 1.0
+              # next: square-and-multiply over the bits of n
+              return result
+  - title: "Square and multiply"
+    explain: "Square x once per bit; multiply it in when the bit is set."
+    code: |
+      class Solution:
+          def myPow(self, x: float, n: int) -> float:
+              if n < 0:
+                  x, n = 1 / x, -n  # x to the -n is (1 / x) to the n
+              result = 1.0
+              while n:
+                  if n & 1:  # this bit of n is set: the current power of x is part of the product
+                      result *= x
+                  x *= x  # x, x², x⁴, x⁸, …: one squaring per bit
+                  n >>= 1
+              return result
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Recursive or iterative?"
+    a: "Both are O(log n). Recursive: half = pow(x, n // 2); return half * half (* x if n is odd)."
+  - q: "Where else is this used?"
+    a: "Modular exponentiation in cryptography, and matrix powers for Fibonacci in O(log n)."
+follow_ups:
+  - q: "Compute x^n mod m for big integers."
+    a: "Same loop, taking % m after every multiplication."
+key_points:
+  - "x^n = (x²)^(n/2)."
+  - "Odd n: one extra factor x."
+  - "Negative n: 1/x."
+  - "O(log n)."
+
+tests:
+  - {input: {x: 2.0, n: 10}, tags: [basic], visible: true}
+  - {input: {x: 2.1, n: 3}, tags: [odd], visible: true}
+  - {input: {x: 2.0, n: -2}, tags: [negative], visible: true}
+  - {input: {x: 5.0, n: 0}, tags: [basic]}
+  - {input: {x: -2.0, n: 5}, tags: [odd]}
+  - {input: {x: 0.5, n: -3}, tags: [negative, odd]}
+  - {input: {x: 1.0, n: -7}, tags: [negative]}
+  - {generated: {n: 4000000, x: 1.0000001, exact: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "2^10", input: {x: 2.0, n: 10}}
+  - {label: "0.5^-3", input: {x: 0.5, n: -3}}
+
+common_mistakes:
+  - id: ignore-negative
+    file: mutants/ignore_negative.py
+    tags: [negative]
+    message: "Negative exponents skip the loop and return 1."
+    fix_hint: "For n < 0, use 1 / x as the base and -n as the exponent."
+  - id: drop-odd-bit
+    file: mutants/drop_odd_bit.py
+    tags: [odd]
+    message: "Squares the half power but forgets the extra factor of x when the exponent is odd."
+    fix_hint: "For odd n, multiply by x once more."

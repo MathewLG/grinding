@@ -1,0 +1,196 @@
+id: set-matrix-zeroes
+title: Set Matrix Zeroes
+difficulty: medium
+pattern: math-geometry
+subpattern: flags stored in the first row and column
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/set-matrix-zeroes/
+
+statement: |
+  For every cell of the `m × n` matrix that is `0`, set its whole row and whole column to `0`. Do it **in place**,
+  and only the zeros that were there at the start count.
+examples:
+  - input: {matrix: [[1, 1, 1], [1, 0, 1], [1, 1, 1]]}
+    output: [[1, 0, 1], [0, 0, 0], [1, 0, 1]]
+  - input: {matrix: [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]}
+    output: [[0, 0, 0, 0], [0, 4, 5, 0], [0, 3, 1, 0]]
+  - input: {matrix: [[5]]}
+    output: [[5]]
+constraints:
+  - "1 ≤ m, n ≤ 200, -2³¹ ≤ matrix[i][j] < 2³¹"
+
+signature:
+  fn: setZeroes
+  params: [{name: matrix, type: "List[List[int]]"}]
+  returns: None
+  mutates: matrix
+
+recognition: >
+  **Mark first, apply later, in O(1) space**: one flag per row and column is enough, and the first row and column
+  can store those flags if you remember separately whether they held a zero themselves.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Matrix bookkeeping that reuses the matrix as flag storage."}
+  - {pattern: arrays-hashing, why: "Two sets of zero rows and columns work with O(m + n) space; the trick avoids them."}
+  - {pattern: graphs, why: "Zeros don't spread through neighbours, only along their row and column."}
+  - {pattern: dp-2d, why: "No cell depends on a subproblem."}
+
+approach_quiz:
+  - question: "Why not zero the row and column as soon as you find a 0?"
+    options:
+      - {text: "The new zeros would later look like original zeros and spread further", correct: true, why: "[[0, 1], [1, 1]] would become all zeros."}
+      - {text: "It's too slow", why: "It's slower, but the real problem is wrong answers."}
+      - {text: "It's fine", why: "Only zeros present at the start may spread."}
+  - question: "Why remember first_row_zero before flagging?"
+    options:
+      - {text: "Flags overwrite row 0 with zeros, so afterwards you can't tell whether row 0 had its own zero", correct: true, why: "And row 0 must be wiped last, after its flags are read."}
+      - {text: "Row 0 is never flagged", why: "It holds column flags; that's why its own state must be saved."}
+      - {text: "For speed", why: "It's for correctness."}
+
+lesson:
+  intuition: |
+    [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]. Row 0 has zeros, so first_row_zero; column 0 too. Scanning the
+    inner cells finds no zeros. Applying flags: column 0 and column 3 are flagged in row 0, so cells in those
+    columns become 0. Finally wipe row 0 and column 0.
+  brute_force: |
+    Collect the zeros, then wipe each one's row and column:
+
+    {{brute}}
+
+    O(m · n) extra space for the list and O(z · (m + n)) wiping.
+  bottleneck: |
+    Whether a cell becomes 0 only depends on "does my row contain a 0?" and "does my column?". That's m + n bits,
+    and the first row and column have exactly that many cells to store them.
+  key_insight: |
+    - Save whether row 0 and column 0 contain zeros.
+    - For inner zeros, set matrix[r][0] and matrix[0][c] to 0 as flags.
+    - Zero inner cells whose row or column is flagged.
+    - Finally wipe row 0 and/or column 0 if needed.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the flag pass, matrix[r][0] == 0 exactly when row r (r ≥ 1) must be wiped, and matrix[0][c] == 0 exactly
+    when column c (c ≥ 1) must be.**
+  complexity: |
+    - **Time O(m · n):** three passes.
+    - **Space O(1):** two booleans.
+  edge_cases: |
+    - **Zero in row 0 or column 0:** handled by the saved booleans, applied last.
+    - **No zeros:** nothing changes.
+    - **1 × 1.**
+
+hints:
+  - "What do you need to know about a cell to decide if it becomes 0?"
+  - "Only whether its row or its column had a zero. Where can you store m + n flags without extra space?"
+  - "Use row 0 and column 0 as flags; save their own state first and apply it last."
+pseudocode: |
+  ```
+  fr = row 0 has a zero; fc = column 0 has a zero
+  for inner zero (r, c): m[r][0] = m[0][c] = 0
+  for inner (r, c): if m[r][0] == 0 or m[0][c] == 0: m[r][c] = 0
+  if fr: zero row 0
+  if fc: zero column 0
+  ```
+scaffold: |
+  class Solution:
+      def setZeroes(self, matrix: list[list[int]]) -> None:
+          rows, cols = len(matrix), len(matrix[0])
+          first_row_zero = 0 in matrix[0]
+          first_col_zero = any(matrix[r][0] == 0 for r in range(rows))
+          for r in range(1, rows):
+              for c in range(1, cols):
+                  if matrix[r][c] == 0:
+                      ___
+          for r in range(1, rows):
+              for c in range(1, cols):
+                  if ___:
+                      matrix[r][c] = 0
+          if first_row_zero:
+              for c in range(cols):
+                  matrix[0][c] = 0
+          if first_col_zero:
+              for r in range(rows):
+                  matrix[r][0] = 0
+scaffold_answers: ["matrix[r][0] = matrix[0][c] = 0", "matrix[r][0] == 0 or matrix[0][c] == 0"]
+
+walkthrough:
+  - title: "Save row 0 and column 0, then flag"
+    explain: "The first row and column become flag storage, so remember their own zeros first."
+    code: |
+      class Solution:
+          def setZeroes(self, matrix: list[list[int]]) -> None:
+              rows, cols = len(matrix), len(matrix[0])
+              first_row_zero = 0 in matrix[0]  # row 0 and column 0 will hold the flags, so remember them first
+              first_col_zero = any(matrix[r][0] == 0 for r in range(rows))
+              for r in range(1, rows):
+                  for c in range(1, cols):
+                      if matrix[r][c] == 0:
+                          matrix[r][0] = matrix[0][c] = 0  # flag row r and column c
+              # next: apply the flags
+  - title: "Apply the flags, then the first row and column"
+    explain: "Inner cells first; row 0 and column 0 last, since they hold the flags."
+    code: |
+      class Solution:
+          def setZeroes(self, matrix: list[list[int]]) -> None:
+              rows, cols = len(matrix), len(matrix[0])
+              first_row_zero = 0 in matrix[0]  # row 0 and column 0 will hold the flags, so remember them first
+              first_col_zero = any(matrix[r][0] == 0 for r in range(rows))
+              for r in range(1, rows):
+                  for c in range(1, cols):
+                      if matrix[r][c] == 0:
+                          matrix[r][0] = matrix[0][c] = 0  # flag row r and column c
+              for r in range(1, rows):
+                  for c in range(1, cols):
+                      if matrix[r][0] == 0 or matrix[0][c] == 0:  # its row or column is flagged
+                          matrix[r][c] = 0
+              if first_row_zero:
+                  for c in range(cols):
+                      matrix[0][c] = 0
+              if first_col_zero:
+                  for r in range(rows):
+                      matrix[r][0] = 0
+
+complexity:
+  solution: {time: "O(m · n)", space: "O(1)"}
+  brute: {time: "O(z · (m + n))", space: "O(m · n)"}
+
+faq:
+  - q: "Is the O(m + n) version acceptable?"
+    a: "Two sets (zero rows, zero columns) is clean and usually fine; the flag trick answers the O(1) follow-up."
+  - q: "Why apply row 0 and column 0 last?"
+    a: "Their cells are the flags for everything else; wiping them early would flag every row or column."
+follow_ups:
+  - q: "Do it in one pass."
+    a: "Not possible: you must see every zero before wiping anything."
+key_points:
+  - "Mark, then apply."
+  - "Flags in row 0 / column 0."
+  - "Save their own state first, wipe them last."
+  - "O(m · n), O(1) space."
+
+tests:
+  - {input: {matrix: [[1, 1, 1], [1, 0, 1], [1, 1, 1]]}, tags: [basic, cascade], visible: true}
+  - {input: {matrix: [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]}, tags: [first-row, cascade], visible: true}
+  - {input: {matrix: [[5]]}, tags: [basic], visible: true}
+  - {input: {matrix: [[0, 1], [1, 1]]}, tags: [cascade]}
+  - {input: {matrix: [[1, 0, 1], [1, 1, 1]]}, tags: [first-row]}
+  - {input: {matrix: [[1, 2], [0, 3], [4, 5]]}, tags: [basic]}
+  - {generated: {n: 300, m: 300, p: 0.4}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "One zero", input: {matrix: [[1, 1, 1], [1, 0, 1], [1, 1, 1]]}}
+  - {label: "Zeros in row 0", input: {matrix: [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]}}
+
+common_mistakes:
+  - id: zero-while-scanning
+    file: mutants/zero_while_scanning.py
+    tags: [cascade]
+    message: "Wipes rows and columns while still scanning, so the new zeros spread as if they were original."
+    fix_hint: "Record which rows and columns to wipe first, then wipe."
+  - id: forget-first-row
+    file: mutants/forget_first_row.py
+    tags: [first-row]
+    message: "Never wipes row 0 for its own zeros, because its cells were reused as column flags."
+    fix_hint: "Save first_row_zero before flagging and wipe row 0 at the end."

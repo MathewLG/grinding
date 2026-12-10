@@ -90,6 +90,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ 2-D Dynamic Programming: all 11, plus a pattern guide (121 problems in total)
 - ✅ Greedy: all 8, plus a pattern guide (129 problems in total)
 - ✅ Intervals: all 6, plus a pattern guide (135 problems in total)
+- ✅ Math & Geometry: all 8, plus a pattern guide (143 problems in total)
 
 ## M2 — Retention ✅
 - ✅ FSRS scheduling per problem (ts-fsrs, whole days, fuzzed); the grade is suggested from rung, failed submits and time, and the debrief's self-rating replaces it

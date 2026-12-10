@@ -1,0 +1,167 @@
+id: plus-one
+title: Plus One
+difficulty: easy
+pattern: math-geometry
+subpattern: carry from the right
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/plus-one/
+
+statement: |
+  A non-negative integer is given as a list of its decimal `digits`, most significant first, with no leading zeros
+  (except the number 0 itself). Return the digits of that integer plus one.
+examples:
+  - input: {digits: [1, 2, 3]}
+    output: [1, 2, 4]
+  - input: {digits: [1, 2, 9]}
+    output: [1, 3, 0]
+    explanation: "The 9 becomes 0 and carries into the 2."
+  - input: {digits: [9, 9]}
+    output: [1, 0, 0]
+constraints:
+  - "1 ≤ digits.length ≤ 100, 0 ≤ digits[i] ≤ 9, no leading zeros"
+
+signature:
+  fn: plusOne
+  params: [{name: digits, type: "List[int]"}]
+  returns: "List[int]"
+
+recognition: >
+  **Arithmetic on a digit array**: work from the least significant digit and carry. Here the carry stops at the
+  first digit that isn't 9.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Grade-school addition with a carry, digit by digit."}
+  - {pattern: arrays-hashing, why: "It's an array, but there's nothing to look up."}
+  - {pattern: two-pointers, why: "Only one index moves, right to left."}
+  - {pattern: greedy, why: "There are no choices; carrying is forced."}
+
+approach_quiz:
+  - question: "When can you stop?"
+    options:
+      - {text: "At the first digit (from the right) that is less than 9", correct: true, why: "It absorbs the carry, so nothing further left changes."}
+      - {text: "After the last digit, always", why: "Only if it isn't a 9."}
+      - {text: "Never early; process every digit", why: "That works but does needless work."}
+  - question: "What if every digit is 9?"
+    options:
+      - {text: "They all become 0 and a 1 is added in front", correct: true, why: "999 + 1 = 1000."}
+      - {text: "Return the same list", why: "999 + 1 isn't 999."}
+      - {text: "That input can't happen", why: "It can: [9]."}
+
+lesson:
+  intuition: |
+    [1, 2, 9]: the last digit is 9, so it becomes 0 and carries. The 2 becomes 3 and absorbs the carry. Result
+    [1, 3, 0]. For [9, 9], both 9s become 0 and the carry needs a new digit: [1, 0, 0].
+  brute_force: |
+    Turn the digits into an integer, add 1, and turn it back:
+
+    {{brute}}
+
+    Building and splitting a huge integer is O(n²) digit work (and many languages can't even hold it).
+  bottleneck: |
+    Adding 1 only changes the trailing 9s and one more digit. Work on the digits directly, from the right.
+  key_insight: |
+    - From the last digit: if < 9, add 1 and return.
+    - Else set it to 0 and move left.
+    - If all were 9: return [1] + digits.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Every digit to the right of i is 0 and a carry of 1 is waiting to be added at position i.**
+  complexity: |
+    - **Time O(n):** at most one pass (usually O(1)).
+    - **Space O(1)** extra, except the new list when all digits are 9.
+  edge_cases: |
+    - **[9]:** [1, 0].
+    - **[0]:** [1].
+    - **Trailing 9s:** they become 0s.
+
+hints:
+  - "How do you add 1 on paper?"
+  - "Which digits can change? Where does the carry stop?"
+  - "From the right: 9 → 0 and continue; otherwise add 1 and stop. All 9s ⇒ prepend 1."
+pseudocode: |
+  ```
+  for i from n-1 down to 0:
+    if digits[i] < 9: digits[i] += 1; return digits
+    digits[i] = 0
+  return [1] + digits
+  ```
+scaffold: |
+  class Solution:
+      def plusOne(self, digits: list[int]) -> list[int]:
+          for i in range(len(digits) - 1, -1, -1):
+              if digits[i] < 9:
+                  digits[i] += 1
+                  return digits
+              ___
+          return ___
+scaffold_answers: ["digits[i] = 0", "[1] + digits"]
+
+walkthrough:
+  - title: "Stop at the first digit below 9"
+    explain: "A digit below 9 absorbs the +1 with no carry."
+    code: |
+      class Solution:
+          def plusOne(self, digits: list[int]) -> list[int]:
+              for i in range(len(digits) - 1, -1, -1):  # from the last digit, like adding by hand
+                  if digits[i] < 9:
+                      digits[i] += 1  # no carry out of this digit: done
+                      return digits
+                  # next: a 9 carries
+              return digits
+  - title: "Carry through the 9s"
+    explain: "Each 9 becomes 0; if they're all 9s, the number gets a new leading 1."
+    code: |
+      class Solution:
+          def plusOne(self, digits: list[int]) -> list[int]:
+              for i in range(len(digits) - 1, -1, -1):  # from the last digit, like adding by hand
+                  if digits[i] < 9:
+                      digits[i] += 1  # no carry out of this digit: done
+                      return digits
+                  digits[i] = 0  # 9 + 1 = 10: write 0 and carry 1 to the left
+              return [1] + digits  # every digit was 9: the carry makes a new leading 1
+
+complexity:
+  solution: {time: "O(n)", space: "O(1) extra"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Is it OK to change the input list?"
+    a: "Here, yes; copy it first if the caller needs the original."
+  - q: "Why not int(''.join(...)) + 1?"
+    a: "It's the brute force: fine in Python for small inputs, quadratic for huge ones, and impossible with fixed-width integers."
+follow_ups:
+  - q: "Add two digit arrays."
+    a: "Walk both from the right with a carry (Add Two Numbers on lists)."
+key_points:
+  - "From the right."
+  - "< 9: add and stop."
+  - "9: write 0, carry."
+  - "All 9s: prepend 1."
+
+tests:
+  - {input: {digits: [1, 2, 3]}, tags: [basic], visible: true}
+  - {input: {digits: [1, 2, 9]}, tags: [carry], visible: true}
+  - {input: {digits: [9, 9]}, tags: [all-nines, carry], visible: true}
+  - {input: {digits: [9]}, tags: [all-nines]}
+  - {input: {digits: [0]}, tags: [basic]}
+  - {input: {digits: [8, 9, 9, 9]}, tags: [carry]}
+  - {generated: {n: 16000, nines: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Carry once", input: {digits: [1, 2, 9]}}
+  - {label: "All nines", input: {digits: [9, 9, 9]}}
+
+common_mistakes:
+  - id: no-new-digit
+    file: mutants/no_new_digit.py
+    tags: [all-nines]
+    message: "When every digit is 9, the carry is lost instead of becoming a new leading 1."
+    fix_hint: "After the loop, return [1] + digits."
+  - id: no-carry
+    file: mutants/no_carry.py
+    tags: [carry]
+    message: "Adds 1 to the last digit only, so a 9 turns into 10 instead of carrying."
+    fix_hint: "Turn 9s into 0s and move the carry left."
