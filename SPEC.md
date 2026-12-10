@@ -1,4 +1,4 @@
-# Grinding — Product & Technical Spec (v0.1, draft)
+# Grinding — Product & Technical Spec (v0.2)
 
 > A web app to **learn** the patterns behind the core ~150 interview problems, then **stay sharp** on them.
 > Desktop-first coding experience, with a mobile version built for practice away from the keyboard.
@@ -60,7 +60,7 @@ Every pattern has its own **Pattern Page** (§3.1). Problems are ordered inside 
 ### 3.1 Pattern Page
 - **The idea** in two or three sentences, plus an animated diagram (pointer movement, window growth, recursion tree).
 - **Recognition signals:** "sorted array + pair/target → two pointers", "contiguous subarray + condition → sliding window", "minimum/maximum of something that is monotonic → binary search on the answer".
-- **Template code** in each supported language, annotated line by line.
+- **Template code** in Python, annotated line by line.
 - **Complexity** and why.
 - **Pitfalls:** off-by-one in shrink loops, forgetting to pop on backtrack, mutating the shared path.
 - **Problems ladder:** canonical → standard → disguised, with your mastery shown on each.
@@ -92,7 +92,7 @@ approaches:
   - name: hash map (optimal)
     complexity: {time: "O(n)", space: "O(n)"}
     explanation_md: ...
-    solutions: {python: ..., javascript: ..., java: ...}
+    solution_py: ...
 tests:
   - {input: ..., expected: ..., tags: [basic], visible: true}
   - {input: ..., expected: ..., tags: [duplicates]}
@@ -145,7 +145,7 @@ flashcards: [...]          # recall prompts for review (§6)
   2. **Why it likely failed:** the matching `common_mistakes` message, chosen by which tagged tests failed. This is deterministic, instant, and free.
   3. **Runtime errors:** the exception, mapped to *your* line number, with a plain-English translation ("IndexError on line 7: `nums[r+1]` when `r` is the last index").
   4. **Timeouts:** "Exceeded the time budget on n = 100,000. Your solution passes small inputs, so the logic is likely right but the complexity is too high."
-  5. **"Explain this failure" (AI):** sends your code, the failing test and an execution trace to the tutor, which explains the bug Socratically. It points to the line and the faulty reasoning, but doesn't rewrite your code unless you're on the top rung of the ladder.
+  5. **"Explain my bug" (AI, §10):** sends your code, the failing test and an execution trace to the tutor. It explains the bug Socratically, pointing to the line and the faulty reasoning, and checks any counterexample it proposes by running it. It doesn't rewrite your code unless you're on the top rung of the ladder.
   6. **Trace view:** step through your code on the failing input and watch variables change (Python first, via `sys.settrace` in Pyodide).
 
 ### 4.5 Debrief (after an accepted solution)
@@ -186,7 +186,7 @@ The **AI tutor** follows the ladder too. It's told your current rung and won't r
 ## 6. Retention: spaced repetition and review
 
 - **Scheduler:** FSRS (modern spaced-repetition algorithm), applied per problem. The input grade is derived from your self-rating, the hints you used, the number of failed runs and your time vs median.
-- **Daily queue** on the home screen: "Today: 3 reviews · 1 retry · 2 new". It has a sensible cap and can be configured, for example 30 or 60 minutes a day.
+- **Daily queue** on the home screen: "Today: 3 reviews · 1 retry · 1 new". It's sized to a **30-minute session** (see §6.1).
 - **Review formats.** These scale with mastery, so reviews stay quick:
   - **Full re-solve** (desktop): solve from a blank editor with a timer.
   - **Approach recall** (any device): read the problem, write or say the approach, then compare with the reference. Self-graded.
@@ -196,15 +196,29 @@ The **AI tutor** follows the ladder too. It's told your current rung and won't r
   - **Complexity quiz:** given code, pick its time and space complexity.
 - **Pattern mastery heatmap:** 18 patterns × mastery, which makes weak areas obvious and lets you drill one with a single tap.
 
+### 6.1 The 30-minute daily session *(decided budget)*
+
+The app builds each day's session so it fits in 30 minutes. It estimates the time of each item from difficulty and your history, and it stops adding items once the budget is used.
+
+| Block | Time | What |
+|---|---|---|
+| Warm-up | ~5 min | Due reviews in fast formats: pattern ID, Parsons puzzles, approach recall. Works well on a phone. |
+| Main | ~20 min | **One** problem. Priority order: a due retry (unaided re-solve) → a due full re-solve → the next new problem in the current pattern. |
+| Wrap-up | ~5 min | Debrief, write the key takeaway, one flashcard. |
+
+- **Overflow rule:** if the main problem isn't solved by about minute 25, the app offers to climb a rung, or to **park** the problem so it comes back first tomorrow. Parking is not a failure. Stopping on time keeps the habit sustainable.
+- **Pacing:** about 1 new problem on most days. That covers all 150 problems in roughly **5–6 months**, with reviews included. Easy problems can be paired two in a day. If you set an interview date, the plan compresses and prioritizes your weak patterns.
+- **Phone-only days:** the session becomes warm-up plus a longer drill, and the next coding problem is pinned for your next desktop session.
+- **Missed days:** reviews that pile up are capped and spread over the following days, not dumped on you all at once.
+
 ---
 
 ## 7. Code execution engine
 
-### 7.1 Languages
-- **v1:** **Python 3** (Pyodide, in the browser) and **JavaScript/TypeScript** (native in the browser).
-- **v1.1:** Java, C++, Go via a sandboxed backend runner (self-hosted Judge0 or Piston). These are opt-in, because they need a server.
-
-Running in the browser means **zero server cost, instant runs and offline support** for the two most common interview languages.
+### 7.1 Language
+- **Python 3 only**, running in the browser via Pyodide. *(Decided.)*
+- Running in the browser means **zero server cost, instant runs and offline support**.
+- The harness keeps a language-neutral `signature` anyway, so adding another language later stays possible. It isn't planned.
 
 ### 7.2 Harness
 - Each problem has a language-neutral `signature`. Per-language adapters:
@@ -225,7 +239,6 @@ Running in the browser means **zero server cost, instant runs and offline suppor
 
 ### 7.5 Trace capture (for the AI and the trace view)
 - Python: `sys.settrace` records line numbers and local variables for the failing test, capped at around 2,000 steps.
-- JS: source instrumentation (inserting step hooks) for line-by-line traces. This can come later in v1.x.
 
 ---
 
@@ -248,15 +261,89 @@ Writing full solutions on a phone is painful, so mobile is built around **thinki
 
 ---
 
-## 10. AI tutor
+## 10. AI tutor: the on-demand AI in depth
 
-- **Model:** Claude, via a thin backend proxy (keeps the API key off the client, rate-limits, caches).
-- **Context sent per request:** problem statement, pattern, reference approach (hidden from you, used for grounding), current code, failing test and trace, current ladder rung, and recent chat.
-- **System rules:** Socratic by default; never reveal beyond the current rung; reference specific line numbers; always explain *why*, tied back to the pattern; keep answers short and offer to go deeper.
-- **Entry points:** plan feedback (§4.2), "Explain this failure" (§4.4), free chat in the drawer, "Explain this line of the reference solution", and "Give me a similar problem" (for drill).
-- **Interview mode:** the tutor acts as the interviewer. It asks clarifying questions back, asks you to state complexity, and plays the follow-up ("what if the input is a stream?"). At the end it scores you on communication, correctness and optimality.
-- **Cost control:** deterministic diagnostics (§4.4 items 1–4) always come first, and the AI is only called on demand. Cache answers per (problem, failing-tag, code-hash). Daily token budget per user.
-- **Bring your own key** is an option for single-user, self-hosted use.
+### 10.1 Principle: the app works fully without AI
+Most of what feels like "AI tutoring" is **written ahead of time** and shipped as static content: hints, walkthroughs, pseudocode, scaffolds, common-mistake messages and approach explanations. Writing it in advance makes it free at runtime, instant, available offline, reviewed and verified in CI, and consistent.
+
+Runtime AI is reserved for the things that **depend on your specific code or words**:
+
+| Feature | Static (authored) | Runtime AI |
+|---|---|---|
+| Hints, ladder rungs 1–6 | ✅ | — |
+| "Why did this test fail?" (common mistake matched by test tag) | ✅ | — |
+| Runtime error / timeout explanation | ✅ (template) | — |
+| **Explain *my* bug** when no common-mistake message matches, or it didn't help | — | ✅ |
+| **Feedback on my plan** before I code | — | ✅ |
+| **Free chat** ("why can't I just sort here?") | — | ✅ |
+| **Feynman grading** (explain the solution back to the tutor) | — | ✅ |
+| **Review my accepted code** (style, simpler variant) | — | ✅ (optional) |
+| **Interview mode** | — | ✅ (later) |
+
+If there's no key, you're offline, or the API errors, every AI button degrades to the static content and a short "AI unavailable" note. Nothing in the core loop is blocked.
+
+### 10.2 Cost
+**Pricing used here:** Opus 5.5 at $4 / $20 per million input/output tokens. Sonnet 5.5 at $2 / $10. Haiku 5.5 at $0.10 / $0.50.
+
+**A typical request:** about 4–6K input tokens (instructions + problem + approach + your code + failing test + trace excerpt) and about 300–800 output tokens (including the model's internal reasoning).
+
+| Model | Per request | 30-min day, ~5 calls | ~10 calls/day, per month |
+|---|---|---|---|
+| **Opus 5.5** (best explanations) | ~$0.03 | ~$0.15 | **~$9** |
+| Sonnet 5.5 | ~$0.015 | ~$0.08 | ~$4.50 |
+| Haiku 5.5 | ~$0.001 | <$0.01 | ~$0.30 |
+
+- **Default: Opus 5.5.** At single-user volume the difference is a few dollars a month, and explanation quality is the point of the feature. The model is a setting you can change.
+- **Hard guardrails:**
+  - a monthly spend limit set on the API key in the Anthropic Console (enforced by Anthropic, not by our code)
+  - a soft daily cap in the app (default $1/day), with a token and cost meter in Settings
+- **Prompt caching:** the stable part (instructions + problem + reference approach) comes first and is cached. Follow-up questions on the same problem within 5 minutes reuse it at a fraction of the input cost. At this volume it's a small saving, but it's free to do and it also cuts latency.
+- **Response cache:** identical requests (same problem, failing test and code) are answered from IndexedDB without calling the API.
+- **Content authoring costs nothing at runtime.** The 150 problems are written in Claude Code sessions (§11) and committed as files, so the app never pays to generate content.
+
+### 10.3 API key handling (single user, no backend)
+- You paste an API key into Settings once per device. It's stored in IndexedDB on that device only, and the browser calls the Anthropic API directly. This uses the official TypeScript SDK with `dangerouslyAllowBrowser: true`.
+- **Risk:** any script running on the page can read the key. **Mitigations:**
+  - no third-party scripts, analytics or CDNs (everything is bundled, Pyodide included)
+  - a strict Content Security Policy that only allows `api.anthropic.com` as a network destination
+  - a **dedicated key** with a **low monthly spend limit**, revocable in one click
+  - the key never goes into git, logs or exports
+- **Upgrade path, only if needed:** a ~30-line Cloudflare Worker that holds the key server-side and is protected by a passphrase. Not built in v1.
+
+### 10.4 Grounding: making explanations correct
+A tutor that confidently explains the *wrong* bug is worse than no tutor. Mitigations:
+1. **Facts come first.** The model receives the real failing input, expected vs actual, the exception, and the **execution trace** of your code on that input. It's told to base its reasoning on the trace and cite the line and step.
+2. **Structured output.** Failure explanations come back as JSON:
+   ```json
+   {
+     "diagnosis": "...",
+     "line": 7,
+     "concept": "window shrink condition",
+     "hint": "...",
+     "counterexample": {"input": "...", "expected": "..."},
+     "confidence": "high|low"
+   }
+   ```
+   The UI highlights the line and shows the hint.
+3. **Automatic verification of the counterexample.** If the model proposes a smaller failing input, the app **runs it** against both your code and the reference before showing it. If your code doesn't actually fail on it, the counterexample is dropped. The model's claim is checked, not just trusted.
+4. **The deterministic diagnosis comes first.** The tutor sees which common-mistake messages already fired, so it adds to them instead of contradicting them.
+5. **Thumbs down** on an explanation is logged locally. Repeated misses on the same problem point to a missing `common_mistakes` entry, which gets added to the content.
+
+### 10.5 Pedagogy: keeping the AI from becoming a crutch
+The biggest risk of on-demand AI isn't cost. It's that asking becomes easier than thinking.
+- **Gated by the ladder.** The tutor is told your current rung and won't go beyond it. The reference **code** is only sent to the model at rungs 5–6. Below that it gets only the prose approach, so it *can't* leak the solution.
+- **Thinking first.** "Explain my bug" becomes available after you've seen the deterministic diagnosis and made at least one more edit and run, or after a short delay. This is a nudge, not a wall.
+- **Using AI counts as help.** Asking the AI to explain a bug counts as a rung 1–2 for mastery purposes. You can still solve the problem, but it comes back for an unaided retry.
+- **Socratic by default.** The tutor asks a question back ("What is `r` when the loop ends?") before it explains. There's a "just tell me" button, which counts as a rung climb.
+- **Short answers.** About 120 words maximum by default, with "go deeper" available on request.
+
+### 10.6 Latency and UX
+- Responses **stream** into the drawer, so the first words appear in about 1–2 seconds.
+- The amount of reasoning effort varies by task: low for chat, medium for bug diagnosis and plan feedback.
+- Requests can be cancelled. Each problem has its own conversation, which persists in IndexedDB.
+
+### 10.7 Privacy
+What is sent to Anthropic: the problem text, your code, your notes when they're part of a question, and your chat. Nothing personal beyond that. No account or server of our own sees any of it.
 
 ---
 
@@ -264,47 +351,43 @@ Writing full solutions on a phone is painful, so mobile is built around **thinki
 
 Writing 150 high-quality problems is the biggest single piece of work, so it gets a pipeline:
 
-1. **Seed list:** 150 problem ids with pattern assignments (curated by hand).
-2. **AI-assisted drafting:** generate the statement (original wording), walkthrough, hints, approaches, solutions in Python and JS, tagged edge-case tests, common mistakes, Parsons lines and flashcards. Everything goes into `content/problems/<id>.yaml`.
-3. **Automated verification in CI:**
-   - The reference solutions in every language must pass all tests.
+1. **Seed list:** 150 problem ids with pattern assignments. It's our own curated union of the popular lists, tagged with each list it belongs to.
+2. **Drafting in Claude Code sessions** (no API spend): the statement (original wording), walkthrough, hints, approaches, Python solutions, tagged edge-case tests, common mistakes, Parsons lines and flashcards. Everything goes into `content/problems/<id>.yaml`, in batches of about 10 per pattern.
+3. **Automated verification in CI** (Python, using the same harness the app uses):
+   - The reference solution must pass all tests.
    - A deliberately buggy "mutant" solution for each `common_mistake` must fail the tests with the matching tags. This proves the diagnostics actually fire.
    - The brute-force approach must fail the perf tests, which proves they detect bad complexity.
    - Schema validation of every file.
-4. **Human review pass:** a checklist per problem; status `draft → verified → reviewed`.
+4. **Your review while using it:** a 👎 / "report issue" button on every problem writes to a local list, which can be exported for the next fix-up session.
 5. **Licensing:** statements are written in our own words; examples and tests are our own; every problem links to the original on LeetCode. We don't scrape or copy.
 
 ---
 
-## 12. Architecture
+## 12. Architecture *(simplest option, decided)*
 
 ```
-┌──────────────────────── Browser (PWA) ───────────────────────────┐
-│ React + TypeScript (Vite) · Tailwind · CodeMirror 6              │
-│ ├─ Content bundle (problems/patterns compiled from YAML → JSON)  │
-│ ├─ Runner workers: Pyodide (Python), JS/TS worker                │
-│ ├─ Local-first store: IndexedDB (Dexie) – progress, code, notes  │
-│ └─ FSRS scheduler (ts-fsrs)                                      │
-└──────────────┬───────────────────────────────────────────────────┘
-               │ HTTPS (only for AI + optional sync)
-┌──────────────▼───────────────────────────────────────────────────┐
-│ Thin API (Hono on Cloudflare Workers / Vercel functions)         │
-│ ├─ /tutor  → Claude API (streaming), rate limit, cache           │
-│ ├─ /sync   → progress sync (Supabase Postgres or D1)             │
-│ └─ /run    → (v1.1) proxy to Judge0/Piston for Java/C++/Go       │
-│ Auth: magic link / GitHub OAuth (only needed for sync + AI)      │
-└──────────────────────────────────────────────────────────────────┘
+┌──────────────────── Browser (installable PWA) ─────────────────────┐
+│ React + TypeScript (Vite) · Tailwind · CodeMirror 6                │
+│ ├─ Content bundle (YAML → JSON at build time)                      │
+│ ├─ Runner: Pyodide in a Web Worker (harness, tracer, timeouts)     │
+│ ├─ Storage: IndexedDB (Dexie) – progress, code, notes, chats, key  │
+│ ├─ Scheduler: ts-fsrs                                              │
+│ └─ Tutor: @anthropic-ai/sdk, direct browser call, your API key ────┼──► api.anthropic.com
+└────────────────────────────────────────────────────────────────────┘
+Hosting: static files on Cloudflare Pages (free, deploys on git push). No server, no database, no login.
 ```
 
-**Why this architecture:** it's local-first, so the whole practice loop works offline and with no account. The server only exists for AI and sync, which keeps hosting nearly free and the app fast.
+- **No backend at all.** The only network calls are loading the app and the optional AI requests.
+- **Moving data between devices:**
+  - **v1:** export/import a JSON file.
+  - **Later:** one-tap sync to a **private GitHub Gist** using a token stored like the API key. It's last-write-wins per problem, and still needs no server.
 
-**Repo layout (proposed):**
+**Repo layout:**
 ```
-/app            React PWA
-/api            Hono worker (tutor, sync)
-/content        problems/*.yaml, patterns/*.md
-/packages/harness   signature adapters, serializers, comparators (shared by app + CI)
-/scripts        content generation & verification
+/app              React PWA
+/app/src/harness  Python harness (serializers, ListNode/TreeNode, comparators, tracer) – shared with CI
+/content          problems/*.yaml, patterns/*.md, seed-list.yaml
+/scripts          build-content, verify-content (CI)
 ```
 
 ---
@@ -313,13 +396,14 @@ Writing 150 high-quality problems is the biggest single piece of work, so it get
 
 | Milestone | Scope |
 |---|---|
-| **M0: Skeleton** (week 1) | Vite/React app, layout (desktop + mobile tabs), CodeMirror, Pyodide runner, harness with ListNode/TreeNode, 5 sample problems end to end. |
-| **M1: Core loop** | Run/submit, tagged diagnostics, common mistakes, hint ladder, guided walkthrough, local progress, pattern pages. First 30 problems (5 patterns). |
-| **M2: Tutor** | API proxy, "explain this failure", plan feedback, Socratic chat with ladder enforcement, trace capture. |
-| **M3: Retention** | FSRS queue, daily plan, review formats (recall, pattern ID, Parsons, spot the bug), heatmap. |
-| **M4: Full content** | All 150 problems, verified by CI. JS/TS parity. |
-| **M5: Polish** | PWA/offline, sync + auth, interview mode, stats, keyboard palette. |
-| **v1.1** | Java/C++/Go via a backend runner, stretch problems, visualizations per pattern. |
+| **M0: Skeleton** | Vite/React app, desktop layout + mobile tabs, CodeMirror, Pyodide worker, harness with ListNode/TreeNode/design problems, **5 sample problems end to end**, CI content verification, deploy to Cloudflare Pages. |
+| **M1: Core loop** | Run/submit, tagged diagnostics, common mistakes, perf tests, hint ladder, guided walkthrough, pattern pages, local progress. First 30 problems (5 patterns). |
+| **M2: Retention** | FSRS, the 30-minute daily session builder, review formats (recall, pattern ID, Parsons, spot the bug), heatmap, export/import. |
+| **M3: Tutor** | API key settings, cost meter + caps, "explain my bug" with trace + verified counterexample, plan feedback, chat, ladder gating. |
+| **M4: Full content** | All 150 problems, verified by CI, written in batches per pattern. |
+| **M5: Polish** | PWA/offline, Gist sync, trace view, Feynman mode, interview mode, stats. |
+
+Retention comes before the tutor on purpose. Daily use plus static diagnostics is already a useful app, and it lets us see where the static content falls short before spending on AI.
 
 ---
 
@@ -352,11 +436,14 @@ Writing 150 high-quality problems is the biggest single piece of work, so it get
 
 ---
 
-## 15. Open questions (need your input)
+## 15. Decisions log
 
-1. **Languages:** is Python + JS/TS enough for v1, or do you need Java/C++/Go from day one? (That requires a backend runner.)
-2. **Single user or multi-user?** Just you (bring your own Claude key, no auth needed), or a product others can sign up for?
-3. **Which list:** Top Interview 150, NeetCode 150, or a curated union? (Default: our own 150 covering all 18 patterns, tagged with both lists.)
-4. **Hosting preference:** Cloudflare (Pages + Workers + D1) vs Vercel + Supabase. Default: Cloudflare.
-5. **AI budget:** is it OK for the tutor to call the API on demand, with caching and a daily cap?
-6. **Daily time budget** to design the default plan around (30, 60 or 90 minutes)?
+| Topic | Decision |
+|---|---|
+| Language | Python only |
+| Users | Single user (you); no accounts |
+| Architecture | Simplest: static PWA, no backend, local storage, direct browser AI calls with your key |
+| Hosting | Cloudflare Pages (free; works with private repos) |
+| Daily budget | 30 minutes (§6.1) |
+| Problem list | Own curated 150, tagged with the popular lists *(default, not yet confirmed)* |
+| AI | On demand, opt-in, explained in depth in §10. **Open:** confirm default model (Opus 5.5) and daily cap ($1) |
