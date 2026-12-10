@@ -4,6 +4,8 @@ export type Route =
   | { name: "home"; track?: "design" }
   | { name: "sd-concept"; id: string }
   | { name: "sd-case"; id: string }
+  | { name: "sd-review"; kind: string; id: string; format: string }
+  | { name: "sd-practice" }
   | { name: "pattern"; id: string }
   | { name: "problem"; id: string }
   | { name: "settings" }
@@ -23,6 +25,8 @@ export function parse(hash: string): Route {
   if (parts[0] === "inbox") return { name: "inbox" };
   if (parts[0] === "design" && parts[1] === "concept" && parts[2]) return { name: "sd-concept", id: parts[2] };
   if (parts[0] === "design" && parts[1] === "case" && parts[2]) return { name: "sd-case", id: parts[2] };
+  if (parts[0] === "design" && parts[1] === "review" && parts[2] && parts[3] && parts[4]) return { name: "sd-review", kind: parts[2], id: parts[3], format: parts[4] };
+  if (parts[0] === "design" && parts[1] === "practice") return { name: "sd-practice" };
   if (parts[0] === "design") return { name: "home", track: "design" };
   return { name: "home" };
 }
@@ -39,6 +43,8 @@ export const href = {
   design: () => "#/design",
   concept: (id: string) => `#/design/concept/${encodeURIComponent(id)}`,
   caseStudy: (id: string) => `#/design/case/${encodeURIComponent(id)}`,
+  sdReview: (kind: string, id: string, format: string) => `#/design/review/${kind}/${encodeURIComponent(id)}/${format}`,
+  sdPractice: () => "#/design/practice",
 };
 
 export function useRoute(): Route {

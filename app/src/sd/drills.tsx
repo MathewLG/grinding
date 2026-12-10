@@ -1,0 +1,174 @@
+// Auto-graded system design drills (SPEC §12.5), used by the review queue and the practice page.
+import { useMemo, useState } from "react";
+import { GradeNote, shuffle } from "../components/review/formats";
+import { InlineMarkdown, Markdown } from "../components/Markdown";
+import { Button, cx } from "../components/ui";
+import { GRADES, type Grade } from "../lib/srs";
+import { evaluate, formatValue } from "./expr";
+import { estimateGrade, offBy, parseAmount } from "./grading";
+import type { SdFormat, SdKind } from "./session";
+import type { Case, QuizQ, SdContent } from "./types";
+
+type Done = (grade: Grade) => void;
+export interface DrillProps { sd: SdContent; kind: SdKind; id: string; seed: number; onDone: Done }
+
+export function Drill({ format, ...p }: DrillProps & { format: SdFormat }) {
+  switch (format) {
+    case "decision": return <DecisionDrill {...p} />;
+    case "flashcard": return <FlashcardDrill {...p} />;
+    case "estimate": return <EstimateDrill {...p} />;
+    case "order-flow": return <OrderFlowDrill {...p} />;
+  }
+}
+
+const quizOf = (sd: SdContent, kind: SdKind, id: string): QuizQ[] => (kind === "concept" ? sd.concepts[id]?.quiz : sd.cases[id]?.quiz) ?? [];
+
+/** A scenario question with an explanation for every option; right first time is Good, otherwise Again. */
+export function DecisionDrill({ sd, kind, id, seed, onDone }: DrillProps) {
+  const quiz = quizOf(sd, kind, id);
+  const q = quiz[seed % quiz.length];
+  const opts = useMemo(() => shuffle(q.options, seed), [q, seed]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const ok = picked !== null && !!opts[picked].correct;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-semibold"><InlineMarkdown text={q.question} /></p>
+      <div className="flex flex-col gap-2">
+        {opts.map((o, i) => (
+          <div key={i}>
+            <button disabled={picked !== null} onClick={() => setPicked(i)} aria-pressed={picked === i}
+              className={cx("w-full rounded-md border px-3 py-2 text-left text-sm",
+                picked !== null && o.correct ? "border-ok bg-ok/10" : picked === i ? "border-bad bg-bad/10" : "border-line hover:border-line-strong")}>
+              {o.text}
+            </button>
+            {picked !== null && (picked === i || o.correct) && <p className="mt-1 px-1 text-sm text-muted"><InlineMarkdown text={o.why} /></p>}
+          </div>
+        ))}
+      </div>
+      {picked !== null && <GradeNote grade={ok ? 3 : 1} onSave={() => onDone(ok ? 3 : 1)}>{ok ? "Right." : "Not this time."}</GradeNote>}
+    </div>
+  );
+}
+
+/** An interview question: answer in your head, reveal the model answer, rate yourself. */
+export function FlashcardDrill({ sd, kind, id, seed, onDone }: DrillProps) {
+  const c = kind === "concept" ? sd.concepts[id] : undefined;
+  const cards = c ? [...c.questions, { q: `In one sentence: what is ${c.title.toLowerCase()} and why does it exist?`, a: `${c.summary}\n\n${c.why}` }] : sd.cases[id].follow_ups;
+  const card = cards[seed % cards.length];
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-semibold"><InlineMarkdown text={card.q} /></p>
+      {!shown ? <Button variant="primary" className="self-start" onClick={() => setShown(true)}>Show the answer</Button> : (
+        <>
+          <div className="rounded-lg border border-line bg-surface p-3 text-sm"><Markdown text={card.a} /></div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="How well did you know it?">
+            {GRADES.map((g) => <Button key={g.grade} onClick={() => onDone(g.grade)} title={g.hint}>{g.label}</Button>)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Estimate one of a case study's outputs from its inputs; within 2× counts, within 10× is the right order of magnitude. */
+export function EstimateDrill({ sd, id, seed, onDone }: DrillProps) {
+  const c: Case = sd.cases[id];
+  const outs = c.estimation.outputs.filter((o) => o.id !== "code_length");
+  const target = outs[seed % outs.length];
+  const [text, setText] = useState("");
+  const [result, setResult] = useState<{ factor: number; guess: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const chain = useMemo(() => {
+    const env: Record<string, number> = Object.fromEntries(Object.entries(c.estimation.inputs).map(([k, v]) => [k, v.value]));
+    const steps: { label: string; formula: string; value: string }[] = [];
+    for (const o of c.estimation.outputs) {
+      env[o.id] = evaluate(o.formula, env);
+      steps.push({ label: o.label, formula: `${o.id} = ${o.formula}`, value: formatValue(env[o.id], o.unit) });
+      if (o.id === target.id) break;
+    }
+    return { steps, truth: env[target.id] };
+  }, [c, target]);
+  const check = () => {
+    const g = parseAmount(text, target.unit);
+    if (g === null) { setError(target.unit.startsWith("bytes") ? 'Try a number like "90 TB" or "9e13".' : 'Try a number like "120K" or "1.2e5".'); return; }
+    setError(null);
+    setResult({ guess: g, factor: offBy(g, chain.truth) });
+  };
+  const grade = result ? estimateGrade(result.factor) : 1;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">{c.title}: estimate on a whiteboard, with round numbers.</p>
+      <ul className="grid gap-1 rounded-lg border border-line bg-surface p-3 text-sm sm:grid-cols-2">
+        {Object.entries(c.estimation.inputs).map(([k, v]) => <li key={k}><span className="text-muted">{v.label}:</span> <b className="font-mono">{v.value.toLocaleString()}</b></li>)}
+      </ul>
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        {target.label}?
+        <span className="flex gap-2">
+          <input value={text} onChange={(e) => setText(e.target.value)} disabled={!!result} onKeyDown={(e) => { if (e.key === "Enter") check(); }}
+            placeholder={target.unit.startsWith("bytes") ? "e.g. 90 TB" : "e.g. 120K"} aria-label={target.label}
+            className="w-48 rounded-md border border-line bg-canvas px-2 py-1.5 font-mono font-normal" />
+          {!result && <Button variant="primary" onClick={check}>Check</Button>}
+        </span>
+      </label>
+      {error && <p className="text-sm text-bad">{error}</p>}
+      {result && (
+        <>
+          <p className={cx("text-sm", result.factor <= 2 ? "text-ok" : result.factor <= 10 ? "text-warn" : "text-bad")}>
+            The worked answer is <b className="font-mono">{formatValue(chain.truth, target.unit)}</b>; yours was {result.factor < 1.005 ? "spot on" : `off by ${result.factor.toFixed(1)}×`}.
+            {result.factor <= 2 ? " That's a good whiteboard estimate." : result.factor <= 10 ? " Right order of magnitude, but check a step." : " More than 10× off: look at the chain below."}
+          </p>
+          <ol className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-sm">
+            {chain.steps.map((s) => <li key={s.formula} className="flex flex-wrap justify-between gap-2"><span>{s.label}: <code className="text-xs text-muted">{s.formula}</code></span><b className="font-mono text-ptr">{s.value}</b></li>)}
+          </ol>
+          <GradeNote grade={grade} onSave={() => onDone(grade)} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Order the hops of a request (the system design Parsons puzzle). */
+export function OrderFlowDrill({ sd, id, seed, onDone }: DrillProps) {
+  const c: Case = sd.cases[id];
+  const flows = c.flows.filter((f) => f.steps.length >= 3);
+  const flow = flows[seed % flows.length];
+  const label = (x: string) => sd.components[c.components.find((k) => k.id === x)!.type].label;
+  const [order, setOrder] = useState<number[]>(() => {
+    const idx = flow.steps.map((_, i) => i);
+    const s = shuffle(idx, seed + 7);
+    return s.every((v, i) => v === i) ? [...idx].reverse() : s;
+  });
+  const [result, setResult] = useState<boolean[] | null>(null);
+  const [checks, setChecks] = useState(0);
+  const key = (i: number) => `${flow.steps[i].from}>${flow.steps[i].to}`;
+  const solved = result?.every(Boolean) ?? false;
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= order.length) return;
+    const o = [...order]; [o[i], o[j]] = [o[j], o[i]]; setOrder(o); setResult(null);
+  };
+  // Identical hops (e.g. two app → cache steps) are interchangeable, so compare hops, not step numbers.
+  const check = () => { setChecks(checks + 1); setResult(order.map((v, i) => key(v) === key(i))); };
+  const grade: Grade = checks <= 1 ? 3 : checks <= 3 ? 2 : 1;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">{c.title} · <b className="text-ink">{flow.title}</b>: put the hops in the order the request takes them.</p>
+      <ol className="flex flex-col gap-1">
+        {order.map((v, i) => (
+          <li key={v} className={cx("flex items-center gap-2 rounded-md border bg-canvas pr-3", result ? (result[i] ? "border-ok/60" : "border-bad/60") : "border-line")}>
+            <div className="flex flex-col">
+              <button aria-label={`Move hop ${i + 1} up`} onClick={() => move(i, -1)} disabled={i === 0 || solved} className="px-2 text-xs text-muted hover:text-ink disabled:opacity-30">▲</button>
+              <button aria-label={`Move hop ${i + 1} down`} onClick={() => move(i, 1)} disabled={i === order.length - 1 || solved} className="px-2 text-xs text-muted hover:text-ink disabled:opacity-30">▼</button>
+            </div>
+            <span className="text-sm">{label(flow.steps[v].from)} → {label(flow.steps[v].to)}{flow.steps[v].async && <span className="ml-2 text-xs text-accent">async</span>}</span>
+            {solved && <span className="ml-auto text-xs text-muted">{flow.steps[v].say}</span>}
+          </li>
+        ))}
+      </ol>
+      {!solved && <Button variant="primary" className="self-start" onClick={check}>Check</Button>}
+      {result && !solved && <p className="text-sm text-bad">{result.filter((r) => !r).length} hop(s) are out of place (red).</p>}
+      {solved && <GradeNote grade={grade} onSave={() => onDone(grade)}>{`Solved after ${checks} check${checks > 1 ? "s" : ""}.`}</GradeNote>}
+    </div>
+  );
+}

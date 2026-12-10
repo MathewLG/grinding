@@ -307,3 +307,53 @@ test("system design: concept simulations respond to their controls", async ({ pa
   await rl.getByRole("radio", { name: "boundary" }).click();
   await expect(rl.locator("[aria-live=polite]")).toContainText("twice the limit");
 });
+
+test("system design: study a concept, schedule it, and review it from today's session", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 15, 10)); // a Tuesday: a system design day
+  await page.goto("/#/today");
+  await expect(page.getByText("system design day")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start →" })).toBeVisible();
+  await page.goto("/#/design/concept/caching");
+  const finish = page.getByRole("region", { name: "Finish studying" });
+  await expect(finish).toContainText("Answer the check");
+  for (const q of await page.locator("fieldset").all()) await q.getByRole("button").first().click();
+  await finish.getByRole("group", { name: "Grade this study session" }).getByRole("button", { name: "Good" }).click();
+  await expect(finish).toContainText(/Next review in \d+ days/);
+
+  // As if days had passed: the concept comes back as a warm-up drill.
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("grinding");
+    open.onsuccess = () => {
+      const tx = open.result.transaction(["progress", "attempts"], "readwrite");
+      tx.objectStore("attempts").clear(); // the study session happened on an earlier day
+      const store = tx.objectStore("progress");
+      const get = store.get("sd:concept:caching");
+      get.onsuccess = () => { const p = get.result; p.card.due = Date.now() - 1000; store.put(p); };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+  }));
+  await page.goto("/#/today");
+  await page.getByRole("link", { name: /to do: Caching/ }).click();
+  await expect(page).toHaveURL(/#\/design\/review\/concept\/caching\/flashcard/);
+  await page.getByRole("button", { name: "Show the answer" }).click();
+  await page.getByRole("group", { name: "How well did you know it?" }).getByRole("button", { name: "Good" }).click();
+  await expect(page).toHaveURL(/#\/today/);
+  await expect(page.getByRole("link", { name: /done: Caching/ })).toBeVisible();
+});
+
+test("system design practice mixes drills, including estimates checked against the worked chain", async ({ page }) => {
+  await page.goto("/#/design/review/case/url-shortener/estimate");
+  const input = page.getByRole("textbox");
+  await input.fill("lots");
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByText(/Try a number like/)).toBeVisible();
+  await input.fill("1e5");
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByText(/The worked answer is/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save and continue" })).toBeVisible();
+  await page.goto("/#/design/practice");
+  await expect(page.getByRole("heading", { name: "System design practice" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByText("0 / 0 good")).toBeVisible();
+});
