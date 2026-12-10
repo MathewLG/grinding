@@ -1,0 +1,219 @@
+id: detect-squares
+title: Detect Squares
+difficulty: medium
+pattern: math-geometry
+subpattern: count corners from the diagonal
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/detect-squares/
+
+statement: |
+  Design a class `DetectSquares` over points on a grid.
+
+  - `DetectSquares()` starts with no points.
+  - `add(point)` stores `point = [x, y]`. The same point may be added several times; each copy counts separately.
+  - `count(point)` returns how many ways you can pick three stored points that, together with the query point, form
+    an **axis-aligned square with positive area**.
+
+  **How tests are written:** `ops` lists the calls in order and `args` lists each call's arguments.
+  The expected output lists each call's return value, with `null` for the constructor and for `add`.
+examples:
+  - input: {ops: [DetectSquares, add, add, add, count, count, add, count], args: [[], [[3, 10]], [[11, 2]], [[3, 2]], [[11, 10]], [[14, 8]], [[11, 2]], [[11, 10]]]}
+    output: [null, null, null, null, 1, 0, null, 2]
+    explanation: "[11, 10] with [3, 10], [3, 2], [11, 2] is a square of side 8. After adding [11, 2] again there are two ways to pick it."
+  - input: {ops: [DetectSquares, add, count], args: [[], [[1, 1]], [[1, 1]]]}
+    output: [null, null, 0]
+    explanation: "A square needs positive area."
+constraints:
+  - "0 ≤ x, y ≤ 1000; at most 3000 calls in total"
+
+signature:
+  design: DetectSquares
+  methods:
+    - {name: __init__, params: []}
+    - {name: add, params: [{name: point, type: "List[int]"}], returns: None}
+    - {name: count, params: [{name: point, type: "List[int]"}], returns: int}
+
+recognition: >
+  **Count shapes through a query point**: an axis-aligned square is fixed by two diagonal corners. Try every stored
+  point as the far corner; the other two corners are then determined, and their counts multiply.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Geometry by counting: fix the diagonal, look up the two forced corners."}
+  - {pattern: arrays-hashing, why: "A hash map of point counts does the lookups, but the geometric insight drives it."}
+  - {pattern: graphs, why: "Points aren't connected; nothing is traversed."}
+  - {pattern: backtracking, why: "Choosing 3 points out of n is O(n³); the diagonal fixes two of them."}
+
+approach_quiz:
+  - question: "The query is (x, y) and a stored point (px, py) is its diagonal. Where are the other corners?"
+    options:
+      - {text: "(px, y) and (x, py)", correct: true, why: "An axis-aligned square shares x or y coordinates with its neighbours."}
+      - {text: "(x + py, y + px)", why: "That's not how axis-aligned corners relate."}
+      - {text: "Anywhere at the same distance", why: "Axis-aligned squares have exactly one choice."}
+  - question: "Why multiply the counts?"
+    options:
+      - {text: "Each copy of each corner can be combined with each copy of the others", correct: true, why: "Duplicates are distinct points for counting."}
+      - {text: "To get the area", why: "Area isn't asked."}
+      - {text: "You should add them", why: "Choices for different corners combine multiplicatively."}
+
+lesson:
+  intuition: |
+    Stored: [3, 10], [11, 2], [3, 2]. Query [11, 10]. Try [3, 2] as the far corner: |11 − 3| = |10 − 2| = 8, a square
+    of side 8. The other corners must be (3, 10) and (11, 2), stored once each: 1 · 1 · 1 = 1 square. After adding
+    [11, 2] again, 1 · 1 · 2 = 2.
+  brute_force: |
+    For each stored copy of a diagonal point, rescan all points for the two other corners:
+
+    {{brute}}
+
+    O(n²) per count.
+  bottleneck: |
+    The rescans recount the same points every time. A hash map from point to count answers each corner in O(1),
+    and looping over distinct points avoids repeating work for duplicates.
+  key_insight: |
+    - cnt[(x, y)] = times added; points = distinct points.
+    - count(x, y): for each (px, py) with px ≠ x and |px − x| = |py − y|, add cnt[(px, py)] · cnt[(px, y)] · cnt[(x, py)].
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Every square through the query has exactly one far corner, so each square is counted once, by that corner.**
+  complexity: |
+    - **add: O(1).**
+    - **count: O(d)** for d distinct points stored.
+    - **Space O(d).**
+  edge_cases: |
+    - **The query point itself as the diagonal:** side 0, skipped.
+    - **Duplicate points:** multiply counts.
+    - **Diagonals in all four directions** (up-left, down-right too).
+
+hints:
+  - "How many corners of an axis-aligned square do you need to know to place the rest?"
+  - "Treat each stored point as the corner diagonal to the query. Where are the other two?"
+  - "cnt[diag] · cnt[(px, y)] · cnt[(x, py)], skipping zero-size squares."
+pseudocode: |
+  ```
+  add(p): cnt[p] += 1 (remember distinct points)
+  count(x, y):
+    for (px, py) in distinct points:
+      if px != x and |px-x| == |py-y|:
+        total += cnt[(px,py)] * cnt[(px,y)] * cnt[(x,py)]
+  ```
+scaffold: |
+  from collections import Counter
+
+
+  class DetectSquares:
+      def __init__(self):
+          self.cnt = Counter()
+          self.points = []
+
+      def add(self, point: list[int]) -> None:
+          p = (point[0], point[1])
+          if self.cnt[p] == 0:
+              self.points.append(p)
+          self.cnt[p] += 1
+
+      def count(self, point: list[int]) -> int:
+          x, y = point
+          total = 0
+          for px, py in self.points:
+              if ___:
+                  continue
+              total += ___
+          return total
+scaffold_answers: ["px == x or abs(px - x) != abs(py - y)", "self.cnt[(px, py)] * self.cnt[(px, y)] * self.cnt[(x, py)]"]
+
+walkthrough:
+  - title: "Count the points"
+    explain: "Duplicates matter, so store a count per point, plus each distinct point once."
+    code: |
+      from collections import Counter
+
+
+      class DetectSquares:
+          def __init__(self):
+              self.cnt = Counter()  # (x, y) -> how many times that point was added
+              self.points = []  # each distinct point once
+
+          def add(self, point: list[int]) -> None:
+              p = (point[0], point[1])
+              if self.cnt[p] == 0:
+                  self.points.append(p)
+              self.cnt[p] += 1
+
+          def count(self, point: list[int]) -> int:
+              return 0  # next: use each point as the diagonal corner
+  - title: "Fix the diagonal, look up the rest"
+    explain: "A diagonal corner at equal x and y distance fixes the other two corners."
+    code: |
+      from collections import Counter
+
+
+      class DetectSquares:
+          def __init__(self):
+              self.cnt = Counter()  # (x, y) -> how many times that point was added
+              self.points = []  # each distinct point once
+
+          def add(self, point: list[int]) -> None:
+              p = (point[0], point[1])
+              if self.cnt[p] == 0:
+                  self.points.append(p)
+              self.cnt[p] += 1
+
+          def count(self, point: list[int]) -> int:
+              x, y = point
+              total = 0
+              for px, py in self.points:  # try each stored point as the corner diagonally opposite the query
+                  if px == x or abs(px - x) != abs(py - y):
+                      continue  # not the far corner of a square with positive area
+                  total += self.cnt[(px, py)] * self.cnt[(px, y)] * self.cnt[(x, py)]  # the other two corners are fixed
+              return total
+
+complexity:
+  solution: {time: "add O(1), count O(d)", space: "O(d)"}
+  brute: {time: "count O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why not loop over points sharing the query's x instead?"
+    a: "That works too (pick the side along the column, then two candidate squares); the diagonal loop is simpler."
+  - q: "Does the query point need to be stored?"
+    a: "No; it's only the fourth corner."
+follow_ups:
+  - q: "Count rectangles instead of squares."
+    a: "Drop the equal-side check: any (px, py) with px ≠ x and py ≠ y is a diagonal."
+key_points:
+  - "Diagonal corner fixes the square."
+  - "Other corners: (px, y) and (x, py)."
+  - "Multiply counts for duplicates."
+  - "Skip side 0."
+
+tests:
+  - {input: {ops: [DetectSquares, add, add, add, count, count, add, count], args: [[], [[3, 10]], [[11, 2]], [[3, 2]], [[11, 10]], [[14, 8]], [[11, 2]], [[11, 10]]]}, tags: [basic, duplicates], visible: true}
+  - {input: {ops: [DetectSquares, add, count], args: [[], [[1, 1]], [[1, 1]]]}, tags: [zero-area], visible: true}
+  - {input: {ops: [DetectSquares, add, add, add, count], args: [[], [[0, 0]], [[0, 2]], [[2, 0]], [[2, 2]]]}, tags: [basic], visible: true}
+  - {input: {ops: [DetectSquares, add, add, add, count], args: [[], [[0, 2]], [[0, 0]], [[2, 2]], [[2, 0]]]}, tags: [diagonal]}
+  - {input: {ops: [DetectSquares, add, add, add, add, count], args: [[], [[5, 5]], [[5, 5]], [[5, 6]], [[6, 5]], [[6, 6]]]}, tags: [duplicates]}
+  - {input: {ops: [DetectSquares, add, add, add, add, add, add, count], args: [[], [[1, 1]], [[1, 1]], [[1, 2]], [[2, 1]], [[1, 0]], [[0, 1]], [[1, 1]]]}, tags: [zero-area]}
+  - {generated: {n: 300, k: 4, heavy: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+small_inputs: {k: 1}   # a 2 × 2 grid, so small inputs form squares and repeat points
+
+viz_inputs:
+  - {label: "Example", input: {ops: [DetectSquares, add, add, add, count, count, add, count], args: [[], [[3, 10]], [[11, 2]], [[3, 2]], [[11, 10]], [[14, 8]], [[11, 2]], [[11, 10]]]}}
+
+common_mistakes:
+  - id: zero-area
+    file: mutants/zero_area.py
+    tags: [zero-area]
+    message: "Counts the query point as its own diagonal, a square of side 0."
+    fix_hint: "Skip diagonal points with px == x."
+  - id: one-diagonal
+    file: mutants/one_diagonal.py
+    tags: [diagonal]
+    message: "Only accepts diagonals going up-right or down-left, missing the other two directions."
+    fix_hint: "Compare absolute distances: abs(px - x) == abs(py - y)."
+  - id: ignore-duplicates
+    file: mutants/ignore_duplicates.py
+    tags: [duplicates]
+    message: "Stores points in a set, so repeated points don't multiply the number of squares."
+    fix_hint: "Keep a count per point and multiply the three counts."

@@ -1,0 +1,201 @@
+id: spiral-matrix
+title: Spiral Matrix
+difficulty: medium
+pattern: math-geometry
+subpattern: shrinking boundaries
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/spiral-matrix/
+
+statement: |
+  Return all elements of the `m × n` matrix in spiral order: along the top row to the right, down the right column,
+  along the bottom row to the left, up the left column, and so on inward.
+examples:
+  - input: {matrix: [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}
+    output: [1, 2, 3, 6, 9, 8, 7, 4, 5]
+  - input: {matrix: [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]}
+    output: [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+  - input: {matrix: [[1], [2], [3]]}
+    output: [1, 2, 3]
+constraints:
+  - "1 ≤ m, n ≤ 10, -100 ≤ matrix[i][j] ≤ 100"
+
+signature:
+  fn: spiralOrder
+  params: [{name: matrix, type: "List[List[int]]"}]
+  returns: "List[int]"
+
+recognition: >
+  **Walk a grid layer by layer**: keep four boundaries of the unvisited block, walk its four sides, shrink, repeat.
+  The only traps are a single leftover row or column.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Pure boundary bookkeeping on a matrix."}
+  - {pattern: graphs, why: "Nothing to search; the visiting order is fixed."}
+  - {pattern: two-pointers, why: "Four boundaries move inward, but there's no comparison deciding which moves."}
+  - {pattern: arrays-hashing, why: "A visited set works for a direction-turning walk, but boundaries need no extra space."}
+
+approach_quiz:
+  - question: "After the top row and right column, why check top <= bottom before the bottom row?"
+    options:
+      - {text: "If only one row was left, it was just walked as the top row", correct: true, why: "Walking it again as a bottom row would repeat elements."}
+      - {text: "To avoid an index error", why: "The indices are valid; the problem is duplicates."}
+      - {text: "It isn't needed", why: "[[1, 2, 3]] would give [1, 2, 3, 2, 1]."}
+  - question: "What do the four boundaries describe?"
+    options:
+      - {text: "The block of cells not yet visited", correct: true, why: "Each side walked shrinks it by one row or column."}
+      - {text: "The cells already visited", why: "Those are outside the block."}
+      - {text: "The original matrix size", why: "They change every layer."}
+
+lesson:
+  intuition: |
+    [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]. Top row: 1 2 3 4, then top = 1. Right column: 8 12, right = 2.
+    Bottom row (row 2) right to left: 11 10 9, bottom = 1. Left column upward: 5, left = 1. The block is now row 1,
+    columns 1..2: 6 7.
+  brute_force: |
+    Take the top row, then turn what's left counterclockwise so the next side becomes the top row:
+
+    {{brute}}
+
+    Every turn copies the remaining matrix: O(m · n · (m + n)).
+  bottleneck: |
+    Turning the matrix just to read one side copies everything else. Instead, read the sides where they are, keeping
+    track of which rows and columns are still unvisited.
+  key_insight: |
+    - Boundaries top, bottom, left, right.
+    - Walk top row, top += 1; right column, right -= 1.
+    - If top <= bottom: bottom row, bottom -= 1.
+    - If left <= right: left column, left += 1.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **out holds every cell outside rows top..bottom × columns left..right, in spiral order; the cells inside are
+    unvisited.**
+  complexity: |
+    - **Time O(m · n):** each cell is appended once.
+    - **Space O(1)** beyond the output.
+  edge_cases: |
+    - **One row:** only the top row is walked.
+    - **One column:** top cell, then the right column covers the rest.
+    - **Odd square:** the centre cell is a 1 × 1 block at the end.
+
+hints:
+  - "Keep four numbers marking the unvisited block."
+  - "Walk the four sides of the block, then shrink it."
+  - "Guard the bottom row and the left column: the block may be a single row or column by then."
+pseudocode: |
+  ```
+  top, bottom, left, right = 0, m-1, 0, n-1
+  while top <= bottom and left <= right:
+    top row → top++
+    right col → right--
+    if top <= bottom: bottom row ← ; bottom--
+    if left <= right: left col ↑ ; left++
+  ```
+scaffold: |
+  class Solution:
+      def spiralOrder(self, matrix: list[list[int]]) -> list[int]:
+          out = []
+          top, bottom, left, right = 0, len(matrix) - 1, 0, len(matrix[0]) - 1
+          while top <= bottom and left <= right:
+              for c in range(left, right + 1):
+                  out.append(matrix[top][c])
+              top += 1
+              for r in range(top, bottom + 1):
+                  out.append(matrix[r][right])
+              right -= 1
+              if ___:
+                  for c in range(right, left - 1, -1):
+                      out.append(matrix[bottom][c])
+                  bottom -= 1
+              if ___:
+                  for r in range(bottom, top - 1, -1):
+                      out.append(matrix[r][left])
+                  left += 1
+          return out
+scaffold_answers: ["top <= bottom", "left <= right"]
+
+walkthrough:
+  - title: "Top row and right column"
+    explain: "These two sides always exist while the block is non-empty."
+    code: |
+      class Solution:
+          def spiralOrder(self, matrix: list[list[int]]) -> list[int]:
+              out = []
+              top, bottom, left, right = 0, len(matrix) - 1, 0, len(matrix[0]) - 1  # the unvisited block
+              while top <= bottom and left <= right:
+                  for c in range(left, right + 1):  # top row, left to right
+                      out.append(matrix[top][c])
+                  top += 1
+                  for r in range(top, bottom + 1):  # right column, top to bottom
+                      out.append(matrix[r][right])
+                  right -= 1
+                  # next: bottom row and left column, if they still exist
+              return out
+  - title: "Bottom row and left column, guarded"
+    explain: "A single leftover row or column was already walked; don't walk it backwards."
+    code: |
+      class Solution:
+          def spiralOrder(self, matrix: list[list[int]]) -> list[int]:
+              out = []
+              top, bottom, left, right = 0, len(matrix) - 1, 0, len(matrix[0]) - 1  # the unvisited block
+              while top <= bottom and left <= right:
+                  for c in range(left, right + 1):  # top row, left to right
+                      out.append(matrix[top][c])
+                  top += 1
+                  for r in range(top, bottom + 1):  # right column, top to bottom
+                      out.append(matrix[r][right])
+                  right -= 1
+                  if top <= bottom:  # a bottom row is still unvisited
+                      for c in range(right, left - 1, -1):  # bottom row, right to left
+                          out.append(matrix[bottom][c])
+                      bottom -= 1
+                  if left <= right:  # a left column is still unvisited
+                      for r in range(bottom, top - 1, -1):  # left column, bottom to top
+                          out.append(matrix[r][left])
+                      left += 1
+              return out
+
+complexity:
+  solution: {time: "O(m · n)", space: "O(1) extra"}
+  brute: {time: "O(m · n · (m + n))", space: "O(m · n)"}
+
+faq:
+  - q: "Is there a direction-vector version?"
+    a: "Yes: walk with (dr, dc), turn right when the next cell is outside or visited. It needs a visited mark."
+  - q: "Why does the right column need no guard?"
+    a: "If no rows are left after top += 1, its range is empty, so it adds nothing."
+follow_ups:
+  - q: "Spiral Matrix II: fill an n × n matrix with 1..n² in spiral order."
+    a: "Same boundaries, writing instead of reading."
+key_points:
+  - "Four boundaries."
+  - "Walk four sides, shrink."
+  - "Guard the bottom row and left column."
+  - "O(m · n)."
+
+tests:
+  - {input: {matrix: [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}, tags: [basic], visible: true}
+  - {input: {matrix: [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]}, tags: [basic, single-row], visible: true}
+  - {input: {matrix: [[1], [2], [3]]}, tags: [single-col], visible: true}
+  - {input: {matrix: [[1, 2, 3]]}, tags: [single-row]}
+  - {input: {matrix: [[7]]}, tags: [basic]}
+  - {input: {matrix: [[1, 2], [3, 4], [5, 6], [7, 8]]}, tags: [single-col]}
+  - {generated: {n: 250, m: 250}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "3 × 4", input: {matrix: [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]}}
+  - {label: "One column", input: {matrix: [[1], [2], [3]]}}
+
+common_mistakes:
+  - id: no-row-check
+    file: mutants/no_row_check.py
+    tags: [single-row]
+    message: "Walks the bottom row even when the only row left was just walked as the top row."
+    fix_hint: "Walk the bottom row only if top <= bottom."
+  - id: no-column-check
+    file: mutants/no_column_check.py
+    tags: [single-col]
+    message: "Walks the left column even when the only column left was just walked as the right column."
+    fix_hint: "Walk the left column only if left <= right."

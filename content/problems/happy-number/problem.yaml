@@ -1,0 +1,187 @@
+id: happy-number
+title: Happy Number
+difficulty: easy
+pattern: math-geometry
+subpattern: digit math + cycle detection
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/happy-number/
+
+statement: |
+  Start from a positive integer `n` and repeatedly replace it with the sum of the squares of its digits. `n` is
+  **happy** if this eventually reaches 1. Return whether `n` is happy.
+examples:
+  - input: {n: 19}
+    output: true
+    explanation: "1² + 9² = 82, 8² + 2² = 68, 6² + 8² = 100, 1² + 0² + 0² = 1."
+  - input: {n: 2}
+    output: false
+    explanation: "2 → 4 → 16 → 37 → 58 → 89 → 145 → 42 → 20 → 4 → … loops without reaching 1."
+  - input: {n: 1}
+    output: true
+constraints:
+  - "1 ≤ n ≤ 2³¹ - 1"
+
+signature:
+  fn: isHappy
+  params: [{name: n, type: int}]
+  returns: bool
+
+recognition: >
+  **A number transformed over and over** either hits a target or must repeat (the values stay small). Detect the
+  repeat with a set, or with Floyd's slow/fast pointers in O(1) space.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Digit arithmetic plus a cycle argument about bounded values."}
+  - {pattern: linked-list, why: "Floyd's cycle detection comes from linked lists; here the 'next' pointer is a function."}
+  - {pattern: arrays-hashing, why: "A seen-set works, but the core is the digit math and why a cycle must happen."}
+  - {pattern: two-pointers, why: "Slow and fast pointers, but over a sequence of numbers, not an array."}
+
+approach_quiz:
+  - question: "Why must the sequence reach 1 or repeat?"
+    options:
+      - {text: "Numbers with 4+ digits shrink, so values stay below a few hundred and must repeat", correct: true, why: "A 4-digit number gives at most 4 · 81 = 324."}
+      - {text: "Because every number is eventually happy", why: "2 is not."}
+      - {text: "It might grow forever", why: "The digit-square sum is much smaller than large numbers."}
+  - question: "With Floyd's method, how do you know the answer?"
+    options:
+      - {text: "Whether fast reached 1 (rather than meeting slow inside a loop)", correct: true, why: "1 maps to itself, so fast stops there; otherwise they meet in a loop without 1."}
+      - {text: "Whether slow reached 1", why: "fast gets to 1 first; slow may still be behind."}
+      - {text: "Count the steps", why: "The step count doesn't decide happiness."}
+
+lesson:
+  intuition: |
+    19 → 82 → 68 → 100 → 1: happy. 2 → 4 → 16 → 37 → 58 → 89 → 145 → 42 → 20 → 4: we are back at 4, so it loops
+    forever and never reaches 1.
+  brute_force: |
+    Remember every number seen; a repeat means a loop:
+
+    {{brute}}
+
+    Fast, but it stores every visited number.
+  bottleneck: |
+    The set costs extra space. The sequence is like a linked list where next(x) = step(x), and a linked list's cycle
+    can be found with two pointers and no memory.
+  key_insight: |
+    - step(x) = sum of squared digits.
+    - slow = n, fast = step(n); advance slow by 1, fast by 2.
+    - Stop when fast == 1 or slow == fast; happy iff fast == 1.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **fast is always twice as far along the sequence as slow (plus one), so once both are inside a loop, the gap
+    shrinks by one each round until they meet.**
+  complexity: |
+    - **Time O(log n):** the first step shrinks n to O(log n)-sized values, and afterwards values stay below a few
+      hundred, so the number of rounds is bounded.
+    - **Space O(1)** with Floyd; O(steps) with the set.
+  edge_cases: |
+    - **n = 1:** happy right away.
+    - **Single digits:** only 1 and 7 are happy.
+    - **Large n:** the first step already shrinks it to at most 81 · 10.
+
+hints:
+  - "Write a helper for the sum of squared digits."
+  - "If the sequence doesn't reach 1, what must happen, since the values can't grow forever?"
+  - "Detect the loop: a set, or slow/fast pointers."
+pseudocode: |
+  ```
+  slow = n; fast = step(n)
+  while fast != 1 and slow != fast:
+    slow = step(slow); fast = step(step(fast))
+  return fast == 1
+  ```
+scaffold: |
+  class Solution:
+      def isHappy(self, n: int) -> bool:
+          def step(x):
+              total = 0
+              while x:
+                  x, d = divmod(x, 10)
+                  total += ___
+              return total
+
+          slow, fast = n, step(n)
+          while fast != 1 and slow != fast:
+              slow = step(slow)
+              fast = ___
+          return fast == 1
+scaffold_answers: ["d * d", "step(step(fast))"]
+
+walkthrough:
+  - title: "The digit-square step"
+    explain: "Peel digits with divmod and add their squares."
+    code: |
+      class Solution:
+          def isHappy(self, n: int) -> bool:
+              def step(x):  # sum of the squares of x's digits
+                  total = 0
+                  while x:
+                      x, d = divmod(x, 10)
+                      total += d * d
+                  return total
+
+              # next: follow the sequence until 1 or a loop
+              return False
+  - title: "Slow and fast pointers"
+    explain: "fast stops at 1 if the number is happy; otherwise it laps slow inside the loop."
+    code: |
+      class Solution:
+          def isHappy(self, n: int) -> bool:
+              def step(x):  # sum of the squares of x's digits
+                  total = 0
+                  while x:
+                      x, d = divmod(x, 10)
+                      total += d * d
+                  return total
+
+              slow, fast = n, step(n)
+              while fast != 1 and slow != fast:  # fast moves two steps per round; inside a loop it catches slow
+                  slow = step(slow)
+                  fast = step(step(fast))
+              return fast == 1
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(log n)", space: "O(log n)"}
+
+faq:
+  - q: "Why isn't there a perf test?"
+    a: "Both versions finish in microseconds for any 32-bit n; the difference is memory, not time."
+  - q: "Is there only one loop for unhappy numbers?"
+    a: "Yes, in base 10 every unhappy number ends in 4 → 16 → 37 → 58 → 89 → 145 → 42 → 20 → 4."
+follow_ups:
+  - q: "Find the start of the loop."
+    a: "As in Linked List Cycle II: after they meet, move one pointer to the start and advance both by one."
+key_points:
+  - "step(x) = sum of squared digits."
+  - "Values stay small, so 1 or a loop."
+  - "Floyd: happy iff fast reaches 1."
+  - "O(1) space."
+
+tests:
+  - {input: {n: 19}, tags: [basic], visible: true}
+  - {input: {n: 2}, tags: [unhappy], visible: true}
+  - {input: {n: 1}, tags: [one], visible: true}
+  - {input: {n: 7}, tags: [basic]}
+  - {input: {n: 4}, tags: [unhappy]}
+  - {input: {n: 100}, tags: [basic]}
+  - {input: {n: 2147483647}, tags: [unhappy]}
+  - {input: {n: 1111111}, tags: [basic]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Happy 19", input: {n: 19}}
+  - {label: "Unhappy 2", input: {n: 2}}
+
+common_mistakes:
+  - id: digit-sum
+    file: mutants/digit_sum.py
+    tags: [basic]
+    message: "Adds the digits without squaring them."
+    fix_hint: "Add d * d for each digit d."
+  - id: check-slow
+    file: mutants/check_slow.py
+    tags: [basic]
+    message: "Checks slow at the end, but fast is the one that reaches 1 first."
+    fix_hint: "Return fast == 1."

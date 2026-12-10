@@ -1,0 +1,184 @@
+id: multiply-strings
+title: Multiply Strings
+difficulty: medium
+pattern: math-geometry
+subpattern: schoolbook multiplication
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/multiply-strings/
+
+statement: |
+  `num1` and `num2` are non-negative integers written as decimal strings. Return their product as a string, without
+  converting the whole strings to integers (they can be far longer than a machine integer).
+examples:
+  - input: {num1: "2", num2: "3"}
+    output: "6"
+  - input: {num1: "123", num2: "456"}
+    output: "56088"
+  - input: {num1: "0", num2: "52"}
+    output: "0"
+constraints:
+  - "1 ≤ num1.length, num2.length ≤ 200, digits only, no leading zeros except \"0\" itself"
+
+signature:
+  fn: multiply
+  params: [{name: num1, type: str}, {name: num2, type: str}]
+  returns: str
+
+recognition: >
+  **Big-number arithmetic on digit strings**: do it like on paper. Digit i times digit j contributes to position
+  i + j + 1 of the result, with carries moving left.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Schoolbook multiplication with a position formula and carries."}
+  - {pattern: arrays-hashing, why: "An array of digits holds the result, but the work is the arithmetic."}
+  - {pattern: two-pointers, why: "Two indices loop, but every pair is visited; nothing moves by comparison."}
+  - {pattern: dp-2d, why: "There's a 2-D loop but no subproblems."}
+
+approach_quiz:
+  - question: "Where does num1[i] × num2[j] go in the result array of length m + n?"
+    options:
+      - {text: "Its ones digit at i + j + 1, its tens carried to i + j", correct: true, why: "Counting from the right, the digits have weights 10^(m-1-i) and 10^(n-1-j); the product's weight matches position i + j + 1."}
+      - {text: "At i + j", why: "Off by one: that's where the carry goes."}
+      - {text: "At i · j", why: "Positions add when powers of 10 multiply."}
+  - question: "Why must the carry be added (+=) to prod[i + j]?"
+    options:
+      - {text: "Other digit pairs may already have put something there", correct: true, why: "Overwriting would lose those partial sums."}
+      - {text: "It's equivalent to assigning", why: "Only if the position is still 0."}
+      - {text: "To keep digits below 10", why: "That happens when the position is processed later as i + j + 1."}
+
+lesson:
+  intuition: |
+    123 × 456. On paper: 123 × 6 = 738, 123 × 5 = 615 shifted once, 123 × 4 = 492 shifted twice, then add. The
+    shift is the position: digit 3 (i = 2) times digit 6 (j = 2) is 18, and it belongs at position i + j + 1 = 5,
+    the last of 6 positions. Doing every pair and carrying gives 056088 → "56088".
+  brute_force: |
+    Add num1 to itself num2 times:
+
+    {{brute}}
+
+    Proportional to the *value* of num2, which is astronomical for 200 digits.
+  bottleneck: |
+    Repeated addition does value(num2) additions. Multiplying digit by digit needs only len(num1) × len(num2)
+    single-digit products.
+  key_insight: |
+    - prod = [0] * (m + n).
+    - For each pair from the right: total = prod[i + j + 1] + d1 · d2; prod[i + j + 1] = total % 10;
+      prod[i + j] += total // 10.
+    - Strip the leading zero; handle "0" separately.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing pairs (i, j), prod holds the sum of those partial products, with every position to the right of
+    the current one already a single digit.**
+  complexity: |
+    - **Time O(m · n):** one step per digit pair.
+    - **Space O(m + n):** the result digits.
+  edge_cases: |
+    - **A factor is "0":** return "0" (otherwise every digit is 0).
+    - **Product shorter than m + n:** one leading zero to strip.
+    - **Single digits.**
+
+hints:
+  - "How do you multiply on paper? Where does each digit product go?"
+  - "The product of a digit at position i and one at position j lands at i + j + 1 in an array of length m + n."
+  - "Add into that position, carry into i + j, and strip the leading zero."
+pseudocode: |
+  ```
+  if either is "0": return "0"
+  prod = [0] * (m + n)
+  for i from m-1 down, j from n-1 down:
+    t = prod[i+j+1] + d1[i] * d2[j]
+    prod[i+j+1] = t % 10; prod[i+j] += t // 10
+  strip leading zeros, join
+  ```
+scaffold: |
+  class Solution:
+      def multiply(self, num1: str, num2: str) -> str:
+          if num1 == "0" or num2 == "0":
+              return "0"
+          prod = [0] * (len(num1) + len(num2))
+          for i in range(len(num1) - 1, -1, -1):
+              for j in range(len(num2) - 1, -1, -1):
+                  total = prod[___] + int(num1[i]) * int(num2[j])
+                  prod[i + j + 1] = total % 10
+                  ___
+          start = 0
+          while prod[start] == 0:
+              start += 1
+          return "".join(map(str, prod[start:]))
+scaffold_answers: ["i + j + 1", "prod[i + j] += total // 10"]
+
+walkthrough:
+  - title: "Room for the product"
+    explain: "m + n digits always suffice; a zero factor is handled up front."
+    code: |
+      class Solution:
+          def multiply(self, num1: str, num2: str) -> str:
+              if num1 == "0" or num2 == "0":
+                  return "0"
+              prod = [0] * (len(num1) + len(num2))  # the product has at most this many digits
+              # next: multiply every pair of digits into place
+              return "".join(map(str, prod))
+  - title: "Every digit pair, with carries"
+    explain: "Pair (i, j) lands at i + j + 1 and carries into i + j; finally drop the leading zero."
+    code: |
+      class Solution:
+          def multiply(self, num1: str, num2: str) -> str:
+              if num1 == "0" or num2 == "0":
+                  return "0"
+              prod = [0] * (len(num1) + len(num2))  # the product has at most this many digits
+              for i in range(len(num1) - 1, -1, -1):
+                  for j in range(len(num2) - 1, -1, -1):
+                      total = prod[i + j + 1] + int(num1[i]) * int(num2[j])  # digit i times digit j lands at i + j + 1
+                      prod[i + j + 1] = total % 10
+                      prod[i + j] += total // 10  # carry into the position on its left
+              start = 0
+              while prod[start] == 0:  # skip the leading zero, if the product is one digit shorter
+                  start += 1
+              return "".join(map(str, prod[start:]))
+
+complexity:
+  solution: {time: "O(m · n)", space: "O(m + n)"}
+  brute: {time: "O(value(num2) · n)", space: "O(m + n)"}
+
+faq:
+  - q: "Can prod[i + j] exceed 9 temporarily?"
+    a: "Yes, but it gets normalized when it's processed as some later i' + j' + 1, and position 0 never exceeds 9."
+  - q: "Is there something faster?"
+    a: "Karatsuba is O(n^1.585) and FFT-based methods O(n log n); interviews expect the O(m · n) method."
+follow_ups:
+  - q: "Add Strings."
+    a: "The same right-to-left walk with a carry, O(m + n)."
+key_points:
+  - "Pair (i, j) → position i + j + 1."
+  - "Carry with += into i + j."
+  - "m + n digits suffice."
+  - "Strip leading zero; handle \"0\"."
+
+tests:
+  - {input: {num1: "2", num2: "3"}, tags: [basic], visible: true}
+  - {input: {num1: "123", num2: "456"}, tags: [basic, carry], visible: true}
+  - {input: {num1: "0", num2: "52"}, tags: [zero], visible: true}
+  - {input: {num1: "999", num2: "99"}, tags: [carry]}
+  - {input: {num1: "77", num2: "0"}, tags: [zero]}
+  - {input: {num1: "1", num2: "1"}, tags: [basic]}
+  - {input: {num1: "123456789", num2: "987"}, tags: [carry]}
+  - {generated: {n: 200, m: 4}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "123 × 45", input: {num1: "123", num2: "45"}}
+  - {label: "99 × 9", input: {num1: "99", num2: "9"}}
+
+common_mistakes:
+  - id: overwrite-carry
+    file: mutants/overwrite_carry.py
+    tags: [carry]
+    message: "Assigns the carry to prod[i + j], wiping out partial sums already stored there."
+    fix_hint: "prod[i + j] += total // 10."
+  - id: no-zero-check
+    file: mutants/no_zero_check.py
+    tags: [zero]
+    message: "With a factor of 0, every digit is 0 and stripping leading zeros leaves an empty string."
+    fix_hint: "Return \"0\" if either number is \"0\"."
