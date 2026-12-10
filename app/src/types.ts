@@ -23,6 +23,7 @@ export interface Spec {
   mutates?: string;
   perf: { ratio?: number; floor_ms?: number };
   small_inputs?: Record<string, unknown>;
+  design?: { class: string; methods?: unknown };
   tests: TestCase[];
 }
 
@@ -143,4 +144,15 @@ export interface RunResult {
   timedOutTest?: string;
 }
 
-export interface SmallFailure { input: Record<string, unknown>; expected: unknown; actual?: unknown; error?: TestError }
+export interface SmallFailure { input: Record<string, unknown>; expected: unknown; actual?: unknown; error?: TestError; code?: string }
+/** Where the learner's run first parts ways with the reference: the values each produced, in order. */
+export interface Divergence {
+  index: number | null; same_before: number; frame?: number; line?: number | null;
+  mine?: unknown; reference?: unknown; mine_final?: boolean; reference_final?: boolean;
+  /** Short code-like descriptions, e.g. "seen[1] = 1" or "res.append(4)". */
+  mine_what?: string; reference_what?: string;
+}
+/** The learner's own code, traced line by line (SPEC §7.4). */
+export interface OwnTrace {
+  frames: VizFrame[]; result?: unknown; truncated: boolean; error_at?: TestError; divergence: Divergence | null; code: string;
+}

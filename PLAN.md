@@ -107,7 +107,12 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Predict mode: the player stops before steps it can ask about (a pointer move: tap the cell; a new array/grid value, a pop, a
   changed variable: pick from four), derived from consecutive frames so every visualization gets it; scored per run
 - ✅ Compare mode: brute force vs optimal on the same generated inputs as n doubles, timed on the device (`harness/race.py`), with a table and a log-log growth chart. Timings replaced operation counters: brute forces that lean on C built-ins run fewer Python lines and still lose.
-- ⬜ Visualizing the user's own code (tracer + AST pointer inference) and the divergence finder
+- ✅ Visualizing the user's own code (`harness/trace.py`): `sys.settrace` snapshots each line; runtime types pick the
+  primitive (array, grid, map, set, stack, heap, linked list, tree) and the AST turns `nums[i]`, `enumerate(nums)` and
+  `range(len(nums))` indices into pointers. Generic narration says what changed. Opened from "Smallest failing input".
+- ✅ Divergence finder: both versions' produced values (appends, cell/dict writes, set adds, helper returns, the answer)
+  are compared in order; the player shows the first difference ("your code did `out[1] = -6` where the reference did
+  `out[0] = -3`") with a jump to that step. On the smallest failing input it pinpoints all 374 non-design mutants.
 - ⬜ Remaining primitives: DP table with dependency arrows, intervals timeline, union-find, bits, window bracket
 
 ## M4 — Full core content ✅

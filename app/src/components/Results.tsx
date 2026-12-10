@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
-import type { Problem, RunResult, SmallFailure, TestResult } from "../types";
+import type { OwnTrace, Problem, RunResult, SmallFailure, TestResult } from "../types";
 import { matchMistakes } from "../lib/mistakes";
 import { InlineMarkdown } from "./Markdown";
-import { Chip, Spinner, cx } from "./ui";
+import { Button, Chip, Spinner, cx } from "./ui";
+import { Player } from "./viz/Player";
+import { python } from "../py/client";
 import { GrowthChart } from "./GrowthChart";
 import { fmt } from "./viz/structures";
 
@@ -72,7 +74,7 @@ export function Results({ problem, result, running, loadingPython, progress, onJ
       ))}
 
       {small === "searching" && <div className="flex items-center gap-2 text-xs text-muted"><Spinner className="h-3 w-3" /> Looking for a smaller input that also fails…</div>}
-      {small && small !== "searching" && <SmallestFailure f={small} onUse={onUseInput} onJumpToLine={onJumpToLine} />}
+      {small && small !== "searching" && <SmallestFailure problem={problem} f={small} onUse={onUseInput} onJumpToLine={onJumpToLine} />}
 
       {children}
 
@@ -83,7 +85,13 @@ export function Results({ problem, result, running, loadingPython, progress, onJ
   );
 }
 
-function SmallestFailure({ f, onUse, onJumpToLine }: { f: SmallFailure; onUse?: (i: Record<string, unknown>) => void; onJumpToLine?: (l: number) => void }) {
+function SmallestFailure({ problem, f, onUse, onJumpToLine }: { problem: Problem; f: SmallFailure; onUse?: (i: Record<string, unknown>) => void; onJumpToLine?: (l: number) => void }) {
+  const [own, setOwn] = useState<OwnTrace | { error: string } | "loading" | null>(null);
+  const traceable = !!f.code && !problem.spec.design;
+  const visualize = async () => {
+    setOwn("loading");
+    setOwn(await python.traceOwn(problem, f.code!, f.input));
+  };
   return (
     <div className="rounded-lg border border-accent/40 bg-accent/5 p-3 text-sm">
       <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">Smallest failing input found</div>
@@ -93,7 +101,18 @@ function SmallestFailure({ f, onUse, onJumpToLine }: { f: SmallFailure; onUse?: 
         <Field label="Expected"><Value v={f.expected} tone="ok" /></Field>
         {f.error ? <ErrorBox error={f.error} onJumpToLine={onJumpToLine} /> : <Field label="Your output"><Value v={f.actual} tone="bad" /></Field>}
       </div>
-      {onUse && <button className="mt-2 text-xs text-accent underline underline-offset-2" onClick={() => onUse(f.input)}>Add as custom input</button>}
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        {traceable && own === null && <Button variant="secondary" onClick={visualize}>Visualize your run</Button>}
+        {onUse && <button className="text-xs text-accent underline underline-offset-2" onClick={() => onUse(f.input)}>Add as custom input</button>}
+      </div>
+      {own === "loading" && <p className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner className="h-3 w-3" /> Tracing your code…</p>}
+      {own && own !== "loading" && "error" in own && <p className="mt-2 text-xs text-muted">{own.error}</p>}
+      {own && own !== "loading" && "frames" in own && (
+        <section className="mt-3 border-t border-line pt-3" aria-label="Your run, step by step">
+          <p className="mb-2 text-xs text-muted">Your code on this input, line by line. The drawing is automatic, so the narration only says what changed.</p>
+          <Player problem={problem} own={own} active={false} />
+        </section>
+      )}
     </div>
   );
 }
