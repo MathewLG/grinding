@@ -1,0 +1,185 @@
+id: burst-balloons
+title: Burst Balloons
+difficulty: hard
+pattern: dp-2d
+subpattern: interval DP (last choice)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/burst-balloons/
+
+statement: |
+  Balloons stand in a row with values `nums`. Bursting balloon `i` earns `left · nums[i] · right`, where `left` and
+  `right` are the values of its current neighbors (1 if there's no neighbor on that side). After a burst, its two
+  neighbors become adjacent. Burst all balloons and return the most coins you can collect.
+examples:
+  - input: {nums: [3, 1, 5, 8]}
+    output: 167
+    explanation: "Burst 1 (3·1·5), 5 (3·5·8), 3 (1·3·8), 8 (1·8·1): 15 + 120 + 24 + 8."
+  - input: {nums: [1, 5]}
+    output: 10
+    explanation: "Burst 1 (1·1·5 = 5), then 5 (1·5·1 = 5)."
+  - input: {nums: [8, 9, 6]}
+    output: 488
+    explanation: "Burst 9 (8·9·6 = 432), then 6 (8·6·1 = 48), then 8 (1·8·1 = 8). Bursting the smallest first (6) gets only 134."
+constraints:
+  - "1 ≤ nums.length ≤ 300, 0 ≤ nums[i] ≤ 100"
+
+signature:
+  fn: maxCoins
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  The score of a choice depends on **neighbors that change** as you go, which defeats left-to-right DP. Thinking about
+  the **last** balloon burst in a range fixes its neighbors (the range's borders) and splits the range into two
+  independent halves: **interval DP**.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "best[l][r] over ranges, choosing the last balloon k; O(n³)."}
+  - {pattern: greedy, why: "Bursting the smallest (or largest) first fails, e.g. on [8, 9, 6]."}
+  - {pattern: backtracking, why: "Trying all n! orders is far too slow."}
+  - {pattern: dp-1d, why: "A prefix doesn't capture which neighbors remain; ranges do."}
+
+approach_quiz:
+  - question: "Why choose the LAST balloon burst in (l, r) rather than the first?"
+    options:
+      - {text: "When k is last, its neighbors are exactly l and r, and the two sides were cleared independently", correct: true, why: "That splits the range into best[l][k] and best[k][r]."}
+      - {text: "It's equivalent; first works too", why: "After the first burst, the two sides become neighbors and aren't independent."}
+      - {text: "Because the last burst earns the most", why: "It may earn little; it's about independence, not size."}
+  - question: "Why pad with 1s at both ends?"
+    options:
+      - {text: "So every balloon always has two neighbors, matching the 'missing neighbor counts as 1' rule", correct: true, why: "The borders l = 0 and r = n - 1 are never burst."}
+      - {text: "To make the array longer", why: "Length isn't the point."}
+      - {text: "To avoid zeros", why: "Zeros in nums are fine."}
+
+lesson:
+  intuition: |
+    [3, 1, 5, 8]: if we pick which balloon to burst **first**, the remaining balloons' neighbors change, and the two
+    sides interact. Instead pick which balloon goes **last**: say 8. Before that, everything to its left was burst
+    with 8 still standing as a wall, so the left side is an independent smaller problem. Then 8 bursts next to the
+    padding 1s.
+  brute_force: |
+    Try every order:
+
+    {{brute}}
+
+    O(n!).
+  bottleneck: |
+    Orders differ, but what matters for a range is only its borders. There are O(n²) ranges; each tries O(n) last
+    balloons.
+  key_insight: |
+    - `vals = [1] + nums + [1]`; `best[l][r]` covers balloons strictly between l and r.
+    - `best[l][r] = max over k in (l, r) of best[l][k] + vals[l]·vals[k]·vals[r] + best[k][r]`.
+    - Fill ranges by increasing length; answer `best[0][n - 1]`.
+  optimal: |
+    {{solution}}
+
+    - Ranges with nothing inside (r = l + 1) stay 0.
+  invariant: |
+    **When best[l][r] is computed, every shorter range is final.** Both best[l][k] and best[k][r] are shorter.
+  complexity: |
+    - **Time O(n³):** O(n²) ranges, O(n) choices each.
+    - **Space O(n²).**
+  edge_cases: |
+    - **One balloon:** 1 · x · 1.
+    - **Zeros:** fine.
+    - **Two balloons:** burst the smaller first.
+
+hints:
+  - "Choosing the first balloon to burst makes the two sides interact. What about choosing the last one?"
+  - "If k is the last balloon burst between l and r, who are its neighbors at that moment?"
+  - "Interval DP over (l, r) on the padded array, trying every last k, by increasing length."
+pseudocode: |
+  ```
+  vals = [1] + nums + [1]
+  for length in 2..n-1:
+    for l: r = l + length
+      best[l][r] = max over k in (l, r): best[l][k] + vals[l]*vals[k]*vals[r] + best[k][r]
+  return best[0][n-1]
+  ```
+scaffold: |
+  class Solution:
+      def maxCoins(self, nums: list[int]) -> int:
+          vals = [1] + nums + [1]
+          n = len(vals)
+          best = [[0] * n for _ in range(n)]
+          for length in range(2, n):
+              for l in range(n - length):
+                  r = l + length
+                  for k in range(l + 1, r):
+                      best[l][r] = max(best[l][r], ___)
+          return best[0][n - 1]
+scaffold_answers: ["best[l][k] + vals[l] * vals[k] * vals[r] + best[k][r]"]
+
+walkthrough:
+  - title: "Pad and set up the range table"
+    explain: "Imaginary 1s at the ends are never burst; empty ranges are worth 0."
+    code: |
+      class Solution:
+          def maxCoins(self, nums: list[int]) -> int:
+              vals = [1] + nums + [1]  # imaginary balloons worth 1 at both ends
+              n = len(vals)
+              best = [[0] * n for _ in range(n)]  # best[l][r]: most coins from bursting every balloon strictly between l and r
+              # next: fill ranges from shortest to longest
+              return best[0][n - 1]
+  - title: "Choose the last balloon of each range"
+    explain: "Its neighbors are the range's borders, and both sides are independent smaller ranges."
+    code: |
+      class Solution:
+          def maxCoins(self, nums: list[int]) -> int:
+              vals = [1] + nums + [1]  # imaginary balloons worth 1 at both ends
+              n = len(vals)
+              best = [[0] * n for _ in range(n)]  # best[l][r]: most coins from bursting every balloon strictly between l and r
+              for length in range(2, n):  # distance from l to r, shortest ranges first
+                  for l in range(n - length):
+                      r = l + length
+                      for k in range(l + 1, r):  # k is the LAST balloon burst in the range, so its neighbors are then l and r
+                          best[l][r] = max(best[l][r], best[l][k] + vals[l] * vals[k] * vals[r] + best[k][r])
+              return best[0][n - 1]
+
+complexity:
+  solution: {time: "O(n³)", space: "O(n²)"}
+  brute: {time: "O(n!)", space: "O(n²)"}
+
+faq:
+  - q: "Why are the two sides independent?"
+    a: "While k is still standing, nothing to its left is ever next to anything to its right."
+  - q: "Can it be done top-down?"
+    a: "Yes: @cache on (l, r) with the same recurrence."
+follow_ups:
+  - q: "Return the bursting order."
+    a: "Store the best k per range; recursively list left side, right side, then k."
+  - q: "Minimum cost to merge stones / cut a stick."
+    a: "Same interval DP with 'last operation' splitting the range."
+key_points:
+  - "Choose the last balloon, not the first."
+  - "Pad with 1s."
+  - "best[l][r] from best[l][k] and best[k][r]."
+  - "O(n³)."
+
+tests:
+  - {input: {nums: [3, 1, 5, 8]}, tags: [basic, order], visible: true}
+  - {input: {nums: [1, 5]}, tags: [basic], visible: true}
+  - {input: {nums: [8, 9, 6]}, tags: [greedy], visible: true}
+  - {input: {nums: [7]}, tags: [single]}
+  - {input: {nums: [0, 3]}, tags: [order]}
+  - {input: {nums: [2, 4, 3, 5]}, tags: [order, greedy]}
+  - {input: {nums: [9, 1, 1, 9]}, tags: [greedy]}
+  - {generated: {n: 10}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "3, 1, 5, 8", input: {nums: [3, 1, 5, 8]}}
+  - {label: "1, 5", input: {nums: [1, 5]}}
+
+common_mistakes:
+  - id: greedy-smallest
+    file: mutants/greedy_smallest.py
+    tags: [greedy]
+    message: "Bursting the smallest balloon first looks safe, but it can leave large balloons with small neighbors."
+    fix_hint: "Use interval DP over the last balloon burst in each range."
+  - id: first-burst
+    file: mutants/first_burst.py
+    tags: [order]
+    message: "k is scored with its original neighbors, as if it were burst first, but in this split it's burst last, next to l and r."
+    fix_hint: "Score vals[l] * vals[k] * vals[r]."

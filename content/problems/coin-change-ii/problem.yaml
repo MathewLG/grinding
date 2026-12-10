@@ -1,0 +1,170 @@
+id: coin-change-ii
+title: Coin Change II
+difficulty: medium
+pattern: dp-2d
+subpattern: unbounded knapsack (count combinations)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/coin-change-ii/
+
+statement: |
+  You have an unlimited supply of coins of each value in `coins`. Return how many different combinations of coins
+  add up to `amount`. Combinations ignore order: 1 + 2 and 2 + 1 are the same.
+examples:
+  - input: {amount: 5, coins: [1, 2, 5]}
+    output: 4
+    explanation: "5, 2 + 2 + 1, 2 + 1 + 1 + 1, 1 + 1 + 1 + 1 + 1."
+  - input: {amount: 3, coins: [2]}
+    output: 0
+  - input: {amount: 0, coins: [7]}
+    output: 1
+    explanation: "Taking no coins makes 0."
+constraints:
+  - "1 ≤ coins.length ≤ 300, 1 ≤ coins[i] ≤ 5000, 0 ≤ amount ≤ 5000; coin values are distinct"
+
+signature:
+  fn: change
+  params: [{name: amount, type: int}, {name: coins, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  **Count combinations** (order doesn't matter) of reusable items reaching a total: dp over (coins allowed so far,
+  amount). Adding coin kinds one at a time, with the coin loop outside, counts each combination exactly once.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "dp[coin index][amount], rolled into one array with the coin loop outside."}
+  - {pattern: dp-1d, why: "The array is 1-D, but the state is (coins allowed, amount); loop order is what encodes the coin index."}
+  - {pattern: backtracking, why: "Listing combinations is exponential."}
+  - {pattern: greedy, why: "There's no single best choice; every combination counts."}
+
+approach_quiz:
+  - question: "Why must the coin loop be outside the amount loop?"
+    options:
+      - {text: "Then each combination is built in a fixed coin order and counted once", correct: true, why: "With amounts outside, 1 + 2 and 2 + 1 are counted separately (permutations)."}
+      - {text: "It's faster", why: "Both orders do the same amount of work."}
+      - {text: "It doesn't matter", why: "It changes the answer from combinations to ordered sequences."}
+  - question: "Why does a go upward from c?"
+    options:
+      - {text: "ways[a - c] may already include coin c, allowing it to be used any number of times", correct: true, why: "That's the unbounded supply."}
+      - {text: "To use each coin once", why: "That would need a downward loop (0/1 knapsack)."}
+      - {text: "Smaller amounts must come first for any DP", why: "Here the direction specifically controls reuse."}
+
+lesson:
+  intuition: |
+    amount 5, coins [1, 2, 5]. With only 1s: one way per amount. Now allow 2s: a combination for 5 either has no 2
+    (counted already) or contains a 2, in which case removing one 2 leaves a combination for 3 that may still have
+    2s. So ways[5] += ways[3]. Allowing 5s adds ways[0] = 1. Total 4.
+  brute_force: |
+    For each coin kind, decide how many to take:
+
+    {{brute}}
+
+    Exponential in the number of combinations.
+  bottleneck: |
+    The count only depends on (which coin kinds are left, amount left). With coin kinds added one at a time, one
+    array over amounts is enough.
+  key_insight: |
+    - `ways[0] = 1`.
+    - For each coin c (outer), for a from c up to amount: `ways[a] += ways[a - c]`.
+    - Answer `ways[amount]`.
+  optimal: |
+    {{solution}}
+
+    - This is the 2-D table dp[i][a] = dp[i - 1][a] + dp[i][a - c], with the row for coin i - 1 overwritten in place.
+  invariant: |
+    **After processing coins[:i], ways[a] counts the combinations of those coin kinds that make a.**
+  complexity: |
+    - **Time O(amount · k)** for k coins.
+    - **Space O(amount).**
+  edge_cases: |
+    - **amount = 0:** 1 (the empty combination).
+    - **Unreachable amount:** 0.
+    - **Coin bigger than the amount:** its loop doesn't run.
+
+hints:
+  - "Count combinations, not sequences. How can you make sure 1 + 2 and 2 + 1 aren't both counted?"
+  - "Add coin kinds one at a time. A combination either avoids the new coin or contains at least one."
+  - "ways[0] = 1; for each coin (outer), a from c up: ways[a] += ways[a - c]."
+pseudocode: |
+  ```
+  ways = [1] + [0] * amount
+  for c in coins:
+    for a in c..amount: ways[a] += ways[a - c]
+  return ways[amount]
+  ```
+scaffold: |
+  class Solution:
+      def change(self, amount: int, coins: list[int]) -> int:
+          ways = ___
+          for c in coins:
+              for a in range(___):
+                  ways[a] += ways[a - c]
+          return ways[amount]
+scaffold_answers: ["[1] + [0] * amount", "c, amount + 1"]
+
+walkthrough:
+  - title: "Only the empty combination"
+    explain: "Before any coin is allowed, only 0 can be made."
+    code: |
+      class Solution:
+          def change(self, amount: int, coins: list[int]) -> int:
+              ways = [1] + [0] * amount  # ways[a]: combinations of the coins seen so far that make a; one way to make 0
+              # next: allow one coin kind at a time
+              return ways[amount]
+  - title: "Allow one coin kind at a time"
+    explain: "Each combination for a either skips c or adds one more c to a combination for a − c."
+    code: |
+      class Solution:
+          def change(self, amount: int, coins: list[int]) -> int:
+              ways = [1] + [0] * amount  # ways[a]: combinations of the coins seen so far that make a; one way to make 0
+              for c in coins:  # coins outside: each combination is built in coin order, so it's counted once
+                  for a in range(c, amount + 1):
+                      ways[a] += ways[a - c]  # add one more c to every combination for a - c
+              return ways[amount]
+
+complexity:
+  solution: {time: "O(amount · k)", space: "O(amount)"}
+  brute: {time: "exponential", space: "O(amount)"}
+
+faq:
+  - q: "How is this different from Coin Change?"
+    a: "Coin Change finds the fewest coins (min); this counts combinations (sum), and loop order matters for counting."
+  - q: "What would amounts-outside count?"
+    a: "Ordered sequences (Combination Sum IV): 1 + 2 and 2 + 1 separately."
+follow_ups:
+  - q: "Each coin can be used at most once."
+    a: "Loop a downward from amount to c (0/1 knapsack)."
+  - q: "Count ordered sequences."
+    a: "Amounts outside, coins inside."
+key_points:
+  - "ways[0] = 1."
+  - "Coins outside ⇒ combinations."
+  - "Amounts upward ⇒ unlimited reuse."
+  - "O(amount · k)."
+
+tests:
+  - {input: {amount: 5, coins: [1, 2, 5]}, tags: [basic, order], visible: true}
+  - {input: {amount: 3, coins: [2]}, tags: [impossible], visible: true}
+  - {input: {amount: 0, coins: [7]}, tags: [zero], visible: true}
+  - {input: {amount: 6, coins: [2, 4]}, tags: [order]}
+  - {input: {amount: 2, coins: [2, 7]}, tags: [basic]}
+  - {input: {amount: 10, coins: [10]}, tags: [basic]}
+  - {input: {amount: 12, coins: [1, 3, 4]}, tags: [order]}
+  - {generated: {amount: 120, coins: [1, 2, 3, 4, 5]}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "5 with 1, 2, 5", input: {amount: 5, coins: [1, 2, 5]}}
+  - {label: "6 with 2, 4", input: {amount: 6, coins: [2, 4]}}
+
+common_mistakes:
+  - id: amounts-outside
+    file: mutants/amounts_outside.py
+    tags: [order]
+    message: "With amounts in the outer loop, the same coins in different orders are counted separately."
+    fix_hint: "Loop over coins outside and amounts inside."
+  - id: zero-base
+    file: mutants/zero_base.py
+    tags: [basic]
+    message: "ways[0] is 0, so nothing can ever be built from it and every count stays 0."
+    fix_hint: "ways[0] = 1: the empty combination."

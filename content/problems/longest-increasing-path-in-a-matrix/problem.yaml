@@ -1,0 +1,185 @@
+id: longest-increasing-path-in-a-matrix
+title: Longest Increasing Path in a Matrix
+difficulty: hard
+pattern: dp-2d
+subpattern: DP over cells in value order (DAG)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/longest-increasing-path-in-a-matrix/
+
+statement: |
+  Return the number of cells in the longest path through `matrix` that moves up, down, left or right and goes to a
+  strictly larger value at every step. Paths can start anywhere.
+examples:
+  - input: {matrix: [[9, 9, 4], [6, 6, 8], [2, 1, 1]]}
+    output: 4
+    explanation: "1 → 2 → 6 → 9."
+  - input: {matrix: [[3, 4, 5], [3, 2, 6], [2, 2, 1]]}
+    output: 4
+    explanation: "3 → 4 → 5 → 6."
+  - input: {matrix: [[1]]}
+    output: 1
+constraints:
+  - "1 ≤ rows, cols ≤ 200, 0 ≤ matrix[r][c] ≤ 2³¹ - 1"
+
+signature:
+  fn: longestIncreasingPath
+  params: [{name: matrix, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  Moves only go to **strictly larger** values, so paths can't cycle: the grid is a DAG. The longest path from a cell
+  is 1 + the longest from its best larger neighbor, a DP. Fill it from the **largest values down** (or with memoized
+  DFS).
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "longest[r][c] = 1 + max over larger neighbors; computed in decreasing value order."}
+  - {pattern: graphs, why: "It's a longest path in a DAG; DP over a topological order is how you compute it."}
+  - {pattern: backtracking, why: "Exploring every path from every cell is exponential."}
+  - {pattern: dp-1d, why: "The state is a cell, which needs two coordinates, and the order isn't row by row."}
+
+approach_quiz:
+  - question: "Why can't an increasing path revisit a cell?"
+    options:
+      - {text: "Values strictly increase along it", correct: true, why: "Returning to a cell would need its value to be larger than itself."}
+      - {text: "Because we mark visited cells", why: "No marking is needed; the strict increase rules it out."}
+      - {text: "Because the grid is small", why: "It holds for any size."}
+  - question: "Why process cells from the largest value down?"
+    options:
+      - {text: "A path from a cell continues only into larger cells, which are then already final", correct: true, why: "That's a topological order of the DAG."}
+      - {text: "Larger values give longer paths", why: "Large values often have the shortest paths."}
+      - {text: "To find the maximum first", why: "The answer is a length, not a value."}
+
+lesson:
+  intuition: |
+    [[9, 9, 4], [6, 6, 8], [2, 1, 1]]: the 9s have no larger neighbor, so their paths have length 1. A 6 next to a 9
+    gets 2. The 2 next to a 6 gets 3, and the 1 next to that 2 gets 4. Each cell's answer only depends on larger
+    neighbors, so compute those first.
+  brute_force: |
+    Follow every increasing path from every cell:
+
+    {{brute}}
+
+    The number of paths can grow exponentially (the 7 × 7 snake already has thousands).
+  bottleneck: |
+    The same tails of paths are explored again from every cell that reaches them. Store, per cell, the longest path
+    starting there; each cell is then computed once from its neighbors.
+  key_insight: |
+    - `longest[r][c]` starts at 1.
+    - Sort cells by value, largest first.
+    - For each, `longest = max(longest, 1 + longest[neighbor])` over strictly larger neighbors.
+    - Answer: the maximum entry.
+  optimal: |
+    {{solution}}
+
+    - Equal neighbors are not followed (strictly larger only), so their processing order doesn't matter.
+  invariant: |
+    **When a cell is processed, every strictly larger cell already has its final value.**
+  complexity: |
+    - **Time O(R · C · log(R · C))** for sorting; the DP itself is O(R · C).
+    - **Space O(R · C).**
+  edge_cases: |
+    - **All equal:** 1.
+    - **Single cell:** 1.
+    - **Snake of increasing values:** the whole grid.
+
+hints:
+  - "Can an increasing path loop back to a cell it visited?"
+  - "longest(cell) = 1 + max longest(larger neighbor). In what order can you compute that?"
+  - "Sort cells by value descending and fill longest; or memoized DFS from every cell."
+pseudocode: |
+  ```
+  longest = all 1
+  for cell in cells sorted by value, largest first:
+    for each strictly larger neighbor: longest[cell] = max(longest[cell], longest[nb] + 1)
+  return max(longest)
+  ```
+scaffold: |
+  class Solution:
+      def longestIncreasingPath(self, matrix: list[list[int]]) -> int:
+          rows, cols = len(matrix), len(matrix[0])
+          longest = [[1] * cols for _ in range(rows)]
+          cells = sorted(((matrix[r][c], r, c) for r in range(rows) for c in range(cols)), reverse=___)
+          for v, r, c in cells:
+              for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                  if 0 <= nr < rows and 0 <= nc < cols and ___:
+                      longest[r][c] = max(longest[r][c], longest[nr][nc] + 1)
+          return max(max(row) for row in longest)
+scaffold_answers: ["True", "matrix[nr][nc] > v"]
+
+walkthrough:
+  - title: "Order the cells"
+    explain: "Every cell starts with a path of length 1; cells are visited from the largest value down."
+    code: |
+      class Solution:
+          def longestIncreasingPath(self, matrix: list[list[int]]) -> int:
+              rows, cols = len(matrix), len(matrix[0])
+              longest = [[1] * cols for _ in range(rows)]  # longest[r][c]: longest increasing path starting at (r, c)
+              cells = sorted(((matrix[r][c], r, c) for r in range(rows) for c in range(cols)), reverse=True)
+              # next: extend into larger neighbors
+  - title: "Extend into larger neighbors"
+    explain: "Those neighbors are final already, so one pass suffices."
+    code: |
+      class Solution:
+          def longestIncreasingPath(self, matrix: list[list[int]]) -> int:
+              rows, cols = len(matrix), len(matrix[0])
+              longest = [[1] * cols for _ in range(rows)]  # longest[r][c]: longest increasing path starting at (r, c)
+              cells = sorted(((matrix[r][c], r, c) for r in range(rows) for c in range(cols)), reverse=True)
+              for v, r, c in cells:  # largest values first: a path from (r, c) only continues into cells already final
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols and matrix[nr][nc] > v:
+                          longest[r][c] = max(longest[r][c], longest[nr][nc] + 1)
+              return max(max(row) for row in longest)
+
+complexity:
+  solution: {time: "O(R · C · log(R · C))", space: "O(R · C)"}
+  brute: {time: "exponential", space: "O(R · C)"}
+
+faq:
+  - q: "Memoized DFS instead?"
+    a: "Also O(R · C), but recursion depth can reach R · C (40,000 here), beyond Python's default limit."
+  - q: "Why no visited set?"
+    a: "Strictly increasing moves can't form a cycle."
+follow_ups:
+  - q: "Return the path itself."
+    a: "Store the neighbor that gave each cell its best value and follow it from the best start."
+  - q: "Non-decreasing paths (equal values allowed)."
+    a: "Then cycles among equal cells are possible; group equal neighbors into components first."
+key_points:
+  - "Strictly increasing ⇒ no cycles (a DAG)."
+  - "longest = 1 + best larger neighbor."
+  - "Process cells from the largest value down."
+  - "O(R · C log(R · C))."
+
+tests:
+  - {input: {matrix: [[9, 9, 4], [6, 6, 8], [2, 1, 1]]}, tags: [basic, direction], visible: true}
+  - {input: {matrix: [[3, 4, 5], [3, 2, 6], [2, 2, 1]]}, tags: [basic, order], visible: true}
+  - {input: {matrix: [[1]]}, tags: [single], visible: true}
+  - {input: {matrix: [[2], [2]]}, tags: [equal]}
+  - {input: {matrix: [[6], [5]]}, tags: [direction]}
+  - {input: {matrix: [[3, 7], [7, 8]]}, tags: [order]}
+  - {input: {matrix: [[1, 2, 3], [6, 5, 4], [7, 8, 9]]}, tags: [direction]}
+  - {input: {matrix: [[5, 5, 5], [5, 5, 5]]}, tags: [equal]}
+  - {generated: {rows: 7, cols: 7, snake: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "3 × 3", input: {matrix: [[9, 9, 4], [6, 6, 8], [2, 1, 1]]}}
+  - {label: "Snake", input: {matrix: [[1, 2, 3], [6, 5, 4], [7, 8, 9]]}}
+
+common_mistakes:
+  - id: allows-equal
+    file: mutants/allows_equal.py
+    tags: [equal]
+    message: "Moving to an equal neighbor is allowed, but each step must go to a strictly larger value."
+    fix_hint: "Use matrix[nr][nc] > v."
+  - id: smallest-first
+    file: mutants/smallest_first.py
+    tags: [order]
+    message: "Cells are processed from the smallest value, so neighbors are read before their paths are known."
+    fix_hint: "Sort with reverse=True."
+  - id: right-down-only
+    file: mutants/right_down_only.py
+    tags: [direction]
+    message: "Only right and down moves are tried, but paths can go in all four directions."
+    fix_hint: "Check all four neighbors."

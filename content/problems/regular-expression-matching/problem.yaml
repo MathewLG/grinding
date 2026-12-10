@@ -1,0 +1,198 @@
+id: regular-expression-matching
+title: Regular Expression Matching
+difficulty: hard
+pattern: dp-2d
+subpattern: string × pattern prefixes
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/regular-expression-matching/
+
+statement: |
+  Return `True` if the pattern `p` matches the **whole** string `s`. In the pattern, a letter matches itself, `.`
+  matches any single letter, and `x*` (a letter or `.` followed by a star) matches zero or more copies of `x`.
+examples:
+  - input: {s: "aa", p: "a"}
+    output: false
+    explanation: "\"a\" covers only one letter."
+  - input: {s: "aa", p: "a*"}
+    output: true
+  - input: {s: "aab", p: "c*a*b"}
+    output: true
+    explanation: "c* matches nothing, a* matches \"aa\", b matches b."
+constraints:
+  - "0 ≤ s.length ≤ 20, 0 ≤ p.length ≤ 20; s has lowercase letters; p has lowercase letters, '.' and '*', and every '*' follows a letter or '.'"
+
+signature:
+  fn: isMatch
+  params: [{name: s, type: str}, {name: p, type: str}]
+  returns: bool
+
+recognition: >
+  Matching a string against a pattern where one token (`x*`) can consume a **variable** number of letters: the
+  choices interact, so recursion branches. The state is (letters of s matched, tokens of p used): a 2-D boolean
+  table.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "ok[i][j] for prefixes of s and p, with special rules for x*."}
+  - {pattern: backtracking, why: "Trying every count for each x* works but can blow up exponentially."}
+  - {pattern: two-pointers, why: "Greedy pointer moves can't decide how many letters a star should take."}
+  - {pattern: tries, why: "There's a single pattern; a trie doesn't help."}
+
+approach_quiz:
+  - question: "p[:j] ends with x*. When does s[:i] match it?"
+    options:
+      - {text: "If s[:i] matches p[:j-2] (x* used zero times), or s[i-1] matches x and s[:i-1] matches p[:j]", correct: true, why: "Either the star is empty, or it takes the last letter and possibly more before it."}
+      - {text: "Only if s[i-1] matches x", why: "The star can also match nothing."}
+      - {text: "If s[:i-1] matches p[:j-2]", why: "That's 'exactly one copy', missing longer runs."}
+  - question: "Why can '.' and letters share one rule?"
+    options:
+      - {text: "Both match exactly one letter; '.' just accepts any letter", correct: true, why: "So the check is p[j-1] in (s[i-1], '.')."}
+      - {text: "'.' matches any number of letters", why: "That's '.*', not '.'."}
+      - {text: "They don't; '.' needs its own table", why: "One condition handles both."}
+
+lesson:
+  intuition: |
+    s = "aab", p = "c*a*b": "c*" can be skipped (zero c's), "a*" must eat both a's, and b matches b. The tricky part is
+    how many letters each star eats; trying counts blindly re-explores the same (position in s, position in p) pairs.
+    A table over those pairs settles each once.
+  brute_force: |
+    Try each choice for each star recursively:
+
+    {{brute}}
+
+    Patterns like a*a*a*…b on "aaaa…" try an exponential number of splits.
+  bottleneck: |
+    The recursion only depends on (i, j), and there are (m + 1)(n + 1) of them. Fill a boolean table.
+  key_insight: |
+    - `ok[0][0] = True`.
+    - If `p[j-1]` is `*` (pattern ends with x*): `ok[i][j] = ok[i][j-2]` (zero copies) or (`x` matches `s[i-1]` and
+      `ok[i-1][j]`) (one more copy).
+    - Else if `p[j-1]` matches `s[i-1]` (equal or '.'): `ok[i][j] = ok[i-1][j-1]`.
+  optimal: |
+    {{solution}}
+
+    - Row i = 0 matters: patterns like "a*b*" match the empty string.
+  invariant: |
+    **ok[i][j] is True exactly when the pattern prefix p[:j] matches the string prefix s[:i] completely.**
+  complexity: |
+    - **Time O(m · n).**
+    - **Space O(m · n).**
+  edge_cases: |
+    - **Empty s:** only patterns made of x* tokens match.
+    - **".*":** matches anything.
+    - **Star after '.':** any run of letters.
+
+hints:
+  - "Without '*', this is a letter-by-letter check. What makes '*' hard?"
+  - "Define ok[i][j] for prefixes. For x*, what are the two options?"
+  - "x*: ok[i][j-2] or (x matches s[i-1] and ok[i-1][j]); else letter/dot: ok[i-1][j-1]."
+pseudocode: |
+  ```
+  ok[0][0] = True
+  for i in 0..m, j in 1..n:
+    if p[j-1] == '*':
+      ok[i][j] = ok[i][j-2] or (i > 0 and p[j-2] matches s[i-1] and ok[i-1][j])
+    elif i > 0 and p[j-1] matches s[i-1]:
+      ok[i][j] = ok[i-1][j-1]
+  return ok[m][n]
+  ```
+scaffold: |
+  class Solution:
+      def isMatch(self, s: str, p: str) -> bool:
+          m, n = len(s), len(p)
+          ok = [[False] * (n + 1) for _ in range(m + 1)]
+          ok[0][0] = True
+          for i in range(m + 1):
+              for j in range(1, n + 1):
+                  if p[j - 1] == "*":
+                      ok[i][j] = ___
+                      if i > 0 and p[j - 2] in (s[i - 1], "."):
+                          ok[i][j] = ok[i][j] or ___
+                  elif i > 0 and p[j - 1] in (s[i - 1], "."):
+                      ok[i][j] = ___
+          return ok[m][n]
+scaffold_answers: ["ok[i][j - 2]", "ok[i - 1][j]", "ok[i - 1][j - 1]"]
+
+walkthrough:
+  - title: "The table and the empty match"
+    explain: "Rows for prefixes of s (including empty), columns for prefixes of p."
+    code: |
+      class Solution:
+          def isMatch(self, s: str, p: str) -> bool:
+              m, n = len(s), len(p)
+              ok = [[False] * (n + 1) for _ in range(m + 1)]  # ok[i][j]: s[:i] is matched by p[:j]
+              ok[0][0] = True
+              # next: fill the table
+              return ok[m][n]
+  - title: "Stars: zero copies or one more; letters and dots: one letter"
+    explain: "ok[i - 1][j] lets the same star keep consuming letters."
+    code: |
+      class Solution:
+          def isMatch(self, s: str, p: str) -> bool:
+              m, n = len(s), len(p)
+              ok = [[False] * (n + 1) for _ in range(m + 1)]  # ok[i][j]: s[:i] is matched by p[:j]
+              ok[0][0] = True
+              for i in range(m + 1):
+                  for j in range(1, n + 1):
+                      if p[j - 1] == "*":
+                          ok[i][j] = ok[i][j - 2]  # use x* zero times
+                          if i > 0 and p[j - 2] in (s[i - 1], "."):
+                              ok[i][j] = ok[i][j] or ok[i - 1][j]  # x* also takes s[i - 1], and may take more before it
+                      elif i > 0 and p[j - 1] in (s[i - 1], "."):
+                          ok[i][j] = ok[i - 1][j - 1]  # a letter or '.' matches exactly s[i - 1]
+              return ok[m][n]
+
+complexity:
+  solution: {time: "O(m · n)", space: "O(m · n)"}
+  brute: {time: "exponential", space: "O(m + n)"}
+
+faq:
+  - q: "Why does ok[i - 1][j] (not j - 2) allow many copies?"
+    a: "It says s[:i-1] is matched by a pattern still ending in x*, so the star may have taken earlier copies too."
+  - q: "Do I need i = 0 in the loop?"
+    a: "Yes: stars can match the empty string, e.g. \"a*b*\" matches \"\"."
+follow_ups:
+  - q: "Wildcard Matching ('?' and '*' meaning any sequence)."
+    a: "Same table; '*' gives ok[i][j-1] (empty) or ok[i-1][j] (one more letter)."
+  - q: "Support '+' (one or more)."
+    a: "Rewrite x+ as xx*."
+key_points:
+  - "State: prefixes of s and p."
+  - "x*: zero copies (j - 2) or one more (i - 1)."
+  - "Letter or '.': diagonal."
+  - "Include the empty-string row."
+
+tests:
+  - {input: {s: "aa", p: "a"}, tags: [basic], visible: true}
+  - {input: {s: "aa", p: "a*"}, tags: [repeat], visible: true}
+  - {input: {s: "aab", p: "c*a*b"}, tags: [empty-star, repeat], visible: true}
+  - {input: {s: "ab", p: ".*"}, tags: [dot, repeat]}
+  - {input: {s: "b", p: "."}, tags: [dot]}
+  - {input: {s: "a", p: "a*a"}, tags: [empty-star]}
+  - {input: {s: "", p: "a*b*"}, tags: [empty-star]}
+  - {input: {s: "mississippi", p: "mis*is*p*."}, tags: [basic]}
+  - {input: {s: "aaa", p: "a*a"}, tags: [repeat]}
+  - {input: {s: "ab", p: ".*c"}, tags: [dot]}
+  - {generated: {n: 18, trap: true, stars: 7}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 15}
+
+viz_inputs:
+  - {label: "aab vs c*a*b", input: {s: "aab", p: "c*a*b"}}
+  - {label: "ab vs .*", input: {s: "ab", p: ".*"}}
+
+common_mistakes:
+  - id: star-needs-one
+    file: mutants/star_needs_one.py
+    tags: [empty-star]
+    message: "x* is required to match at least one letter, but it may match none."
+    fix_hint: "Start with ok[i][j] = ok[i][j - 2]."
+  - id: dot-is-literal
+    file: mutants/dot_is_literal.py
+    tags: [dot]
+    message: "'.' is compared as a literal dot, but it matches any single letter."
+    fix_hint: "Check p[j - 1] in (s[i - 1], \".\")."
+  - id: star-once
+    file: mutants/star_once.py
+    tags: [repeat]
+    message: "x* is allowed to take at most one letter, because it moves to j - 2 after one copy."
+    fix_hint: "Use ok[i - 1][j]: the star stays available for more copies."

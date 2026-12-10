@@ -1,0 +1,200 @@
+id: edit-distance
+title: Edit Distance
+difficulty: medium
+pattern: dp-2d
+subpattern: two-string prefixes (min edits)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/edit-distance/
+
+statement: |
+  You can edit a word by inserting a letter, deleting a letter, or replacing one letter with another. Return the
+  fewest edits that turn `word1` into `word2`.
+examples:
+  - input: {word1: "horse", word2: "ros"}
+    output: 3
+    explanation: "Replace h with r (rorse), delete r (rose), delete e (ros)."
+  - input: {word1: "intention", word2: "execution"}
+    output: 5
+  - input: {word1: "", word2: "abc"}
+    output: 3
+    explanation: "Three inserts."
+constraints:
+  - "0 ≤ word1.length, word2.length ≤ 500; lowercase letters"
+
+signature:
+  fn: minDistance
+  params: [{name: word1, type: str}, {name: word2, type: str}]
+  returns: int
+
+recognition: >
+  Transforming one string into another with **minimum operations** on letters: dp over prefix pairs. Look at the last
+  letters: equal means free, otherwise one of three edits fixes the last letter and leaves a smaller pair.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "dp[i][j] from the diagonal (replace or match), up (delete) and left (insert)."}
+  - {pattern: greedy, why: "Fixing mismatches left to right with replacements misses cheaper insert/delete alignments."}
+  - {pattern: backtracking, why: "Trying edit sequences is exponential."}
+  - {pattern: two-pointers, why: "Pointers can't decide between insert, delete and replace without looking ahead."}
+
+approach_quiz:
+  - question: "word1[:i] ends in a, word2[:j] ends in b, a ≠ b. Which cells can dp[i][j] come from?"
+    options:
+      - {text: "dp[i-1][j-1] (replace a with b), dp[i-1][j] (delete a), dp[i][j-1] (insert b), each + 1", correct: true, why: "Each edit fixes the end and leaves a smaller prefix pair."}
+      - {text: "Only dp[i-1][j-1] + 1", why: "Replacing isn't always best; sometimes letters must be inserted or deleted."}
+      - {text: "dp[i-1][j-1]", why: "That's for equal letters, which need no edit."}
+  - question: "What's dp[i][0]?"
+    options:
+      - {text: "i: delete every letter", correct: true, why: "Turning i letters into nothing takes i deletions."}
+      - {text: "0", why: "You can't remove letters for free."}
+      - {text: "1", why: "Each deletion removes one letter."}
+
+lesson:
+  intuition: |
+    "horse" → "ros": compare the last letters, e and s. They differ, so the last edit fixes them: replace e with s
+    (then turn "hors" into "ro"), delete e (turn "hors" into "ros"), or insert s (turn "horse" into "ro"). Each option
+    is a smaller instance of the same problem, so a table over prefix pairs holds them all.
+  brute_force: |
+    Recurse on the last letters:
+
+    {{brute}}
+
+    Three branches per mismatch: exponential.
+  bottleneck: |
+    Only (m + 1)(n + 1) prefix pairs exist. Fill a table row by row; each cell needs its upper, left and upper-left
+    neighbors.
+  key_insight: |
+    - `dp[i][0] = i`, `dp[0][j] = j`.
+    - Equal last letters: `dp[i][j] = dp[i-1][j-1]`.
+    - Otherwise `1 + min(dp[i-1][j-1], dp[i-1][j], dp[i][j-1])`.
+  optimal: |
+    {{solution}}
+
+    - Two rows suffice if memory matters.
+  invariant: |
+    **When dp[i][j] is computed, its three neighbors above and to the left are final.**
+  complexity: |
+    - **Time O(m · n).**
+    - **Space O(m · n)** (O(n) with two rows).
+  edge_cases: |
+    - **Either word empty:** the other's length.
+    - **Equal words:** 0.
+    - **No common letters:** max(m, n) (replace the overlap, insert/delete the rest).
+
+hints:
+  - "Look at the last letters. If they're equal, what's left? If not, what could the last edit be?"
+  - "Three edits ⇒ three smaller prefix pairs. What are the base cases?"
+  - "dp table with dp[i][0] = i, dp[0][j] = j; match → diagonal; else 1 + min(diagonal, up, left)."
+pseudocode: |
+  ```
+  dp[i][0] = i; dp[0][j] = j
+  for i in 1..m, j in 1..n:
+    if word1[i-1] == word2[j-1]: dp[i][j] = dp[i-1][j-1]
+    else: dp[i][j] = 1 + min(dp[i-1][j-1], dp[i-1][j], dp[i][j-1])
+  return dp[m][n]
+  ```
+scaffold: |
+  class Solution:
+      def minDistance(self, word1: str, word2: str) -> int:
+          m, n = len(word1), len(word2)
+          dp = [[0] * (n + 1) for _ in range(m + 1)]
+          for i in range(m + 1):
+              dp[i][0] = ___
+          for j in range(n + 1):
+              dp[0][j] = ___
+          for i in range(1, m + 1):
+              for j in range(1, n + 1):
+                  if word1[i - 1] == word2[j - 1]:
+                      dp[i][j] = ___
+                  else:
+                      dp[i][j] = 1 + min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
+          return dp[m][n]
+scaffold_answers: ["i", "j", "dp[i - 1][j - 1]"]
+
+walkthrough:
+  - title: "Empty prefixes"
+    explain: "Deleting every letter, or inserting every letter."
+    code: |
+      class Solution:
+          def minDistance(self, word1: str, word2: str) -> int:
+              m, n = len(word1), len(word2)
+              dp = [[0] * (n + 1) for _ in range(m + 1)]  # dp[i][j]: fewest edits turning word1[:i] into word2[:j]
+              for i in range(m + 1):
+                  dp[i][0] = i  # delete all i letters
+              for j in range(n + 1):
+                  dp[0][j] = j  # insert all j letters
+              # next: fill the rest of the table
+              return dp[m][n]
+  - title: "Match, or fix the last letter with one edit"
+    explain: "Replace (diagonal), delete (up) or insert (left), plus one."
+    code: |
+      class Solution:
+          def minDistance(self, word1: str, word2: str) -> int:
+              m, n = len(word1), len(word2)
+              dp = [[0] * (n + 1) for _ in range(m + 1)]  # dp[i][j]: fewest edits turning word1[:i] into word2[:j]
+              for i in range(m + 1):
+                  dp[i][0] = i  # delete all i letters
+              for j in range(n + 1):
+                  dp[0][j] = j  # insert all j letters
+              for i in range(1, m + 1):
+                  for j in range(1, n + 1):
+                      if word1[i - 1] == word2[j - 1]:
+                          dp[i][j] = dp[i - 1][j - 1]  # equal last letters need no edit
+                      else:
+                          dp[i][j] = 1 + min(dp[i - 1][j - 1],  # replace the last letter
+                                             dp[i - 1][j],  # delete word1's last letter
+                                             dp[i][j - 1])  # insert word2's last letter
+              return dp[m][n]
+
+complexity:
+  solution: {time: "O(m · n)", space: "O(m · n)"}
+  brute: {time: "O(3^(m + n))", space: "O(m + n)"}
+
+faq:
+  - q: "Why is keeping equal last letters always optimal?"
+    a: "Any edit sequence that touches them can be rearranged to keep them without costing more."
+  - q: "Which edits were used?"
+    a: "Walk back from dp[m][n], following the neighbor that produced each value."
+follow_ups:
+  - q: "Different costs for insert, delete and replace."
+    a: "Add the specific cost instead of 1 for each option."
+  - q: "Only check whether the distance is exactly 1 (One Edit Distance)."
+    a: "A linear scan with two pointers is enough."
+key_points:
+  - "dp over prefix pairs."
+  - "Match → diagonal, free."
+  - "Mismatch → 1 + min(replace, delete, insert)."
+  - "Base: dp[i][0] = i, dp[0][j] = j."
+
+tests:
+  - {input: {word1: "horse", word2: "ros"}, tags: [basic, match, replace], visible: true}
+  - {input: {word1: "intention", word2: "execution"}, tags: [basic, match], visible: true}
+  - {input: {word1: "", word2: "abc"}, tags: [empty], visible: true}
+  - {input: {word1: "c", word2: ""}, tags: [empty]}
+  - {input: {word1: "c", word2: "c"}, tags: [match]}
+  - {input: {word1: "c", word2: "a"}, tags: [replace]}
+  - {input: {word1: "abc", word2: "abc"}, tags: [match]}
+  - {input: {word1: "kitten", word2: "sitting"}, tags: [replace, match]}
+  - {generated: {n: 10, disjoint: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "horse → ros", input: {word1: "horse", word2: "ros"}}
+  - {label: "cat → cut", input: {word1: "cat", word2: "cut"}}
+
+common_mistakes:
+  - id: match-still-costs
+    file: mutants/match_still_costs.py
+    tags: [match]
+    message: "An edit is charged even when the last letters already match."
+    fix_hint: "If word1[i - 1] == word2[j - 1], dp[i][j] = dp[i - 1][j - 1]."
+  - id: no-base
+    file: mutants/no_base.py
+    tags: [empty]
+    message: "The empty-prefix row and column are left at 0, so deleting or inserting whole prefixes looks free."
+    fix_hint: "dp[i][0] = i and dp[0][j] = j."
+  - id: no-replace
+    file: mutants/no_replace.py
+    tags: [replace]
+    message: "Without replace, swapping one letter costs a delete plus an insert (2 instead of 1)."
+    fix_hint: "Include dp[i - 1][j - 1] + 1 for the replace."

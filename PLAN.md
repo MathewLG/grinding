@@ -87,6 +87,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Graphs: all 13, plus a pattern guide (92 problems in total). Problems with several valid answers can ship a `checker.py`
 - ✅ Advanced Graphs: all 6, plus a pattern guide (98 problems in total)
 - ✅ 1-D Dynamic Programming: all 12, plus a pattern guide (110 problems in total)
+- ✅ 2-D Dynamic Programming: all 11, plus a pattern guide (121 problems in total)
 
 ## M2 — Retention ✅
 - ✅ FSRS scheduling per problem (ts-fsrs, whole days, fuzzed); the grade is suggested from rung, failed submits and time, and the debrief's self-rating replaces it
