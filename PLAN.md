@@ -209,4 +209,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     fruit into baskets, max consecutive ones III
   - ✅ Batch 5 (Stack, complete): baseball game, simplify path, asteroid collision, decode string, remove K digits,
     basic calculator
+  - ✅ Batch 6 (Binary Search, complete): search insert position, sqrt(x), first and last position, find peak
+    element, capacity to ship packages, split array largest sum
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
