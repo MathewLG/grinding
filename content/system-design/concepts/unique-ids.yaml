@@ -1,0 +1,60 @@
+id: unique-ids
+title: Generating unique IDs
+area: distributed
+order: 2
+summary: Hand out identifiers that never repeat across many machines, without asking a central database every time.
+why: >-
+  One database's auto-increment counter is unique, but every insert must go through that one machine. Once writes
+  spread across many servers and shards, each needs to create IDs on its own, fast, and never collide with the others.
+how: |
+  **Random IDs (UUIDv4).** 122 random bits: collisions are so unlikely you can ignore them. No coordination at all.
+  Downsides: 128 bits is big, and random order makes database indexes insert all over the place.
+
+  **Time-ordered IDs (Snowflake-style).** Pack 64 bits as *timestamp | machine id | sequence*. For example 41 bits of
+  milliseconds (about 69 years), 10 bits of machine id (1,024 machines) and 12 bits of sequence (4,096 IDs per
+  millisecond per machine). IDs are unique as long as machine ids are unique, and they sort by creation time, which
+  keeps indexes compact. Time-ordered UUIDs (v7) follow the same idea.
+
+  **Counter blocks.** A central service hands each server a range (say 1,000 numbers); servers count through it
+  locally and ask for a new range when it runs out. Compact, dense numbers; the service is involved once per block.
+
+  **Clocks.** Time-based schemes break if a machine's clock jumps backwards: the same timestamp and sequence can
+  repeat. Generators detect this and wait (or refuse) until the clock passes the last timestamp used.
+tradeoffs:
+  use_when:
+    - Many servers create records independently.
+    - "Time order is useful: sorting by ID approximates sorting by creation time."
+  avoid_when:
+    - "IDs are public and must not reveal volume or order; sequential IDs leak both."
+  alternatives:
+    - {name: "Database auto-increment", note: "Simplest, fine until one database can't take all inserts."}
+    - {name: "Hash of the content", note: "Same content gets the same ID; useful for deduplication."}
+anchors:
+  - Social posts and messages often use 64-bit time-ordered IDs so feeds sort by ID.
+  - Distributed databases assign range-based or time-based keys to avoid a single counter.
+questions:
+  - q: "A Snowflake-style generator uses 12 sequence bits. How many IDs per second can one machine make?"
+    a: "4,096 per millisecond, so about 4 million per second. After 4,096 in one millisecond it waits for the next millisecond."
+  - q: "What goes wrong if a machine's clock moves backwards by 5 ms?"
+    a: "It could reuse timestamps it already issued, and with the same machine id and sequence, produce duplicates. The generator must notice and wait until the clock catches up."
+pitfalls:
+  - Two machines configured with the same machine id.
+  - Exposing sequential IDs publicly, letting anyone count your users or orders.
+  - Using random 128-bit IDs as a clustered primary key on a write-heavy table, fragmenting the index.
+quiz:
+  - question: Why are Snowflake-style IDs unique across machines without coordination?
+    options:
+      - {text: "Each machine has its own machine-id bits, so two machines can't produce the same ID", correct: true, why: "Timestamp and sequence are local; the machine id separates machines."}
+      - {text: "They use 128 random bits", correct: false, why: "That's UUIDv4; Snowflake IDs are 64 bits and structured."}
+      - {text: "A central counter checks each one", correct: false, why: "There's no per-ID coordination."}
+  - question: What does time-ordering buy you?
+    options:
+      - {text: "Sorting by ID approximates creation order, and index inserts stay at the end", correct: true, why: "New IDs are larger, so B-tree inserts append instead of scattering."}
+      - {text: "Shorter IDs", correct: false, why: "Length is set by the bit layout, not ordering."}
+      - {text: "Hidden volumes", correct: false, why: "Ordered IDs reveal more, not less."}
+  - question: A server holds a block of 1,000 IDs and crashes after using 300. What happens to the other 700?
+    options:
+      - {text: "They're skipped forever; gaps are fine as long as nothing repeats", correct: true, why: "The service never hands that range out again."}
+      - {text: "Another server reuses them", correct: false, why: "That would risk duplicates if the crashed server had used more than recorded."}
+      - {text: "The service must recover them before continuing", correct: false, why: "Unnecessary; IDs need to be unique, not dense."}
+related: [sharding, consistency]

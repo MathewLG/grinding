@@ -1,0 +1,203 @@
+id: rate-limiter
+title: Rate limiter
+level: starter
+order: 3
+summary: >-
+  Cap how many requests each client can make per minute, across a fleet of servers, without slowing down the
+  requests that are allowed. The hard parts are sharing counts between servers and deciding what to do when the
+  counter store is down.
+concepts: [estimation, rate-limiting, load-balancing, caching, api-design, consistency]
+
+requirements:
+  functional:
+    - Limit requests per client (API key, user or IP) per time window, for example 100 a minute.
+    - Different plans and endpoints can have different limits.
+    - Rejected requests get 429 with a hint about when to retry.
+  non_functional:
+    - Adds at most a millisecond or two to each request.
+    - The limit holds across all servers, give or take a little.
+    - If the limiter breaks, the API keeps working.
+  out_of_scope:
+    - Detecting attacks from many different clients at once (that's DDoS protection, upstream of us).
+    - Billing for usage.
+  why: >-
+    The limiter sits in front of every request, so it must be fast and must not become the thing that takes the API
+    down. That pushes towards one small, fast shared counter per client and a "fail open" default.
+
+estimation:
+  inputs:
+    users: {value: 10000000, label: "Active clients", min: 100000, max: 100000000}
+    requests_per_user: {value: 1000, label: "Requests per client per day", min: 10, max: 100000}
+    peak_factor: {value: 3, label: "Peak-to-average ratio", min: 1, max: 10}
+    active_per_minute: {value: 2000000, label: "Clients active in any one minute", min: 10000, max: 50000000}
+    bytes_per_counter: {value: 64, label: "Bytes per counter (key, count, expiry)", min: 16, max: 512}
+    node_ops: {value: 100000, label: "Counter operations one store node handles per second", min: 10000, max: 1000000}
+  outputs:
+    - {id: avg_qps, label: "Average requests per second", formula: "users * requests_per_user / 86400", unit: qps, stated: 116000}
+    - {id: peak_qps, label: "Peak requests per second", formula: "avg_qps * peak_factor", unit: qps, stated: 350000,
+       note: "Every request does one counter update, so the counter store sees this rate too."}
+    - {id: counter_memory, label: "Counter memory", formula: "active_per_minute * bytes_per_counter", unit: bytes,
+       stated: 128000000, note: "About 128 MB: tiny. Memory isn't the problem; operations per second are."}
+    - {id: counter_nodes, label: "Counter store nodes at peak", formula: "ceil(peak_qps / node_ops)", unit: count, stated: 4,
+       note: "Shard counters by client key, so each client's count lives on exactly one node."}
+
+api:
+  - method: ANY
+    path: /api/* (behind the limiter)
+    response: '429 Too Many Requests, Retry-After: 12, X-RateLimit-Remaining: 0'
+    notes: Allowed responses also carry X-RateLimit-Limit and X-RateLimit-Remaining so clients can pace themselves.
+  - method: PUT
+    path: /admin/limits/{plan}
+    request: '{"endpoint": "/api/search", "per_minute": 100}'
+    response: '200'
+    notes: Changes take effect within a minute, when gateways reload their rules. No deploy needed.
+
+data_model:
+  entities:
+    - name: counters (in the counter store)
+      key: "client_key:window_start"
+      fields:
+        - [client_key, string, "API key, user id or IP"]
+        - [window_start, timestamp, "e.g. the current minute"]
+        - [count, int, "incremented atomically; expires after two windows"]
+    - name: limits
+      key: "(plan, endpoint)"
+      fields:
+        - [plan, string, "free, pro..."]
+        - [endpoint, string, "or * for the default"]
+        - [per_minute, int, ""]
+  why: >-
+    Counters are tiny, short-lived and updated on every request: an in-memory store with atomic increments and
+    expiry fits, and losing them costs nothing more than a minute of slightly loose limits. Limits change rarely and
+    must survive restarts, so they live in a database and are cached in each gateway's memory.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: gateway, type: api_gateway, at: [2, 1], note: "Checks the limit on every request"}
+  - {id: app, type: service, at: [3, 1]}
+  - {id: counters, type: cache, at: [2, 0], label: "Counters", note: "Shared counters, sharded by client"}
+  - {id: rules, type: database, at: [2, 2], label: "Limits DB", note: "Limits per plan and endpoint"}
+
+edges:
+  - [client, lb]
+  - [lb, gateway]
+  - [gateway, app]
+  - [gateway, counters]
+  - [gateway, rules]
+
+stages:
+  - add: [client, lb, gateway, app]
+    title: Count in each gateway's memory
+    say: >-
+      Each gateway keeps a counter per client in memory and rejects requests over the limit. It's fast and has no
+      dependencies, and it's a fine start with one gateway.
+  - add: [counters]
+    title: Share the counters
+    trigger: "With 20 gateways behind a round-robin load balancer, a client limited to 100 a minute gets about 2,000."
+    say: >-
+      Each gateway only saw its own share of the traffic. Move counters to a shared in-memory store: every request
+      atomically increments the client's counter for this window and reads the result in one round trip of about a
+      millisecond. Shard the store by client key so it scales out.
+  - add: [rules]
+    title: Limits as data, not code
+    trigger: "Changing the free plan's limit needed a deploy of every gateway."
+    say: >-
+      Store limits per plan and endpoint in a database. Gateways load them into memory and refresh every minute, so
+      the database isn't on the request path and a change takes effect within a minute.
+
+flows:
+  - id: allowed
+    title: An allowed request
+    steps:
+      - {from: client, to: lb, ms: 20, say: "A request arrives with an API key."}
+      - {from: lb, to: gateway, ms: 1, say: "Any gateway can take it; they share the counters."}
+      - {from: gateway, to: counters, ms: 1, say: "Increment this client's counter for the current minute and get the new value back: 37 of 100."}
+      - {from: gateway, to: app, ms: 10, say: "Under the limit, so the request goes through."}
+      - {from: app, to: gateway, ms: 1, say: "The service answers."}
+      - {from: gateway, to: lb, ms: 1, say: "The gateway adds X-RateLimit-Remaining: 63."}
+      - {from: lb, to: client, ms: 20, say: "The client sees how much budget is left."}
+  - id: rejected
+    title: A rejected request
+    steps:
+      - {from: client, to: lb, ms: 20, say: "The same client sends its 101st request this minute."}
+      - {from: lb, to: gateway, ms: 1, say: "A gateway takes it."}
+      - {from: gateway, to: counters, ms: 1, say: "The increment returns 101: over the limit of 100."}
+      - {from: gateway, to: lb, ms: 1, say: "Answer 429 with Retry-After set to the seconds left in the window. The service never sees it."}
+      - {from: lb, to: client, ms: 20, say: "A well-behaved client waits and retries."}
+
+deep_dives:
+  - title: Which algorithm?
+    body: >-
+      **Fixed window** counts per calendar minute: one counter, but a client can send 100 at 0:59 and 100 at 1:00,
+      twice the limit in two seconds. **Sliding window counter** weights the previous window's count by how much of it
+      still overlaps: nearly as cheap, much smoother. **Token bucket** refills tokens at a steady rate and allows bursts
+      up to the bucket size, which matches how most APIs want to behave. All three need only a couple of numbers per
+      client.
+    options:
+      - {name: Fixed window, pros: "One counter, simplest", cons: "Bursts of up to twice the limit at window edges"}
+      - {name: Sliding window counter, pros: "Smooth, two counters", cons: "An approximation, slightly more math"}
+      - {name: Token bucket, pros: "Allows controlled bursts, steady rate", cons: "Needs the last refill time stored with the count"}
+  - title: Race conditions
+    body: >-
+      Reading the count, comparing, then writing it back lets two gateways both read 99 and both allow a request.
+      Use an atomic increment that returns the new value (or a small script the store runs atomically), so each
+      request sees a distinct count.
+  - title: Fail open or fail closed?
+    body: >-
+      If the counter store is unreachable, refusing every request (fail closed) turns a limiter outage into a full
+      API outage. Most APIs fail open: allow the request, fall back to a loose per-gateway limit in memory, and alert.
+      Fail closed only where overuse is dangerous, such as login attempts or expensive operations.
+
+failures:
+  - kill: [counters]
+    title: The counter store goes down
+    say: >-
+      Gateways can't count. They fail open with a local in-memory limit (the global limit divided by the number of
+      gateways), so the API stays up and limits are roughly enforced. The store is replicated so a node failure only
+      loses a minute of counts.
+  - kill: [rules]
+    title: The rules database is down
+    say: >-
+      No effect on requests: gateways keep using the limits they loaded last. Only limit changes wait until it's back.
+
+follow_ups:
+  - q: How would you limit across several data centers?
+    a: >-
+      A single global counter would add a cross-region round trip to every request. Instead, give each region its
+      share of the limit and count locally, or count locally and sync totals every few seconds, accepting a small
+      overshoot.
+  - q: How do you rate limit clients that aren't signed in?
+    a: >-
+      By IP address, with higher limits because many users can share one IP behind a company or mobile network. Signed-in
+      clients are limited by key, which is fairer.
+  - q: Where should the limiter run, in the gateway or in each service?
+    a: >-
+      The gateway, for the common per-client limits, so services don't each reimplement them. Services can still add
+      their own limits for expensive operations they understand better.
+
+rubric:
+  - Asks what's being limited (user, key, IP) and the limits before designing.
+  - Explains why per-server counters don't enforce a global limit.
+  - Picks an algorithm and names its trade-off (window edges, bursts).
+  - Uses an atomic increment to avoid races between gateways.
+  - Returns 429 with Retry-After and remaining-budget headers.
+  - Decides fail open vs fail closed and justifies it.
+  - Keeps the rules database off the request path.
+
+quiz:
+  - question: Twenty gateways each count requests in memory with a limit of 100 a minute. What does a client actually get?
+    options:
+      - {text: "Up to about 2,000 a minute, spread across gateways", correct: true, why: "Each gateway sees about a twentieth of the traffic and allows 100 of it."}
+      - {text: "Exactly 100 a minute", correct: false, why: "Only if all its requests hit the same gateway."}
+      - {text: "5 a minute", correct: false, why: "The limit isn't divided unless you configure it that way."}
+  - question: Why use an atomic increment instead of read, compare, write?
+    options:
+      - {text: "Two gateways reading 99 at once would both allow a request", correct: true, why: "Atomic increments give each request a distinct count."}
+      - {text: "It uses less memory", correct: false, why: "Memory is the same; correctness differs."}
+      - {text: "It makes the window slide", correct: false, why: "The algorithm is separate from atomicity."}
+  - question: The counter store is unreachable. What does a typical public API do?
+    options:
+      - {text: "Fail open with a rough local limit, and alert", correct: true, why: "A limiter problem shouldn't become a full outage."}
+      - {text: "Reject every request", correct: false, why: "That turns a limiter failure into an API outage; reserve it for sensitive endpoints."}
+      - {text: "Stop counting and never limit again", correct: false, why: "A local fallback keeps abuse in check until the store returns."}

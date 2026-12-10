@@ -1,0 +1,204 @@
+id: key-value-store
+title: Distributed key-value store
+level: core
+order: 5
+summary: >-
+  Build a store with get and put by key that holds more data than one machine, survives machines failing, and lets
+  each caller trade consistency for latency. The classic exercise in partitioning, replication and quorums.
+concepts: [estimation, consistent-hashing, sharding, replication, consistency, sql-vs-nosql]
+
+requirements:
+  functional:
+    - put(key, value) and get(key), with values up to about 10 KB.
+    - delete(key).
+    - Callers can choose per request how many replicas must answer.
+  non_functional:
+    - Scales to tens of terabytes and a million operations a second by adding machines.
+    - Any single machine can fail with no data loss and no downtime.
+    - Single-digit millisecond latency for most requests.
+  out_of_scope:
+    - Range scans and secondary indexes.
+    - Multi-key transactions.
+  why: >-
+    "More than one machine" means partitioning; "survive failures" means replication; and replication raises the
+    question of what a read returns while copies disagree. The design is those three answers, plus how the system
+    repairs itself.
+
+estimation:
+  inputs:
+    keys: {value: 10000000000, label: "Keys stored", min: 1000000, max: 100000000000}
+    value_bytes: {value: 1000, label: "Average key + value size in bytes", min: 100, max: 10000}
+    replicas: {value: 3, label: "Copies of each key (N)", min: 1, max: 5}
+    node_disk: {value: 2000000000000, label: "Usable disk per node in bytes", min: 100000000000, max: 20000000000000}
+    read_qps: {value: 800000, label: "Reads per second", min: 1000, max: 10000000}
+    write_qps: {value: 200000, label: "Writes per second", min: 1000, max: 10000000}
+    read_quorum: {value: 2, label: "Replicas each read waits for (R)", min: 1, max: 5}
+    node_ops: {value: 100000, label: "Operations one node handles per second", min: 10000, max: 1000000}
+  outputs:
+    - {id: raw_bytes, label: "Data before replication", formula: "keys * value_bytes", unit: bytes, stated: 10000000000000}
+    - {id: stored_bytes, label: "Data with replicas", formula: "raw_bytes * replicas", unit: bytes, stated: 30000000000000}
+    - {id: nodes_for_disk, label: "Nodes needed for storage", formula: "ceil(stored_bytes / node_disk)", unit: count, stated: 15}
+    - {id: replica_ops, label: "Replica operations per second", formula: "read_qps * read_quorum + write_qps * replicas", unit: qps,
+       stated: 2200000, note: "Each read touches R replicas and each write goes to all N."}
+    - {id: nodes_for_ops, label: "Nodes needed for throughput", formula: "ceil(replica_ops / node_ops)", unit: count, stated: 22,
+       note: "Throughput, not disk, sets the cluster size here: plan for the larger of the two."}
+
+api:
+  - method: PUT
+    path: /kv/{key}?w=2
+    request: '<value bytes>'
+    response: '204'
+    notes: w is how many replicas must confirm before success. Includes the version the client last read, if any, so conflicts can be detected.
+  - method: GET
+    path: /kv/{key}?r=2
+    response: '200 <value bytes>, Version: ...'
+    notes: r is how many replicas must answer. If they disagree, the newest version wins and stale replicas are fixed in the background.
+  - method: DELETE
+    path: /kv/{key}
+    response: '204'
+    notes: Writes a tombstone instead of erasing, so a replica that missed the delete can't bring the value back.
+
+data_model:
+  entities:
+    - name: records (on each storage node)
+      key: key
+      fields:
+        - [key, bytes, "hashed onto the ring to pick its N nodes"]
+        - [value, bytes, "empty for a tombstone"]
+        - [version, "timestamp + node id", "orders writes to the same key"]
+        - [tombstone, bool, "deleted marker, purged after a grace period"]
+  why: >-
+    Every operation names one key, so hashing the key decides everything: which nodes own it, where to read and
+    where to write. Versions let replicas agree on which copy is newest after failures.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: router, type: service, at: [1, 1], label: "Coordinator", note: "Coordinator: any node can play this role"}
+  - {id: n1, type: shard, at: [2, 0], label: "Node 1"}
+  - {id: n2, type: shard, at: [2, 1], label: "Node 2"}
+  - {id: n3, type: shard, at: [2, 2], label: "Node 3"}
+  - {id: repair, type: worker, at: [3, 1], label: "Repair", note: "Anti-entropy"}
+
+edges:
+  - [client, router]
+  - [router, n1]
+  - [router, n2]
+  - [router, n3]
+  - [repair, n1]
+  - [repair, n2]
+  - [repair, n3]
+
+stages:
+  - add: [client, router, n1]
+    title: One node
+    say: >-
+      A single machine: an in-memory index over an append-only log on disk, so writes are sequential and fast and a
+      restart replays the log. Simple, but limited to one machine's disk and fails with it.
+  - add: [n2, n3]
+    title: Partition and replicate on a ring
+    trigger: "30 TB with replicas won't fit on one machine, and a disk failure lost a day of writes."
+    say: >-
+      Hash each key onto a consistent-hashing ring. A key's N = 3 owners are the next three nodes clockwise. Adding a
+      node moves only about 1/N of the keys. The coordinator sends each write to all three owners and waits for W of
+      them; reads wait for R. With W = 2 and R = 2, every read overlaps the latest successful write.
+  - add: [repair]
+    title: Repair replicas in the background
+    trigger: "A node came back after an hour offline and served old values for keys written while it was down."
+    say: >-
+      Replicas drift when nodes miss writes. Fix them three ways. Read repair: when a read sees different versions,
+      write the newest back to the stale replica. Hinted handoff: while a node is down, another node keeps its writes
+      and hands them over later. Anti-entropy: a background job compares replicas using hash trees of key ranges and
+      copies only the ranges that differ.
+
+flows:
+  - id: write
+    title: Write with W = 2
+    steps:
+      - {from: client, to: router, ms: 1, say: "put(user:42, ...) goes to any node, which coordinates."}
+      - {from: router, to: n1, ms: 2, say: "The key hashes to a spot on the ring owned by n1, n2 and n3. Send to all three in parallel."}
+      - {from: router, to: n2, ms: 2, say: "n2 writes to its log and confirms: two confirmations so far, counting n1."}
+      - {from: router, to: n3, ms: 2, async: true, say: "n3 is slow today; the coordinator doesn't wait for it."}
+      - {from: router, to: client, ms: 1, say: "Two of three confirmed, so the write succeeds."}
+  - id: read
+    title: Read with R = 2 and read repair
+    steps:
+      - {from: client, to: router, ms: 1, say: "get(user:42)."}
+      - {from: router, to: n1, ms: 2, say: "Ask the owners. n1 returns version 7."}
+      - {from: router, to: n3, ms: 2, say: "n3 returns version 6: it missed the last write."}
+      - {from: router, to: client, ms: 1, say: "Return version 7, the newer one."}
+      - {from: router, to: n3, ms: 2, async: true, say: "Read repair: write version 7 back to n3 in the background."}
+
+deep_dives:
+  - title: Choosing N, W and R
+    body: >-
+      With N replicas, R + W > N makes every read overlap the newest write. W = N makes writes wait for the slowest
+      replica; R = 1 makes reads fast but may return stale data. N = 3, W = 2, R = 2 tolerates one slow or failed node
+      on both paths. A read-heavy cache might use W = 3, R = 1; a write-heavy log W = 1, R = 3.
+    options:
+      - {name: "N=3, W=2, R=2", pros: "Overlapping quorums, tolerates one failure", cons: "Every read touches two nodes"}
+      - {name: "N=3, W=1, R=1", pros: "Fastest, always available", cons: "Reads can be stale; lost writes if that one node dies"}
+      - {name: "N=3, W=3, R=1", pros: "Cheap, fresh reads", cons: "Any node down blocks writes"}
+  - title: Conflicting writes
+    body: >-
+      Two clients can write the same key on different coordinators at once, or during a network split. Last write
+      wins (by timestamp) is simple but silently drops one write and depends on clocks. Version vectors detect that two
+      writes were concurrent and keep both, letting the application merge them (a shopping cart takes the union).
+  - title: Membership and failure detection
+    body: >-
+      Nodes gossip: every second each one tells a few random peers what it knows about everyone's health and ring
+      position. News spreads to the whole cluster in a few rounds without a central coordinator, and a node that stops
+      gossiping is marked suspect, then down.
+
+failures:
+  - kill: [n2]
+    title: One replica node dies
+    say: >-
+      Writes still get two confirmations (n1 and n3), so they succeed; a neighbour keeps hints for n2. Reads still get
+      two answers. When n2 returns, hints and anti-entropy bring it up to date. If it never returns, its ranges are
+      re-replicated to other nodes.
+  - kill: [repair]
+    title: The repair job stops
+    say: >-
+      Nothing fails immediately. Read repair still fixes keys that get read, but rarely read keys can stay stale on
+      one replica, and tombstones can't be purged safely. Run repair regularly, at least once per tombstone grace period.
+
+follow_ups:
+  - q: How would you add range scans?
+    a: >-
+      Hash partitioning scatters neighbouring keys. Use range partitioning (split the key space into ordered ranges,
+      each owned by a node group) so a scan touches few nodes, and split hot ranges as they grow.
+  - q: What does a delete look like?
+    a: >-
+      A tombstone write with a new version. If replicas simply erased the key, one that missed the delete would later
+      look newer and resurrect the value during repair. Tombstones are purged after a grace period longer than any
+      expected outage.
+  - q: How does a client find the right node?
+    a: >-
+      Either any node coordinates and forwards (simplest for clients), or a smart client library learns the ring and
+      sends requests straight to an owner, saving a hop.
+
+rubric:
+  - Partitions with consistent hashing and explains what moves when a node joins.
+  - Replicates N ways and explains quorums (R + W > N).
+  - Discusses tunable consistency and what stale reads look like.
+  - Handles temporary failures (hinted handoff) and drift (read repair, anti-entropy).
+  - Explains tombstones for deletes.
+  - Sizes the cluster from both disk and throughput.
+  - Mentions conflict resolution (last write wins vs version vectors).
+
+quiz:
+  - question: N = 3, W = 2, R = 2. One node is down. What still works?
+    options:
+      - {text: "Reads and writes, since two nodes can still answer", correct: true, why: "Both quorums need two of three."}
+      - {text: "Only reads", correct: false, why: "Writes need two confirmations, which the two live nodes provide."}
+      - {text: "Nothing until the node returns", correct: false, why: "Quorums exist so one failure doesn't stop the system."}
+  - question: Why does a delete write a tombstone instead of erasing the key?
+    options:
+      - {text: "A replica that missed the delete would otherwise bring the value back during repair", correct: true, why: "The tombstone is a newer version that wins over the old value."}
+      - {text: "Erasing is slower than writing", correct: false, why: "Speed isn't the reason."}
+      - {text: "To keep an audit log", correct: false, why: "Tombstones are purged after a grace period."}
+  - question: The estimate says 15 nodes for disk and 22 for throughput. How many do you plan for?
+    options:
+      - {text: "At least 22, plus headroom for failures", correct: true, why: "The cluster must meet both needs; throughput is the binding one."}
+      - {text: "15", correct: false, why: "Disk would fit, but nodes would be overloaded."}
+      - {text: "37", correct: false, why: "The same nodes provide both disk and throughput; you don't add them up."}

@@ -1,0 +1,66 @@
+id: sql-vs-nosql
+title: Choosing a database
+area: data
+order: 1
+summary: Relational databases, key-value stores, document stores and wide-column stores, and how to pick by access pattern.
+why: >-
+  The database is the hardest part of a design to change later. Picking it by fashion ("NoSQL scales") instead of
+  by how the data is read and written leads to either painful joins in application code or a single machine that
+  can't keep up.
+how: |
+  Start from the **queries**, not the data. List the reads and writes the product needs and how often each runs.
+
+  **Relational (SQL).** Tables, joins, transactions across rows, and a query planner. Best when data is connected
+  (orders, users, payments), when you need multi-row invariants ("the balance never goes negative"), or when the
+  questions you'll ask aren't all known yet. Scales up well and out with read replicas; splitting writes across
+  machines takes more work.
+
+  **Key-value.** Get and put by key, nothing else. Extremely fast and easy to shard, because every request names
+  its key. Good for sessions, caches, short links, feature flags.
+
+  **Document.** A key-value store whose values are JSON-like documents you can index into. Good when each item is
+  read and written as a whole (a product listing with nested options) and the shape varies.
+
+  **Wide-column.** Rows keyed by a partition key plus a sort key, spread across many machines. Built for huge write
+  volume and reads of "the latest N items for this key" (messages in a chat, events for a device).
+
+  Many systems use more than one: a relational core for money and accounts, a key-value cache, a search index.
+tradeoffs:
+  use_when:
+    - "Relational: correctness across rows matters, or queries will keep changing."
+    - "Key-value or wide-column: access is always by a known key and volume is huge."
+  avoid_when:
+    - "Key-value: you need ad hoc queries or joins; you'd end up rebuilding them by hand."
+    - "Relational on one machine: write volume is beyond what one leader can take and you haven't planned sharding."
+  alternatives:
+    - {name: "Search index", note: "For full-text and faceted queries; not a source of truth."}
+    - {name: "Object storage", note: "For large blobs such as images and videos, with a database holding their metadata."}
+anchors:
+  - Payment systems keep balances in relational databases for transactions.
+  - Chat apps often store messages in wide-column stores keyed by conversation, sorted by time.
+questions:
+  - q: "When would you choose a key-value store over a relational database?"
+    a: "When every access names a key, there are no joins or multi-row transactions, and the volume needs many machines. Sharding is then trivial because each request goes to one shard."
+  - q: "Why is 'NoSQL scales better' an incomplete answer?"
+    a: "Relational databases scale reads with replicas and can be sharded too. NoSQL stores scale writes more easily because they give up joins and cross-row transactions. The real question is whether your queries need those."
+pitfalls:
+  - Picking a database before listing the queries.
+  - Storing relational data in a document store and then joining in application code.
+  - Using the primary database for full-text search instead of a search index.
+quiz:
+  - question: Users transfer money between accounts and balances must never go negative. Which store fits?
+    options:
+      - {text: "A relational database with transactions", correct: true, why: "Both balance updates must succeed or fail together; that's a multi-row transaction."}
+      - {text: "A key-value store", correct: false, why: "No transactions across keys, so a crash between two writes breaks the invariant."}
+      - {text: "A search index", correct: false, why: "Search indexes aren't a source of truth and don't do transactions."}
+  - question: A chat app reads "the last 50 messages in this conversation" constantly, at enormous volume. What fits best?
+    options:
+      - {text: "A wide-column store partitioned by conversation and sorted by time", correct: true, why: "One partition read returns the newest messages in order, and partitions spread across machines."}
+      - {text: "One relational table with a join per read", correct: false, why: "There's nothing to join, and one leader won't take the write volume."}
+      - {text: "Object storage", correct: false, why: "Built for large files, not small ordered records."}
+  - question: What should you list first when choosing a database?
+    options:
+      - {text: "The reads and writes the product needs, and how often", correct: true, why: "Access patterns decide the data model and the store."}
+      - {text: "The newest database products", correct: false, why: "Fashion isn't a requirement."}
+      - {text: "How many tables you'll have", correct: false, why: "Table count says nothing about how data is accessed."}
+related: [indexing, sharding, replication]

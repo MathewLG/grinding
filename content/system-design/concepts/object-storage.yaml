@@ -1,0 +1,61 @@
+id: object-storage
+title: Object storage
+area: storage
+order: 1
+summary: Store large files (images, video, backups) as immutable objects in a cheap, durable store, and keep only their metadata in the database.
+why: >-
+  Databases are built for many small rows, not multi-megabyte files. Putting photos or videos in database columns
+  bloats backups, replicas and caches. Object stores keep huge numbers of large files durably and cheaply, and can
+  serve them straight to clients.
+how: |
+  An object store is a flat namespace of **buckets** and **keys**, with put, get, delete and list. Objects are
+  usually written whole and not edited in place; to change one, write a new version.
+
+  **Durability** comes from copies or erasure coding across disks and data centers, typically "eleven nines".
+
+  **The usual pattern:** the database stores metadata (owner, size, the object key, status); the bytes live in the
+  object store. Uploads and downloads skip your servers with **pre-signed URLs**: your service signs a short-lived URL
+  that lets the client put or get exactly one object.
+
+  **Large uploads** use multipart upload: the file goes up in parts, in parallel, and a failed part is retried alone.
+
+  Put a CDN in front for popular downloads; the object store is the CDN's origin.
+tradeoffs:
+  use_when:
+    - Files are large, written once and read many times.
+    - You need cheap storage that survives data center failures.
+  avoid_when:
+    - Data is small and frequently updated in place; use a database.
+    - You need queries over the content; keep searchable metadata elsewhere.
+  alternatives:
+    - {name: "Database BLOB column", note: "Fine for small files at small scale; painful beyond that."}
+    - {name: "Network file system", note: "Shared files for legacy apps; harder to scale and more expensive."}
+anchors:
+  - Photo apps store images in object storage and their captions, owners and keys in a database.
+  - Static websites and app bundles are served from a bucket through a CDN.
+questions:
+  - q: "Why upload user files with a pre-signed URL instead of through your API servers?"
+    a: "The bytes go straight to the object store, so API servers don't spend bandwidth and memory relaying gigabytes, and the URL limits the client to one object for a few minutes."
+  - q: "The client uploaded the file but crashed before telling your API. How do you avoid orphaned objects?"
+    a: "Create the metadata row first with status 'pending', and have a background job delete objects whose row stays pending too long, or listen for the store's upload-complete event."
+pitfalls:
+  - Routing every upload and download through application servers.
+  - Making a bucket public when only some objects should be.
+  - Editing objects in place and expecting readers to see changes immediately everywhere.
+quiz:
+  - question: Where do the bytes of a user's uploaded video belong?
+    options:
+      - {text: "In object storage, with metadata in the database", correct: true, why: "Large immutable files in the blob store; small searchable fields in the database."}
+      - {text: "In a database column", correct: false, why: "It bloats replicas, backups and caches."}
+      - {text: "On the local disk of the API server", correct: false, why: "That server can die, and other servers can't read it."}
+  - question: What does a pre-signed URL allow?
+    options:
+      - {text: "A client to upload or download one object directly for a short time", correct: true, why: "The service authorizes; the store moves the bytes."}
+      - {text: "Anyone to list the bucket", correct: false, why: "It covers a single object and operation."}
+      - {text: "Editing an object in place", correct: false, why: "Objects are written whole."}
+  - question: Why use multipart upload for a 5 GB file?
+    options:
+      - {text: "Parts upload in parallel and a failed part is retried alone", correct: true, why: "A network error doesn't restart the whole 5 GB."}
+      - {text: "Object stores reject files over 1 MB", correct: false, why: "They accept large objects; multipart is about reliability and speed."}
+      - {text: "It compresses the file", correct: false, why: "It splits, it doesn't compress."}
+related: [cdn, sql-vs-nosql]

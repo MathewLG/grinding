@@ -1,0 +1,65 @@
+id: consistency
+title: Consistency and the CAP trade-off
+area: distributed
+order: 1
+summary: What readers see when copies of data disagree, and why a network split forces a choice between answering and being correct.
+why: >-
+  As soon as data lives on more than one machine, a read can reach a copy that hasn't seen the latest write. Every
+  replicated system has to say what readers may see, and what happens when machines can't talk to each other.
+  Interviewers want to hear that choice made on purpose.
+how: |
+  **Strong consistency** (linearizability): every read sees the latest acknowledged write, as if there were one copy.
+  Needs coordination on each write (a leader, or a quorum), which costs latency.
+
+  **Eventual consistency:** if writes stop, all copies converge, but meanwhile a read may return an older value.
+  Cheap and fast; fine for likes, view counts, timelines.
+
+  In between are useful guarantees: **read-your-writes** (you always see your own updates), **monotonic reads** (you
+  never see time go backwards), **causal** (a reply is never visible before the message it answers).
+
+  **CAP.** When the network **p**artitions (some machines can't reach others), a system must either refuse some
+  requests to stay **c**onsistent, or keep answering (**a**vailable) and risk returning stale data or accepting
+  conflicting writes. Without a partition you can have both; the everyday trade-off is between consistency and
+  latency.
+
+  **Quorums.** With N copies, writing to W of them and reading from R where R + W > N makes every read overlap the
+  latest write. N = 3, W = 2, R = 2 is a common setting.
+tradeoffs:
+  use_when:
+    - "Strong: money, inventory, unique usernames; anything where a stale read causes a wrong decision."
+    - "Eventual: counters, feeds, caches; anything where a few seconds of staleness is invisible."
+  avoid_when:
+    - "Strong everywhere: latency and availability suffer for data that didn't need it."
+    - "Eventual for invariants: two users can both 'win' the last item in stock."
+  alternatives:
+    - {name: "Read-your-writes", note: "Often the only guarantee users notice; much cheaper than strong consistency."}
+    - {name: "Conflict-free data types", note: "Counters and sets that merge concurrent updates automatically."}
+anchors:
+  - Social feeds tolerate a post appearing a few seconds late for some followers.
+  - Booking systems use strong consistency for the last seat so it isn't sold twice.
+questions:
+  - q: "N = 3 copies, W = 2. What R guarantees reads see the latest acknowledged write, and why?"
+    a: "R = 2. Any 2 copies read and any 2 written must share at least one copy, since 2 + 2 > 3, so the read includes the latest write."
+  - q: "During a network split, a store keeps accepting writes on both sides. What happens when the split heals?"
+    a: "The two sides have conflicting versions. It must resolve them: last write wins (losing one), merging, or asking the application."
+pitfalls:
+  - Saying a system is "CA". Partitions happen; the choice is what to do during one.
+  - Assuming a replica read is fresh because it usually is.
+  - Using last-write-wins with machine clocks that drift, silently dropping writes.
+quiz:
+  - question: With N = 5 copies and W = 3, what's the smallest R that guarantees reading the latest write?
+    options:
+      - {text: "3", correct: true, why: "R + W must exceed N: 3 + 3 = 6 > 5."}
+      - {text: "2", correct: false, why: "2 + 3 = 5 isn't more than 5, so a read set can miss every written copy."}
+      - {text: "5", correct: false, why: "That works but is more than needed."}
+  - question: During a partition, a system answers every request from whichever copy it can reach. What did it choose?
+    options:
+      - {text: "Availability over consistency", correct: true, why: "It keeps answering but may return stale data or accept conflicting writes."}
+      - {text: "Consistency over availability", correct: false, why: "That would mean refusing requests it can't answer correctly."}
+      - {text: "Both", correct: false, why: "During a partition you can't have both."}
+  - question: Which data is fine with eventual consistency?
+    options:
+      - {text: "The like count on a post", correct: true, why: "A count a few seconds behind changes no decision."}
+      - {text: "The remaining stock of a limited product", correct: false, why: "Stale reads lead to overselling."}
+      - {text: "Whether a username is taken", correct: false, why: "Two users could register the same name."}
+related: [replication, sharding]

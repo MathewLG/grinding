@@ -267,7 +267,7 @@ test("visual recall: predict the second half of a run, then grade it", async ({ 
 test("system design: a case study with estimates, staged diagram, flows and failures", async ({ page }) => {
   await page.goto("/#/");
   await page.getByRole("tab", { name: "System design" }).click();
-  await page.getByRole("link", { name: /URL shortener/ }).click();
+  await page.getByRole("link", { name: /^URL shortener/ }).click();
   await expect(page.getByRole("heading", { name: "URL shortener" })).toBeVisible();
   // Estimation: outputs follow the inputs.
   const est = page.getByRole("table", { name: "Estimates" });

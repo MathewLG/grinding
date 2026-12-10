@@ -51,8 +51,8 @@ export function DiagramPlayer({ c, catalog, frames, label }: { c: Case; catalog:
           className="mx-1 min-w-24 flex-1 accent-sky-400" />
       </div>
       {comp && cat ? (
-        <div className="rounded-lg border border-line bg-surface p-3 text-sm" role="region" aria-label={`About ${cat.label}`}>
-          <div className="mb-1 font-semibold">{cat.label}{comp.note && <span className="ml-2 font-normal text-muted">{comp.note}</span>}</div>
+        <div className="rounded-lg border border-line bg-surface p-3 text-sm" role="region" aria-label={`About ${comp.label ?? cat.label}`}>
+          <div className="mb-1 font-semibold">{comp.label ?? cat.label}{comp.note && <span className="ml-2 font-normal text-muted">{comp.note}</span>}</div>
           <dl className="grid gap-1 sm:grid-cols-[6rem_1fr]">
             <dt className="text-faint">Role</dt><dd>{cat.role}</dd>
             <dt className="text-faint">Scaling</dt><dd>{cat.scaling}</dd>

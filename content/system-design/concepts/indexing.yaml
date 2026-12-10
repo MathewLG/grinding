@@ -1,0 +1,63 @@
+id: indexing
+title: Database indexes
+area: data
+order: 2
+summary: Extra sorted structures that let a database find rows without reading the whole table, paid for on every write.
+why: >-
+  Without an index, "find the user with this email" reads every row: fine for a thousand rows, seconds for a
+  hundred million. An index turns that into a few page reads. Most slow queries in real systems are missing or
+  unusable indexes, not slow hardware.
+how: |
+  A **B-tree index** keeps the indexed column's values sorted in a shallow tree (three or four levels cover billions
+  of rows), each pointing to its row. Lookups, range scans (`created_at > ...`) and sorted reads all become cheap.
+
+  **Composite indexes** sort by several columns in order, like a phone book sorted by last name then first name. An
+  index on `(user_id, created_at)` serves "this user's latest posts" directly, but not "all posts since Monday",
+  because the leading column isn't constrained.
+
+  **Covering indexes** include every column a query needs, so the database never touches the table.
+
+  **The cost.** Every insert, update and delete must also update each index, and indexes take disk and memory. A
+  write-heavy table with ten indexes does roughly ten times the write work.
+
+  **LSM trees**, used by many write-heavy stores, buffer writes in memory and merge sorted files in the background:
+  faster writes, slightly slower reads.
+tradeoffs:
+  use_when:
+    - A query filters or sorts by a column and runs often.
+    - Reads dominate and the table is large.
+  avoid_when:
+    - The table is small or the column has few distinct values (an index on a yes/no flag rarely helps).
+    - Writes dominate and nobody queries by that column.
+  alternatives:
+    - {name: "Search index", note: "For text search and many optional filters at once."}
+    - {name: "Precomputed tables", note: "Store the answer (e.g. a feed) instead of computing it per read."}
+anchors:
+  - A login lookup by email uses a unique index on the email column.
+  - Timelines read "newest posts by this author" from a composite index on author and time.
+questions:
+  - q: "An index on (user_id, created_at) exists. Which queries can use it well?"
+    a: "Queries that fix user_id, optionally with a range or sort on created_at. A query on created_at alone can't use it, because entries are grouped by user first."
+  - q: "Why not index every column?"
+    a: "Each index slows every write and uses memory. Indexes that no query uses are pure cost."
+pitfalls:
+  - Composite index columns in the wrong order for the query.
+  - Wrapping the column in a function in the query (e.g. lower(email)), which stops the index from being used unless it's built on that expression.
+  - Adding indexes to a write-heavy table without measuring the write cost.
+quiz:
+  - question: Why does an index make "find by email" fast?
+    options:
+      - {text: "Emails are kept sorted in a shallow tree, so a lookup reads a few pages", correct: true, why: "A B-tree of a hundred million keys is only three or four levels deep."}
+      - {text: "The database caches every row in memory", correct: false, why: "It may cache some, but the index is what avoids the full scan."}
+      - {text: "Indexes compress the table", correct: false, why: "They add data; they don't shrink the table."}
+  - question: What does each extra index cost?
+    options:
+      - {text: "Every write must update it, and it uses disk and memory", correct: true, why: "Faster reads are paid for on writes."}
+      - {text: "Nothing, once it's built", correct: false, why: "It must be kept in sync on every insert, update and delete."}
+      - {text: "Reads on other columns get slower", correct: false, why: "Other reads are unaffected; writes pay the price."}
+  - question: With an index on (country, city), which query can't use it efficiently?
+    options:
+      - {text: "All rows where city = 'Lima'", correct: true, why: "Rows are sorted by country first; without a country, every country's section must be searched."}
+      - {text: "All rows where country = 'PE'", correct: false, why: "The leading column is fixed: a direct range."}
+      - {text: "country = 'PE' and city = 'Lima'", correct: false, why: "Both columns in order: the best case."}
+related: [sql-vs-nosql, caching]

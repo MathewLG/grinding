@@ -133,7 +133,7 @@ export function OrderFlowDrill({ sd, id, seed, onDone }: DrillProps) {
   const c: Case = sd.cases[id];
   const flows = c.flows.filter((f) => f.steps.length >= 3);
   const flow = flows[seed % flows.length];
-  const label = (x: string) => sd.components[c.components.find((k) => k.id === x)!.type].label;
+  const label = (x: string) => { const k = c.components.find((k) => k.id === x)!; return k.label ?? sd.components[k.type].label; };
   const [order, setOrder] = useState<number[]>(() => {
     const idx = flow.steps.map((_, i) => i);
     const s = shuffle(idx, seed + 7);
