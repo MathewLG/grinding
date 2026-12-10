@@ -452,3 +452,22 @@ test("coding mock interview: timed attempt, follow-ups, debrief and grade", asyn
   await kp.getByRole("button", { name: "Easy" }).click();
   await expect(kp).toContainText("Saved as Easy");
 });
+
+test("extended practice is listed per pattern and opens once most of the core is solved", async ({ page }) => {
+  await page.goto("/#/pattern/arrays-hashing");
+  await expect(page.getByText(/Extended practice · solve \d+ more to unlock/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Majority Element/ })).toHaveCount(0);
+  // Mark the core problems solved, as sync or a backup import would.
+  await page.evaluate(async () => {
+    const req = indexedDB.open("grinding");
+    const db: IDBDatabase = await new Promise((ok) => { req.onsuccess = () => ok(req.result); });
+    const tx = db.transaction("progress", "readwrite");
+    for (const id of ["contains-duplicate", "valid-anagram", "two-sum", "group-anagrams", "top-k-frequent-elements", "encode-and-decode-strings"])
+      tx.objectStore("progress").put({ id, status: "solved", rung: 0, attempts: 1, solvedCount: 1, unaidedSolves: 1, updatedAt: Date.now() });
+    await new Promise((ok) => { tx.oncomplete = ok; });
+  });
+  await page.reload();
+  await expect(page.getByText("Extended practice", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /Majority Element/ }).click();
+  await expect(page.getByRole("heading", { name: "Majority Element" })).toBeVisible();
+});

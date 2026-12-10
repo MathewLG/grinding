@@ -196,5 +196,9 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Accessibility pass: axe-core (WCAG 2.1 A/AA) runs in Playwright on 16 pages and fails on serious or critical
   issues. Fixed: faint text contrast (#848d97), heatmap/diagram names matching their visible text, the diagram as a
   group of buttons, the resize separator's value, the help meter's role. Known exceptions inside the code editor.
-- ⬜ Extended tier problems, unlocked per pattern after core mastery
+- 🚧 Extended tier: 95 problems listed in seed-list.yaml under each pattern's `extended` (Top Interview 150 and
+  NeetCode 250 additions). They open per pattern once 60% of its core problems are solved (Home card, pattern page),
+  and the daily session offers them when the core path has nothing new. Authored in batches:
+  - ✅ Batch 1 (Arrays & Hashing): majority element, isomorphic strings, word pattern, ransom note, longest common
+    prefix, summary ranges
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

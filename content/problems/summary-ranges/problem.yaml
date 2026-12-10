@@ -1,0 +1,168 @@
+id: summary-ranges
+title: Summary Ranges
+difficulty: easy
+pattern: arrays-hashing
+subpattern: runs in a sorted array
+lists: [extended, top150]
+leetcode_url: https://leetcode.com/problems/summary-ranges/
+
+statement: |
+  You're given a **sorted** list of **distinct** integers `nums`. Summarize it as the smallest list of ranges that
+  covers exactly those numbers.
+
+  Write a range of consecutive numbers from `a` to `b` as `"a->b"`, and a single number as `"a"`.
+examples:
+  - input: {nums: [0, 1, 2, 4, 5, 7]}
+    output: ["0->2", "4->5", "7"]
+  - input: {nums: [0, 2, 3, 4, 6, 8, 9]}
+    output: ["0", "2->4", "6", "8->9"]
+constraints:
+  - "0 ≤ nums.length ≤ 20"
+  - "-2^31 ≤ nums[i] ≤ 2^31 - 1"
+  - "nums is sorted in increasing order and has no duplicates."
+
+signature:
+  fn: summaryRanges
+  params: [{name: nums, type: "List[int]"}]
+  returns: "List[str]"
+
+recognition: >
+  In a sorted list, a range of consecutive numbers is a **run** of neighbours that differ by exactly 1. Walk once,
+  remember where the current run started, and close it whenever the next number breaks the chain.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "One linear scan over the array, grouping neighbours into runs."}
+  - {pattern: intervals, why: "The output looks like intervals, but there's nothing to merge or sort: the input is already sorted points."}
+  - {pattern: sliding-window, why: "The run is a window of sorts, but it never shrinks from the left; it simply restarts."}
+  - {pattern: binary-search, why: "Every number must be visited to build the output anyway."}
+
+approach_quiz:
+  - question: "When does a run end at index r?"
+    options:
+      - {text: "When r is the last index or nums[r + 1] isn't nums[r] + 1", correct: true, why: "That's exactly where consecutiveness breaks."}
+      - {text: "When nums[r] is even", why: "Parity is irrelevant."}
+      - {text: "Every two numbers", why: "Runs can be any length."}
+  - question: "How do you write a run of one number?"
+    options:
+      - {text: "As just the number, \"7\"", correct: true, why: "The format asks for \"a\" when a == b."}
+      - {text: "As \"7->7\"", why: "That's not the required format."}
+      - {text: "Skip it", why: "Every number must be covered."}
+
+lesson:
+  intuition: |
+    Sorted and distinct means consecutive numbers sit **next to each other**: `0 1 2` then a jump to `4`. Each run of
+    +1 steps becomes one range.
+  brute_force: |
+    From each run start, extend a second index while the next number is one bigger.
+
+    {{brute}}
+  bottleneck: |
+    That's already O(n): each index is visited once by the inner loop. The single-loop version below is the same
+    idea, just with one loop and two markers, `l` and `r`.
+  key_insight: |
+    Keep `l` at the start of the current run and let `r` walk. Close the run at `r` when the chain breaks (or the array
+    ends), format it, and start the next run at `r + 1`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **When the loop reaches r, `nums[l..r]` are consecutive integers and every number before l is already summarized.**
+    Closing at the break keeps each output range maximal, because the next number isn't adjacent.
+  complexity: |
+    - **Time O(n):** one pass.
+    - **Space O(1)** besides the output.
+  edge_cases: |
+    - **Empty list:** return `[]`.
+    - **The last run:** close it when `r` is the last index, or it's lost.
+    - **Single-number runs:** write `"7"`, not `"7->7"`.
+    - **Negative numbers:** `"-3->-1"` works with plain formatting.
+
+hints:
+  - "In a sorted list of distinct numbers, where can a run of consecutive values end?"
+  - "Track where the current run started. What tells you, at index r, that the run ends there?"
+  - "Close the run when r is last or nums[r + 1] != nums[r] + 1; write one number alone without an arrow."
+pseudocode: |
+  ```
+  l = 0
+  for r in 0..n-1:
+      if r is last or nums[r+1] != nums[r] + 1:
+          add "nums[l]" if l == r else "nums[l]->nums[r]"
+          l = r + 1
+  ```
+scaffold: |
+  class Solution:
+      def summaryRanges(self, nums: List[int]) -> List[str]:
+          out = []
+          l = 0
+          for r in range(len(nums)):
+              if ___:
+                  out.append(str(nums[l]) if l == r else f"{nums[l]}->{nums[r]}")
+                  ___
+          return out
+scaffold_answers: ["r + 1 == len(nums) or nums[r + 1] != nums[r] + 1", "l = r + 1"]
+
+walkthrough:
+  - title: "Mark where the run starts"
+    explain: "`l` is the first number of the current run."
+    code: |
+      class Solution:
+          def summaryRanges(self, nums: List[int]) -> List[str]:
+              out = []
+              l = 0
+  - title: "Close the run where the chain breaks"
+    explain: "At the last index, or before a gap, the run nums[l..r] is complete: format it and start the next run after r."
+    code: |
+      class Solution:
+          def summaryRanges(self, nums: List[int]) -> List[str]:
+              out = []
+              l = 0
+              for r in range(len(nums)):
+                  if r + 1 == len(nums) or nums[r + 1] != nums[r] + 1:
+                      out.append(str(nums[l]) if l == r else f"{nums[l]}->{nums[r]}")
+                      l = r + 1
+              return out
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Why is there no faster-than-brute version?"
+    a: "The natural two-index scan is already linear; every number has to appear in the output anyway. The lesson here is handling the boundaries cleanly."
+  - q: "Could two neighbours differ by 0?"
+    a: "No: the numbers are distinct, so neighbours differ by at least 1."
+follow_ups:
+  - q: "Missing Ranges: given a range [lo, hi], list the gaps that nums doesn't cover."
+    a: "Walk the same way, but output the space between consecutive numbers (and before the first and after the last) when it's non-empty."
+  - q: "Numbers arrive as a stream and you must report the ranges at any time."
+    a: "Keep disjoint intervals in a sorted structure and merge a new number with its neighbours (Data Stream as Disjoint Intervals)."
+key_points:
+  - "Sorted and distinct: consecutive values are adjacent."
+  - "Close a run when the next value isn't one more, or at the end."
+  - "Single numbers are written without an arrow."
+  - "One pass, O(n)."
+
+tests:
+  - {input: {nums: [0, 1, 2, 4, 5, 7]}, tags: [basic, last-run], visible: true}
+  - {input: {nums: [0, 2, 3, 4, 6, 8, 9]}, tags: [basic, single], visible: true}
+  - {input: {nums: []}, tags: [empty], visible: true}
+  - {input: {nums: [5]}, tags: [single, last-run]}
+  - {input: {nums: [-3, -2, -1, 1]}, tags: [negatives, single]}
+  - {input: {nums: [1, 2, 3, 4]}, tags: [last-run]}
+  - {input: {nums: [-2147483648, 2147483647]}, tags: [extremes, single]}
+  # No perf test: at most 20 numbers, and any reasonable scan is linear.
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [0, 1, 2, 4, 5, 7]}}
+  - {label: "Example 2", input: {nums: [0, 2, 3, 4, 6, 8, 9]}}
+
+common_mistakes:
+  - id: always-arrow
+    file: mutants/always_arrow.py
+    tags: [single]
+    message: "A run of **one** number must be written as just the number (`\"7\"`), not `\"7->7\"`."
+    fix_hint: "Use `str(nums[l]) if l == r else f\"{nums[l]}->{nums[r]}\"`."
+  - id: drops-last-run
+    file: mutants/drops_last_run.py
+    tags: [last-run]
+    message: "The **last run** is never written: the loop only closes a run when it sees a gap after it."
+    fix_hint: "Also close the run when `r` is the last index."
