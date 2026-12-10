@@ -1,0 +1,174 @@
+id: stock-exchange
+title: Stock exchange
+level: advanced
+order: 26
+summary: >-
+  Accept buy and sell orders, match them fairly by price and time, and publish trades and market data, with
+  predictable microsecond-scale latency. Every participant must see the same sequence of events.
+concepts: [event-streams, replication, clocks, pub-sub, idempotency, estimation]
+
+requirements:
+  functional:
+    - Brokers submit limit orders (buy or sell a quantity at a price) and cancel them.
+    - Orders match by price, then by arrival time; partial fills are allowed.
+    - Publish every trade and the order book's top levels to all participants.
+  non_functional:
+    - Matching latency in the tens of microseconds, with low variance.
+    - Strict fairness, meaning the same ordering for everyone, reproducible later.
+    - No order or trade is ever lost; failover in seconds.
+  out_of_scope:
+    - Clearing and settlement after the trade.
+  why: >-
+    Fairness means one total order of events, so each symbol's book is handled by a single thread that never waits on
+    a disk or a network inside the matching loop. Durability comes from a sequenced log replicated before results go
+    out, and determinism lets a standby replay the same log and reach the same state.
+
+estimation:
+  inputs:
+    symbols: {value: 8000, label: "Listed symbols", min: 10, max: 100000}
+    orders_day: {value: 1000000000, label: "Orders and cancels per day", min: 1000000, max: 100000000000}
+    trading_hours: {value: 6.5, label: "Trading hours per day", min: 1, max: 24}
+    peak_factor: {value: 10, label: "Peak / average (open and close)", min: 1, max: 100}
+    bytes_per_msg: {value: 64, label: "Bytes per sequenced message", min: 16, max: 512}
+  outputs:
+    - {id: avg_rate, label: "Average orders per second", formula: "orders_day / (trading_hours * 3600)", unit: qps, stated: 43000}
+    - {id: peak_rate, label: "Peak orders per second", formula: "avg_rate * peak_factor", unit: qps, stated: 430000}
+    - {id: log_day, label: "Sequenced log per day", formula: "orders_day * bytes_per_msg", unit: bytes, stated: 64000000000,
+       note: "Fits on one machine's disk; replayable from the start of the day."}
+
+api:
+  - method: POST
+    path: /v1/orders
+    request: '{"client_order_id": "b7-991", "symbol": "ACME", "side": "buy", "price": "101.25", "qty": 300}'
+    response: '202 {"order_id": 88123, "seq": 5501223}'
+    notes: In practice a binary protocol over persistent connections; client_order_id makes resubmits idempotent.
+  - method: DELETE
+    path: '/v1/orders/{order_id}'
+    response: '202 {"seq": 5501301}'
+
+data_model:
+  entities:
+    - name: sequenced log
+      key: seq
+      fields:
+        - [type, string, "new order, cancel, trade"]
+        - [payload, bytes, "fixed-size binary record"]
+    - name: order book (in memory, per symbol)
+      key: symbol
+      fields:
+        - [bids, "price levels, best first, each a FIFO queue of orders", ""]
+        - [asks, "price levels, best first, each a FIFO queue of orders", ""]
+  why: >-
+    The log is the database: state is a pure function of the sequenced messages. The order book lives in memory as
+    price levels with FIFO queues, so the best price and the oldest order at that price are found in constant time.
+
+components:
+  - {id: brokers, type: client, at: [0, 1], label: "Brokers"}
+  - {id: gateway, type: api_gateway, at: [1, 1], label: "Order gateways"}
+  - {id: risk, type: service, at: [2, 0], label: "Risk checks"}
+  - {id: sequencer, type: queue, at: [2, 1], label: "Sequencer + log"}
+  - {id: engine, type: service, at: [3, 1], label: "Matching engine"}
+  - {id: standby, type: replica, at: [3, 2], label: "Standby engine"}
+  - {id: mdata, type: realtime_gateway, at: [4, 1], label: "Market data"}
+  - {id: reports, type: database, at: [4, 0], label: "Trade reports"}
+
+edges:
+  - [brokers, gateway]
+  - [gateway, risk]
+  - [gateway, sequencer]
+  - [sequencer, engine]
+  - [sequencer, standby]
+  - [engine, mdata]
+  - [engine, reports]
+
+stages:
+  - add: [brokers, gateway, sequencer, engine]
+    title: Sequence, then match on one thread
+    say: >-
+      Gateways accept orders and send them to a sequencer that stamps each with a number and writes it to a log. The
+      matching engine reads the log in order and updates each symbol's in-memory book on a single thread, with no locks.
+  - add: [risk]
+    title: Pre-trade risk checks
+    trigger: "A broker's buggy algorithm sent 2 million buy orders in a minute, far beyond its credit."
+    say: >-
+      Gateways check limits (order size, price bands, credit) before sequencing, so bad orders never reach the engine.
+      Checks run in memory with limits pushed from the risk service.
+  - add: [standby, mdata, reports]
+    title: Hot standby and market data
+    trigger: "The engine host lost power at 10:42; trading halted for 25 minutes while we rebuilt the books."
+    say: >-
+      A standby engine consumes the same log and builds identical books; because matching is deterministic, it can take
+      over within seconds. Trades fan out to a market-data publisher and to a store of trade reports.
+
+flows:
+  - id: match
+    title: A buy order crosses the book
+    steps:
+      - {from: brokers, to: gateway, ms: 0.02, say: "Buy 300 ACME at 101.25, client order id b7-991."}
+      - {from: gateway, to: risk, ms: 0.005, say: "Within the broker's credit and the price band: accept."}
+      - {from: gateway, to: sequencer, ms: 0.01, say: "The sequencer stamps it seq 5501223 and replicates the record before passing it on."}
+      - {from: sequencer, to: engine, ms: 0.005, say: "Best ask is 101.20 with 200 shares, then 101.25 with 500: fill 200 at 101.20 and 100 at 101.25."}
+      - {from: engine, to: mdata, ms: 0.01, say: "Publish both trades and the new top of book to every subscriber."}
+      - {from: engine, to: sequencer, ms: 0.005, say: "The fills are written to the log as well, so a replay reproduces them."}
+      - {from: sequencer, to: gateway, ms: 0.01, say: "Execution reports go back through the gateways to both sides' brokers."}
+
+deep_dives:
+  - title: Why single-threaded matching
+    body: >-
+      Locks and thread hand-offs add microseconds and jitter. One thread per symbol (or group of symbols), with the
+      book in memory and no I/O inside the loop, gives predictable latency and a trivially fair order.
+  - title: Determinism and replay
+    body: >-
+      The engine must produce the same output from the same log: no wall-clock reads, no random numbers, no hash map
+      iteration order in decisions. Then the standby, an auditor or a debugger can replay any day exactly.
+  - title: Fair market data
+    body: >-
+      Everyone must get updates at the same moment. Exchanges use multicast with sequence numbers (gaps are recovered
+      from a replay service) and equal-length connections in the colocation room.
+
+failures:
+  - kill: [engine]
+    title: The primary matching engine dies
+    say: >-
+      The standby has applied the same log up to the last sequence number; it becomes primary and gateways reconnect.
+      Orders that were sequenced but not acknowledged are re-sent with the same client order id and ignored as duplicates.
+  - kill: [mdata]
+    title: A market-data publisher fails
+    say: >-
+      Matching continues. Subscribers detect the gap in sequence numbers and request missing messages from a
+      replay service; a backup publisher takes over the stream.
+
+follow_ups:
+  - q: Why not store order books in a database?
+    a: >-
+      A database round trip costs far more than the whole matching budget. The sequenced log already guarantees
+      durability; the in-memory book is just a cache of the log's result.
+  - q: How would you scale to more symbols?
+    a: >-
+      Partition symbols across engine threads or hosts, each with its own sequence. Orders for different symbols never
+      interact, so partitions don't need to coordinate.
+
+rubric:
+  - Estimates peak order rate and log size.
+  - Sequences every event into one totally ordered, durable log.
+  - Matches with an in-memory, single-threaded engine using price-time priority.
+  - Uses determinism to run a hot standby and replay.
+  - Puts risk checks before the engine.
+  - Publishes market data fairly with sequence numbers and gap recovery.
+
+quiz:
+  - question: How is fairness between two orders guaranteed?
+    options:
+      - {text: "The sequencer assigns one total order and the engine processes it in that order", correct: true, why: "Price, then sequence number."}
+      - {text: "Each gateway timestamps with its own clock", correct: false, why: "Clocks differ; sequence numbers don't."}
+      - {text: "Orders from bigger brokers go first", correct: false, why: "That's not fair."}
+  - question: Why can a standby take over in seconds?
+    options:
+      - {text: "It replays the same log through the same deterministic code", correct: true, why: "Same input, same book."}
+      - {text: "It queries the primary's memory", correct: false, why: "The primary is dead."}
+      - {text: "It rebuilds books from the trade reports database", correct: false, why: "Too slow and missing resting orders."}
+  - question: Why match on a single thread?
+    options:
+      - {text: "No locks or hand-offs, so latency is low and predictable", correct: true, why: "Jitter matters as much as speed."}
+      - {text: "Multi-threading isn't possible in exchanges", correct: false, why: "It is; it just hurts here."}
+      - {text: "It uses less memory", correct: false, why: "Memory isn't the constraint."}

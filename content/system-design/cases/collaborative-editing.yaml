@@ -1,0 +1,167 @@
+id: collaborative-editing
+title: Collaborative document editing
+level: advanced
+order: 22
+summary: >-
+  Several people edit the same document at once and see each other's changes and cursors live, including after
+  editing offline. The core problem is merging concurrent edits so everyone ends up with the same text.
+concepts: [clocks, realtime, event-streams, consistency, object-storage, sharding]
+
+requirements:
+  functional:
+    - Multiple users edit a document simultaneously and see changes within a fraction of a second.
+    - See collaborators' cursors and selections.
+    - Edit offline; changes merge when reconnecting.
+    - Version history.
+  non_functional:
+    - Every user converges to the same document; no keystroke is lost.
+    - Typing feels instant (local edits never wait for the server).
+  out_of_scope:
+    - Rich formatting details, comments, permissions UI.
+  why: >-
+    Local typing must be instant, so edits are applied locally first and sent later; therefore concurrent edits are
+    normal, and the system needs a merge rule that always converges. The usual answers are OT with a central server or
+    CRDTs.
+
+estimation:
+  inputs:
+    active_docs: {value: 2000000, label: "Documents open at peak", min: 1000, max: 50000000}
+    editors_per_doc: {value: 2, label: "Average editors per open document", min: 1, max: 50}
+    ops_per_editor: {value: 2, label: "Operations per editor per second (batched keystrokes)", min: 0.1, max: 20}
+    op_bytes: {value: 100, label: "Bytes per stored operation", min: 20, max: 1000}
+  outputs:
+    - {id: ops_s, label: "Operations per second", formula: "active_docs * editors_per_doc * ops_per_editor", unit: qps, stated: 8000000}
+    - {id: log_day, label: "Operation log written per day (if peak all day)", formula: "ops_s * op_bytes * 86400", unit: bytes,
+       stated: 69000000000000, note: "Compact old operations into snapshots so logs don't grow forever."}
+
+api:
+  - method: WS
+    path: /docs/{id}/session
+    response: 'stream of operations and cursor updates'
+    notes: 'The client sends {"ops": [...], "base_rev": 812}; the server replies with an ack and the transformed operations of others.'
+  - method: GET
+    path: /docs/{id}?rev=latest
+    response: '200 {"snapshot": "...", "rev": 812}'
+
+data_model:
+  entities:
+    - name: operations
+      key: "(doc_id, rev)"
+      fields:
+        - [rev, "increasing per document", "the server's order"]
+        - [op, "insert/delete with position or ids", ""]
+        - [author, id, ""]
+    - name: snapshots
+      key: "(doc_id, rev)"
+      fields:
+        - [content, "the full document at rev", "written every few hundred ops, in object storage"]
+  why: >-
+    The operation log is the source of truth and gives history for free; snapshots make loading fast (latest snapshot
+    plus the ops after it). Each document's log is independent, so documents shard cleanly.
+
+components:
+  - {id: alice, type: client, at: [0, 0], label: "Editor A"}
+  - {id: bob, type: client, at: [0, 2], label: "Editor B"}
+  - {id: gw, type: realtime_gateway, at: [1, 1]}
+  - {id: doc, type: service, at: [2, 1], label: "Document session"}
+  - {id: oplog, type: kv_store, at: [3, 1], label: "Operation log"}
+  - {id: snaps, type: blob_store, at: [3, 2], label: "Snapshots"}
+  - {id: compactor, type: worker, at: [4, 2], label: "Compactor"}
+
+edges:
+  - [alice, gw]
+  - [bob, gw]
+  - [gw, doc]
+  - [doc, oplog]
+  - [doc, snaps]
+  - [compactor, oplog]
+  - [compactor, snaps]
+
+stages:
+  - add: [alice, bob, gw, doc, oplog]
+    title: One session per document orders all edits
+    say: >-
+      All editors of a document connect to the same session server (route by document id). Clients apply their edits
+      locally and send them with the revision they were based on. The server transforms each incoming operation against
+      the operations it hasn't seen, assigns the next revision, appends it to the log and broadcasts it.
+  - add: [snaps, compactor]
+    title: Snapshots and compaction
+    trigger: "Opening a two-year-old document replayed 3 million operations and took 40 seconds."
+    say: >-
+      A compactor writes a snapshot every few hundred operations. Loading reads the latest snapshot plus a short tail
+      of operations; old operations move to cheaper storage for history.
+
+flows:
+  - id: concurrent
+    title: Two people type at once
+    steps:
+      - {from: alice, to: gw, ms: 30, say: "A inserts 'very ' at position 4, already shown on her screen, based on revision 812."}
+      - {from: bob, to: gw, ms: 30, say: "At the same moment B deletes the character at position 10, also based on 812."}
+      - {from: gw, to: doc, ms: 1, say: "Both reach the document's session server; A's arrives first and becomes revision 813."}
+      - {from: doc, to: oplog, ms: 3, say: "Append revision 813."}
+      - {from: doc, to: oplog, ms: 3, say: "B's delete was based on 812, so it's transformed past A's insert: position 10 becomes 15. Stored as 814."}
+      - {from: doc, to: gw, ms: 1, say: "Broadcast: A gets B's transformed delete, B gets A's insert."}
+      - {from: gw, to: alice, ms: 30, say: "Both screens now show the same text."}
+
+deep_dives:
+  - title: OT or CRDT?
+    body: >-
+      Operational transformation needs a central server to order operations, which suits online collaboration and keeps
+      the data small. CRDTs give every character a unique, ordered id so replicas merge in any order without a server,
+      which suits offline-first and peer-to-peer editing, at the cost of more metadata per character (reduced by modern
+      compact encodings).
+    options:
+      - {name: Operational transformation, pros: "Compact; mature for online editing", cons: "Needs a central ordering server; tricky transform functions"}
+      - {name: Sequence CRDT, pros: "Merges in any order; works offline and peer to peer", cons: "Per-character metadata; tombstones to garbage-collect"}
+  - title: Presence and cursors
+    body: >-
+      Cursor positions change constantly and don't need to be stored. Send them through the session as ephemeral
+      messages, throttled to a few per second, and transform them like operations so they stay in the right place.
+
+failures:
+  - kill: [doc]
+    title: The document's session server crashes
+    say: >-
+      Clients reconnect and are routed to a new session server, which loads the latest snapshot and log. Each client
+      resends its unacknowledged operations based on its last known revision; they're transformed and applied, so no
+      keystrokes are lost.
+  - kill: [gw]
+    title: A user loses their connection
+    say: >-
+      They keep typing locally. On reconnect, their buffered operations are sent based on the last revision they saw and
+      merged; with CRDTs, even long offline sessions merge automatically.
+
+follow_ups:
+  - q: How do you scale to millions of documents?
+    a: >-
+      Shard documents across session servers by document id (consistent hashing); each document lives on exactly one
+      session at a time, chosen through a lease so two servers never order the same document.
+  - q: How does version history work?
+    a: >-
+      Every revision is in the log; show named versions as snapshots at chosen revisions, and reconstruct any point by
+      replaying from the nearest snapshot.
+
+rubric:
+  - Applies edits locally first and explains why that creates concurrency.
+  - Chooses OT with a central sequencer or CRDTs, and explains the trade-off.
+  - Keeps an operation log with revisions, plus snapshots.
+  - Routes each document to one session server.
+  - Handles reconnects by resending unacknowledged operations.
+  - Treats presence as ephemeral.
+
+quiz:
+  - question: Why must edits be applied locally before the server confirms them?
+    options:
+      - {text: "Typing must feel instant; waiting for a round trip per keystroke is unusable", correct: true, why: "This is what makes concurrent edits unavoidable."}
+      - {text: "To save bandwidth", correct: false, why: "It's about responsiveness."}
+      - {text: "Servers can't handle keystrokes", correct: false, why: "They can; latency is the issue."}
+  - question: B's delete at position 10 was based on a revision before A inserted 5 characters at position 4. Where should it apply?
+    options:
+      - {text: "Position 15", correct: true, why: "A's insertion shifted later text by 5."}
+      - {text: "Position 10", correct: false, why: "That deletes the wrong character."}
+      - {text: "Position 5", correct: false, why: "The shift goes the other way."}
+  - question: What do CRDTs make possible that plain OT doesn't?
+    options:
+      - {text: "Merging edits in any order without a central server", correct: true, why: "Useful offline and peer to peer."}
+      - {text: "Smaller documents", correct: false, why: "They usually carry more metadata."}
+      - {text: "Strong consistency", correct: false, why: "They converge eventually."}

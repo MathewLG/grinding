@@ -1,0 +1,62 @@
+id: time-series
+title: Time-series data
+area: storage
+order: 5
+summary: Store measurements over time (metrics, sensor readings, prices) for fast appends, range queries and cheap long-term retention.
+why: >-
+  Metrics arrive as an endless stream of (series, timestamp, value) points, are almost never updated, and are queried
+  as "this series over the last hour". General databases handle that poorly at millions of points a second. Time-series
+  stores are built around exactly this shape.
+how: |
+  A **series** is identified by a metric name plus labels (`http_requests{service="cart", status="500"}`). Points are
+  appended in time order.
+
+  **Storage.** Recent points are buffered in memory and written in blocks per series and time window. Consecutive
+  timestamps and values are similar, so **delta and XOR encodings** compress points to a couple of bytes each.
+
+  **Downsampling and retention.** Keep raw points for days, 1-minute aggregates (min, max, sum, count) for months and
+  1-hour aggregates for years. Old raw blocks are dropped whole.
+
+  **Querying.** Look up series by labels (an inverted index from label values to series), read the blocks covering
+  the time range, and aggregate (rate, sum by label, percentiles).
+
+  **Cardinality** is the enemy: every unique label combination is a new series. A label like `user_id` explodes the
+  number of series and the memory used to index them.
+tradeoffs:
+  use_when:
+    - Append-mostly measurements queried by time range and aggregated.
+  avoid_when:
+    - Individual events you need to look up or join (use logs or a database).
+    - Labels with unbounded values.
+  alternatives:
+    - {name: "Columnar analytics database", note: "Flexible SQL over events; heavier for live dashboards."}
+    - {name: "Relational table with a time index", note: "Fine for small volumes."}
+anchors:
+  - Infrastructure monitoring stores per-host and per-service metrics in time-series databases.
+  - Financial charts read price series downsampled to the zoom level.
+questions:
+  - q: "Why is a user_id label a bad idea for a request metric?"
+    a: "Each user creates a new series. Millions of users mean millions of series, each with its own index entry and memory buffer, and queries have to scan all of them. Use logs or traces for per-user detail."
+  - q: "How do you keep a year of metrics cheaply?"
+    a: "Downsample: keep raw points for a couple of weeks, then only per-minute and per-hour aggregates, which are hundreds of times smaller."
+pitfalls:
+  - High-cardinality labels.
+  - Storing averages only (you can't recombine averages or recover percentiles); store sums, counts and histograms.
+  - Querying raw data over long ranges instead of using rollups.
+quiz:
+  - question: What blows up a time-series database's memory?
+    options:
+      - {text: "Labels with many unique values (high cardinality)", correct: true, why: "Each combination is a separate series."}
+      - {text: "Many points per series", correct: false, why: "Points compress well."}
+      - {text: "Long metric names", correct: false, why: "Minor."}
+  - question: Why store sum and count instead of averages in rollups?
+    options:
+      - {text: "Sums and counts combine across hosts and windows; averages don't", correct: true, why: "The average of averages is wrong when counts differ."}
+      - {text: "They're smaller", correct: false, why: "Two numbers instead of one."}
+      - {text: "Averages can't be stored", correct: false, why: "They can, but they can't be merged."}
+  - question: Why do consecutive points compress to a couple of bytes?
+    options:
+      - {text: "Timestamps and values change little between points, so deltas are tiny", correct: true, why: "Delta and XOR encodings exploit that."}
+      - {text: "Values are rounded", correct: false, why: "Compression is lossless."}
+      - {text: "Only every tenth point is kept", correct: false, why: "That's downsampling, a separate step."}
+related: [event-streams, inverted-index]

@@ -1,0 +1,65 @@
+id: clocks
+title: Clocks, ordering and conflict resolution
+area: distributed
+order: 4
+summary: Why wall clocks can't order events across machines, and how logical clocks, version vectors and CRDTs do it instead.
+why: >-
+  "Last write wins" by timestamp sounds fine until two servers' clocks differ by 200 ms and the older write wins.
+  Distributed systems need a notion of "happened before" that doesn't depend on clocks agreeing, and a way to merge
+  edits made concurrently.
+how: |
+  **Wall clocks drift** and get corrected by jumps, forward or back. Timestamps from different machines can't safely
+  decide order within their error margin.
+
+  **Lamport clocks.** Every node keeps a counter; it increments on each event and, on receiving a message, jumps to
+  max(own, received) + 1. If A happened before B, A's number is smaller. The reverse isn't guaranteed: smaller numbers
+  don't prove causality.
+
+  **Version vectors.** One counter per node. Comparing two vectors tells you whether one version descends from the
+  other or whether they are **concurrent** (each has updates the other lacks). Concurrent versions are conflicts to be
+  merged, not silently overwritten.
+
+  **CRDTs** (conflict-free replicated data types) are structures whose merge is automatic and always converges:
+  counters that sum per-node increments, sets that track adds and removes, and sequences for text editing where each
+  character has a unique, ordered id. Replicas accept edits offline and converge when they sync.
+
+  **Operational transformation (OT)** is the other approach for collaborative text: a central server transforms
+  concurrent operations against each other ("insert at 5" becomes "insert at 6" if someone inserted before it).
+tradeoffs:
+  use_when:
+    - Multiple replicas or devices accept writes for the same data.
+    - Offline editing must merge later without losing work.
+  avoid_when:
+    - A single leader orders all writes anyway; its log order is enough.
+  alternatives:
+    - {name: "Single leader / sequencer", note: "Order everything in one place; simple, but every write goes through it."}
+    - {name: "Last write wins", note: "Simple; silently drops concurrent writes."}
+anchors:
+  - Collaborative editors merge concurrent keystrokes with OT or sequence CRDTs.
+  - Leaderless key-value stores keep version vectors and return siblings on conflict.
+questions:
+  - q: "Why not order events by their timestamps?"
+    a: "Clocks on different machines disagree by milliseconds or more and can jump backward, so a later event can carry an earlier timestamp. Use a single sequencer, or logical clocks that follow causality."
+  - q: "Two replicas each increment a counter while partitioned. How does a CRDT counter merge?"
+    a: "Each replica keeps its own increment total; the value is the sum of all replicas' totals, and merging takes each replica's maximum. Both increments survive."
+pitfalls:
+  - Last write wins with unsynchronized clocks.
+  - Treating concurrent versions as one newer than the other.
+  - Assuming Lamport order means causality in both directions.
+quiz:
+  - question: Two version vectors each have an entry larger than the other's. What does that mean?
+    options:
+      - {text: "The versions are concurrent and must be merged", correct: true, why: "Neither descends from the other."}
+      - {text: "The larger sum wins", correct: false, why: "Sums don't capture causality."}
+      - {text: "One is corrupt", correct: false, why: "Concurrent edits are normal."}
+  - question: What does a CRDT guarantee?
+    options:
+      - {text: "Replicas that have seen the same updates converge to the same state, whatever the order", correct: true, why: "Merges are commutative, associative and idempotent."}
+      - {text: "No concurrent edits happen", correct: false, why: "It's designed for them."}
+      - {text: "Strong consistency", correct: false, why: "It's eventual, but conflict-free."}
+  - question: Why is last-write-wins by wall clock risky?
+    options:
+      - {text: "Clock skew can make an older write look newer, silently dropping the real latest one", correct: true, why: "Writes are lost without any error."}
+      - {text: "It's slow", correct: false, why: "It's fast; correctness is the issue."}
+      - {text: "Clocks don't have milliseconds", correct: false, why: "Precision isn't the issue."}
+related: [consistency, replication]

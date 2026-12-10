@@ -1,0 +1,176 @@
+id: top-k
+title: Top-K heavy hitters
+level: advanced
+order: 23
+summary: >-
+  Show the most played songs, most searched terms or most viewed videos over the last minute, hour and day. Events
+  arrive by the million per second, so counting every key exactly in one place is not an option.
+concepts: [probabilistic-structures, event-streams, sharding, caching, estimation]
+
+requirements:
+  functional:
+    - Return the top K items (K up to 100) for windows of 1 minute, 1 hour and 1 day.
+    - Results refresh within about a minute for the short windows.
+  non_functional:
+    - Ingest about a million events per second at peak.
+    - Reads are frequent (every home page) and must be fast.
+    - Small errors in counts are acceptable for the short windows; the daily list should be exact.
+  out_of_scope:
+    - Personalized rankings.
+  why: >-
+    Approximate answers are acceptable fast, exact answers are acceptable slow. That points to two paths: a streaming
+    path with compact sketches for fresh results, and a batch path that recounts exactly from the event log.
+
+estimation:
+  inputs:
+    events_s: {value: 1000000, label: "Events per second at peak", min: 1000, max: 100000000}
+    distinct_keys: {value: 50000000, label: "Distinct keys per day", min: 1000, max: 10000000000}
+    bytes_per_counter: {value: 40, label: "Bytes per exact counter (key + count)", min: 8, max: 200}
+    sketch_width: {value: 2000000, label: "Count-min width (counters per row)", min: 1000, max: 100000000}
+    sketch_depth: {value: 5, label: "Count-min rows", min: 1, max: 20}
+  outputs:
+    - {id: events_day, label: "Events per day", formula: "events_s * 86400", unit: count, stated: 86000000000}
+    - {id: exact_mem, label: "Memory for exact counters", formula: "distinct_keys * bytes_per_counter", unit: bytes, stated: 2000000000,
+       note: "Per window per aggregator, and it grows with every new key."}
+    - {id: sketch_mem, label: "Memory for a count-min sketch", formula: "sketch_width * sketch_depth * 4", unit: bytes, stated: 40000000,
+       note: "Fixed size, whatever the number of keys; 4-byte counters."}
+
+api:
+  - method: GET
+    path: '/v1/top?window=1h&k=10'
+    response: '200 {"items": [{"key": "song:42", "count": 981233}, ...], "as_of": "..."}'
+    notes: Served from a cache refreshed every few seconds.
+
+data_model:
+  entities:
+    - name: play events
+      key: "(partition, offset)"
+      fields:
+        - [key, string, "the item played or searched"]
+        - [ts, timestamp, ""]
+    - name: top lists
+      key: "(window, window_start)"
+      fields:
+        - [items, "list of (key, count)", "at most a few hundred entries"]
+  why: >-
+    The log is the source of truth for exact recounts. Only small top lists are stored for serving, never the full
+    table of counts.
+
+components:
+  - {id: clients, type: client, at: [0, 1], label: "Players"}
+  - {id: ingest, type: service, at: [1, 1], label: "Event API"}
+  - {id: log, type: queue, at: [2, 1], label: "Event log"}
+  - {id: agg, type: worker, at: [3, 1], label: "Stream aggregators"}
+  - {id: merge, type: service, at: [4, 1], label: "Top-K merger"}
+  - {id: store, type: kv_store, at: [5, 1], label: "Top lists"}
+  - {id: cache, type: cache, at: [5, 0], label: "Top cache"}
+  - {id: api, type: service, at: [1, 0], label: "Top API"}
+  - {id: batch, type: analytics, at: [4, 2], label: "Daily batch job"}
+
+edges:
+  - [clients, ingest]
+  - [ingest, log]
+  - [log, agg]
+  - [agg, merge]
+  - [merge, store]
+  - [api, cache]
+  - [cache, store]
+  - [clients, api]
+  - [log, batch]
+  - [batch, store]
+
+stages:
+  - add: [clients, ingest, log, agg, merge, store, api]
+    title: Partitioned counting, merged top lists
+    say: >-
+      Events land in a log partitioned by key, so each aggregator owns a slice of keys and counts them in memory per
+      window. Each aggregator sends its local top K to a merger, which combines them into the global top K.
+  - add: [cache]
+    title: Cache the answer
+    trigger: "Every home page load asks for the top 10; the store took 200,000 identical reads per second."
+    say: >-
+      The answer changes every few seconds but is read constantly, so the API serves it from a cache with a short TTL.
+  - add: [batch]
+    title: Sketches for speed, batch for exactness
+    trigger: "A viral day brought 50 million distinct keys; aggregators ran out of memory counting every one exactly."
+    say: >-
+      Aggregators switch to a count-min sketch plus a small heap of candidates: fixed memory, slight overcounts. A
+      nightly batch job recounts the day exactly from the log and overwrites the daily list.
+
+flows:
+  - id: play
+    title: Count a play
+    steps:
+      - {from: clients, to: ingest, ms: 20, say: "A player reports that song:42 started."}
+      - {from: ingest, to: log, ms: 3, say: "Append to the partition for hash(song:42)."}
+      - {from: log, to: agg, ms: 100, async: true, say: "The aggregator for that partition adds 1 to the sketch and updates its candidate heap."}
+      - {from: agg, to: merge, ms: 1000, async: true, say: "Every few seconds it sends its local top 100 to the merger."}
+      - {from: merge, to: store, ms: 5, say: "The merger keeps the global top 100 for each window and writes them out."}
+  - id: read
+    title: Read the hourly top 10
+    steps:
+      - {from: clients, to: api, ms: 20, say: "The home page asks for the top 10 of the last hour."}
+      - {from: api, to: cache, ms: 1, say: "Hit: the list was refreshed 3 seconds ago."}
+
+deep_dives:
+  - title: Why partition by key before counting
+    body: >-
+      If events were spread randomly, every aggregator would hold a partial count of every popular key, and a key
+      ranked 150th everywhere could be 5th globally. Partitioning by key gives each key exactly one counter, so merging
+      local top lists is correct for the keys each aggregator owns.
+  - title: Sliding windows
+    body: >-
+      Keep counts in small buckets (say, 1-minute sketches) and combine the last 60 for the hourly view. Count-min
+      sketches of the same size merge by adding cell by cell, so rolling a window forward is subtract-old, add-new or
+      simply re-merge.
+  - title: Hot keys
+    body: >-
+      One viral song can overload its partition. Pre-aggregate in the event API (count locally for a second, send
+      "song:42 +1,830") so the log carries counts instead of single events.
+
+failures:
+  - kill: [agg]
+    title: An aggregator crashes
+    say: >-
+      Its partitions move to another aggregator, which replays from the last committed offset. Short windows may be
+      briefly stale; nothing is lost because the log retains the events.
+  - kill: [merge]
+    title: The merger is down
+    say: >-
+      The API keeps serving the last list from the store and cache, marked with its as-of time. A standby merger takes
+      over and the lists catch up within seconds.
+
+follow_ups:
+  - q: Why can't you just keep a heap of the top K while counting?
+    a: >-
+      A heap tells you the current leaders but not the counts of everything else; a key outside the heap can overtake
+      them. You still need counts for all keys (exact or sketched) and use the heap only to remember candidates.
+  - q: How large an error does the count-min sketch add?
+    a: >-
+      With width w, each count is overestimated by at most about (total events × e / w) with high probability. For
+      the top items, whose counts are huge, that error is tiny relative to the count.
+
+rubric:
+  - Estimates event rate and the memory exact counting would need.
+  - Partitions by key so each key is counted in one place.
+  - Merges local top lists into a global one.
+  - Uses a count-min sketch (or similar) with a candidate heap for bounded memory.
+  - Adds an exact batch path for the daily list (lambda-style).
+  - Caches the read path and handles hot keys.
+
+quiz:
+  - question: Why partition events by key before counting?
+    options:
+      - {text: "Each key gets one counter, so merging local top lists is correct", correct: true, why: "No key is split across aggregators."}
+      - {text: "It balances load perfectly", correct: false, why: "Hot keys still skew it."}
+      - {text: "It makes the sketch exact", correct: false, why: "Sketches stay approximate."}
+  - question: What does a count-min sketch trade away?
+    options:
+      - {text: "Exactness: counts may be overestimated, never underestimated", correct: true, why: "Collisions only add."}
+      - {text: "The ability to count new keys", correct: false, why: "Any key can be added."}
+      - {text: "Speed", correct: false, why: "Updates are a few hashes."}
+  - question: How do you give an exact daily list without slowing the live view?
+    options:
+      - {text: "A batch job recounts from the log and replaces the daily list", correct: true, why: "Two paths: fast approximate, slow exact."}
+      - {text: "Make the sketch wider until it's exact", correct: false, why: "Memory would grow with keys again."}
+      - {text: "Count everything in the database", correct: false, why: "A million writes a second to hot rows won't hold."}

@@ -1,0 +1,61 @@
+id: inverted-index
+title: Inverted indexes and search
+area: storage
+order: 3
+summary: Map every word to the list of documents containing it, so full-text search reads a few lists instead of every document.
+why: >-
+  "Find documents containing 'consistent hashing'" with a database LIKE query reads every row. An inverted index
+  flips the data around: for each term, the sorted list of documents that contain it. A query becomes intersecting a
+  few lists, which takes milliseconds over billions of documents.
+how: |
+  **Indexing.** Split text into tokens, normalize them (lowercase, strip accents, reduce words to stems: "running" →
+  "run"), drop very common words if you like, and append each document id to each term's **posting list**, often with
+  positions (for phrase queries) and counts.
+
+  **Querying.** Look up each query term's posting list. AND intersects the lists (they're sorted, so a merge walk is
+  linear); OR unions them. Phrase queries check that positions are adjacent.
+
+  **Ranking.** Score each match: terms that are rare across the corpus but frequent in the document score higher
+  (TF-IDF, BM25), plus signals like freshness or popularity. Keep only the top K with a heap.
+
+  **Scaling.** Shard by **document** (each shard indexes a subset of documents; a query goes to all shards and the
+  results merge) or by **term** (each shard owns some terms; a query touches only shards for its terms but posting
+  lists can be huge). Document sharding is the common choice. Indexes are built in immutable segments and merged in
+  the background, so new documents become searchable within seconds without rewriting everything.
+tradeoffs:
+  use_when:
+    - Full-text search, filtering on many optional fields, or relevance ranking.
+  avoid_when:
+    - "As the source of truth: indexes are derived and can lag or be rebuilt."
+  alternatives:
+    - {name: "Database full-text index", note: "Good enough for modest data and simple queries, inside the database you already run."}
+    - {name: "Prefix index", note: "For autocomplete on short strings rather than document search."}
+anchors:
+  - Online stores search products with an inverted index and filter by category and price facets.
+  - Log search tools index every log line's terms so queries return in seconds.
+questions:
+  - q: "Why does an AND query of two terms run fast?"
+    a: "Each term's posting list is sorted by document id, so the two lists can be intersected with one linear merge, and the rarer term's short list bounds the work."
+  - q: "Shard by document or by term?"
+    a: "By document usually: each shard is a complete small index, writes touch one shard, and the load is even. The cost is that every query fans out to every shard and the results are merged."
+pitfalls:
+  - Making the search index the system of record.
+  - Indexing without normalization, so 'Run' and 'running' don't match.
+  - Forgetting that very common terms have enormous posting lists.
+quiz:
+  - question: What's in a posting list?
+    options:
+      - {text: "The sorted ids of documents containing a term (often with positions)", correct: true, why: "That's the 'inverted' direction: term to documents."}
+      - {text: "The terms of one document", correct: false, why: "That's the forward index."}
+      - {text: "The query history", correct: false, why: "Unrelated."}
+  - question: An index is sharded by document. What happens on a query?
+    options:
+      - {text: "Every shard searches its documents and a coordinator merges the top results", correct: true, why: "Scatter-gather."}
+      - {text: "Only one shard answers", correct: false, why: "Any shard can hold matches."}
+      - {text: "The query is rejected if it has many terms", correct: false, why: "No."}
+  - question: Why rank rare terms higher?
+    options:
+      - {text: "A rare term says more about what a document is about", correct: true, why: "That's the inverse document frequency idea."}
+      - {text: "Rare terms are shorter", correct: false, why: "Length isn't the point."}
+      - {text: "They're cheaper to store", correct: false, why: "Ranking is about relevance."}
+related: [indexing, sharding]

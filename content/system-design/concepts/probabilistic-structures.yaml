@@ -1,0 +1,59 @@
+id: probabilistic-structures
+title: Bloom filters, count-min sketch and HyperLogLog
+area: storage
+order: 4
+summary: Tiny structures that answer "have I seen it?", "how often?" and "how many distinct?" approximately, in fixed memory.
+why: >-
+  Exact answers over billions of items need memory proportional to the items. Many questions tolerate a small error:
+  "has this URL been crawled?", "which queries are trending?", "how many unique visitors today?". Probabilistic
+  structures answer them in kilobytes to megabytes, and they can be merged across machines.
+how: |
+  **Bloom filter** (membership). A bit array and k hash functions. Adding an item sets k bits; checking it tests them.
+  All set → "probably present"; any unset → "definitely absent". No false negatives; false positives become rarer with
+  more bits per item (about 10 bits per item gives 1%). Can't delete items (counting variants can).
+
+  **Count-min sketch** (frequency). A few rows of counters, one hash per row. Adding an item increments one counter
+  per row; its estimated count is the minimum across rows. It never underestimates; collisions only add. Combined with
+  a small heap it tracks the **top K** most frequent items in a stream.
+
+  **HyperLogLog** (distinct count). Hash each item and remember, per bucket, the longest run of leading zeros seen. A
+  run of 20 zeros suggests about a million distinct items. About 12 KB estimates billions of distinct values within
+  ~1%, and two sketches merge by taking bucket-wise maxima, so per-server or per-hour sketches combine.
+tradeoffs:
+  use_when:
+    - The data is huge and an approximate answer is acceptable.
+    - You need to merge summaries from many machines or time windows.
+  avoid_when:
+    - Exact answers are required (billing, money).
+  alternatives:
+    - {name: "Exact hash set or counter map", note: "Precise, with memory growing with the number of items."}
+    - {name: "Sampling", note: "Simple, but misses rare items and gives looser bounds."}
+anchors:
+  - Databases check a Bloom filter per file before reading it from disk, skipping files that can't contain a key.
+  - Analytics systems count unique visitors per day with HyperLogLog sketches merged across servers.
+questions:
+  - q: "A Bloom filter says a key is present. Is it?"
+    a: "Probably. False positives happen at the configured rate, so confirm with the real store when it matters. If it says absent, it's definitely absent."
+  - q: "How would you find the top 100 search queries of the last hour across 50 servers?"
+    a: "Each server keeps a count-min sketch and a heap of its heavy hitters; merge the sketches (add counters) and candidate lists centrally, and re-estimate counts from the merged sketch."
+pitfalls:
+  - Using a Bloom filter where false positives are harmful and not double-checked.
+  - Sizing a sketch for today's volume and never revisiting it.
+  - Expecting to delete items from a plain Bloom filter.
+quiz:
+  - question: A Bloom filter answers "absent". How sure is that?
+    options:
+      - {text: "Certain: there are no false negatives", correct: true, why: "An added item always has all its bits set."}
+      - {text: "About 99%", correct: false, why: "That's the positive case."}
+      - {text: "It depends on the hash", correct: false, why: "Absence is always correct."}
+  - question: A count-min sketch can only…
+    options:
+      - {text: "Overestimate counts, never underestimate", correct: true, why: "Collisions add to counters; the minimum limits the error."}
+      - {text: "Underestimate counts", correct: false, why: "It never undercounts."}
+      - {text: "Give exact counts", correct: false, why: "It's approximate."}
+  - question: Why is HyperLogLog popular for unique visitors?
+    options:
+      - {text: "Kilobytes per sketch, ~1% error, and sketches merge across servers and hours", correct: true, why: "Exact sets would need gigabytes."}
+      - {text: "It stores every visitor id", correct: false, why: "It stores only bucket maxima."}
+      - {text: "It's exact", correct: false, why: "It's an estimate."}
+related: [caching, event-streams]
