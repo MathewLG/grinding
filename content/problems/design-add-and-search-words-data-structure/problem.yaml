@@ -1,0 +1,278 @@
+id: design-add-and-search-words-data-structure
+title: Design Add and Search Words Data Structure
+difficulty: medium
+pattern: tries
+subpattern: wildcard search
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/design-add-and-search-words-data-structure/
+
+statement: |
+  Build a class `WordDictionary` that stores lowercase words and answers searches where `.` stands for any one letter:
+  - `WordDictionary()` starts empty;
+  - `addWord(word)` stores `word`;
+  - `search(word)` returns `True` if some stored word matches `word` letter by letter, where each `.` in `word`
+    matches any single letter. The lengths must be equal.
+
+  Tests give a list of operations `ops` and their arguments `args`; the output lists each operation's return value
+  (`None` for the constructor and `addWord`).
+examples:
+  - input: {ops: [WordDictionary, addWord, addWord, addWord, search, search, search, search], args: [[], [bad], [dad], [mad], [pad], [bad], [.ad], [b..]]}
+    output: [null, null, null, null, false, true, true, true]
+    explanation: "'pad' was never added. '.ad' matches 'bad' (any first letter), and 'b..' matches 'bad' too."
+  - input: {ops: [WordDictionary, addWord, search, search], args: [[], [cat], [ca], [c.t.]]}
+    output: [null, null, false, false]
+    explanation: "Lengths must match: 'ca' is only a prefix of 'cat', and 'c.t.' is one letter too long."
+  - input: {ops: [WordDictionary, addWord, addWord, search], args: [[], [ab], [cd], [.d]]}
+    output: [null, null, null, true]
+    explanation: "The '.' must try both 'a' and 'c'; only the 'c' branch continues with 'd'."
+constraints:
+  - "1 ≤ word.length ≤ 25, lowercase letters; search patterns may also contain '.'"
+  - "At most 2 '.' in each search pattern"
+  - "At most 10⁴ calls in total"
+
+signature:
+  design: WordDictionary
+  methods:
+    - {name: __init__, params: []}
+    - {name: addWord, params: [{name: word, type: str}], returns: None}
+    - {name: search, params: [{name: word, type: str}], returns: bool}
+
+recognition: >
+  Stored words plus lookups where some letters are **wildcards**. A hash set can't look up 'b.d' directly, and
+  scanning every word is slow. In a trie, a fixed letter follows one edge and a '.' tries every edge from that node,
+  so the search only explores the words that agree with the fixed letters.
+
+pattern_quiz:
+  - {pattern: tries, correct: true, why: "Fixed letters follow one edge each; a '.' branches over the children of the current node. Words that disagree early are never visited."}
+  - {pattern: arrays-hashing, why: "A set answers exact lookups, but a '.' would force you to try 26 letters per dot (or store every dotted variant of every word)."}
+  - {pattern: backtracking, why: "The '.' branching is a small backtracking search, but it runs on a trie; without the trie there is nothing to branch over efficiently."}
+  - {pattern: two-pointers, why: "Comparing a pattern with one word uses an index per string, but that still needs every word to be compared."}
+
+approach_quiz:
+  - question: "Stored words 'ab' and 'cd'. Searching '.d': what must happen at the root?"
+    options:
+      - {text: "Try both children 'a' and 'c'; the 'c' branch matches", correct: true, why: "A '.' can be any letter, so every child is a candidate until one branch matches the rest."}
+      - {text: "Take the first child only", why: "The first child is 'a', and 'a' has no 'd' child, so you'd answer False wrongly."}
+      - {text: "Return True because the root has children", why: "The rest of the pattern ('d') still has to match below the chosen child."}
+  - question: "Only 'cat' is stored. Why is search('ca') False even though the path c-a exists?"
+    options:
+      - {text: "The pattern ran out at a node where no word ends", correct: true, why: "Like Trie.search, the last node must have end set: lengths must match."}
+      - {text: "Because '.' wasn't used", why: "Dots are optional; 'cat' itself would match."}
+      - {text: "It should be True", why: "search wants a whole stored word, not a prefix."}
+
+lesson:
+  intuition: |
+    Store 'bad', 'dad' and 'mad' in a trie: the root has three children 'b', 'd' and 'm', and each continues with
+    'a' then 'd'. Searching 'b..' follows 'b', then each '.' can be any letter, so look at every child: 'a' is the
+    only one, then 'd' is the only one, and it ends a word. Searching '.ad' starts with a '.', so try 'b' (and stop
+    there, because 'b' → 'a' → 'd' matches).
+  brute_force: |
+    Keep a list and compare the pattern with every word of the same length:
+
+    {{brute}}
+
+    Every search reads all n words: O(n · L) per search.
+  bottleneck: |
+    The brute force compares 'zzq' against every stored word, even though no stored word starts with 'z'. A trie
+    rejects it after one step. With dots, the trie only branches where the pattern has a '.', and each branch dies
+    as soon as a fixed letter is missing.
+  key_insight: |
+    Write the search as a recursive function `dfs(node, i)`: "can `word[i:]` be matched starting at `node`?"
+    - If `i == len(word)`, the pattern is used up: the answer is `node.end`.
+    - If `word[i]` is a letter, follow that one child (False if it's missing).
+    - If `word[i]` is '.', the answer is True if **any** child matches the rest: `any(dfs(child, i + 1) ...)`.
+  optimal: |
+    {{solution}}
+
+    - `any(...)` with a generator stops at the first branch that matches.
+    - `addWord` is the plain trie insert; only `search` changes.
+  invariant: |
+    **dfs(node, i) is True exactly when some stored word, read from node downward, matches word[i:].** At a letter
+    there is one candidate child; at a '.' every child is a candidate; at the end the stored word must stop here.
+  complexity: |
+    - **addWord: O(L)**, one step per letter.
+    - **search: O(L) without dots.** With d dots, each dot can branch into up to 26 children, so the worst case
+      is O(26ᵈ · L). With at most 2 dots that is at most 676 · L steps, and in practice branches die quickly.
+    - **Space O(total characters added)** for the trie, plus O(L) recursion depth.
+  edge_cases: |
+    - **Pattern shorter than every word** ('ca' with 'cat'): the walk ends at a non-end node, False.
+    - **Pattern longer than every word:** a letter or '.' finds no child, False.
+    - **Only dots** ('...'): true if any 3-letter word is stored.
+    - **The first child fails, a later one works** ('.d' with 'ab' and 'cd'): you must try them all.
+
+hints:
+  - "Store the words in a trie. How would you search with no dots at all?"
+  - "At a '.', you don't know which child to follow. What if you tried each one?"
+  - "Write dfs(node, i): if i == len(word) return node.end; at a letter follow that child; at a '.' return any(dfs(child, i + 1) for child in node.children.values())."
+pseudocode: |
+  ```
+  addWord(w): plain trie insert, mark the end
+  dfs(node, i):
+    if i == len(word): return node.end
+    if word[i] == '.': return any(dfs(child, i + 1) for each child)
+    child = node.children[word[i]] or fail
+    return dfs(child, i + 1)
+  search(word) = dfs(root, 0)
+  ```
+scaffold: |
+  class TrieNode:
+      def __init__(self):
+          self.children = {}
+          self.end = False
+
+
+  class WordDictionary:
+      def __init__(self):
+          self.root = TrieNode()
+
+      def addWord(self, word: str) -> None:
+          node = self.root
+          for ch in word:
+              node = node.children.setdefault(ch, TrieNode())
+          node.end = True
+
+      def search(self, word: str) -> bool:
+          def dfs(node, i):
+              if i == len(word):
+                  return ___
+              ch = word[i]
+              if ch == ".":
+                  return ___
+              child = node.children.get(ch)
+              return child is not None and dfs(child, i + 1)
+
+          return dfs(self.root, 0)
+scaffold_answers: ["node.end", "any(dfs(child, i + 1) for child in node.children.values())"]
+
+walkthrough:
+  - title: "Start from a plain trie"
+    explain: "Adding words is exactly the trie insert: walk the letters, creating missing children, and mark the end."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.end = False  # True if a word ends at this node
+
+
+      class WordDictionary:
+          def __init__(self):
+              self.root = TrieNode()
+
+          def addWord(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  node = node.children.setdefault(ch, TrieNode())
+              node.end = True
+  - title: "Search as a recursion over positions"
+    explain: "dfs(node, i) asks whether word[i:] can be matched below node. With only letters it is the usual walk."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.end = False  # True if a word ends at this node
+
+
+      class WordDictionary:
+          def __init__(self):
+              self.root = TrieNode()
+
+          def addWord(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  node = node.children.setdefault(ch, TrieNode())
+              node.end = True
+
+          def search(self, word: str) -> bool:
+              def dfs(node, i):  # can word[i:] be matched starting at node?
+                  if i == len(word):
+                      return node.end  # the whole pattern is used up: a word must end here
+                  ch = word[i]
+                  child = node.children.get(ch)
+                  return child is not None and dfs(child, i + 1)
+
+              return dfs(self.root, 0)
+  - title: "A '.' tries every child"
+    explain: "At a '.', any child could be the right letter, so the answer is True if any branch matches the rest."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.end = False  # True if a word ends at this node
+
+
+      class WordDictionary:
+          def __init__(self):
+              self.root = TrieNode()
+
+          def addWord(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  node = node.children.setdefault(ch, TrieNode())
+              node.end = True
+
+          def search(self, word: str) -> bool:
+              def dfs(node, i):  # can word[i:] be matched starting at node?
+                  if i == len(word):
+                      return node.end  # the whole pattern is used up: a word must end here
+                  ch = word[i]
+                  if ch == ".":
+                      return any(dfs(child, i + 1) for child in node.children.values())  # try every letter
+                  child = node.children.get(ch)
+                  return child is not None and dfs(child, i + 1)
+
+              return dfs(self.root, 0)
+
+complexity:
+  solution: {time: "O(L) per addWord; O(26ᵈ · L) per search with d dots", space: "O(total characters)"}
+  brute: {time: "O(n · L) per search", space: "O(total characters)"}
+
+faq:
+  - q: "Why not replace each '.' with all 26 letters and look each variant up in a set?"
+    a: "With 2 dots that's 676 set lookups per search, each hashing an L-letter string. It works under these limits, but the trie skips letters that no stored word has at that position."
+  - q: "Do I need a separate search for patterns without dots?"
+    a: "No. dfs with no '.' follows a single path, which is the same as a plain trie search."
+follow_ups:
+  - q: "Support '*' meaning 'any number of letters'."
+    a: "At a '*', branch two ways: skip the '*' (dfs(node, i + 1)) or consume one letter and stay on the '*' (dfs(child, i) for each child)."
+  - q: "Count how many stored words match a pattern."
+    a: "Return counts instead of booleans: sum over children at a '.', and 1 or 0 at the end."
+key_points:
+  - "addWord is a plain trie insert."
+  - "search is dfs(node, i): a letter follows one child, a '.' tries all children."
+  - "When the pattern is used up, a word must end at that node."
+  - "any(...) stops at the first branch that matches."
+
+tests:
+  - {input: {ops: [WordDictionary, addWord, addWord, addWord, search, search, search, search], args: [[], [bad], [dad], [mad], [pad], [bad], [.ad], [b..]]}, tags: [basic, dot], visible: true}
+  - {input: {ops: [WordDictionary, addWord, search, search], args: [[], [cat], [ca], [c.t.]]}, tags: [length, prefix-not-word], visible: true}
+  - {input: {ops: [WordDictionary, addWord, addWord, search], args: [[], [ab], [cd], [.d]]}, tags: [dot-branch], visible: true}
+  - {input: {ops: [WordDictionary, addWord, addWord, search, search], args: [[], [ab], [ac], [a.], [.c]]}, tags: [dot]}
+  - {input: {ops: [WordDictionary, addWord, search, search], args: [[], [abc], [a.], [ab.]]}, tags: [prefix-not-word, dot-rest]}
+  - {input: {ops: [WordDictionary, addWord, search, search], args: [[], [ab], [.x], [.b]]}, tags: [dot-rest]}
+  - {input: {ops: [WordDictionary, addWord, addWord, search, search], args: [[], [xa], [ya], [.a], [..]]}, tags: [dot-branch, dot]}
+  - {input: {ops: [WordDictionary, addWord, addWord, addWord, search], args: [[], [aaa], [bab], [ccc], [..b]]}, tags: [dot-branch]}
+  - {input: {ops: [WordDictionary, search, addWord, search], args: [[], [.], [a], [.]]}, tags: [empty, dot]}
+  - {generated: {n: 8000, seed: 5, heavy: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [WordDictionary, addWord, addWord, addWord, search, search, search, search], args: [[], [bad], [dad], [mad], [pad], [bad], [.ad], [b..]]}}
+  - {label: "A dot that must try a later child", input: {ops: [WordDictionary, addWord, addWord, search], args: [[], [ab], [cd], [.d]]}}
+
+common_mistakes:
+  - id: ignores-end
+    file: mutants/ignores_end.py
+    tags: [prefix-not-word]
+    message: "When the pattern runs out, the search returns True without checking the end flag, so a **prefix** of a stored word matches ('ca' after adding 'cat')."
+    fix_hint: "At i == len(word), return node.end."
+  - id: dot-first-child
+    file: mutants/dot_first_child.py
+    tags: [dot-branch]
+    message: "At a '.', the search follows only the **first** child. If the match is under a later child ('.d' with 'ab' and 'cd'), it is missed."
+    fix_hint: "Try every child: any(dfs(child, i + 1) for child in node.children.values())."
+  - id: dot-skips-rest
+    file: mutants/dot_skips_rest.py
+    tags: [dot-rest]
+    message: "At a '.', the search returns True as soon as some child exists, without checking that the **rest of the pattern** matches below it."
+    fix_hint: "Recurse: the '.' only consumes one letter; dfs(child, i + 1) checks the rest."

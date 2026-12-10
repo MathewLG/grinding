@@ -33,7 +33,7 @@ export interface Mistake { id: string; tags: string[]; message: string; fix_hint
 
 export interface VizStruct {
   name: string;
-  kind: "array" | "map" | "set" | "stack" | "grid" | "linked" | "tree";
+  kind: "array" | "map" | "set" | "stack" | "grid" | "linked" | "tree" | "trie";
   value: unknown;
   pointers?: Record<string, number>;
   marks?: [unknown, string][];

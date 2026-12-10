@@ -436,6 +436,77 @@ export function TreeView({ s }: { s: VizStruct }) {
   );
 }
 
+interface TrieValue { root: number | null; nodes: [number, string, boolean, number[]][] }
+
+/** A trie, top-down: leaves get consecutive columns and a parent sits above the middle of its children. The edge
+ * character is written in the node; a word end has a double ring. */
+export function TrieView({ s }: { s: VizStruct }) {
+  const tv = (s.value as TrieValue) ?? { root: null, nodes: [] };
+  const byId = new Map(tv.nodes.map((n) => [n[0], n]));
+  const marks = marksMap(s);
+  const R = 14, DX = 34, DY = 50, LBL = 17;
+  const pos = new Map<number, { x: number; d: number }>();
+  let leaf = 0, maxDepth = 0;
+  const walk = (id: number, d: number): number => {
+    const n = byId.get(id);
+    if (!n || pos.has(id)) return 0;
+    maxDepth = Math.max(maxDepth, d);
+    const xs = n[3].map((c) => walk(c, d + 1));
+    const x = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : leaf++;
+    pos.set(id, { x, d });
+    return x;
+  };
+  if (tv.root !== null) walk(tv.root, 0);
+  const pointers = Object.entries(s.pointers ?? {});
+  const levels = new Map<number, number>();
+  const placed = pointers.filter(([, id]) => id >= 0 && pos.has(id)).map(([label, id]) => {
+    const level = levels.get(id) ?? 0;
+    levels.set(id, level + 1);
+    return { label, id, level };
+  });
+  const top = Math.max(1, ...placed.map((p) => p.level + 1)) * LBL + 6;
+  const cx = (id: number) => 8 + R + pos.get(id)!.x * DX;
+  const cy = (id: number) => top + R + pos.get(id)!.d * DY;
+  const width = 16 + 2 * R + Math.max(0, leaf - 1) * DX;
+  const height = top + 2 * R + maxDepth * DY + 6;
+  return (
+    <div>
+      <Title s={s} extra="trie" />
+      <div className="overflow-x-auto scrollbar-thin pb-1">
+        <svg width={width} height={height} className="mx-auto block" role="img" aria-label={`${s.name}: trie`}>
+          {tv.nodes.flatMap(([id, , , kids]) => kids.filter((c) => pos.has(c) && pos.has(id)).map((c) => (
+            <line key={`${id}-${c}`} x1={cx(id)} y1={cy(id) + R} x2={cx(c)} y2={cy(c) - R} strokeWidth={1.5} className="viz-anim stroke-line-strong" />
+          )))}
+          {tv.nodes.filter(([id]) => pos.has(id)).map(([id, label, end]) => {
+            const m = marks.get(key(id));
+            const pointed = placed.some((p) => p.id === id);
+            return (
+              <g key={id} className="viz-anim">
+                {end && <circle cx={cx(id)} cy={cy(id)} r={R + 3} strokeWidth={1.5} className="fill-none stroke-ok" />}
+                <circle cx={cx(id)} cy={cy(id)} r={R} strokeWidth={1.5}
+                  className={m ? SVG_MARK[m] : pointed ? "fill-ptr/10 stroke-ptr" : "fill-raised stroke-line-strong"}>
+                  <title>{(id === tv.root ? "root" : `'${label}'`) + (end ? ", end of a word" : "") + (m ? `, ${MARK_LABEL[m] ?? m}` : "")}</title>
+                </circle>
+                <text x={cx(id)} y={cy(id) + 4} textAnchor="middle" className="fill-ink font-mono text-xs">{id === tv.root ? "·" : label}</text>
+              </g>
+            );
+          })}
+          {placed.map((p) => {
+            const w = Math.max(18, p.label.length * 7 + 8);
+            const y0 = cy(p.id) - R - 4 - (p.level + 1) * LBL;
+            return (
+              <g key={p.label}>
+                <rect x={cx(p.id) - w / 2} y={y0} width={w} height={LBL - 2} rx={3} className="fill-ptr" />
+                <text x={cx(p.id)} y={y0 + LBL - 6} textAnchor="middle" className="fill-[#1a1200] font-mono text-[11px] font-bold">{p.label}</text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 export function StructView({ s }: { s: VizStruct }) {
   switch (s.kind) {
     case "array": return <ArrayView s={s} />;
@@ -445,6 +516,7 @@ export function StructView({ s }: { s: VizStruct }) {
     case "grid": return <GridView s={s} />;
     case "linked": return <LinkedView s={s} />;
     case "tree": return <TreeView s={s} />;
+    case "trie": return <TrieView s={s} />;
     default: return null;
   }
 }

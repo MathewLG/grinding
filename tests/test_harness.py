@@ -304,3 +304,26 @@ def test_bug_lines_point_at_the_mutated_lines():
     ref = "def f(x):\n    if x > 0:  # positive\n        return 1\n    return 0\n"
     assert bug_lines(ref, "def f(x):\n    if x >= 0:\n        return 1\n    return 0\n") == [2]
     assert bug_lines(ref, "def f(x):\n    if x > 0:\n        return 1\n") == [3]  # a deleted line marks its neighbour
+
+
+def test_trie_viz_snapshots_children_and_word_ends():
+    from harness.viz import Viz
+
+    class N:
+        def __init__(self):
+            self.children, self.end = {}, False
+    root = N()
+    v = Viz()
+    v.trie("t", root)
+    node = root
+    for ch in "at":
+        node = node.children.setdefault(ch, N())
+    node.end = True
+    root.children["b"] = N()
+    v.step(at="x", say="s", pointers={"t": {"node": node}}, marks={"t": {root.children["a"]: "active"}})
+    val = v.frames[0]["structs"][0]["value"]
+    assert val["root"] == 0
+    labels = {n[0]: (n[1], n[2], n[3]) for n in val["nodes"]}
+    assert labels[0][0] == "" and len(labels[0][2]) == 2
+    assert ("t", True, []) in labels.values()
+    assert v.frames[0]["structs"][0]["pointers"]["node"] == [k for k, x in labels.items() if x[0] == "t"][0]

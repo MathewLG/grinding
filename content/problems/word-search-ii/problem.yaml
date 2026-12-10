@@ -1,0 +1,318 @@
+id: word-search-ii
+title: Word Search II
+difficulty: hard
+pattern: tries
+subpattern: trie + grid DFS
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/word-search-ii/
+
+statement: |
+  You get a grid `board` of lowercase letters and a list of distinct `words`. Return every word that can be spelled
+  by a path on the board: start on any cell, move up, down, left or right to a neighbouring cell for each next
+  letter, and never use the same cell twice within one word.
+
+  Return the found words in any order.
+examples:
+  - input: {board: [[o, a, a, n], [e, t, a, e], [i, h, k, r], [i, f, l, v]], words: [oath, pea, eat, rain]}
+    output: [oath, eat]
+    explanation: "'oath' goes o(0,0) → a(0,1) → t(1,1) → h(2,1). 'eat' goes e(1,3) → a(1,2) → t(1,1). There is no 'p', and no path spells 'rain'."
+  - input: {board: [[a, b], [c, d]], words: [abcb]}
+    output: []
+    explanation: "a → b → ... the next letter 'c' isn't next to 'b', and the path can't reuse 'b' anyway."
+  - input: {board: [[a, b], [c, d]], words: [ab, abdc, ca, ad]}
+    output: [ab, abdc, ca]
+    explanation: "'ad' would need a diagonal step, which isn't allowed."
+constraints:
+  - "1 ≤ rows, cols ≤ 12, lowercase letters"
+  - "1 ≤ words.length ≤ 3 · 10⁴, 1 ≤ words[i].length ≤ 10, all distinct"
+
+signature:
+  fn: findWords
+  params: [{name: board, type: "List[List[str]]"}, {name: words, type: "List[str]"}]
+  returns: "List[str]"
+  compare: unordered
+
+recognition: >
+  A grid search (Word Search) repeated for **many words**. Searching for each word separately repeats the same
+  walks: 'oath' and 'oat' both start by walking o → a → t. Putting the words in a trie lets one walk of the board
+  follow every word that shares the current prefix, and stop as soon as no word does.
+
+pattern_quiz:
+  - {pattern: tries, correct: true, why: "The trie holds all the words; a DFS on the board moves down the trie one letter at a time and stops when the trie has no matching child."}
+  - {pattern: backtracking, why: "The board walk is backtracking (mark a cell, explore, unmark), but running it once per word repeats the shared prefixes. The trie is what makes it fast."}
+  - {pattern: graphs, why: "The board is a grid graph, but a plain BFS/DFS visits cells, not spellings: a cell can be on many different paths."}
+  - {pattern: arrays-hashing, why: "A set of words (and of their prefixes) can tell the walk when to stop, but needs every prefix of every word stored separately."}
+
+approach_quiz:
+  - question: "Words 'oath' and 'oat'. The walk is at a cell 't' after o → a. What happens next?"
+    options:
+      - {text: "Report 'oat' (a word ends at this trie node) and keep exploring for 'oath'", correct: true, why: "A word can be a prefix of another; finding one must not stop the walk."}
+      - {text: "Report 'oat' and return", why: "Then 'oath', which continues through this node, would be missed."}
+      - {text: "Nothing until the path has length 4", why: "Words have different lengths; the trie node says when one ends."}
+  - question: "Why mark the cell as '#' before exploring its neighbours, and restore it afterwards?"
+    options:
+      - {text: "One path can't reuse a cell, but other paths (and later starts) can", correct: true, why: "The mark only lasts while the cell is on the current path."}
+      - {text: "To avoid visiting it again ever", why: "Then a cell could only be used by the first word that walks over it."}
+      - {text: "To mark found words", why: "Found words are cleared from the trie, not from the board."}
+
+lesson:
+  intuition: |
+    Solving Word Search once per word is wasteful. On the example board, 'oath' and 'oat' (if both were wanted)
+    would each start from every cell and walk o → a → t. With all the words in a trie, a single walk from (0,0)
+    moves down the trie as it moves on the board: o, then a, then t, and at each node it learns which words are
+    still possible. When the trie has no child for the next cell's letter, no word can continue that way.
+  brute_force: |
+    Run Word Search for every word:
+
+    {{brute}}
+
+    Each word pays for a full board search: O(W · R · C · 4ᴸ) in the worst case for W words of length L.
+  bottleneck: |
+    Words that share a prefix repeat the same walks, and a word that isn't on the board still costs a search from
+    every cell. The trie merges the shared prefixes: the walk along a prefix happens once, for all the words that
+    start with it.
+  key_insight: |
+    Walk the board and the trie together. `dfs(r, c, parent)`:
+    - Look up the letter at (r, c) among `parent`'s children. Missing? No word continues: return.
+    - If a word ends at that node, record it and clear it (so it's reported once).
+    - Mark the cell used, recurse into the four neighbours with this node, then unmark it.
+    - **Prune:** if the node has no children and no word left, delete it from its parent, so later walks don't
+      enter a branch that has nothing left to find.
+  optimal: |
+    {{solution}}
+
+    - The word is stored on its end node, so the walk doesn't need to remember the letters it spelled.
+    - Pruning matters when many words are found: finished branches disappear from the trie.
+  invariant: |
+    **When dfs is at cell (r, c) with trie node `node`, the current path on the board spells exactly the prefix
+    that leads from the root to `node`, and the cells on the path are the ones marked '#'.** Every word ending
+    below `node` that is reachable from this path will be found before the cell is unmarked.
+  complexity: |
+    - **Building the trie: O(total letters in words).**
+    - **The walk: O(R · C · 4 · 3ᴸ⁻¹)** in the worst case: from each of the R · C cells, the first step has 4
+      directions and each later step at most 3 (you can't go back), for paths up to the longest word length L.
+      The trie usually cuts paths far earlier.
+    - **Space O(total letters)** for the trie, plus O(L) recursion depth.
+  edge_cases: |
+    - **A word that is a prefix of another** ('ab' and 'abdc'): report the first and keep walking.
+    - **The same word reachable by two paths:** report it once (clear `node.word` when found).
+    - **A path that would reuse a cell** ('aba' on a board with one 'a' next to 'b'): the '#' mark prevents it.
+    - **A 1×1 board:** only one-letter words can be found.
+
+hints:
+  - "Running Word Search once per word repeats work. Which words could share it?"
+  - "Put the words in a trie, then walk the board and the trie together: each step on the board is one step down the trie."
+  - "dfs(r, c, parent): stop if parent has no child for board[r][c]; record the word at that node; mark the cell, try the 4 neighbours, unmark it."
+pseudocode: |
+  ```
+  build a trie of words; store each word on its end node
+  dfs(r, c, parent):
+    node = parent.children[board[r][c]] or return
+    if node.word: add it to found; node.word = None
+    mark (r, c); for each neighbour not marked: dfs(neighbour, node); unmark (r, c)
+    if node has no children and no word: delete it from parent
+  call dfs from every cell with the root
+  ```
+scaffold: |
+  class TrieNode:
+      def __init__(self):
+          self.children = {}
+          self.word = None
+
+
+  class Solution:
+      def findWords(self, board: list[list[str]], words: list[str]) -> list[str]:
+          root = TrieNode()
+          for w in words:
+              node = root
+              for ch in w:
+                  node = node.children.setdefault(ch, TrieNode())
+              node.word = w
+
+          rows, cols = len(board), len(board[0])
+          found = []
+
+          def dfs(r, c, parent):
+              ch = board[r][c]
+              node = parent.children.get(ch)
+              if node is None:
+                  return
+              if node.word is not None:
+                  found.append(node.word)
+                  ___
+              board[r][c] = "#"
+              for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                  if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                      ___
+              board[r][c] = ch
+              if not node.children and node.word is None:
+                  del parent.children[ch]
+
+          for r in range(rows):
+              for c in range(cols):
+                  dfs(r, c, root)
+          return found
+scaffold_answers: ["node.word = None", "dfs(nr, nc, node)"]
+
+walkthrough:
+  - title: "Put every word in one trie"
+    explain: "Store each word on the node where it ends; then a node tells the walk whether it has just spelled a word."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.word = None  # the word that ends at this node, if any
+
+
+      class Solution:
+          def findWords(self, board: list[list[str]], words: list[str]) -> list[str]:
+              root = TrieNode()
+              for w in words:
+                  node = root
+                  for ch in w:
+                      node = node.children.setdefault(ch, TrieNode())
+                  node.word = w
+
+              # next: walk the board with this trie
+  - title: "Walk the board and the trie together"
+    explain: "Each step onto a cell is a step down the trie. No child for the letter means no word continues: stop. Mark the cell while it's on the path."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.word = None  # the word that ends at this node, if any
+
+
+      class Solution:
+          def findWords(self, board: list[list[str]], words: list[str]) -> list[str]:
+              root = TrieNode()
+              for w in words:
+                  node = root
+                  for ch in w:
+                      node = node.children.setdefault(ch, TrieNode())
+                  node.word = w
+
+              rows, cols = len(board), len(board[0])
+              found = []
+
+              def dfs(r, c, parent):
+                  ch = board[r][c]
+                  node = parent.children.get(ch)
+                  if node is None:
+                      return  # no remaining word continues with this letter
+                  if node.word is not None:
+                      found.append(node.word)
+                      node.word = None  # report each word only once
+                  board[r][c] = "#"  # this cell is on the current path
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                          dfs(nr, nc, node)
+                  board[r][c] = ch  # free the cell for other paths
+
+              for r in range(rows):
+                  for c in range(cols):
+                      dfs(r, c, root)
+              return found
+  - title: "Prune finished branches"
+    explain: "Once a node has no children and its word was found, delete it. Later starts won't walk into an empty branch."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.word = None  # the word that ends at this node, if any
+
+
+      class Solution:
+          def findWords(self, board: list[list[str]], words: list[str]) -> list[str]:
+              root = TrieNode()
+              for w in words:
+                  node = root
+                  for ch in w:
+                      node = node.children.setdefault(ch, TrieNode())
+                  node.word = w
+
+              rows, cols = len(board), len(board[0])
+              found = []
+
+              def dfs(r, c, parent):
+                  ch = board[r][c]
+                  node = parent.children.get(ch)
+                  if node is None:
+                      return  # no remaining word continues with this letter
+                  if node.word is not None:
+                      found.append(node.word)
+                      node.word = None  # report each word only once
+                  board[r][c] = "#"  # this cell is on the current path
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                          dfs(nr, nc, node)
+                  board[r][c] = ch  # free the cell for other paths
+                  if not node.children and node.word is None:
+                      del parent.children[ch]  # prune: nothing left to find below
+
+              for r in range(rows):
+                  for c in range(cols):
+                      dfs(r, c, root)
+              return found
+
+complexity:
+  solution: {time: "O(R · C · 4 · 3ᴸ⁻¹)", space: "O(total letters)"}
+  brute: {time: "O(W · R · C · 4 · 3ᴸ⁻¹)", space: "O(L)"}
+
+faq:
+  - q: "Why store the whole word on the node instead of a flag?"
+    a: "The walk would otherwise have to rebuild the spelled string from the path. Storing it makes reporting O(1), and setting it to None marks it as found."
+  - q: "Is changing the board allowed?"
+    a: "Here, yes: every '#' is restored before dfs returns, so the board ends as it started. If it weren't allowed, keep a set of the cells on the path instead."
+  - q: "Does pruning change the answer?"
+    a: "No, only the speed. It removes nodes that can no longer lead to an unfound word."
+follow_ups:
+  - q: "Return each word with the cells of one path that spells it."
+    a: "Keep the current path as a list of cells and copy it when a word is found."
+  - q: "Allow diagonal moves."
+    a: "Add the four diagonal directions to the neighbour list; nothing else changes."
+key_points:
+  - "One trie for all words; walk the board and the trie together."
+  - "Stop as soon as the trie has no child for the next letter."
+  - "Mark the cell while it's on the path; restore it after."
+  - "Clear a word when found, and prune empty branches."
+
+tests:
+  - {input: {board: [[o, a, a, n], [e, t, a, e], [i, h, k, r], [i, f, l, v]], words: [oath, pea, eat, rain]}, tags: [basic], visible: true}
+  - {input: {board: [[a, b], [c, d]], words: [abcb]}, tags: [reuse], visible: true}
+  - {input: {board: [[a, b], [c, d]], words: [ab, abdc, ca, ad]}, tags: [prefix-word, basic], visible: true}
+  - {input: {board: [[a, b]], words: [aba, ab]}, tags: [reuse]}
+  - {input: {board: [[a, a]], words: [a, aa]}, tags: [duplicate-path, prefix-word]}
+  - {input: {board: [[a, b, c]], words: [ab, abc]}, tags: [prefix-word]}
+  - {input: {board: [[a, b], [c, d]], words: [ab, ba, dc, cd]}, tags: [restore]}
+  - {input: {board: [[x]], words: [x, xx, y]}, tags: [single-cell]}
+  - {input: {board: [[a, b, a], [b, a, b]], words: [aba, bab, abab, baba, aaa]}, tags: [duplicate-path, restore]}
+  - {generated: {n: 5000, seed: 7, heavy: true, alpha: abcdefghijkl, hi: 10}, tags: [perf]}
+
+perf: {ratio: 3, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Example 3", input: {board: [[a, b], [c, d]], words: [ab, abdc, ca, ad]}}
+  - {label: "A small board", input: {board: [[o, a, t], [e, t, h]], words: [oat, oath, eat, tea]}}
+
+common_mistakes:
+  - id: reports-twice
+    file: mutants/reports_twice.py
+    tags: [duplicate-path]
+    message: "A word is reported every time a path spells it, so a word reachable two ways appears twice ('a' on the board [a, a])."
+    fix_hint: "Set node.word = None right after recording it."
+  - id: reuses-cell
+    file: mutants/reuses_cell.py
+    tags: [reuse]
+    message: "Cells aren't marked as used, so a path can step back onto a cell it already used ('aba' on the board [a, b])."
+    fix_hint: "Set board[r][c] = '#' before exploring the neighbours."
+  - id: forgets-restore
+    file: mutants/forgets_restore.py
+    tags: [restore]
+    message: "The '#' mark is never undone, so a cell used by one path stays blocked for every later path and start."
+    fix_hint: "Restore board[r][c] = ch after the neighbours have been explored."
+  - id: stops-at-word
+    file: mutants/stops_at_word.py
+    tags: [prefix-word]
+    message: "The walk returns as soon as it finds a word, so a longer word continuing through the same node is missed ('abc' after 'ab')."
+    fix_hint: "Record the word and keep exploring the neighbours."

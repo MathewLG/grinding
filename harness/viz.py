@@ -97,6 +97,47 @@ class Viz:
         getter = root if callable(root) else (lambda r=root: r)
         return self._register("tree", name, getter, ids={}, **opts)
 
+    def trie(self, name: str, root: Any, children: str = "children", end: str = "end", **opts: Any) -> Any:
+        """A trie: nodes with a dict of children (char -> node) and an end-of-word flag (attribute names are
+        configurable). Drawn top-down with the character on each node. Pointers and marks name nodes directly."""
+        getter = root if callable(root) else (lambda r=root: r)
+        return self._register("trie", name, getter, ids={}, children=children, end=end, **opts)
+
+    def _trie_snapshot(self, s: Dict[str, Any], pointers: Optional[Dict[str, Any]],
+                       marks: Optional[Dict[Any, str]]) -> Dict[str, Any]:
+        ids: Dict[int, int] = s["opts"]["ids"]
+        keep: List[Any] = []
+        kid_attr, end_attr = s["opts"]["children"], s["opts"]["end"]
+
+        def nid(n: Any) -> int:
+            if id(n) not in ids:
+                ids[id(n)] = len(ids)
+            keep.append(n)
+            return ids[id(n)]
+        root = s["obj"]()
+        nodes: List[Any] = []
+        stack = [("", root)] if root is not None else []
+        seen = set()
+        while stack:
+            label, n = stack.pop()
+            if id(n) in seen:
+                raise VizError(f"{s['name']}: the trie has a cycle")
+            seen.add(id(n))
+            kids = sorted(getattr(n, kid_attr, {}).items())
+            nodes.append([nid(n), label, bool(getattr(n, end_attr, False)), [nid(c) for _, c in kids]])
+            for ch, c in reversed(kids):
+                stack.append((str(ch), c))
+        s["opts"].setdefault("_alive", []).extend(keep)
+        entry: Dict[str, Any] = {"value": {"root": None if root is None else nid(root), "nodes": nodes}}
+
+        def at(x: Any) -> int:
+            return -1 if x is None else nid(x)
+        if pointers:
+            entry["pointers"] = {k: at(x) for k, x in pointers.items()}
+        if marks:
+            entry["marks"] = _sorted_marks([at(k), m] for k, m in marks.items())
+        return entry
+
     def _tree_snapshot(self, s: Dict[str, Any], pointers: Optional[Dict[str, Any]],
                        marks: Optional[Dict[Any, str]]) -> Dict[str, Any]:
         ids: Dict[int, int] = s["opts"]["ids"]  # stable ids per node object, so drawings stay put between frames
@@ -177,6 +218,10 @@ class Viz:
             if s["kind"] == "tree":
                 structs.append({"name": name, "kind": "tree",
                                 **self._tree_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
+                continue
+            if s["kind"] == "trie":
+                structs.append({"name": name, "kind": "trie",
+                                **self._trie_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
                 continue
             if s["kind"] == "linked":
                 structs.append({"name": name, "kind": "linked",

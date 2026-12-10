@@ -1,0 +1,271 @@
+id: implement-trie-prefix-tree
+title: Implement Trie (Prefix Tree)
+difficulty: medium
+pattern: tries
+subpattern: trie basics
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/implement-trie-prefix-tree/
+
+statement: |
+  Build a class `Trie` that stores lowercase words and answers prefix questions:
+  - `Trie()` starts empty;
+  - `insert(word)` stores `word`;
+  - `search(word)` returns `True` if `word` was inserted (exactly that word);
+  - `startsWith(prefix)` returns `True` if some inserted word starts with `prefix`.
+
+  Tests give a list of operations `ops` and their arguments `args`; the output lists each operation's return value
+  (`None` for the constructor and `insert`).
+examples:
+  - input: {ops: [Trie, insert, search, search, startsWith, insert, search], args: [[], [apple], [apple], [app], [app], [app], [app]]}
+    output: [null, null, true, false, true, null, true]
+    explanation: "After inserting 'apple', 'app' is a prefix but not a word. Once 'app' is inserted too, search('app') is True."
+  - input: {ops: [Trie, startsWith, insert, startsWith], args: [[], [a], [b], [a]]}
+    output: [null, false, null, false]
+    explanation: "Nothing starts with 'a'."
+  - input: {ops: [Trie, insert, insert, search, search], args: [[], [car], [cat], [ca], [cat]]}
+    output: [null, null, null, false, true]
+    explanation: "'car' and 'cat' share 'ca', but 'ca' itself was never inserted."
+constraints:
+  - "1 ≤ word.length, prefix.length ≤ 2000, lowercase letters"
+  - "At most 3 · 10⁴ calls in total"
+
+signature:
+  design: Trie
+  methods:
+    - {name: __init__, params: []}
+    - {name: insert, params: [{name: word, type: str}], returns: None}
+    - {name: search, params: [{name: word, type: str}], returns: bool}
+    - {name: startsWith, params: [{name: prefix, type: str}], returns: bool}
+
+recognition: >
+  Lots of words and **prefix** questions. A hash set answers "is this exact word stored?" but not "does any word
+  start with this?" without scanning everything. Storing words as shared paths of characters answers both in
+  O(length of the query).
+
+pattern_quiz:
+  - {pattern: tries, correct: true, why: "Each word is a path of characters from the root; shared prefixes share nodes, so a prefix query walks one node per character."}
+  - {pattern: arrays-hashing, why: "A set of words handles search in O(L), but startsWith would have to scan every word, or store every prefix of every word."}
+  - {pattern: binary-search, why: "Keeping the words sorted and binary-searching works for startsWith, but each insert costs O(n) to keep the list sorted."}
+  - {pattern: trees, why: "A trie is a tree, but not a binary one: a node can have up to 26 children, one per next letter."}
+
+approach_quiz:
+  - question: "After inserting only 'apple', why must search('app') return False even though the path a-p-p exists?"
+    options:
+      - {text: "No word ends at the second 'p': the node's end flag is False", correct: true, why: "The path only proves 'app' is a prefix. The end flag records where inserted words stop."}
+      - {text: "Because 'app' is shorter than 'apple'", why: "Length doesn't matter; after insert('app'), the same search returns True."}
+      - {text: "It should return True", why: "Only 'apple' was inserted; 'app' is a prefix, which is what startsWith is for."}
+  - question: "Inserting 'cat' after 'car': what happens at the nodes for 'c' and 'a'?"
+    options:
+      - {text: "They already exist, so the walk reuses them and only adds a 't' node", correct: true, why: "Shared prefixes share nodes; that's what makes prefix queries fast."}
+      - {text: "New nodes replace them", why: "Replacing would cut off 'car', which hangs below them."}
+      - {text: "A second branch for 'ca' is created", why: "A node has at most one child per character."}
+
+lesson:
+  intuition: |
+    Write 'car', 'cat' and 'cup' one under another. They all start with 'c'; two of them continue with 'a'. Draw it
+    as a tree: a root, one edge 'c', then edges 'a' and 'u', then 'r' and 't' under 'a', and 'p' under 'u'. Each
+    word is a path from the root. To ask "does any word start with 'ca'?", walk 'c' then 'a': if both edges exist,
+    yes. That took two steps, no matter how many words are stored.
+  brute_force: |
+    Keep a list of words and scan it:
+
+    {{brute}}
+
+    Each query compares against every stored word: O(n · L) per query for n words of length L.
+  bottleneck: |
+    Every query reads all n words, though only the words sharing its first letters could match. Grouping words by
+    their first letter, then each group by the second letter, and so on, is exactly a trie: the query only ever
+    looks at the one group it belongs to.
+  key_insight: |
+    A node has `children` (a dict from character to node) and `end` (a word stops here).
+    - **insert:** walk the word's characters, creating a child only where it's missing; set `end` on the last node.
+    - **search:** walk; if a character is missing, False; at the end, return `end`.
+    - **startsWith:** walk; if every character is present, True.
+
+    search and startsWith share the walk; they differ only in whether the last node must end a word.
+  optimal: |
+    {{solution}}
+
+    - `_walk` returns the node for a prefix, or None if the path breaks.
+    - Creating a child only when missing keeps the words already stored below it.
+  invariant: |
+    **There is a path from the root spelling s exactly when some inserted word starts with s, and the node at the
+    end of that path has `end` set exactly when s itself was inserted.** insert creates the missing part of the path
+    and sets `end`; nothing ever removes a node.
+  complexity: |
+    - **Time O(L)** per operation for a word or prefix of length L: one dict lookup per character.
+    - **Space O(total characters inserted)** in the worst case (no shared prefixes); shared prefixes save space.
+  edge_cases: |
+    - **A prefix that isn't a word** ('app' after 'apple'): search False, startsWith True.
+    - **A word that is a prefix of another** ('app' and 'apple'): both have their own `end` node on one path.
+    - **Inserting the same word twice:** harmless; `end` is already True.
+
+hints:
+  - "Draw 'car', 'cat' and 'cup' as paths from a common root. What do they share?"
+  - "Each node needs its children by character, and a flag for 'a word ends here'. How does a lookup walk it?"
+  - "insert: walk, creating missing children, set end. search: walk, then return end. startsWith: walk, then return True."
+pseudocode: |
+  ```
+  node: children = {}, end = False
+  insert(w): node = root; for ch in w: node = node.children.setdefault(ch, new node); node.end = True
+  walk(s): node = root; for ch in s: if ch missing: return None; node = node.children[ch]; return node
+  search(w): n = walk(w); return n is not None and n.end
+  startsWith(p): return walk(p) is not None
+  ```
+scaffold: |
+  class TrieNode:
+      def __init__(self):
+          self.children = {}
+          self.end = False
+
+
+  class Trie:
+      def __init__(self):
+          self.root = TrieNode()
+
+      def insert(self, word: str) -> None:
+          node = self.root
+          for ch in word:
+              if ch not in node.children:
+                  node.children[ch] = ___
+              node = node.children[ch]
+          ___
+
+      def _walk(self, s):
+          node = self.root
+          for ch in s:
+              if ch not in node.children:
+                  return None
+              node = node.children[ch]
+          return node
+
+      def search(self, word: str) -> bool:
+          node = self._walk(word)
+          return ___
+
+      def startsWith(self, prefix: str) -> bool:
+          return self._walk(prefix) is not None
+scaffold_answers: ["TrieNode()", "node.end = True", "node is not None and node.end"]
+
+walkthrough:
+  - title: "A node: children by character, plus an end flag"
+    explain: "The root is an empty node. Words will hang below it as paths."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.end = False  # True if a word ends at this node
+
+
+      class Trie:
+          def __init__(self):
+              self.root = TrieNode()
+  - title: "insert: walk, creating what's missing"
+    explain: "Follow existing children; create one only when the character is missing. Mark the last node."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.end = False  # True if a word ends at this node
+
+
+      class Trie:
+          def __init__(self):
+              self.root = TrieNode()
+
+          def insert(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      node.children[ch] = TrieNode()  # extend the path only where it's missing
+                  node = node.children[ch]
+              node.end = True  # the word ends here
+  - title: "One walk for both queries"
+    explain: "_walk returns the node for a prefix, or None. search also needs the end flag; startsWith doesn't."
+    code: |
+      class TrieNode:
+          def __init__(self):
+              self.children = {}  # char -> TrieNode
+              self.end = False  # True if a word ends at this node
+
+
+      class Trie:
+          def __init__(self):
+              self.root = TrieNode()
+
+          def insert(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      node.children[ch] = TrieNode()  # extend the path only where it's missing
+                  node = node.children[ch]
+              node.end = True  # the word ends here
+
+          def _walk(self, s):
+              node = self.root
+              for ch in s:
+                  if ch not in node.children:
+                      return None  # the path breaks: no stored word starts with s
+                  node = node.children[ch]
+              return node
+
+          def search(self, word: str) -> bool:
+              node = self._walk(word)
+              return node is not None and node.end  # the path must exist AND end a word
+
+          def startsWith(self, prefix: str) -> bool:
+              return self._walk(prefix) is not None  # any path is a prefix of some word
+
+complexity:
+  solution: {time: "O(L)", space: "O(total characters)"}
+  brute: {time: "O(n · L)", space: "O(total characters)"}
+
+faq:
+  - q: "Why a dict and not an array of 26 children?"
+    a: "Both work. An array of 26 is a classic choice in languages without cheap dicts; in Python a dict is simpler and only stores the children that exist."
+  - q: "Could I just store every prefix in a set?"
+    a: "Yes, and startsWith becomes a set lookup. But a word of length L adds L prefixes of total size O(L²) characters, so memory grows much faster than with a trie."
+follow_ups:
+  - q: "Count how many stored words start with a prefix."
+    a: "Keep a counter in each node, incremented on every insert that passes through it; the answer is the counter at the prefix's node."
+  - q: "Support '.' as 'any letter' in search."
+    a: "At a '.', try every child recursively: Design Add and Search Words Data Structure."
+key_points:
+  - "A word is a path from the root; shared prefixes share nodes."
+  - "Each node: children by character, and an end-of-word flag."
+  - "A prefix exists if the path exists; a word exists if the path ends on an end node."
+  - "O(L) per operation, independent of how many words are stored."
+
+tests:
+  - {input: {ops: [Trie, insert, search, search, startsWith, insert, search], args: [[], [apple], [apple], [app], [app], [app], [app]]}, tags: [basic, prefix-not-word], visible: true}
+  - {input: {ops: [Trie, startsWith, insert, startsWith], args: [[], [a], [b], [a]]}, tags: [missing], visible: true}
+  - {input: {ops: [Trie, insert, insert, search, search], args: [[], [car], [cat], [ca], [cat]]}, tags: [shared-prefix, prefix-not-word], visible: true}
+  - {input: {ops: [Trie, insert, insert, search, search, startsWith], args: [[], [ab], [abc], [ab], [abc], [abcd]]}, tags: [shared-prefix]}
+  - {input: {ops: [Trie, insert, insert, startsWith, startsWith], args: [[], [apple], [banana], [app], [ban]]}, tags: [prefix-only]}
+  - {input: {ops: [Trie, insert, startsWith, search], args: [[], [hello], [hello], [hell]]}, tags: [prefix-only, prefix-not-word]}
+  - {input: {ops: [Trie, insert, insert, search, search, search], args: [[], [abc], [ab], [abc], [ab], [a]]}, tags: [shared-prefix]}
+  - {input: {ops: [Trie, search, startsWith], args: [[], [x], [x]]}, tags: [missing]}
+  - {generated: {n: 8000, seed: 3, heavy: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [Trie, insert, search, search, startsWith, insert, search], args: [[], [apple], [apple], [app], [app], [app], [app]]}}
+  - {label: "Shared prefixes", input: {ops: [Trie, insert, insert, insert, search, startsWith], args: [[], [car], [cat], [cup], [ca], [cu]]}}
+
+common_mistakes:
+  - id: search-ignores-end
+    file: mutants/search_ignores_end.py
+    tags: [prefix-not-word]
+    message: "`search` returns True whenever the path exists, so a **prefix** of a stored word counts as a word ('app' after inserting 'apple')."
+    fix_hint: "Return node is not None and node.end."
+  - id: prefix-needs-end
+    file: mutants/prefix_needs_end.py
+    tags: [prefix-only]
+    message: "`startsWith` also requires the end flag, so it only finds prefixes that happen to be whole words."
+    fix_hint: "For startsWith, the path existing is enough."
+  - id: overwrite-child
+    file: mutants/overwrite_child.py
+    tags: [shared-prefix]
+    message: "insert creates a **new** child even when one exists, cutting off every word that was stored below it."
+    fix_hint: "Create a child only if ch not in node.children."
