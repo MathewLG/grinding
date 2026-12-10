@@ -117,7 +117,16 @@ async function sync(req: Request, env: Env, user: Session): Promise<Response> {
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const route = `${req.method} ${url.pathname}`;
   if (!["/api/login", "/api/callback", "/api/logout", "/api/sync"].includes(url.pathname)) return json({ error: "not found" }, 404);
-  if (!configured(env)) return json({ error: "sync is not configured on the server" }, 503);
+  if (!configured(env)) {
+    // Name what's missing (never values) so setup problems are easy to spot from the Settings page.
+    const missing = [
+      !env.SYNC && "the SYNC KV binding",
+      !env.GITHUB_CLIENT_ID && "the GITHUB_CLIENT_ID variable",
+      !env.GITHUB_CLIENT_SECRET && "the GITHUB_CLIENT_SECRET secret",
+      allowed(env).length === 0 && "the ALLOWED_GITHUB_USERS variable",
+    ].filter(Boolean);
+    return json({ error: `sync is not configured on the server (missing ${missing.join(", ")}).` }, 503);
+  }
   // Requests that change data must come from this site's own pages (cookies are SameSite=Lax as well).
   const origin = req.headers.get("origin");
   if (!["GET", "HEAD"].includes(req.method) && origin !== null && origin !== url.origin) return json({ error: "bad origin" }, 403);

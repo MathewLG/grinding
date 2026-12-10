@@ -73,7 +73,8 @@ check(out2.status === 200 && cookiesOf(out2)[0] === "__Host-grinding_session=", 
 check((await req("/api/sync", { headers: { cookie: session } })).status === 401, "the old session no longer works after logout");
 
 // 5. Misconfiguration and the local dev bypass.
-check((await req("/api/sync", {}, { ...env, GITHUB_CLIENT_SECRET: undefined })).status === 503, "missing secret → 503 (sync off)");
+const off = await req("/api/sync", {}, { ...env, GITHUB_CLIENT_SECRET: undefined });
+check(off.status === 503 && (await off.json()).error.includes("missing the GITHUB_CLIENT_SECRET secret"), "missing secret → 503 naming what's missing");
 check((await req("/api/sync", {}, { ...env, DEV_USER: "dev" })).status === 401, "DEV_USER is ignored on a real host");
 check((await worker.fetch(new Request("http://localhost:8787/api/sync"), { ...env, DEV_USER: "dev" })).status === 200, "DEV_USER works on localhost");
 check(await (await req("/")).text() === "asset", "non-API paths are served as assets");

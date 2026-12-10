@@ -61,12 +61,13 @@ Without these steps the app still works, with progress kept only in the browser.
    - Authorization callback URL: the same site + `/api/callback`, e.g. `https://grinding.<you>.workers.dev/api/callback`
 
    Register, copy the **Client ID**, then **Generate a new client secret** and copy it.
-2. **Give them to the Worker:** Cloudflare → Workers & Pages → `grinding` → Settings → Variables and Secrets:
-   - `GITHUB_CLIENT_ID` = the Client ID (type: Text)
-   - `GITHUB_CLIENT_SECRET` = the client secret (type: **Secret**)
-
-   Deploy (or just save; variables apply right away).
-3. Open the site → **Settings → Sign in with GitHub**. Do this once on each device.
+2. **Client ID:** put it in `app/wrangler.jsonc` under `vars.GITHUB_CLIENT_ID` (it's public: it appears in the
+   sign-in URL anyway).
+3. **Client secret:** Cloudflare → Workers & Pages → `grinding` → Settings → **Variables and Secrets** (the Worker's
+   runtime variables, *not* the build variables) → Add → type **Secret**, name `GITHUB_CLIENT_SECRET`.
+   Or from a terminal: `cd app && npx wrangler secret put GITHUB_CLIENT_SECRET`.
+4. Open the site → **Settings → Sign in with GitHub**. Do this once on each device. If sync is still off, Settings
+   names the missing setting.
 
 Sync is offline-first: the app reads and writes IndexedDB, and uploads/merges with your account a few seconds after
 changes, when the tab regains focus, and when you come back online. Per problem, the newest change wins; attempts
