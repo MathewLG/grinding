@@ -121,3 +121,10 @@ test("pipeline problems check that encode returns a string and round-trip the in
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("heading", { name: "Accepted" })).toBeVisible({ timeout: 60_000 });
 });
+
+test("without a sync server, settings say sync is off and progress stays local", async ({ page }) => {
+  await page.goto("/#/settings");
+  await expect(page.getByRole("heading", { name: "Account & sync" })).toBeVisible();
+  await expect(page.getByText(/Sync is off: .*no sync server/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export progress" })).toBeVisible();
+});

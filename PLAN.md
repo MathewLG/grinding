@@ -51,7 +51,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 - ✅ Visualizer player: frames, Array/Map/Set/Stack primitives, code panel, variables, narration, controls, keyboard + swipe, input picker incl. custom input
 - ✅ Local progress (Dexie): code autosave, status, attempts
 - ✅ CI workflow: pytest, verify, generated-file check, build, Playwright smoke
-- ✅ Deploy instructions for Cloudflare Pages (README) + `_headers`
+- ✅ Deploy instructions for Cloudflare Workers (README) + `_headers`
+- ✅ Email login (Cloudflare Access) and cross-device sync of progress, code and attempts (Worker + KV)
 
 **Verification:** 14 harness tests, 5/5 problems verified (reference passes, brute force exceeds the perf budget by ≥3×, every mutant
 caught by its tagged tests, viz matches the reference on 60 random inputs, scaffold and walkthrough consistent), and 9 Playwright
@@ -88,4 +89,4 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - Diagram renderer, flow animation, staged evolution, estimation calculator, simulations, SD drills, concept pages and case studies
 
 ## M7 — Extended tier & polish ⬜
-- Extended problems, PWA/offline service worker, Gist sync, mock interviews, stats, accessibility pass
+- Extended problems, PWA/offline service worker, mock interviews, stats, accessibility pass

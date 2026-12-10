@@ -41,15 +41,33 @@ npm run dev                               # http://localhost:5173
 npm run build && npm run test:e2e         # production build + Playwright end-to-end tests
 ```
 
-## Deploy (Cloudflare Pages, free)
+## Deploy (Cloudflare Workers, free)
 
-1. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, then pick this repository.
-2. Build settings:
-   - **Root directory:** `app`
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - Environment variable `NODE_VERSION` = `22`
-3. Save and deploy. Every push to the production branch redeploys.
+`app/wrangler.jsonc` serves the static build plus a tiny sync API (`app/worker/index.ts`, only `/api/*` runs code).
+
+1. **Workers & Pages → Create → Import a repository**, pick this repository. Build command `npm run build`,
+   deploy command `npx wrangler deploy`, path `app`. Every push to `main` redeploys. The first deploy creates the
+   KV namespace that stores synced progress.
+
+### Email login and cross-device sync (optional, ~5 minutes)
+
+Login is **Cloudflare Access** with its email one-time PIN: you type your email, receive a code, and you're in. The
+Worker never sees a password; it verifies the token Access issues and stores one JSON document per email in KV.
+Without these steps the app still works, with progress kept only in the browser.
+
+1. **Turn on Access for the site:** Workers & Pages → `grinding` → Settings → Domains & Routes → the `workers.dev`
+   row → **Enable Cloudflare Access**. (First time only: Cloudflare asks you to pick a Zero Trust team name, on the
+   free plan.) Click **Manage Cloudflare Access** and make sure the policy allows **only your email address**.
+   The login method "One-time PIN" is on by default.
+2. **Copy two values** from the Access application: the **team domain** (`https://<team>.cloudflareaccess.com`)
+   and the **Application Audience (AUD) Tag**.
+3. **Set them on the Worker:** Settings → Variables and Secrets → add `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
+   (plain text is fine: neither is secret). Deploy.
+4. Open the site: Access asks for your email and a code. **Settings → Account & sync** shows who you're signed in as.
+
+Sync is offline-first: the app reads and writes IndexedDB, and uploads/merges with your account a few seconds after
+changes, when the tab regains focus, and when you come back online. Per problem, the newest change wins; attempts
+from all devices are combined. "Delete everything" in Settings deletes both the local and the account copy.
 
 The generated `content.json` is committed, so the build needs only Node and no Python.
 `app/public/_headers` sets security and caching headers; the page also carries a strict Content-Security-Policy (no third-party origins).

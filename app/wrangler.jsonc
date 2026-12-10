@@ -1,7 +1,12 @@
-// Cloudflare Workers deployment: serve the static build in dist/ (no server code).
-// _headers in dist/ is applied by Workers static assets.
+// Cloudflare Workers deployment: the static build in dist/ plus a small sync API (worker/index.ts).
+// _headers in dist/ is applied to static assets. Only /api/* runs the Worker code.
 {
   "name": "grinding",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Created automatically on the first deploy.
+  "kv_namespaces": [{ "binding": "SYNC" }],
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD are set in the dashboard (Settings → Variables); keep them across deploys.
+  "keep_vars": true
 }
