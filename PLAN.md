@@ -207,4 +207,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     rotate array, first missing positive
   - ✅ Batch 4 (Sliding Window, complete): contains duplicate II, minimum size subarray sum, find all anagrams,
     fruit into baskets, max consecutive ones III
+  - ✅ Batch 5 (Stack, complete): baseball game, simplify path, asteroid collision, decode string, remove K digits,
+    basic calculator
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

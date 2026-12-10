@@ -1,0 +1,214 @@
+id: basic-calculator
+title: Basic Calculator
+difficulty: hard
+pattern: stack
+subpattern: save state at "("
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/basic-calculator/
+
+statement: |
+  Evaluate the expression `s`. It contains non-negative integers, `+`, `-`, parentheses and spaces. A `-` can also
+  be **unary** (as in `-2` or `-(1 + 3)`), but `+` is never unary. The expression is valid, and every intermediate
+  value fits in a 32-bit integer. Don't use `eval`.
+examples:
+  - input: {s: "1 + 1"}
+    output: 2
+  - input: {s: " 2-1 + 2 "}
+    output: 3
+  - input: {s: "(1+(4+5+2)-3)+(6+8)"}
+    output: 23
+  - input: {s: "-(2 + 3)"}
+    output: -5
+constraints:
+  - "1 ≤ s.length ≤ 3·10^5"
+  - "Digits, '+', '-', '(', ')' and spaces."
+
+signature:
+  fn: calculate
+  params: [{name: s, type: str}]
+  returns: int
+
+recognition: >
+  An expression with only `+`/`-` and **nested parentheses**: keep a running sum and a sign, and on `(` push the
+  outer sum and the sign in front of the group, to combine them on `)`.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "Each '(' saves the outer state; each ')' restores it."}
+  - {pattern: math-geometry, why: "The arithmetic is just addition; the challenge is the nesting."}
+  - {pattern: backtracking, why: "Recursion works (it's a stack), but nothing is being explored."}
+  - {pattern: two-pointers, why: "Matching parentheses from both ends fails for siblings like (1)+(2)."}
+
+approach_quiz:
+  - question: "With only + and -, how can you evaluate without precedence rules?"
+    options:
+      - {text: "Add each number with its sign to a running result", correct: true, why: "a - b + c is a + (-b) + c."}
+      - {text: "Build a tree first", why: "Works, but it's unnecessary for + and -."}
+      - {text: "Evaluate right to left", why: "1 - 2 + 3 would become 1 - 5."}
+  - question: "What's saved when '(' appears?"
+    options:
+      - {text: "The result so far and the sign in front of the group", correct: true, why: "On ')', the group's value is multiplied by that sign and added to the saved result."}
+      - {text: "Only the result", why: "-(2 + 3) would come out as +5."}
+      - {text: "The position of '('", why: "You need values, not positions."}
+
+lesson:
+  intuition: |
+    Without parentheses, `2 - 1 + 2` is just a sum of signed numbers: +2, -1, +2. A group like `-(1 + 3)` is also one
+    signed term, only its value needs computing first. So when a group opens, set aside what you had, compute the
+    group from scratch, and when it closes, treat its value as one number with the sign that was in front of it.
+  brute_force: |
+    Tokenize, then repeatedly evaluate an innermost group and splice its value in, rescanning from the start.
+
+    {{brute}}
+  bottleneck: |
+    With deep nesting, there's one rescan per group: **O(n²)**.
+  key_insight: |
+    **Each '(' only needs two numbers from the outside: the sum so far and the sign before the group.** Push them;
+    evaluate the inside with fresh state; on ')', pop and set `result = outer + before * result`. One pass, O(n).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **At any moment, `result + sign * num` is the value of the innermost open group read so far**, and each stack
+    entry holds an enclosing group's partial sum and the sign in front of the group nested inside it.
+  complexity: |
+    - **Time O(n):** each character is handled once in O(1).
+    - **Space O(n):** the stack grows with the nesting depth.
+  edge_cases: |
+    - **Unary minus at the start or after '('** (`-(2 + 3)`): `sign = -1` with num = 0, which adds nothing first.
+    - **Multi-digit numbers** (`120`): accumulate digits.
+    - **Spaces anywhere:** ignored.
+
+hints:
+  - "Without parentheses, keep a running result and the sign of the current number."
+  - "A group is a single signed term. What must you remember from outside it?"
+  - "On '(', push (result, sign) and reset; on ')', finish the inner sum, pop (outer, before) and set result = outer + before * result."
+pseudocode: |
+  ```
+  result = 0; sign = 1; num = 0
+  for ch in s:
+      digit: num = num*10 + d
+      '+'/'-': result += sign*num; num = 0; sign = ±1
+      '(': push (result, sign); result, sign = 0, 1
+      ')': result += sign*num; num = 0; (outer, before) = pop; result = outer + before*result
+  return result + sign*num
+  ```
+scaffold: |
+  class Solution:
+      def calculate(self, s: str) -> int:
+          stack = []
+          result = 0
+          sign = 1
+          num = 0
+          for ch in s:
+              if ch.isdigit():
+                  num = num * 10 + int(ch)
+              elif ch in "+-":
+                  result += sign * num
+                  num = 0
+                  sign = 1 if ch == "+" else -1
+              elif ch == "(":
+                  stack.append((result, sign))  # park the outer sum and the sign before "("
+                  result, sign = 0, 1
+              elif ch == ")":
+                  result += sign * num
+                  num = 0
+                  outer, before = stack.pop()
+                  result = ___
+          return result + sign * num
+scaffold_answers: ["outer + before * result"]
+
+walkthrough:
+  - title: "Signed running sum"
+    explain: "Numbers accumulate digit by digit; '+' or '-' closes the current term and sets the next sign."
+    code: |
+      class Solution:
+          def calculate(self, s: str) -> int:
+              stack = []
+              result = 0
+              sign = 1
+              num = 0
+              for ch in s:
+                  if ch.isdigit():
+                      num = num * 10 + int(ch)
+                  elif ch in "+-":
+                      result += sign * num
+                      num = 0
+                      sign = 1 if ch == "+" else -1
+              return result + sign * num
+  - title: "Parentheses park and restore the state"
+    explain: "'(' saves the outer sum and the sign before the group; ')' folds the group back in as one signed term."
+    code: |
+      class Solution:
+          def calculate(self, s: str) -> int:
+              stack = []
+              result = 0
+              sign = 1
+              num = 0
+              for ch in s:
+                  if ch.isdigit():
+                      num = num * 10 + int(ch)
+                  elif ch in "+-":
+                      result += sign * num
+                      num = 0
+                      sign = 1 if ch == "+" else -1
+                  elif ch == "(":
+                      stack.append((result, sign))  # park the outer sum and the sign before "("
+                      result, sign = 0, 1
+                  elif ch == ")":
+                      result += sign * num
+                      num = 0
+                      outer, before = stack.pop()
+                      result = outer + before * result  # the group counts as one signed term
+              return result + sign * num
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "How does unary minus work without special code?"
+    a: "At the start or right after '(', '-' adds sign * num with num = 0 (nothing) and sets sign = -1 for the next term."
+  - q: "Why not use recursion?"
+    a: "You can: a function evaluates until ')' and returns its value and position. With very deep nesting, Python's recursion limit becomes a problem; the explicit stack avoids it."
+follow_ups:
+  - q: "Add * and / (Basic Calculator II/III)?"
+    a: "Keep a stack of terms: push +num or -num, and for * or / combine with the top immediately. With parentheses too, recurse (or push a frame) per group."
+key_points:
+  - "With + and -, the value is a sum of signed terms."
+  - "Push (result, sign) on '('; reset."
+  - "On ')': result = outer + before * result."
+  - "Unary minus falls out naturally. O(n)."
+
+tests:
+  - {input: {s: "1 + 1"}, tags: [basic], visible: true}
+  - {input: {s: " 2-1 + 2 "}, tags: [basic, spaces], visible: true}
+  - {input: {s: "(1+(4+5+2)-3)+(6+8)"}, tags: [nested], visible: true}
+  - {input: {s: "-(2 + 3)"}, tags: [neg-paren, unary]}
+  - {input: {s: "1-(5-2)"}, tags: [neg-paren]}
+  - {input: {s: "120 - 20"}, tags: [multi-digit]}
+  - {input: {s: "- 7 + 10"}, tags: [unary]}
+  - {input: {s: "2-(3-(4-5))"}, tags: [neg-paren, nested]}
+  - {input: {s: "42"}, tags: [single]}
+  - {generated: {depth: 5000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Minus before a group", input: {s: "1-(5-2)"}}
+  - {label: "Example 3", input: {s: "(1+(4+5+2)-3)+(6+8)"}}
+
+common_mistakes:
+  - id: ignores-paren-sign
+    file: mutants/ignores_paren_sign.py
+    tags: [neg-paren]
+    message: "When a group closes you add its value without the sign in front of it, so 1-(5-2) gives 4."
+    fix_hint: "Save the sign on '(' and use `outer + before * result` on ')'."
+  - id: single-digit
+    file: mutants/single_digit.py
+    tags: [multi-digit]
+    message: "You read only the last digit of each number."
+    fix_hint: "Accumulate: `num = num * 10 + int(ch)`."
+  - id: forgets-last
+    file: mutants/forgets_last.py
+    tags: [basic]
+    message: "The last number is never added, because only an operator or ')' adds the pending term."
+    fix_hint: "Return `result + sign * num`."
