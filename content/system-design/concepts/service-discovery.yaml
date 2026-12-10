@@ -1,0 +1,59 @@
+id: service-discovery
+title: Service discovery
+area: architecture
+order: 5
+summary: How a service finds healthy instances of another service when instances come and go every minute.
+why: >-
+  In a cluster, instances start, stop, move and fail constantly; hard-coding addresses breaks within hours. Service
+  discovery keeps a live list of healthy instances and gives callers a way to find them.
+how: |
+  **Registry.** Each instance registers itself (or the platform registers it) with its address and health. Health
+  checks or heartbeats remove instances that stop responding. The registry must itself be highly available, often
+  backed by consensus.
+
+  **Client-side discovery.** The caller asks the registry for instances of "orders" and picks one, load balancing in
+  its own library. One less hop, but every language needs the library.
+
+  **Server-side discovery.** The caller sends to a stable name or virtual IP; a load balancer or proxy looks up
+  instances and forwards. Callers stay simple.
+
+  **DNS-based.** The platform serves "orders.internal" with the current instance addresses. Universal, but cached
+  answers lag behind changes.
+
+  **Service mesh.** A sidecar proxy next to each instance handles discovery, retries, timeouts and mutual TLS; the
+  application just calls localhost.
+tradeoffs:
+  use_when:
+    - Any environment where instances are dynamic (containers, autoscaling).
+  avoid_when:
+    - A handful of fixed servers; static configuration is fine.
+  alternatives:
+    - {name: "Static configuration", note: "Simple; breaks as soon as instances change."}
+anchors:
+  - Container orchestrators that give each service a stable internal name.
+questions:
+  - q: "How does a caller avoid sending requests to an instance that just crashed?"
+    a: "Health checks remove it from the registry within seconds; meanwhile, timeouts and retries on another instance cover the gap."
+  - q: "Client-side or server-side discovery?"
+    a: "Server-side (a proxy or platform name) keeps clients simple and language-neutral; client-side saves a hop and enables smarter balancing when you control the clients."
+pitfalls:
+  - Long DNS TTLs for dynamic instances.
+  - A registry that is a single point of failure.
+  - Registering instances before they're ready to serve.
+quiz:
+  - question: What does a service registry store?
+    options:
+      - {text: "The addresses and health of the current instances of each service", correct: true, why: "A live directory."}
+      - {text: "The services' databases", correct: false, why: "Only locations."}
+      - {text: "User sessions", correct: false, why: "Unrelated."}
+  - question: In server-side discovery, who picks the instance?
+    options:
+      - {text: "A load balancer or proxy", correct: true, why: "The caller only knows a stable name."}
+      - {text: "The calling service's code", correct: false, why: "That's client-side discovery."}
+      - {text: "The database", correct: false, why: "No."}
+  - question: Why is DNS-based discovery slower to react?
+    options:
+      - {text: "Answers are cached until their TTL expires", correct: true, why: "Callers may use stale addresses."}
+      - {text: "DNS can't hold many addresses", correct: false, why: "It can."}
+      - {text: "DNS has no health checks at all", correct: false, why: "Some providers check, but caching still lags."}
+related: [load-balancing, dns, microservices]

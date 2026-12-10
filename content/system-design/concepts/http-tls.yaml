@@ -1,0 +1,63 @@
+id: http-tls
+title: HTTP and TLS
+area: basics
+order: 4
+summary: What a request costs on the wire, why connections are reused, and what TLS adds.
+why: >-
+  Most systems talk over HTTP, usually inside TLS. Their handshakes and round trips set a floor on latency that no
+  server optimization can beat, so it pays to know where the round trips go and how to avoid them.
+how: |
+  **HTTP** is request and response: a method (GET, POST, PUT, DELETE), a path, headers and an optional body; the
+  response has a status code (2xx ok, 3xx redirect, 4xx client error, 5xx server error), headers and a body. GET and
+  PUT are meant to be idempotent; POST isn't.
+
+  **Round trips.** A new connection costs a TCP handshake (1 round trip) plus a TLS handshake (1 more with TLS 1.3)
+  before the request's own round trip. At 100 ms between user and server, that's 300 ms before the first byte.
+
+  **Reuse.** Keep-alive keeps connections open between requests. HTTP/2 multiplexes many requests over one
+  connection; HTTP/3 runs over UDP (QUIC), combining the transport and TLS handshakes and avoiding head-of-line
+  blocking when packets are lost.
+
+  **TLS** encrypts traffic and proves the server's identity with a certificate signed by a trusted authority. It is
+  often terminated at the load balancer or CDN edge, which then talks to servers over a private network (or
+  re-encrypts, for stricter setups).
+
+  **Caching headers.** Cache-Control, ETag and If-None-Match let browsers and CDNs reuse responses or revalidate them
+  cheaply (304 Not Modified).
+tradeoffs:
+  use_when:
+    - Public APIs and anything browsers call.
+  avoid_when:
+    - Very chatty internal calls where a binary RPC framework over long-lived connections is cheaper.
+  alternatives:
+    - {name: "gRPC", note: "Binary, schema-first RPC over HTTP/2; efficient for service-to-service."}
+    - {name: "WebSockets", note: "One long-lived connection for two-way messages."}
+anchors:
+  - Terminating TLS at the edge, close to users, to shorten handshakes.
+  - Connection pools between services to avoid a handshake per call.
+questions:
+  - q: "Why is the first request to a far-away server so slow?"
+    a: "DNS, TCP and TLS handshakes each cost round trips before the request itself. Edges close to users, connection reuse and HTTP/3 cut that."
+  - q: "Where would you terminate TLS?"
+    a: "At the edge (CDN or load balancer) for short handshakes and central certificate management; re-encrypt to the backends if the internal network isn't trusted."
+pitfalls:
+  - Opening a new connection per request between services.
+  - Retrying non-idempotent POSTs blindly.
+  - Ignoring cache headers and re-downloading unchanged assets.
+quiz:
+  - question: Roughly how many round trips before the first response byte on a brand-new HTTPS (TLS 1.3, TCP) connection?
+    options:
+      - {text: "Three: TCP handshake, TLS handshake, then the request", correct: true, why: "Each is a round trip."}
+      - {text: "One", correct: false, why: "Only with a reused connection."}
+      - {text: "Ten", correct: false, why: "Too many for TLS 1.3."}
+  - question: What does HTTP/2 multiplexing buy you?
+    options:
+      - {text: "Many concurrent requests over one connection, without new handshakes", correct: true, why: "Fewer connections and round trips."}
+      - {text: "Encryption", correct: false, why: "That's TLS."}
+      - {text: "Guaranteed delivery when the server crashes", correct: false, why: "No protocol gives that."}
+  - question: Which status class means the client sent something wrong?
+    options:
+      - {text: "4xx", correct: true, why: "For example 400, 401, 404, 429."}
+      - {text: "5xx", correct: false, why: "Server errors."}
+      - {text: "3xx", correct: false, why: "Redirects."}
+related: [client-server, api-design, cdn]

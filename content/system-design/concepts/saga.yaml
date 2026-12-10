@@ -1,0 +1,62 @@
+id: saga
+title: Sagas
+area: architecture
+order: 4
+summary: Running a business transaction across services as a series of local steps, each with a compensating undo.
+why: >-
+  Booking a trip reserves a flight, a hotel and a car in three services with three databases. A single ACID
+  transaction across them would need two-phase commit, which blocks when any participant is slow or down. A saga gives
+  up atomicity and instead guarantees that the process either completes or is cleanly undone.
+how: |
+  **Steps and compensations.** Each step is a local transaction in one service. For each step there's a compensating
+  action that semantically undoes it: release the seat, cancel the reservation, refund the payment. If step 3 fails,
+  run the compensations for steps 2 and 1, in reverse order.
+
+  **Orchestrated sagas.** A saga coordinator stores the saga's state (which steps are done) and sends commands to each
+  service. If it crashes it resumes from the stored state. Easier to follow and monitor.
+
+  **Choreographed sagas.** Each service reacts to the previous service's event and emits its own; failures emit events
+  that trigger compensations upstream. No coordinator, but the flow is implicit.
+
+  **Rules that make sagas work.**
+  - Every step and compensation must be idempotent, since messages get retried.
+  - Compensations can't fail permanently; retry them until they succeed or escalate to a human.
+  - Intermediate states are visible (the flight is reserved before the hotel fails), so design for it: use "pending"
+    statuses and put the step most likely to fail, or hardest to undo, last.
+tradeoffs:
+  use_when:
+    - A business process spans several services, each with its own database.
+  avoid_when:
+    - Everything lives in one database; use a local transaction.
+  alternatives:
+    - {name: "Two-phase commit", note: "True atomicity across systems, but blocking and fragile."}
+    - {name: "Redraw boundaries", note: "Keep data that must change atomically in one service."}
+anchors:
+  - Travel bookings that release earlier reservations when a later one fails.
+  - Order flows that refund the payment if shipping can't be arranged.
+questions:
+  - q: "In an order saga (reserve stock, charge card, create shipment), the shipment fails. What happens?"
+    a: "The coordinator runs compensations in reverse: refund the charge, then release the stock, and marks the order failed. Each is idempotent and retried until done."
+  - q: "Why is the payment usually near the end of a saga?"
+    a: "Charging money is the hardest step to undo cleanly and the most visible to customers, so you do cheaper, more fallible steps first."
+pitfalls:
+  - Forgetting that other requests see intermediate states.
+  - Compensations that aren't idempotent.
+  - No visibility into stuck sagas.
+quiz:
+  - question: What replaces rollback in a saga?
+    options:
+      - {text: "Compensating actions that undo completed steps", correct: true, why: "Semantic undo, step by step."}
+      - {text: "A distributed lock", correct: false, why: "Locks don't undo."}
+      - {text: "Nothing; failures are ignored", correct: false, why: "The process must complete or be undone."}
+  - question: What guarantee does a saga give up compared to an ACID transaction?
+    options:
+      - {text: "Isolation: intermediate states are visible to others", correct: true, why: "Steps commit one by one."}
+      - {text: "Durability", correct: false, why: "Each step is durable."}
+      - {text: "Eventual completion", correct: false, why: "It keeps that."}
+  - question: Why store the saga's state in an orchestrator?
+    options:
+      - {text: "So it can resume or compensate correctly after a crash", correct: true, why: "It knows which steps are done."}
+      - {text: "To make services faster", correct: false, why: "Unrelated."}
+      - {text: "To avoid idempotency", correct: false, why: "Idempotency is still needed."}
+related: [transactions, idempotency, event-driven, microservices]

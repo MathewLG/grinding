@@ -1,0 +1,61 @@
+id: slos
+title: SLIs, SLOs and error budgets
+area: operations
+order: 2
+summary: Defining "reliable enough" with numbers, and using the gap to 100% as a budget for change.
+why: >-
+  "As reliable as possible" leads to endless arguments and frozen releases. Agreeing on a measurable target ("99.9% of
+  checkout requests succeed in under 500 ms over 28 days") tells teams when to invest in reliability and when they're
+  free to ship faster.
+how: |
+  **SLI** (service level indicator): a measurement of what users experience, usually a ratio of good events to all
+  events. For example: successful requests ÷ all requests, or requests faster than 300 ms ÷ all requests.
+
+  **SLO** (objective): the target for an SLI over a window, such as 99.9% over 28 days. Internal, chosen by the team.
+
+  **SLA** (agreement): a contract with customers, with penalties. Always looser than the SLO, so you notice and react
+  before breaching it.
+
+  **Error budget** = 100% − SLO. At 99.9% over 30 days, that's 0.1% of requests, or about 43 minutes of full outage.
+  While budget remains, ship features; when it's spent, prioritize reliability work.
+
+  **Burn-rate alerts.** Alert when the budget is being consumed too fast: burning 2% of a month's budget in one hour
+  (a fast burn) pages someone; a slow burn over days opens a ticket. This replaces dozens of threshold alerts.
+
+  **Choose targets users notice.** 100% is impossible and the last nines cost the most; the user's own network is
+  often less reliable than 99.99%.
+tradeoffs:
+  use_when:
+    - Any service with users, internal or external.
+  avoid_when:
+    - Picking targets higher than the dependencies you rely on can deliver.
+  alternatives:
+    - {name: "Uptime checks only", note: "Cheap, but miss partial failures and slowness."}
+anchors:
+  - Teams freezing feature launches after their error budget runs out for the month.
+questions:
+  - q: "What's the monthly error budget for 99.95% availability?"
+    a: "0.05% of a 30-day month is about 21.6 minutes of full downtime, or the equivalent fraction of failed requests."
+  - q: "Why alert on burn rate instead of on every error spike?"
+    a: "Burn rate ties alerts to user impact on the SLO: short blips that don't threaten the budget don't page, while sustained problems do."
+pitfalls:
+  - SLIs measured on servers that miss failures users see (load balancer errors, DNS).
+  - SLOs set at 100%.
+  - SLA equal to the SLO, leaving no margin.
+quiz:
+  - question: An SLO is 99.9% of requests succeeding over 30 days. What's the error budget?
+    options:
+      - {text: "0.1% of requests, roughly 43 minutes of full outage", correct: true, why: "100% − 99.9%."}
+      - {text: "99.9%", correct: false, why: "That's the target."}
+      - {text: "Zero failures", correct: false, why: "The budget exists to be spent."}
+  - question: How does an SLA relate to the SLO?
+    options:
+      - {text: "The SLA is looser, so you react before breaking the contract", correct: true, why: "Margin for safety."}
+      - {text: "The SLA is stricter", correct: false, why: "You'd breach it constantly."}
+      - {text: "They're always equal", correct: false, why: "No margin."}
+  - question: What happens when the error budget is spent?
+    options:
+      - {text: "Reliability work takes priority over new features", correct: true, why: "That's the policy."}
+      - {text: "The service shuts down", correct: false, why: "No."}
+      - {text: "The SLO is raised", correct: false, why: "Backwards."}
+related: [observability, availability]

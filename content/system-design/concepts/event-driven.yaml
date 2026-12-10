@@ -1,0 +1,63 @@
+id: event-driven
+title: Event-driven architecture
+area: architecture
+order: 2
+summary: Services announce facts ("order placed") and others react, instead of calling each other directly.
+why: >-
+  When placing an order must also email the customer, reserve stock, update analytics and award points, a chain of
+  synchronous calls makes ordering slow and as fragile as its weakest dependency. Publishing one event and letting
+  each interested service react decouples them in time and in ownership.
+how: |
+  **Commands vs events.** A command asks a specific service to do something ("reserve stock") and expects an answer.
+  An event states a fact in the past tense ("OrderPlaced") and the publisher doesn't know or care who listens.
+
+  **Choreography.** Each service listens for events and emits its own; the overall process emerges from the
+  reactions. Adding a new consumer needs no change in the publisher. The downside: no single place shows the whole
+  flow, so it can be hard to follow and debug.
+
+  **Orchestration.** A coordinator service tells each participant what to do next and tracks progress. The flow is
+  explicit and easier to change, but the coordinator knows about everyone.
+
+  **Event design.** Include an event id, the entity id, a version and a timestamp. Either carry enough data that
+  consumers don't call back (event-carried state transfer) or keep events thin and let consumers fetch. Version
+  schemas and only add fields, so old consumers keep working.
+
+  **Consequences.** Consumers are eventually consistent, must be idempotent (events can repeat), and must cope with
+  out-of-order delivery across partitions.
+tradeoffs:
+  use_when:
+    - Several independent reactions to the same business fact.
+    - Work that doesn't need to finish before replying to the user.
+  avoid_when:
+    - The caller needs the result right now to continue.
+  alternatives:
+    - {name: "Synchronous calls", note: "Simple and immediate, but couples availability."}
+    - {name: "Orchestrated workflows", note: "Explicit state machine for long processes."}
+anchors:
+  - An OrderPlaced event consumed by fulfilment, email, analytics and loyalty services.
+questions:
+  - q: "Choreography or orchestration for a 6-step checkout?"
+    a: "Orchestration is easier to reason about, monitor and change for a long, ordered process; choreography suits loosely related reactions such as analytics and notifications."
+  - q: "A consumer receives OrderShipped before OrderPlaced. What do you do?"
+    a: "Partition by order id so one order's events stay ordered, include versions, and make consumers tolerate gaps (buffer, or fetch the current state)."
+pitfalls:
+  - Events that are really commands in disguise, coupling publisher and consumer.
+  - Breaking event schemas that old consumers still read.
+  - No way to see where a business process is stuck.
+quiz:
+  - question: What's the difference between an event and a command?
+    options:
+      - {text: "An event states a fact that happened; a command asks someone to do something", correct: true, why: "Past tense vs imperative."}
+      - {text: "Events are synchronous", correct: false, why: "They're usually asynchronous."}
+      - {text: "Commands can't be queued", correct: false, why: "They can."}
+  - question: What's a downside of choreography?
+    options:
+      - {text: "The end-to-end flow isn't visible in one place", correct: true, why: "It emerges from reactions."}
+      - {text: "Adding consumers requires changing the publisher", correct: false, why: "That's its strength."}
+      - {text: "It needs distributed transactions", correct: false, why: "It doesn't."}
+  - question: Why must event consumers be idempotent?
+    options:
+      - {text: "Events can be delivered more than once", correct: true, why: "At-least-once delivery."}
+      - {text: "Events are always delivered once", correct: false, why: "Rarely guaranteed."}
+      - {text: "To make them faster", correct: false, why: "It's about correctness."}
+related: [pub-sub, event-streams, microservices, saga]

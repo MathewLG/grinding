@@ -1,0 +1,59 @@
+id: proxies-gateways
+title: Reverse proxies and API gateways
+area: traffic
+order: 4
+summary: The front door in front of your services, which terminates TLS, routes, authenticates and limits so each service doesn't have to.
+why: >-
+  With many services behind one domain, every one of them would need TLS, authentication, rate limiting, logging and
+  routing. A reverse proxy or API gateway does these once, at the edge, and gives clients a single stable address.
+how: |
+  **Forward vs reverse proxy.** A forward proxy acts for clients (a corporate egress proxy). A **reverse proxy** acts
+  for servers: clients connect to it, and it forwards requests to backends they never see.
+
+  **What a reverse proxy does.** TLS termination, compression, caching static responses, buffering slow clients so
+  backends aren't tied up, and routing by host or path ("/api/orders" goes to the orders service). A load balancer is
+  a reverse proxy focused on spreading traffic.
+
+  **API gateway** is a reverse proxy with API-level features: authentication (checking tokens or API keys), per-client
+  rate limits and quotas, request validation, version routing, and sometimes aggregating several backend calls into
+  one response for mobile clients (the backend-for-frontend idea).
+
+  **Keep it thin.** Business logic doesn't belong in the gateway; it becomes a shared bottleneck that every team must
+  change. Run it as a stateless, horizontally scaled tier, since every request passes through it.
+tradeoffs:
+  use_when:
+    - Many services or public APIs that need uniform auth, limits and routing.
+  avoid_when:
+    - One small service; a load balancer is enough.
+  alternatives:
+    - {name: "Service mesh", note: "Sidecar proxies handle service-to-service traffic, mTLS and retries inside the cluster."}
+    - {name: "Library in each service", note: "No extra hop, but every language and team re-implements it."}
+anchors:
+  - A public API that checks keys and quotas at the gateway before any service sees the request.
+  - A mobile backend-for-frontend that combines five calls into one.
+questions:
+  - q: "Where do you enforce authentication and rate limits for a public API?"
+    a: "At the gateway, so every route gets them consistently; services still check authorization for their own data."
+  - q: "What's the risk of a central API gateway?"
+    a: "It's on every request: a bottleneck and a single point of failure if not replicated, and a coordination bottleneck if teams put logic in it."
+pitfalls:
+  - Putting business rules in the gateway.
+  - A single gateway instance with no redundancy.
+  - Trusting the gateway alone for authorization of specific records.
+quiz:
+  - question: What's the difference between a forward and a reverse proxy?
+    options:
+      - {text: "A forward proxy acts for clients; a reverse proxy acts for servers", correct: true, why: "Who it represents."}
+      - {text: "A reverse proxy only handles responses", correct: false, why: "It handles both directions."}
+      - {text: "They're the same", correct: false, why: "They sit on opposite sides."}
+  - question: Which belongs in an API gateway?
+    options:
+      - {text: "Token checks, rate limits and routing", correct: true, why: "Cross-cutting concerns."}
+      - {text: "Pricing rules for orders", correct: false, why: "Business logic belongs to the service."}
+      - {text: "The orders database", correct: false, why: "Gateways are stateless."}
+  - question: Why buffer requests at a reverse proxy?
+    options:
+      - {text: "Slow clients don't tie up backend workers", correct: true, why: "The proxy absorbs slow uploads and downloads."}
+      - {text: "To make requests idempotent", correct: false, why: "Buffering doesn't change semantics."}
+      - {text: "To encrypt them", correct: false, why: "That's TLS."}
+related: [load-balancing, rate-limiting, http-tls]

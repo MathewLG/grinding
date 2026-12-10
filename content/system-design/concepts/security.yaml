@@ -1,0 +1,62 @@
+id: security
+title: Security basics
+area: operations
+order: 4
+summary: Authentication, authorization, encryption and secrets, the minimum every design should state.
+why: >-
+  Interviewers expect you to say who can call what, how you know who they are, and how data is protected. Most real
+  breaches come from basics: a missing permission check, a leaked key, data stored in plain text.
+how: |
+  **Authentication (authN): who are you?** Users sign in with a password (stored only as a slow, salted hash) plus a
+  second factor, or through a trusted identity provider. The server then issues a session cookie or a short-lived
+  signed token. Services authenticate to each other with mutual TLS or service tokens.
+
+  **Authorization (authZ): what may you do?** Check on every request, on the server, for the specific resource: "can
+  user 7 read document 42?" Roles (RBAC) cover most needs; attribute or relationship-based rules handle sharing.
+  Never trust ids or roles sent by the client.
+
+  **Encryption in transit and at rest.** TLS everywhere, including internal traffic where possible. Disks and backups
+  encrypted, with keys in a key management service; especially sensitive fields can be encrypted by the application.
+
+  **Secrets.** API keys and passwords live in a secret manager, not in code or config files; rotate them, and give
+  each service only the permissions it needs (least privilege).
+
+  **Edge protection.** Rate limits and bot checks on login and signup; input validation and parameterized queries
+  against injection; audit logs for sensitive actions.
+tradeoffs:
+  use_when:
+    - Always; mention it briefly in every design and deeply where money or personal data is involved.
+  avoid_when:
+    - Inventing your own cryptography or token formats.
+  alternatives:
+    - {name: "Opaque session ids", note: "Easy to revoke; need a lookup per request."}
+    - {name: "Signed tokens (JWT-style)", note: "No lookup; hard to revoke before expiry, so keep them short-lived."}
+anchors:
+  - Short-lived access tokens with longer refresh tokens.
+  - Per-tenant checks on every query in a multi-tenant SaaS.
+questions:
+  - q: "Sessions in a database or signed tokens?"
+    a: "Signed tokens avoid a lookup and suit stateless services, but can't be revoked instantly, so keep them short-lived with refresh tokens; database sessions are easy to revoke at the cost of a lookup (usually cached)."
+  - q: "How do you store passwords?"
+    a: "Never in plain text or with a fast hash: use a slow, salted password hash designed for it, and rate-limit login attempts."
+pitfalls:
+  - Checking permissions in the UI but not on the server.
+  - Secrets committed to the repository.
+  - Long-lived tokens that can't be revoked.
+quiz:
+  - question: What's the difference between authentication and authorization?
+    options:
+      - {text: "Authentication proves who you are; authorization decides what you may do", correct: true, why: "Identity vs permission."}
+      - {text: "They're synonyms", correct: false, why: "Different questions."}
+      - {text: "Authorization happens only at login", correct: false, why: "It's checked on every request."}
+  - question: Where must authorization be enforced?
+    options:
+      - {text: "On the server, for each request and resource", correct: true, why: "Clients can be modified."}
+      - {text: "In the mobile app", correct: false, why: "Attackers control the client."}
+      - {text: "Only at the API gateway", correct: false, why: "The gateway doesn't know per-record rules."}
+  - question: Where should a service's database password live?
+    options:
+      - {text: "In a secret manager, fetched at runtime with least-privilege access", correct: true, why: "Not in code, rotatable."}
+      - {text: "In the source code", correct: false, why: "Leaks with the repo."}
+      - {text: "In a public config file", correct: false, why: "Same problem."}
+related: [proxies-gateways, rate-limiting, http-tls]

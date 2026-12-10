@@ -1,0 +1,64 @@
+id: reliable-messaging
+title: Retries, backpressure, dead letters and the outbox
+area: async
+order: 4
+summary: The patterns that keep asynchronous systems from losing messages, drowning in them, or retrying forever.
+why: >-
+  Queues decouple services, but failures move around instead of disappearing: a consumer crashes, a downstream API
+  times out, producers outrun consumers, or a database write succeeds while the event announcing it is lost. Each has
+  a standard fix.
+how: |
+  **Retries with backoff and jitter.** Retry transient failures after growing delays (100 ms, 200 ms, 400 ms...) with
+  randomness so clients don't retry in sync. Cap attempts, and only retry operations that are idempotent.
+
+  **Dead-letter queue (DLQ).** A message that keeps failing (a "poison" message) is moved aside after N attempts so it
+  doesn't block the queue. Alert on DLQ growth, fix the bug, then replay.
+
+  **Backpressure.** When consumers can't keep up, slow the producers instead of letting queues and memory grow
+  forever: bounded queues that reject or block, rate limits, or load shedding of low-priority work. Watch queue lag as
+  the key health metric.
+
+  **Timeouts and circuit breakers.** Every remote call gets a timeout. After many failures, a circuit breaker stops
+  calling the broken dependency for a while and fails fast, giving it room to recover.
+
+  **Transactional outbox.** Writing to the database and publishing an event are two systems; one can fail. Instead,
+  write the event into an outbox table in the same database transaction as the change, and a relay publishes outbox
+  rows to the queue, retrying until it succeeds. Consumers must be idempotent, since the relay may publish twice.
+tradeoffs:
+  use_when:
+    - Any service that consumes from queues or calls flaky dependencies.
+    - Database changes that other services must hear about.
+  avoid_when:
+    - Retrying operations that aren't idempotent without a key.
+  alternatives:
+    - {name: "Change data capture", note: "Read the database's own change log instead of an outbox table."}
+    - {name: "Two-phase commit", note: "Atomic across systems, but slow and fragile; rarely worth it."}
+anchors:
+  - Order services that publish OrderPlaced via an outbox table.
+  - Worker fleets that shed low-priority jobs when lag grows.
+questions:
+  - q: "Your service saves an order and then publishes an event, but sometimes the event is missing. Why, and how do you fix it?"
+    a: "The process can crash between the commit and the publish. Use a transactional outbox (or change data capture) so the event is stored atomically with the order and published reliably."
+  - q: "A dependency is down and all your retries make it worse. What do you change?"
+    a: "Exponential backoff with jitter, a cap on attempts, a circuit breaker to fail fast, and a retry budget so retries stay a small fraction of traffic."
+pitfalls:
+  - Immediate, unlimited retries that create a retry storm.
+  - No DLQ, so one bad message blocks a partition forever.
+  - Unbounded in-memory queues that hide overload until the process dies.
+quiz:
+  - question: Why add jitter to retry delays?
+    options:
+      - {text: "So clients that failed together don't retry together", correct: true, why: "Avoids synchronized waves."}
+      - {text: "To make retries faster", correct: false, why: "It spreads them out."}
+      - {text: "To make operations idempotent", correct: false, why: "Idempotency is separate."}
+  - question: What does the transactional outbox guarantee?
+    options:
+      - {text: "The event is recorded if and only if the database change commits", correct: true, why: "Same transaction."}
+      - {text: "Events are delivered exactly once", correct: false, why: "At least once; consumers dedupe."}
+      - {text: "Events are processed in a total order across services", correct: false, why: "Not its job."}
+  - question: What should happen to a message that fails processing 10 times?
+    options:
+      - {text: "Move it to a dead-letter queue and alert", correct: true, why: "Unblocks the queue and keeps the message."}
+      - {text: "Delete it", correct: false, why: "Data loss."}
+      - {text: "Retry forever", correct: false, why: "Blocks everything behind it."}
+related: [message-queues, idempotency, event-streams]

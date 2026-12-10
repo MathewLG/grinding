@@ -1,0 +1,59 @@
+id: client-server
+title: Clients, servers and statelessness
+area: basics
+order: 1
+summary: Who asks, who answers, and why keeping servers stateless is what lets you add more of them.
+why: >-
+  Every design starts with a client (a browser, an app, another service) sending a request and a server answering.
+  Where you keep state, in the request, on the server or in a shared store, decides whether you can scale by simply
+  adding servers.
+how: |
+  **Request–response.** A client opens a connection, sends a request ("GET /users/7"), and waits for a response.
+  The server does the work, often by calling other servers and databases, and replies.
+
+  **Stateful servers** remember things between requests in their own memory: a login session, a shopping cart.
+  Then every request from that user must reach the same server, and if it dies the state is gone.
+
+  **Stateless servers** keep nothing between requests that they can't rebuild. Session data goes into a token the
+  client sends each time, or into a shared store (a cache or database). Any server can handle any request, so a load
+  balancer can spread traffic freely and a crashed server costs nothing but its in-flight requests.
+
+  **Thin vs thick clients.** A web page that renders on the server is thin; a mobile app with its own logic and local
+  data is thick. Thick clients can work offline and reduce server load, but you can't update them instantly and must
+  support old versions.
+tradeoffs:
+  use_when:
+    - Make application servers stateless by default and push state to shared stores.
+  avoid_when:
+    - Long-lived connections (WebSockets, game sessions) are inherently stateful; route them deliberately instead.
+  alternatives:
+    - {name: "Sticky sessions", note: "The load balancer pins a user to one server; quick, but uneven and fragile on failure."}
+    - {name: "Peer-to-peer", note: "Clients talk to each other; no central server bill, but hard to secure and coordinate."}
+anchors:
+  - Web servers behind a load balancer, with sessions in a shared cache.
+  - Mobile apps that keep supporting versions released a year ago.
+questions:
+  - q: "How would you scale a web tier from one server to twenty?"
+    a: "Make the servers stateless (sessions in a signed token or shared cache), put a load balancer in front, and add servers. Any of them can then serve any request."
+  - q: "What breaks if user sessions live in a server's memory?"
+    a: "Users must stick to that server, load becomes uneven, and a restart logs everyone out. Move sessions to a shared store or a token."
+pitfalls:
+  - Keeping uploads or sessions on the local disk of one web server.
+  - Forgetting that old mobile clients keep calling old APIs for months.
+quiz:
+  - question: Why do stateless servers scale more easily?
+    options:
+      - {text: "Any server can handle any request, so you just add servers behind a load balancer", correct: true, why: "No routing constraints or lost state."}
+      - {text: "They use less CPU", correct: false, why: "CPU isn't the difference."}
+      - {text: "They don't need a database", correct: false, why: "State moves to shared stores, it doesn't vanish."}
+  - question: Where should a user's login session live in a horizontally scaled web tier?
+    options:
+      - {text: "In a signed token or a shared cache", correct: true, why: "Every server can read it."}
+      - {text: "In the memory of the server that logged them in", correct: false, why: "Other servers can't see it."}
+      - {text: "On the server's local disk", correct: false, why: "Same problem, plus disks fill up."}
+  - question: What's a cost of a thick mobile client?
+    options:
+      - {text: "Old versions stay in use, so the server must support them", correct: true, why: "You can't force instant updates."}
+      - {text: "It can't work offline", correct: false, why: "Thick clients are what make offline possible."}
+      - {text: "It increases server load", correct: false, why: "It usually reduces it."}
+related: [load-balancing, api-design]

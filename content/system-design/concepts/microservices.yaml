@@ -1,0 +1,63 @@
+id: microservices
+title: Monolith vs microservices
+area: architecture
+order: 1
+summary: One deployable application or many small ones, and what each choice costs in speed, reliability and coordination.
+why: >-
+  Architecture mirrors teams. A single codebase is fastest when one team owns it; as dozens of teams work on it,
+  deploys queue up and one bug takes everything down. Splitting into services buys independence at the price of a
+  distributed system.
+how: |
+  **Monolith.** One codebase, one deploy, one database. Calls between modules are function calls: fast, transactional
+  and easy to debug. It scales by running more copies behind a load balancer. It strains when many teams must
+  coordinate releases or when one part needs very different scaling.
+
+  **Modular monolith.** Strict module boundaries inside one deployable, each module owning its tables. Often the best
+  step before (or instead of) splitting.
+
+  **Microservices.** Each service owns one business capability and its own data, is deployed independently, and talks
+  to others over the network (HTTP/gRPC or events). Teams move independently and services scale separately.
+
+  **What you pay.** Network calls fail and add latency; there are no transactions across services (see saga); you
+  need service discovery, observability across services, versioned APIs, and platform tooling for deploying dozens of
+  things. Splitting along the wrong boundaries produces a "distributed monolith" where every change touches five
+  services.
+
+  **Rule of thumb.** Split where teams and data separate naturally (billing, search, notifications), not by technical
+  layer.
+tradeoffs:
+  use_when:
+    - Many teams that need to deploy independently; parts with very different scaling or reliability needs.
+  avoid_when:
+    - A small team or an early product whose boundaries are still moving.
+  alternatives:
+    - {name: "Modular monolith", note: "Boundaries without the network; split later if needed."}
+    - {name: "Serverless functions", note: "Even finer units; good for spiky, event-driven work."}
+anchors:
+  - Companies that start with a monolith and extract search, payments and notifications first.
+questions:
+  - q: "Should a new startup with 5 engineers use microservices?"
+    a: "Usually no: a modular monolith is faster to build and change. Extract services when team size or scaling needs make the coordination cost worth it."
+  - q: "How do two services share data?"
+    a: "Not by sharing a database. One owns the data and exposes it through an API or publishes events that others use to keep their own copies."
+pitfalls:
+  - Services sharing one database, so schemas can't change independently.
+  - Splitting by technical layer (a 'database service') instead of business capability.
+  - Long chains of synchronous calls, where any failure fails the request.
+quiz:
+  - question: What's the main benefit of microservices?
+    options:
+      - {text: "Teams deploy and scale their services independently", correct: true, why: "Organizational scaling."}
+      - {text: "Lower latency", correct: false, why: "Network calls add latency."}
+      - {text: "Simpler debugging", correct: false, why: "Debugging gets harder."}
+  - question: What's a distributed monolith?
+    options:
+      - {text: "Services so coupled that changes and deploys must happen together", correct: true, why: "All the costs, none of the independence."}
+      - {text: "A monolith running in many regions", correct: false, why: "That's just replication."}
+      - {text: "A monolith with a cache", correct: false, why: "Unrelated."}
+  - question: How should services share data?
+    options:
+      - {text: "Through the owner's API or events, never a shared database", correct: true, why: "Keeps ownership clear."}
+      - {text: "All read and write one shared database", correct: false, why: "Couples their schemas."}
+      - {text: "Copy files between servers", correct: false, why: "No."}
+related: [event-driven, saga, service-discovery]

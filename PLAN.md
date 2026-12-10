@@ -171,7 +171,10 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Advanced case studies, batch 2: metrics & monitoring, search engine, collaborative editing, top-K, ad-click
   aggregation, hotel reservation, stock exchange (26 cases). New concepts: inverted indexes, probabilistic
   structures, time-series storage, clocks and ordering (25).
-- ⬜ Remaining concept pages from SPEC §12.1
+- ✅ Remaining concept pages from SPEC §12.1 (44 concepts): client–server, DNS, HTTP/TLS, latency numbers, reverse
+  proxies and API gateways, cache invalidation/stampedes/hot keys, quorums, consensus, retries/backpressure/DLQ/outbox,
+  pagination and webhooks, monolith vs microservices, event-driven, CQRS/event sourcing, sagas, service discovery,
+  observability, SLIs/SLOs, availability/failover/multi-region, security basics
 - ⬜ Remaining simulations: quorum, load balancing, CAP, fan-out, geospatial, probabilistic structures, clocks
 - ⬜ "Spot the bottleneck" drill (needs authored traffic numbers per case)
 
