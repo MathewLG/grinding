@@ -1,0 +1,221 @@
+id: chat
+title: Chat and messaging
+level: core
+order: 7
+summary: >-
+  One-to-one and small group chat with instant delivery to online users, push notifications for offline ones, and
+  history that syncs across a user's devices. The hard parts are long-lived connections and never losing or
+  reordering a message.
+concepts: [realtime, message-queues, sharding, sql-vs-nosql, unique-ids, consistency, replication]
+
+requirements:
+  functional:
+    - Send text messages one-to-one and in groups of up to 100 people.
+    - Online recipients get messages instantly; offline ones get a push notification.
+    - Message history syncs across a user's phone and laptop.
+    - Sent, delivered and read receipts.
+  non_functional:
+    - Delivery to an online user in under 200 ms.
+    - A message the server acknowledged is never lost.
+    - Messages in a conversation appear in the same order for everyone.
+  out_of_scope:
+    - Voice and video calls.
+    - End-to-end encryption details (mention it, but don't design the protocol).
+  why: >-
+    "Instant" means a persistent connection per online user; "never lost" means storing before acknowledging; "same
+    order for everyone" means one ordering authority per conversation. Those three requirements shape the design.
+
+estimation:
+  inputs:
+    dau: {value: 500000000, label: "Daily active users", min: 1000000, max: 3000000000}
+    msgs_per_user: {value: 40, label: "Messages sent per user per day", min: 1, max: 500}
+    msg_bytes: {value: 200, label: "Bytes per stored message", min: 50, max: 2000}
+    concurrent_share: {value: 0.2, label: "Share of DAU online at peak", min: 0.01, max: 1}
+    conns_per_server: {value: 50000, label: "Connections per connection server", min: 5000, max: 500000}
+  outputs:
+    - {id: msg_qps, label: "Messages per second", formula: "dau * msgs_per_user / 86400", unit: qps, stated: 230000}
+    - {id: storage_day, label: "New message storage per day", formula: "dau * msgs_per_user * msg_bytes", unit: bytes,
+       stated: 4000000000000, note: "About 4 TB a day, 1.5 PB a year: a wide-column store sharded by conversation."}
+    - {id: online, label: "Connections open at peak", formula: "dau * concurrent_share", unit: count, stated: 100000000}
+    - {id: conn_servers, label: "Connection servers", formula: "ceil(online / conns_per_server)", unit: count, stated: 2000}
+
+api:
+  - method: WS
+    path: /connect
+    response: 'a WebSocket; server pushes {"type": "message", "conv": "c_9", "id": 5531, "from": "u_2", "text": "..."}'
+    notes: On connect the client sends the last message id it has per conversation and receives everything newer.
+  - method: WS send
+    path: '{"type": "send", "conv": "c_9", "client_msg_id": "a1f3", "text": "..."}'
+    response: '{"type": "ack", "client_msg_id": "a1f3", "id": 5532}'
+    notes: The client id makes retries idempotent; the server's id fixes the order.
+  - method: GET
+    path: /api/conversations/{conv}/messages?before=5532&limit=50
+    response: '200 {"messages": [...]}'
+    notes: Scrolling back through history uses plain HTTP.
+
+data_model:
+  entities:
+    - name: messages
+      key: "(conversation_id, message_id)"
+      fields:
+        - [conversation_id, id, "partition key: one conversation's messages live together"]
+        - [message_id, "int, increasing per conversation", "clustering key: sorted, so 'latest 50' is one read"]
+        - [sender_id, id, ""]
+        - [text, text, ""]
+    - name: inbox_state
+      key: "(user_id, conversation_id)"
+      fields:
+        - [last_read_id, int, "for unread counts and read receipts"]
+        - [last_delivered_id, int, ""]
+    - name: sessions (registry)
+      key: user_id
+      fields:
+        - [device_id, id, ""]
+        - [server, string, "which connection server holds this device's socket"]
+  why: >-
+    The dominant reads are "latest N messages in a conversation" and "everything after id X", both one range read in a
+    store partitioned by conversation and sorted by message id. Writes are enormous and append-only, which wide-column
+    stores handle well.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: conn, type: realtime_gateway, at: [2, 1]}
+  - {id: chat, type: service, at: [3, 1], label: "Chat service"}
+  - {id: store, type: kv_store, at: [4, 1], label: "Message store"}
+  - {id: registry, type: cache, at: [3, 0], label: "Session registry"}
+  - {id: queue, type: queue, at: [3, 2]}
+  - {id: notifier, type: worker, at: [4, 2], label: "Push notifier"}
+  - {id: push, type: push_provider, at: [5, 2]}
+
+edges:
+  - [client, lb]
+  - [lb, conn]
+  - [conn, chat]
+  - [chat, store]
+  - [chat, registry]
+  - [conn, registry]
+  - [chat, queue]
+  - [queue, notifier]
+  - [notifier, push]
+
+stages:
+  - add: [client, lb, conn, chat, store]
+    title: One connection server
+    say: >-
+      Clients keep a WebSocket to a server, which stores each message and pushes it to the recipient's socket on the
+      same server. Fine for a few thousand users, since everyone is connected to the same machine.
+  - add: [registry]
+    title: Find the recipient's server
+    trigger: "With 2,000 connection servers, the recipient is almost never connected to the sender's server."
+    say: >-
+      Each connection server records "user u_2, device d_1 → server 417" in a fast registry when a device connects.
+      The chat service looks up the recipient's devices and forwards the message to each device's server.
+  - add: [queue, notifier, push]
+    title: Reach offline users
+    trigger: "A third of messages go to people whose app is closed, and they never find out until they open it."
+    say: >-
+      When a recipient has no live connection, the chat service puts a notification job on a queue. Workers send it
+      through the phone platform's push service. The message itself is already stored and syncs when the app opens.
+
+flows:
+  - id: send-online
+    title: Send to an online user
+    steps:
+      - {from: client, to: lb, ms: 20, say: "The sender's socket carries the message with a client-generated id."}
+      - {from: lb, to: conn, ms: 1, say: "It's already an open connection on the sender's connection server."}
+      - {from: conn, to: chat, ms: 2, say: "The connection server hands it to the chat service."}
+      - {from: chat, to: store, ms: 5, say: "Assign the next id in this conversation and store it. Only now is it safe to acknowledge."}
+      - {from: chat, to: conn, ms: 2, say: "Ack to the sender: 'a1f3 is message 5532'. One tick appears."}
+      - {from: chat, to: registry, ms: 1, say: "Look up the recipient: online on server 417."}
+      - {from: chat, to: conn, ms: 2, say: "Forward to server 417, which pushes it down the recipient's socket."}
+      - {from: conn, to: lb, ms: 1, say: "Server 417 writes it to the recipient's open socket."}
+      - {from: lb, to: client, ms: 20, say: "The recipient's app shows it and replies 'delivered'; the sender sees two ticks."}
+  - id: send-offline
+    title: Send to an offline user
+    steps:
+      - {from: client, to: lb, ms: 20, say: "Same start: the message arrives over the sender's socket."}
+      - {from: lb, to: conn, ms: 1, say: "The sender's connection server receives it."}
+      - {from: conn, to: chat, ms: 2, say: "On to the chat service."}
+      - {from: chat, to: store, ms: 5, say: "Store it with id 5533 and ack the sender."}
+      - {from: chat, to: registry, ms: 1, say: "The recipient has no live session."}
+      - {from: chat, to: queue, ms: 2, async: true, say: "Queue a push notification job."}
+      - {from: queue, to: notifier, ms: 20, async: true, say: "A worker takes the job and builds the notification."}
+      - {from: notifier, to: push, ms: 100, async: true, say: "It calls the platform push service, which shows the notification on the phone. Opening the app syncs everything after the last id it has."}
+
+deep_dives:
+  - title: Ordering messages
+    body: >-
+      Clocks on phones are wrong, and two servers can store messages for one conversation at the same moment. Give
+      each conversation a single sequencer: the chat service assigns the next integer id per conversation (for example
+      with an atomic increment on the conversation's partition). Everyone sorts by that id, so everyone sees the same
+      order. Group conversations work the same way.
+  - title: Exactly-once from the user's point of view
+    body: >-
+      Networks drop acks, so clients retry. The client generates an id per message; the server stores it with the
+      message and, on a retry with the same client id, returns the existing server id instead of storing a duplicate.
+      Delivery to recipients is at least once, and clients drop ids they already have.
+  - title: Group messages
+    body: >-
+      For small groups (up to ~100), store the message once in the group's conversation and fan it out to members'
+      connections at send time. For very large channels, don't push to everyone; let clients pull new messages when
+      they open the channel and send push notifications only for mentions.
+
+failures:
+  - kill: [conn]
+    title: A connection server crashes
+    say: >-
+      Its 50,000 clients lose their sockets and reconnect through the load balancer to other servers, registering new
+      sessions. Each client sends its last message id per conversation and receives what it missed from the store, so
+      nothing is lost; there's just a short gap.
+  - kill: [registry]
+    title: The session registry is unavailable
+    say: >-
+      The chat service can't tell who is online, so it treats everyone as offline: messages are stored and push
+      notifications go out. Delivery is slower but nothing is lost. The registry is replicated in-memory state that
+      rebuilds as clients reconnect.
+  - kill: [notifier]
+    title: The push notifier stops
+    say: >-
+      Online delivery is unaffected. Offline users don't get notified until workers resume and drain the queue; old
+      notifications can be dropped if they're stale by then.
+
+follow_ups:
+  - q: How do read receipts work in a group?
+    a: >-
+      Each member's client reports the last message id it has read; store it per (user, conversation). The sender's
+      client shows "read by" from those positions. Batch and throttle updates so scrolling doesn't send hundreds.
+  - q: How does a new device get history?
+    a: >-
+      It asks for recent messages per conversation over HTTP and pages back as the user scrolls. Live updates arrive
+      over its own WebSocket once it registers.
+  - q: What changes with end-to-end encryption?
+    a: >-
+      The server stores and forwards ciphertext it can't read, so it can't search or moderate content. Each device has
+      its own keys, so senders encrypt once per recipient device, which makes large groups more expensive.
+
+rubric:
+  - Chooses persistent connections (WebSockets) and explains why polling won't do.
+  - Introduces a session registry so any server can reach any user.
+  - Stores before acknowledging, and syncs by last-seen id on reconnect.
+  - Orders messages with a per-conversation sequence, not client clocks.
+  - Makes sends idempotent with a client message id.
+  - Handles offline users with push notifications.
+  - Partitions message storage by conversation and estimates its growth.
+
+quiz:
+  - question: Why store the message before acknowledging the sender?
+    options:
+      - {text: "So an acknowledged message survives any crash after the ack", correct: true, why: "The ack is a promise that the message is safe."}
+      - {text: "Because the recipient needs the id first", correct: false, why: "The real reason is durability."}
+      - {text: "To make sends faster", correct: false, why: "It adds a write before the ack, so it's slower."}
+  - question: What decides the order of messages in a conversation?
+    options:
+      - {text: "A per-conversation id assigned by the server", correct: true, why: "One sequencer per conversation gives everyone the same order."}
+      - {text: "Each phone's clock", correct: false, why: "Phone clocks drift and can be set to anything."}
+      - {text: "The order they reach the recipient", correct: false, why: "Network paths differ, so recipients would disagree."}
+  - question: A connection server dies. How do its users get the messages sent while they were reconnecting?
+    options:
+      - {text: "They reconnect and ask for everything after their last message id", correct: true, why: "Messages were stored, so they can be replayed."}
+      - {text: "The dead server forwards them later", correct: false, why: "It's dead, and it never stored them anyway."}
+      - {text: "They're lost", correct: false, why: "Storage before ack prevents loss."}

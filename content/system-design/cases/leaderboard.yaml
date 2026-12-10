@@ -1,0 +1,181 @@
+id: leaderboard
+title: Real-time leaderboard
+level: core
+order: 12
+summary: >-
+  Rank millions of players by score as games finish, show the top 100 and any player's own rank instantly, and reset
+  every season. The trick is a data structure that keeps scores sorted as they change.
+concepts: [caching, sharding, sql-vs-nosql, message-queues, estimation, replication]
+
+requirements:
+  functional:
+    - Record a player's score when a match ends (the best or the total, depending on the game).
+    - Show the global top 100.
+    - Show any player's rank and the players just above and below them.
+    - Monthly seasons that start from zero.
+  non_functional:
+    - Ranks update within a second or two of a match ending.
+    - Reads in under 50 ms.
+    - Scores are never lost, even if the ranking store is.
+  out_of_scope:
+    - Anti-cheat.
+    - Friends-only leaderboards (a follow-up).
+  why: >-
+    "Rank of any player" is the hard query: counting how many players have a higher score must not scan millions of
+    rows. A sorted structure in memory answers it in logarithmic time.
+
+estimation:
+  inputs:
+    players: {value: 50000000, label: "Players with a score this season", min: 10000, max: 1000000000}
+    matches_per_day: {value: 200000000, label: "Matches finished per day", min: 10000, max: 5000000000}
+    views_per_match: {value: 2, label: "Leaderboard views per match", min: 0.1, max: 20}
+    entry_bytes: {value: 100, label: "Bytes per entry in the sorted set", min: 32, max: 500}
+  outputs:
+    - {id: write_qps, label: "Score updates per second", formula: "matches_per_day / 86400", unit: qps, stated: 2300}
+    - {id: read_qps, label: "Leaderboard reads per second", formula: "write_qps * views_per_match", unit: qps, stated: 4600}
+    - {id: memory, label: "Memory for the sorted set", formula: "players * entry_bytes", unit: bytes, stated: 5000000000,
+       note: "5 GB fits on one in-memory node; replicate it for reads and failover."}
+
+api:
+  - method: POST
+    path: /internal/scores
+    request: '{"player_id": "p_9", "match_id": "m_771", "points": 40}'
+    response: '204'
+    notes: Called by game servers, never by clients. The match id makes a retried update count once.
+  - method: GET
+    path: /api/leaderboard/top?limit=100
+    response: '200 [{"rank": 1, "player": "p_3", "score": 9120}, ...]'
+  - method: GET
+    path: /api/leaderboard/players/{id}?around=5
+    response: '200 {"rank": 48213, "score": 1820, "neighbors": [...]}'
+
+data_model:
+  entities:
+    - name: leaderboard (in-memory sorted set)
+      key: "season"
+      fields:
+        - [member, player_id, ""]
+        - [score, number, "kept sorted, so rank lookups take O(log n)"]
+    - name: score_events (database)
+      key: match_id
+      fields:
+        - [match_id, id, "unique, for idempotency"]
+        - [player_id, id, ""]
+        - [points, int, ""]
+        - [season, string, ""]
+  why: >-
+    The sorted set (a skip list or balanced tree with counts) answers top N, rank of a member and neighbors in
+    logarithmic time. The database keeps every score event, so the sorted set can be rebuilt if it's ever lost.
+
+components:
+  - {id: games, type: service, at: [0, 1], label: "Game servers"}
+  - {id: api, type: service, at: [1, 1], label: "Leaderboard API"}
+  - {id: db, type: database, at: [2, 2], label: "Score events"}
+  - {id: zset, type: cache, at: [2, 1], label: "Sorted set"}
+  - {id: replica, type: replica, at: [2, 0], label: "Read replica"}
+  - {id: client, type: client, at: [0, 0]}
+  - {id: top_cache, type: cdn, at: [1, 0], label: "Top 100 cache"}
+
+edges:
+  - [games, api]
+  - [api, db]
+  - [api, zset]
+  - [zset, replica]
+  - [client, top_cache]
+  - [top_cache, api]
+  - [api, replica]
+
+stages:
+  - add: [games, api, db, client]
+    title: A table and ORDER BY
+    say: >-
+      Store scores in a table with an index on score. The top 100 is a cheap indexed read, but a player's rank means
+      counting everyone with a higher score: millions of rows for a mid-ranked player.
+  - add: [zset]
+    title: A sorted set in memory
+    trigger: "'Your rank' takes 3 seconds for players in the middle of 50 million."
+    say: >-
+      Keep every player's score in an in-memory sorted set. Updating a score, reading the top 100 and finding a rank
+      are all logarithmic. The database still records every score event as the source of truth.
+  - add: [replica, top_cache]
+    title: Replicas and a cached top 100
+    trigger: "Season finale: 50,000 reads a second of the same top 100 on one node."
+    say: >-
+      Writes go to the primary sorted set; reads go to replicas. The top 100 is the same for everyone, so cache it for a
+      second or two in front of the API.
+
+flows:
+  - id: score
+    title: A match ends
+    steps:
+      - {from: games, to: api, ms: 5, say: "The game server reports +40 points for p_9 in match m_771."}
+      - {from: api, to: db, ms: 5, say: "Insert the score event. A duplicate match id means it was already counted: stop here."}
+      - {from: api, to: zset, ms: 1, say: "Increment p_9's score in the sorted set; it moves to its new position in O(log n)."}
+      - {from: zset, to: replica, ms: 1, async: true, say: "The change replicates to the read replicas within milliseconds."}
+  - id: rank
+    title: Show my rank
+    steps:
+      - {from: client, to: top_cache, ms: 20, say: "The player opens the leaderboard."}
+      - {from: top_cache, to: api, ms: 1, say: "Their personal rank isn't cacheable, so it goes to the API."}
+      - {from: api, to: replica, ms: 1, say: "Ask a replica for p_9's rank (48,213) and the five players on each side."}
+      - {from: api, to: top_cache, ms: 1, say: "Return it alongside the cached top 100."}
+      - {from: top_cache, to: client, ms: 20, say: "Shown well under 50 ms."}
+
+deep_dives:
+  - title: Too big for one node
+    body: >-
+      With a billion players the set no longer fits one machine. Shard by score range (each shard holds a band of
+      scores and knows how many players are in higher bands), so a rank is the count of higher bands plus the rank
+      within the band. Hashing by player id spreads load but makes ranks need every shard. For huge games, exact ranks
+      beyond the top few thousand can be approximate ("top 12%").
+  - title: Ties and seasons
+    body: >-
+      Break ties by who reached the score first: store score plus a tiny time-based fraction. A season is just a new
+      key ("season-2026-12"); the old one stays read-only for history and expires later.
+
+failures:
+  - kill: [zset]
+    title: The primary sorted set is lost
+    say: >-
+      Promote a replica, which is milliseconds behind. Any updates it missed are replayed from the score events in the
+      database (they're idempotent by match id). In the worst case, rebuild the whole set from the season's events.
+  - kill: [db]
+    title: The score database is unavailable
+    say: >-
+      Reject or buffer score updates rather than update only the sorted set, which would make it impossible to rebuild
+      correctly. Reads of the leaderboard keep working from the sorted set.
+
+follow_ups:
+  - q: How would you show a friends-only leaderboard?
+    a: >-
+      Friends lists are small, so fetch the friends' scores by id from the sorted set (or a scores table) and sort them
+      on the fly. No separate sorted set per user is needed.
+  - q: Why record score events in a database if the sorted set has everything?
+    a: >-
+      The in-memory set can be lost, and events make updates idempotent and auditable. The set is a fast index derived
+      from the events.
+
+rubric:
+  - Identifies "rank of a player" as the hard query.
+  - Uses a sorted structure with logarithmic rank lookups.
+  - Keeps a durable source of truth and makes updates idempotent.
+  - Scales reads with replicas and caches the shared top 100.
+  - Discusses sharding by score range for very large sets.
+  - Handles ties and seasons.
+
+quiz:
+  - question: Why is "what's my rank?" slow with a plain database table?
+    options:
+      - {text: "It counts every player with a higher score", correct: true, why: "For a mid-ranked player that's millions of rows."}
+      - {text: "Databases can't sort", correct: false, why: "They can; counting is the cost."}
+      - {text: "The top 100 query blocks it", correct: false, why: "They're independent."}
+  - question: Why does the score update include the match id?
+    options:
+      - {text: "So a retried update is counted once", correct: true, why: "The database rejects a second event for the same match."}
+      - {text: "To sort ties", correct: false, why: "Ties use time, not match ids."}
+      - {text: "To pick a shard", correct: false, why: "Sharding is by score range or player."}
+  - question: Sharding by player id hash makes which query expensive?
+    options:
+      - {text: "A player's global rank", correct: true, why: "Every shard must count its players with higher scores."}
+      - {text: "Updating a score", correct: false, why: "That touches one shard."}
+      - {text: "Reading one player's score", correct: false, why: "That's a single-shard lookup."}

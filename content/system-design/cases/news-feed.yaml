@@ -1,0 +1,215 @@
+id: news-feed
+title: News feed
+level: core
+order: 6
+summary: >-
+  Show each user a feed of recent posts from the people they follow, newest first, in well under a second. The
+  central question is when to assemble feeds: when someone posts, or when someone reads.
+concepts: [estimation, pub-sub, caching, sharding, sql-vs-nosql, api-design, object-storage]
+
+requirements:
+  functional:
+    - Users publish posts (text, optionally with images).
+    - A user's home feed shows recent posts from accounts they follow, newest first, paged.
+    - Follow and unfollow.
+  non_functional:
+    - Feed loads in under 300 ms at the 99th percentile.
+    - A new post appears in followers' feeds within a few seconds; it doesn't have to be instant.
+    - Highly available; a slightly stale feed is better than an error.
+  out_of_scope:
+    - Ranking by relevance (we sort by time).
+    - Comments, likes and ads.
+  why: >-
+    Reads vastly outnumber writes, feeds can be a few seconds stale, and follower counts vary from a handful to tens of
+    millions. Those three facts point to precomputed feeds for most users, with special handling for huge accounts.
+
+estimation:
+  inputs:
+    dau: {value: 300000000, label: "Daily active users", min: 1000000, max: 2000000000}
+    posts_per_user: {value: 0.5, label: "Posts per user per day", min: 0.01, max: 10}
+    feed_loads: {value: 10, label: "Feed loads per user per day", min: 1, max: 100}
+    avg_followers: {value: 200, label: "Average followers per poster", min: 10, max: 5000}
+    entry_bytes: {value: 16, label: "Bytes per feed entry (post id + time)", min: 8, max: 64}
+    feed_length: {value: 500, label: "Entries kept per cached feed", min: 50, max: 5000}
+  outputs:
+    - {id: post_qps, label: "Posts per second", formula: "dau * posts_per_user / 86400", unit: qps, stated: 1700}
+    - {id: read_qps, label: "Feed loads per second", formula: "dau * feed_loads / 86400", unit: qps, stated: 35000}
+    - {id: fanout_writes, label: "Feed inserts per second (fan-out on write)", formula: "post_qps * avg_followers", unit: qps,
+       stated: 350000, note: "Every post is copied into ~200 feeds: writes multiply, but each is a tiny append."}
+    - {id: feed_cache, label: "Memory for all cached feeds", formula: "dau * feed_length * entry_bytes", unit: bytes,
+       stated: 2400000000000, note: "About 2.4 TB of ids: a sharded in-memory cluster, not one machine."}
+
+api:
+  - method: POST
+    path: /api/posts
+    request: '{"text": "...", "media_ids": ["m_81"]}'
+    response: '201 {"post_id": "p_7311..."}'
+    notes: Media is uploaded first (pre-signed URL to object storage); the post references it.
+  - method: GET
+    path: /api/feed?cursor=...&limit=20
+    response: '200 {"posts": [...], "next_cursor": "..."}'
+    notes: Cursor pagination, so new posts at the top don't shift pages.
+  - method: PUT
+    path: /api/follows/{user_id}
+    response: '204'
+    notes: DELETE to unfollow. Unfollowed posts drop out of the feed lazily, filtered at read time.
+
+data_model:
+  entities:
+    - name: posts
+      key: post_id
+      fields:
+        - [post_id, "id (time-ordered)", "sorting by id sorts by time"]
+        - [author_id, id, "indexed"]
+        - [text, text, ""]
+        - [media, "list of object keys", ""]
+    - name: follows
+      key: "(follower_id, followee_id)"
+      fields:
+        - [follower_id, id, "partition key: who I follow"]
+        - [followee_id, id, "a second table keyed the other way answers 'who follows me'"]
+    - name: feeds (cache)
+      key: user_id
+      fields:
+        - [user_id, id, ""]
+        - [entries, "list of post ids", "newest first, capped at ~500"]
+  why: >-
+    Feeds store only post ids, so a post is written once and referenced many times; edits and deletes then show up
+    everywhere. Posts and follows are looked up by key at high volume, which suits sharded key-value or wide-column
+    stores.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: app, type: service, at: [2, 1], label: "Post & feed API"}
+  - {id: posts, type: kv_store, at: [3, 1], label: "Posts"}
+  - {id: graph, type: database, at: [4, 2], label: "Follows"}
+  - {id: feeds, type: cache, at: [4, 0], label: "Feed cache"}
+  - {id: queue, type: queue, at: [2, 2]}
+  - {id: fanout, type: worker, at: [3, 2], label: "Fan-out workers"}
+  - {id: media, type: blob_store, at: [1, 0], label: "Media"}
+  - {id: cdn, type: cdn, at: [0, 0]}
+
+edges:
+  - [client, lb]
+  - [lb, app]
+  - [app, posts]
+  - [app, graph]
+  - [app, feeds]
+  - [app, queue]
+  - [queue, fanout]
+  - [fanout, graph]
+  - [fanout, feeds]
+  - [client, cdn]
+  - [cdn, media]
+
+stages:
+  - add: [client, lb, app, posts, graph]
+    title: Build the feed on every read
+    say: >-
+      Store posts and follows. To show a feed, look up who the user follows, fetch their recent posts and merge by
+      time. Correct and simple, and fine while users follow a few dozen accounts.
+  - add: [feeds, queue, fanout]
+    title: Precompute feeds on write
+    trigger: "35,000 feed loads a second, each merging posts from 200 accounts: 7 million post reads a second."
+    say: >-
+      When someone posts, put an event on a queue. Fan-out workers look up the author's followers and prepend the post
+      id to each follower's cached feed. Reading a feed becomes one cache lookup plus fetching 20 posts by id.
+  - add: [media, cdn]
+    title: Serve media from the edge
+    trigger: "Images make up 95% of the bytes and are saturating the API servers' bandwidth."
+    say: >-
+      Clients upload images straight to object storage with pre-signed URLs, and download them through a CDN. Posts
+      carry only the object keys.
+
+flows:
+  - id: post
+    title: Publish a post
+    steps:
+      - {from: client, to: lb, ms: 30, say: "The client sends the text and the ids of media it already uploaded."}
+      - {from: lb, to: app, ms: 1, say: "Any API server takes it."}
+      - {from: app, to: posts, ms: 5, say: "Save the post. Its time-ordered id doubles as its timestamp."}
+      - {from: app, to: queue, ms: 2, say: "Publish 'post created'. The author gets their answer now; fan-out happens behind."}
+      - {from: app, to: lb, ms: 1, say: "201 Created."}
+      - {from: lb, to: client, ms: 30, say: "The author sees their post right away (the client adds it locally)."}
+      - {from: queue, to: fanout, ms: 50, async: true, say: "A fan-out worker picks up the event."}
+      - {from: fanout, to: graph, ms: 10, async: true, say: "It pages through the author's 200 followers."}
+      - {from: fanout, to: feeds, ms: 20, async: true, say: "It prepends the post id to each follower's feed in batches, trimming to 500 entries."}
+  - id: read
+    title: Load the home feed
+    steps:
+      - {from: client, to: lb, ms: 30, say: "The app opens and asks for the feed."}
+      - {from: lb, to: app, ms: 1, say: "An API server takes it."}
+      - {from: app, to: feeds, ms: 2, say: "Read the first 20 post ids from this user's cached feed."}
+      - {from: app, to: posts, ms: 5, say: "Fetch those 20 posts by id in one batch (many will be in a posts cache)."}
+      - {from: app, to: lb, ms: 1, say: "Return posts with a cursor for the next page."}
+      - {from: lb, to: client, ms: 30, say: "Images load separately from the CDN."}
+
+deep_dives:
+  - title: "The celebrity problem: push, pull, or both"
+    body: >-
+      Pushing one post from an account with 50 million followers means 50 million cache writes, minutes of work and a
+      spike for the feed cluster. Pull avoids that but makes every read merge many sources. The hybrid: push for
+      accounts under a threshold (say 100,000 followers), and for the few celebrities a user follows, fetch their
+      recent posts at read time and merge them into the cached feed. Celebrity posts are read so often they're always
+      hot in the posts cache.
+    options:
+      - {name: Fan-out on write, pros: "Reads are one lookup", cons: "Huge write bursts for big accounts; wasted work for inactive followers"}
+      - {name: Fan-out on read, pros: "Cheap writes, always fresh", cons: "Slow reads that merge many timelines"}
+      - {name: Hybrid, pros: "Fast reads and bounded writes", cons: "Two code paths and a merge step"}
+  - title: Inactive users
+    body: >-
+      Many followers haven't opened the app in a month. Skip fan-out for them and let their cached feed expire; if they
+      return, rebuild the feed by pulling (slower once), then resume pushing.
+
+failures:
+  - kill: [fanout]
+    title: Fan-out workers fall behind
+    say: >-
+      Posts still save and authors see them, but they reach followers' feeds late. The queue absorbs the backlog; add
+      workers to catch up. Because posts are stored first, nothing is lost.
+  - kill: [feeds]
+    title: A feed cache shard is lost
+    say: >-
+      Users on that shard have no precomputed feed. Rebuild on read by pulling from follows and posts (slower, but
+      correct), and repopulate the cache as you go. Replicas of each shard make this rare.
+
+follow_ups:
+  - q: How would you add ranking instead of pure time order?
+    a: >-
+      Keep fan-out producing a candidate list of a few hundred recent posts, then score them at read time (affinity,
+      engagement, freshness) with a ranking service, and cache the ranked page briefly.
+  - q: A user deletes a post. How does it leave everyone's feed?
+    a: >-
+      Feeds hold ids, so mark the post deleted and filter it when hydrating posts at read time. Optionally clean it out
+      of cached feeds in the background.
+  - q: How do you page through a feed that's changing?
+    a: >-
+      With a cursor: the id of the last post shown. The next page is "entries older than this id", which doesn't
+      shift when new posts arrive at the top.
+
+rubric:
+  - Clarifies scale, read/write ratio and freshness requirements.
+  - Compares fan-out on write and on read, and picks deliberately.
+  - Handles the celebrity problem (hybrid or similar).
+  - Stores ids in feeds and hydrates posts at read time.
+  - Moves fan-out off the request path with a queue and workers.
+  - Uses cursor pagination.
+  - Serves media through object storage and a CDN.
+
+quiz:
+  - question: Why do cached feeds hold post ids rather than full posts?
+    options:
+      - {text: "A post is stored once, so edits and deletes show everywhere and memory stays small", correct: true, why: "Ids are 16 bytes; posts are kilobytes and change."}
+      - {text: "Ids sort faster", correct: false, why: "Sorting isn't the reason."}
+      - {text: "Caches can't store text", correct: false, why: "They can; it's wasteful here."}
+  - question: An account with 40 million followers posts. With pure fan-out on write, what happens?
+    options:
+      - {text: "40 million feed writes for one post, a burst that delays everyone's fan-out", correct: true, why: "That's why big accounts are pulled at read time instead."}
+      - {text: "Nothing special", correct: false, why: "The cost is proportional to followers."}
+      - {text: "The post is rejected", correct: false, why: "It's accepted; the fan-out is the problem."}
+  - question: The fan-out workers are down for ten minutes. What do users see?
+    options:
+      - {text: "New posts show up in feeds late; nothing is lost", correct: true, why: "Events wait in the queue and posts are already stored."}
+      - {text: "Posting fails", correct: false, why: "Posting only enqueues an event."}
+      - {text: "Feeds go blank", correct: false, why: "Existing cached feeds still serve."}

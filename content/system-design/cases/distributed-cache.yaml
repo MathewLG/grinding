@@ -1,0 +1,175 @@
+id: distributed-cache
+title: Distributed cache
+level: core
+order: 11
+summary: >-
+  An in-memory key-value cache spread over many machines, used by every service in front of slower databases. It must
+  stay fast as nodes come and go, and the services using it must survive when parts of it disappear.
+concepts: [caching, consistent-hashing, sharding, replication, consistency, estimation]
+
+requirements:
+  functional:
+    - get, set with a time to live, and delete, by key.
+    - Values up to about 1 MB; most are under 1 KB.
+    - Add or remove nodes without downtime.
+  non_functional:
+    - Sub-millisecond operations inside the data center; millions per second in total.
+    - Losing a node loses only that node's share of the data, temporarily.
+    - The databases behind the cache must not be overwhelmed when the cache misses.
+  out_of_scope:
+    - Durability; this is a cache, and the database is the source of truth.
+    - Complex data types beyond strings and counters.
+  why: >-
+    A cache is judged by hit ratio and latency, and by what happens to the database when it fails. Partitioning,
+    eviction and protection against stampedes matter more than durability.
+
+estimation:
+  inputs:
+    ops_per_s: {value: 5000000, label: "Cache operations per second", min: 10000, max: 100000000}
+    hot_keys: {value: 2000000000, label: "Keys in the working set", min: 1000000, max: 50000000000}
+    value_bytes: {value: 500, label: "Average key + value size in bytes", min: 50, max: 100000}
+    node_memory: {value: 64000000000, label: "Usable memory per node in bytes", min: 4000000000, max: 1000000000000}
+    node_ops: {value: 200000, label: "Operations one node handles per second", min: 10000, max: 2000000}
+  outputs:
+    - {id: memory, label: "Memory for the working set", formula: "hot_keys * value_bytes", unit: bytes, stated: 1000000000000}
+    - {id: nodes_memory, label: "Nodes for memory", formula: "ceil(memory / node_memory)", unit: count, stated: 16}
+    - {id: nodes_ops, label: "Nodes for throughput", formula: "ceil(ops_per_s / node_ops)", unit: count, stated: 25,
+       note: "Throughput needs more nodes than memory here; plan for the larger, plus headroom for a node failing."}
+
+api:
+  - method: GET
+    path: get(key)
+    response: 'value or miss'
+  - method: SET
+    path: set(key, value, ttl_seconds)
+    response: 'ok'
+    notes: TTLs bound staleness and let unused keys expire on their own.
+  - method: DELETE
+    path: delete(key)
+    response: 'ok'
+    notes: Called by services after they update the database (cache-aside invalidation).
+
+data_model:
+  entities:
+    - name: entries (per node, in memory)
+      key: key
+      fields:
+        - [key, bytes, "hashed onto the ring to pick the node"]
+        - [value, bytes, ""]
+        - [expires_at, timestamp, "checked on read; a background sweep frees memory"]
+        - [lru_links, pointers, "an LRU list for eviction when memory is full"]
+  why: >-
+    Each node is an independent hash table with LRU eviction. Clients (or a thin proxy) decide which node owns each key
+    by consistent hashing, so nodes never need to talk to each other for ordinary operations.
+
+components:
+  - {id: app, type: service, at: [0, 1], label: "App servers"}
+  - {id: client_lib, type: service, at: [1, 1], label: "Cache client / proxy"}
+  - {id: n1, type: cache, at: [2, 0], label: "Cache node 1"}
+  - {id: n2, type: cache, at: [2, 1], label: "Cache node 2"}
+  - {id: n3, type: cache, at: [2, 2], label: "Cache node 3"}
+  - {id: config, type: kv_store, at: [1, 0], label: "Cluster config"}
+  - {id: db, type: database, at: [0, 2]}
+
+edges:
+  - [app, client_lib]
+  - [client_lib, n1]
+  - [client_lib, n2]
+  - [client_lib, n3]
+  - [client_lib, config]
+  - [app, db]
+
+stages:
+  - add: [app, db, client_lib, n1]
+    title: One cache server
+    say: >-
+      Services check one cache server before the database (cache-aside) and fill it on a miss. Hit ratios of 90% cut
+      database load tenfold. One machine eventually runs out of memory and throughput.
+  - add: [n2, n3, config]
+    title: Spread keys with consistent hashing
+    trigger: "The working set is 1 TB; one node holds 64 GB, and hash mod N moved almost every key when we added a node."
+    say: >-
+      Clients hash each key onto a ring of nodes (with many virtual nodes each, for balance). Adding a node moves only
+      the keys on its arcs, about 1/N of them. A small config store tells clients the current node list.
+
+flows:
+  - id: hit
+    title: Cache hit
+    steps:
+      - {from: app, to: client_lib, ms: 0, say: "The app asks for user:42. The client library hashes the key: it belongs to node 2."}
+      - {from: client_lib, to: n2, ms: 0.5, say: "One round trip inside the data center: a hit."}
+      - {from: client_lib, to: app, ms: 0, say: "The value goes back; the database is never touched."}
+  - id: miss
+    title: Cache miss and fill
+    steps:
+      - {from: app, to: client_lib, ms: 0, say: "The app asks for user:77."}
+      - {from: client_lib, to: n3, ms: 0.5, say: "Node 3 owns it, but it has expired: a miss."}
+      - {from: client_lib, to: app, ms: 0, say: "The app is told to load it."}
+      - {from: app, to: db, ms: 5, say: "Read from the database, the source of truth."}
+      - {from: app, to: client_lib, ms: 0, say: "Set it back with a TTL of 10 minutes."}
+      - {from: client_lib, to: n3, ms: 0.5, say: "Node 3 stores it; the next read is a hit."}
+
+deep_dives:
+  - title: Stampedes and hot keys
+    body: >-
+      When a popular key expires, thousands of requests miss at once and all hit the database (a stampede). Let one
+      request recompute while others wait or get the stale value (request coalescing), and add random jitter to TTLs so
+      keys don't expire together. A single very hot key can overload its node; keep a small in-process cache for it,
+      or replicate it under several keys and pick one at random.
+  - title: Keeping the cache consistent with the database
+    body: >-
+      Update the database, then delete the cache key (not set it), so the next read loads the fresh value. Races still
+      exist (a slow reader can put back an old value after the delete), so TTLs bound how long staleness can last. For
+      data that must never be stale, don't cache it, or use versioned keys.
+  - title: Replication or not?
+    body: >-
+      Losing a node loses its keys; the database absorbs those misses while the node is replaced. If the database can't
+      take that, replicate each key to a second node (reads can use either), doubling memory. Many systems accept the
+      misses instead.
+
+failures:
+  - kill: [n2]
+    title: A cache node dies
+    say: >-
+      Its keys are lost. Clients mark it down and its arc of the ring moves to the next nodes, which start empty for
+      those keys: their misses go to the database for a while. With 25 nodes that's 4% of keys; protect the database with
+      coalescing and rate limits during the warm-up.
+  - kill: [config]
+    title: The config store is unavailable
+    say: >-
+      Clients keep using the node list they already have, so traffic is unaffected. Only adding or removing nodes waits.
+
+follow_ups:
+  - q: Write-through or cache-aside?
+    a: >-
+      Cache-aside (the app reads, misses, loads and sets) is the default: simple, and only data that's read gets cached.
+      Write-through updates the cache on every write, which keeps it warm but caches data nobody reads.
+  - q: How do you add nodes without a hit-ratio dip?
+    a: >-
+      Add them gradually (a few virtual nodes at a time), or warm them by copying the keys they will own from their
+      neighbors before switching clients over.
+
+rubric:
+  - Uses consistent hashing (with virtual nodes) and explains what moves on a node change.
+  - Sizes the cluster by both memory and throughput.
+  - Chooses an eviction policy and uses TTLs.
+  - Handles stampedes and hot keys.
+  - Explains invalidation (update the database, then delete the key) and its races.
+  - Plans for node loss and what it does to the database.
+
+quiz:
+  - question: Why delete the cache key after updating the database, rather than set the new value?
+    options:
+      - {text: "The next read loads the fresh value, avoiding races between concurrent writers setting values", correct: true, why: "Deleting is simpler to reason about than ordering sets."}
+      - {text: "Deletes are faster than sets", correct: false, why: "Speed isn't the reason."}
+      - {text: "The cache can't store new values", correct: false, why: "It can."}
+  - question: A popular key expires and 5,000 requests miss at once. What prevents a database spike?
+    options:
+      - {text: "Let one request recompute while the others wait or get the stale value", correct: true, why: "Request coalescing turns 5,000 database reads into one."}
+      - {text: "A longer TTL on every key", correct: false, why: "It delays the stampede but doesn't prevent it."}
+      - {text: "More cache nodes", correct: false, why: "The key still lives on one node and misses together."}
+  - question: One of 25 nodes dies. Roughly what share of keys miss until it's replaced?
+    options:
+      - {text: "About 4%", correct: true, why: "Each node owns about 1/25 of the ring."}
+      - {text: "All of them", correct: false, why: "That's what hash mod N would do on a resize, not consistent hashing."}
+      - {text: "None", correct: false, why: "Without replication, that node's keys are gone."}

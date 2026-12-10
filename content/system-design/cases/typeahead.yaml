@@ -1,0 +1,174 @@
+id: typeahead
+title: Typeahead autocomplete
+level: core
+order: 10
+summary: >-
+  Suggest the most popular completions as someone types into a search box, within the time between two keystrokes.
+  Answers come from a precomputed index that's rebuilt from search logs, not from scanning anything live.
+concepts: [estimation, caching, sharding, cdn, message-queues, replication]
+
+requirements:
+  functional:
+    - As the user types a prefix, return the top 10 completions by popularity.
+    - Popularity reflects recent searches (updated within a day).
+    - Filter out offensive or removed suggestions.
+  non_functional:
+    - Under 100 ms end to end; the server part under ~10 ms.
+    - Very high read volume and availability; slightly stale suggestions are fine.
+  out_of_scope:
+    - Spelling correction and personalization.
+    - Languages without spaces (special tokenization).
+  why: >-
+    Every keystroke is a request, so reads are enormous, but the answers change slowly. That means precomputing the
+    top completions for every prefix and serving them from memory and caches.
+
+estimation:
+  inputs:
+    searches_per_day: {value: 5000000000, label: "Searches per day", min: 1000000, max: 20000000000}
+    keystrokes: {value: 6, label: "Suggestion requests per search", min: 1, max: 20}
+    unique_queries: {value: 100000000, label: "Distinct queries kept", min: 1000000, max: 1000000000}
+    prefix_entry_bytes: {value: 200, label: "Bytes per prefix with its top 10", min: 50, max: 1000}
+    prefixes_per_query: {value: 3, label: "New prefixes per query (shared prefixes overlap)", min: 1, max: 20}
+  outputs:
+    - {id: req_qps, label: "Suggestion requests per second", formula: "searches_per_day * keystrokes / 86400", unit: qps,
+       stated: 350000, note: "Debouncing (wait ~100 ms after the last keystroke) and caching cut this a lot."}
+    - {id: index_bytes, label: "Prefix index size", formula: "unique_queries * prefixes_per_query * prefix_entry_bytes", unit: bytes,
+       stated: 60000000000, note: "About 60 GB: fits in memory on each server, replicated."}
+
+api:
+  - method: GET
+    path: /suggest?q=how+to+ma
+    response: '200 ["how to make pancakes", "how to make money", ...]'
+    notes: Cacheable for minutes by browsers and the CDN, since the same prefixes repeat across users.
+
+data_model:
+  entities:
+    - name: prefix_index (in memory)
+      key: prefix
+      fields:
+        - [prefix, string, "every prefix of every kept query, up to ~20 characters"]
+        - [top, "list of 10 (query, score)", "precomputed, so a lookup needs no traversal"]
+    - name: query_counts (batch store)
+      key: "(query, day)"
+      fields:
+        - [count, int, "aggregated from search logs; older days decay"]
+  why: >-
+    A trie with the top 10 stored at each node, or a flat map from prefix to top 10, answers in one lookup. It's
+    built offline from counts and swapped in atomically, so serving never does heavy work.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: cdn, type: cdn, at: [1, 0]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: suggest, type: service, at: [2, 1], label: "Suggest servers"}
+  - {id: logs, type: queue, at: [2, 2], label: "Search logs"}
+  - {id: builder, type: worker, at: [3, 2], label: "Index builder"}
+  - {id: counts, type: analytics, at: [4, 2], label: "Query counts"}
+  - {id: snapshots, type: blob_store, at: [3, 1], label: "Index snapshots"}
+
+edges:
+  - [client, cdn]
+  - [cdn, lb]
+  - [client, lb]
+  - [lb, suggest]
+  - [suggest, logs]
+  - [logs, builder]
+  - [builder, counts]
+  - [builder, snapshots]
+  - [snapshots, suggest]
+
+stages:
+  - add: [client, lb, suggest]
+    title: Query the search log live
+    say: >-
+      Each request runs "most frequent queries starting with this prefix" over a table of queries. Fine for a demo; far
+      too slow at hundreds of thousands of requests a second.
+  - add: [logs, builder, counts, snapshots]
+    title: Precompute an index offline
+    trigger: "Live prefix queries take 400 ms; suggestions arrive after the user finished typing."
+    say: >-
+      Searches stream into a log. A batch job counts queries (with recent days weighted more), builds the prefix → top
+      10 index and writes a snapshot. Suggest servers load the newest snapshot into memory and swap it in; a lookup is a
+      single hash probe.
+  - add: [cdn]
+    title: Cache popular prefixes at the edge
+    trigger: "Short prefixes ('h', 'ho', 'how') make up a third of requests and always return the same answer."
+    say: >-
+      Responses are the same for everyone and change daily, so browsers and the CDN cache them for a few minutes. The
+      busiest prefixes never reach our servers.
+
+flows:
+  - id: suggest
+    title: Suggest as you type
+    steps:
+      - {from: client, to: cdn, ms: 10, say: "The client waits ~100 ms after the last keystroke, then asks for 'how to ma'."}
+      - {from: cdn, to: lb, ms: 20, say: "This longer prefix isn't cached at the edge, so it goes to our servers."}
+      - {from: lb, to: suggest, ms: 1, say: "Any suggest server has the whole index in memory."}
+      - {from: suggest, to: lb, ms: 2, say: "One lookup returns the precomputed top 10."}
+      - {from: lb, to: client, ms: 30, say: "The client shows them; the CDN keeps a copy for the next person."}
+      - {from: suggest, to: logs, ms: 1, async: true, say: "When the user finally searches, that query is logged for tomorrow's counts."}
+  - id: rebuild
+    title: Rebuild the index
+    steps:
+      - {from: logs, to: builder, ms: 1000, say: "Once a day (or every hour), the builder reads the new search logs."}
+      - {from: builder, to: counts, ms: 1000, say: "It updates per-query counts, decaying old days so trends rise quickly."}
+      - {from: builder, to: snapshots, ms: 1000, say: "It builds prefix → top 10, drops blocked terms, and writes a versioned snapshot."}
+      - {from: snapshots, to: suggest, ms: 1000, say: "Servers download it, load it beside the old one and switch over atomically."}
+
+deep_dives:
+  - title: Trie or flat map?
+    body: >-
+      A trie shares prefixes and is compact, but walking it and collecting the top 10 below a node is slow. Storing the
+      top 10 at every node (or simply a map from each prefix to its top 10) trades memory for a constant-time lookup.
+      With prefixes capped at about 20 characters the extra memory is affordable.
+  - title: Freshness for trending queries
+    body: >-
+      A daily rebuild misses a breaking news query for hours. Add a small real-time layer: count the last hour's queries
+      in a stream processor, and merge a few trending completions into results at read time.
+
+failures:
+  - kill: [builder]
+    title: The index build fails
+    say: >-
+      Servers keep serving yesterday's snapshot. Suggestions are a day staler, which users barely notice. Alert, fix,
+      and never swap in a snapshot that fails sanity checks (size, a sample of known prefixes).
+  - kill: [suggest]
+    title: Suggest servers are overloaded
+    say: >-
+      The CDN still answers the most common prefixes. Clients time out quickly and simply show no suggestions; search
+      itself still works. Suggestions are a nice-to-have, so failing quietly is the right behavior.
+
+follow_ups:
+  - q: How would you personalize suggestions?
+    a: >-
+      Keep the global top 10 as candidates and re-rank on the client or a light service using the user's recent
+      searches, so the shared index and caching stay intact.
+  - q: How do you remove an offensive suggestion right away?
+    a: >-
+      Keep a blocklist that suggest servers apply at read time, updated within minutes, and also exclude it in the next
+      index build.
+
+rubric:
+  - Notices every keystroke is a request and plans for very high read volume.
+  - Precomputes top completions per prefix offline.
+  - Serves from memory, with snapshots swapped atomically.
+  - Uses debouncing and CDN/browser caching.
+  - Handles freshness (decay, trending layer).
+  - Fails quietly when suggestions are unavailable.
+
+quiz:
+  - question: Why store the top 10 at every prefix?
+    options:
+      - {text: "A lookup becomes one probe instead of searching the subtree", correct: true, why: "Memory is traded for constant-time reads."}
+      - {text: "To save memory", correct: false, why: "It uses more memory."}
+      - {text: "Because tries can't store strings", correct: false, why: "They can; it's about speed."}
+  - question: The nightly build fails. What do users see?
+    options:
+      - {text: "Yesterday's suggestions, which are almost as good", correct: true, why: "Servers keep the last good snapshot."}
+      - {text: "No suggestions", correct: false, why: "The old index is still loaded."}
+      - {text: "Errors on search", correct: false, why: "Search is a separate system."}
+  - question: Why can suggestion responses be cached by the CDN?
+    options:
+      - {text: "They're the same for everyone and change slowly", correct: true, why: "Shared, slow-changing responses are ideal for edge caching."}
+      - {text: "They're small", correct: false, why: "Size helps, but sharing is the reason."}
+      - {text: "They contain no text", correct: false, why: "They're text."}

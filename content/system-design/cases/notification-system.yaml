@@ -1,0 +1,198 @@
+id: notification-system
+title: Notification system
+level: core
+order: 8
+summary: >-
+  A shared service that other teams call to notify users by push, email and SMS, respecting each user's preferences,
+  never spamming, and surviving slow or failing delivery providers.
+concepts: [message-queues, pub-sub, rate-limiting, api-design, realtime, estimation]
+
+requirements:
+  functional:
+    - Other services send a notification for a user (or a list of users) with a template and data.
+    - Deliver over push, email or SMS according to the user's preferences and opt-outs.
+    - Schedule notifications for later; cancel scheduled ones.
+    - Track delivery status per channel.
+  non_functional:
+    - Time-sensitive notifications (a login code) go out within seconds, even during a marketing blast.
+    - No duplicates from retries; no notification to a user who opted out.
+    - A failing provider must not block other channels.
+  out_of_scope:
+    - Writing the message content and A/B testing it.
+    - Building our own email or SMS delivery network (we use providers).
+  why: >-
+    The callers are many teams with very different urgency, and the providers are external, slow and rate-limited.
+    That points to accepting requests fast, queueing per channel and priority, and retrying carefully.
+
+estimation:
+  inputs:
+    per_day: {value: 1000000000, label: "Notifications per day", min: 1000000, max: 10000000000}
+    peak_factor: {value: 5, label: "Peak-to-average ratio (campaigns)", min: 1, max: 50}
+    record_bytes: {value: 500, label: "Bytes per stored notification record", min: 100, max: 5000}
+    retention_days: {value: 30, label: "Days of status history", min: 1, max: 365}
+    provider_qps: {value: 2000, label: "Sends per second one provider connection allows", min: 100, max: 50000}
+  outputs:
+    - {id: avg_qps, label: "Average sends per second", formula: "per_day / 86400", unit: qps, stated: 12000}
+    - {id: peak_qps, label: "Peak sends per second", formula: "avg_qps * peak_factor", unit: qps, stated: 58000}
+    - {id: history, label: "Status history stored", formula: "per_day * record_bytes * retention_days", unit: bytes,
+       stated: 15000000000000}
+    - {id: connections, label: "Provider connections needed at peak", formula: "ceil(peak_qps / provider_qps)", unit: count,
+       stated: 29, note: "Providers rate-limit each account or connection, which caps how fast a blast can go out."}
+
+api:
+  - method: POST
+    path: /v1/notifications
+    request: '{"user_ids": ["u_1"], "template": "login_code", "data": {"code": "481 920"}, "priority": "high", "idempotency_key": "auth-7781"}'
+    response: '202 {"notification_id": "n_55..."}'
+    notes: 202 because delivery happens later. The idempotency key makes a caller's retry harmless.
+  - method: GET
+    path: /v1/notifications/{id}
+    response: '200 {"channels": {"push": "delivered", "email": "queued"}}'
+  - method: PUT
+    path: /v1/users/{id}/preferences
+    request: '{"marketing": {"email": false}, "security": {"sms": true}}'
+    response: '204'
+
+data_model:
+  entities:
+    - name: notifications
+      key: notification_id
+      fields:
+        - [notification_id, id, ""]
+        - [idempotency_key, string, "unique per caller: a retry returns the first id"]
+        - [user_id, id, ""]
+        - [template, string, ""]
+        - [status, "per channel", "queued, sent, delivered, failed"]
+    - name: preferences
+      key: user_id
+      fields:
+        - [user_id, id, ""]
+        - [channels, "map category → allowed channels", "read on every send, so cached"]
+    - name: devices
+      key: "(user_id, device_token)"
+      fields:
+        - [device_token, string, "removed when the push provider says it's invalid"]
+  why: >-
+    Preferences and devices are read on every send and change rarely: cache them. Notification records are written
+    once and updated a few times; a key-value store with a TTL fits the 30-day history.
+
+components:
+  - {id: callers, type: service, at: [0, 1], label: "Other services"}
+  - {id: api, type: service, at: [1, 1], label: "Notification API"}
+  - {id: prefs, type: cache, at: [1, 0], label: "Preferences"}
+  - {id: db, type: kv_store, at: [1, 2], label: "Records"}
+  - {id: queue, type: queue, at: [2, 1], label: "Per-channel queues"}
+  - {id: workers, type: worker, at: [3, 1], label: "Senders"}
+  - {id: push, type: push_provider, at: [4, 0]}
+  - {id: email, type: push_provider, at: [4, 1], label: "Email provider"}
+  - {id: sms, type: push_provider, at: [4, 2], label: "SMS provider"}
+
+edges:
+  - [callers, api]
+  - [api, prefs]
+  - [api, db]
+  - [api, queue]
+  - [queue, workers]
+  - [workers, push]
+  - [workers, email]
+  - [workers, sms]
+  - [workers, db]
+
+stages:
+  - add: [callers, api, db, push, email, sms]
+    title: Send inline
+    say: >-
+      The API looks up the user, renders the template and calls the provider before answering. Simple, but each call
+      waits on a provider that can take seconds.
+  - add: [queue, workers]
+    title: Queue per channel and priority
+    trigger: "A marketing blast of 50 million emails made login codes arrive 20 minutes late."
+    say: >-
+      The API validates, stores a record and enqueues one job per channel, answering 202 at once. Separate queues per
+      channel and priority (security codes in their own high-priority queue) keep a blast from delaying urgent
+      messages, and a slow SMS provider only backs up the SMS queue.
+  - add: [prefs]
+    title: Check preferences before sending
+    trigger: "Users who opted out of marketing email still received it, because each caller checked differently."
+    say: >-
+      The service owns preferences and opt-outs and checks them for every notification, cached in memory. Callers no
+      longer decide channels; they send a category, and the service applies the rules in one place.
+
+flows:
+  - id: send
+    title: Send a login code
+    steps:
+      - {from: callers, to: api, ms: 5, say: "The auth service asks for a 'login_code' notification, priority high."}
+      - {from: api, to: prefs, ms: 1, say: "Security notifications go by push and SMS for this user."}
+      - {from: api, to: db, ms: 5, say: "Store the record under the idempotency key. A retry with the same key returns this record."}
+      - {from: api, to: queue, ms: 2, say: "Enqueue a push job and an SMS job on the high-priority queues."}
+      - {from: api, to: callers, ms: 5, say: "202 Accepted with the notification id."}
+      - {from: queue, to: workers, ms: 10, async: true, say: "Senders on the high-priority queue pick up both jobs at once."}
+      - {from: workers, to: push, ms: 150, async: true, say: "The push job calls the push provider with the user's device tokens."}
+      - {from: workers, to: sms, ms: 400, async: true, say: "The SMS job calls the SMS provider."}
+      - {from: workers, to: db, ms: 5, async: true, say: "Record each channel's outcome."}
+
+deep_dives:
+  - title: Retries without duplicates
+    body: >-
+      A provider call can time out after the provider actually sent the message. Retrying blindly sends twice. Pass a
+      deterministic id (notification id + channel) to providers that support idempotency, record "sending" before the
+      call, and retry with exponential backoff and jitter. After a few failures, move the job to a dead-letter queue
+      for inspection instead of retrying forever.
+  - title: Protecting users and providers
+    body: >-
+      Rate limit per user (no more than a few marketing notifications a day), collapse duplicates within a window
+      ("3 new comments" instead of three pushes), and respect quiet hours in the user's time zone. Rate limit outgoing
+      calls per provider so a blast doesn't exceed the provider's quota and get the account throttled.
+
+failures:
+  - kill: [sms]
+    title: The SMS provider is down
+    say: >-
+      SMS jobs fail and retry with backoff; the SMS queue grows. Push and email are unaffected because they have their
+      own queues and workers. For important messages, fail over to a second SMS provider after a few failures.
+  - kill: [workers]
+    title: All senders stop
+    say: >-
+      The API keeps accepting requests and queueing jobs. Delivery pauses; when workers return they drain the queues,
+      high priority first. Jobs past their usefulness (a login code older than 10 minutes) are dropped instead of sent.
+
+follow_ups:
+  - q: How do you schedule a notification for 9 AM in each user's time zone?
+    a: >-
+      Store scheduled jobs in a table indexed by send time. A scheduler polls for jobs due in the next minute and
+      enqueues them; cancelling marks the job cancelled before it's enqueued.
+  - q: How do you know a push was actually delivered?
+    a: >-
+      Providers report acceptance, not delivery. The app can send a receipt when it displays the notification; track
+      opens for engagement. Invalid-token responses remove devices.
+  - q: How would you send to 100 million users at once?
+    a: >-
+      Don't expand the list in the API. Enqueue one campaign job; workers page through the audience in chunks and
+      enqueue per-user jobs at a controlled rate that the providers can take.
+
+rubric:
+  - Answers callers asynchronously (202) and queues work.
+  - Separates queues by channel and priority so blasts don't delay urgent messages.
+  - Centralizes preferences and opt-outs.
+  - Makes the API idempotent and avoids duplicate sends on retries.
+  - Retries with backoff and a dead-letter queue.
+  - Rate limits per user and per provider.
+  - Isolates provider failures and considers a fallback provider.
+
+quiz:
+  - question: Why separate queues for security codes and marketing?
+    options:
+      - {text: "So a big campaign can't delay urgent messages", correct: true, why: "Each queue drains independently."}
+      - {text: "Security codes are larger", correct: false, why: "Size isn't the reason."}
+      - {text: "Providers require it", correct: false, why: "It's our design choice for isolation."}
+  - question: A provider call times out. What's the risk of retrying?
+    options:
+      - {text: "The provider may have sent it, so the user gets two", correct: true, why: "A timeout doesn't mean failure; use idempotency ids where possible."}
+      - {text: "None", correct: false, why: "Timeouts are ambiguous."}
+      - {text: "The queue loses the job", correct: false, why: "The job stays until acknowledged."}
+  - question: The SMS provider is down. What happens to push notifications?
+    options:
+      - {text: "They go out normally; channels have separate queues and workers", correct: true, why: "Failure stays within the SMS channel."}
+      - {text: "They wait for SMS to recover", correct: false, why: "Channels are independent."}
+      - {text: "They're sent by SMS instead", correct: false, why: "Channel choice follows preferences, not outages."}
