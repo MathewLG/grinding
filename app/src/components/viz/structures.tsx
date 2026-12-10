@@ -522,7 +522,7 @@ export function TrieView({ s }: { s: VizStruct }) {
   );
 }
 
-type GraphValue = { nodes: unknown[]; edges: [unknown, unknown][]; directed: boolean };
+type GraphValue = { nodes: unknown[]; edges: [unknown, unknown, unknown?][]; directed: boolean };
 
 export function GraphView({ s }: { s: VizStruct }) {
   const g = (s.value as GraphValue) ?? { nodes: [], edges: [], directed: false };
@@ -530,7 +530,8 @@ export function GraphView({ s }: { s: VizStruct }) {
   const n = g.nodes.length;
   const longest = Math.max(1, ...g.nodes.map((v) => fmt(v, false).length));
   const R = Math.max(15, Math.ceil(longest * 3.7 + 5)); // fit the label (12px monospace ≈ 7.2px per character)
-  const radius = n <= 1 ? 0 : Math.max(48, (n * (2 * R + 18)) / (2 * Math.PI));
+  const weighted = g.edges.some((e) => e[2] !== undefined && e[2] !== null);
+  const radius = n <= 1 ? 0 : Math.max(weighted ? 90 : 48, (n * (2 * R + (weighted ? 40 : 18))) / (2 * Math.PI)); // weights need room
   const size = 2 * (radius + R + 18);
   const at = new Map(g.nodes.map((v, i) => {
     const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n);
@@ -552,15 +553,23 @@ export function GraphView({ s }: { s: VizStruct }) {
                 <path d="M 0 0 L 10 5 L 0 10 z" className="fill-line-strong" />
               </marker>
             </defs>
-            {g.edges.map(([a, b], i) => {
+            {g.edges.map(([a, b, w], i) => {
               const p = at.get(key(a)), q = at.get(key(b));
               if (!p || !q) return null;
               const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
               const m = marks.get(key([a, b])) ?? (g.directed ? undefined : marks.get(key([b, a])));
+              // A weight sits beside the edge, nudged off the line (toward the tail on directed edges, so a↔b pairs don't collide).
+              const t = g.directed ? 0.35 : 0.5;
+              const wx = p.x + dx * t - (dy / len) * 9, wy = p.y + dy * t + (dx / len) * 9 + 4;
               return (
-                <line key={i} x1={p.x + (dx / len) * R} y1={p.y + (dy / len) * R} x2={q.x - (dx / len) * (R + 2)} y2={q.y - (dy / len) * (R + 2)}
-                  strokeWidth={m ? 2.5 : 1.5} className={cx("viz-anim", m ? (m === "miss" || m === "mismatch" ? "stroke-bad" : m === "skip" ? "stroke-line opacity-40" : "stroke-ok") : "stroke-line-strong")}
-                  markerEnd={g.directed ? `url(#arrow-${s.name.replace(/\W/g, "")})` : undefined} />
+                <g key={i}>
+                  <line x1={p.x + (dx / len) * R} y1={p.y + (dy / len) * R} x2={q.x - (dx / len) * (R + 2)} y2={q.y - (dy / len) * (R + 2)}
+                    strokeWidth={m ? 2.5 : 1.5} className={cx("viz-anim", m ? (m === "miss" || m === "mismatch" ? "stroke-bad" : m === "skip" ? "stroke-line opacity-40" : "stroke-ok") : "stroke-line-strong")}
+                    markerEnd={g.directed ? `url(#arrow-${s.name.replace(/\W/g, "")})` : undefined} />
+                  {w !== undefined && w !== null && (
+                    <text x={wx} y={wy} textAnchor="middle" className={cx("font-mono text-[10px]", m ? "fill-ink" : "fill-muted")}>{fmt(w, false)}</text>
+                  )}
+                </g>
               );
             })}
             {g.nodes.map((v) => {
