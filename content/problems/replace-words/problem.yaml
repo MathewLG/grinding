@@ -1,0 +1,191 @@
+id: replace-words
+title: Replace Words
+difficulty: medium
+pattern: tries
+subpattern: shortest prefix lookup
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/replace-words/
+
+statement: |
+  `dictionary` holds word **roots**. In `sentence` (words separated by single spaces), replace every word that
+  starts with some root by the **shortest** such root. Words with no root stay as they are. Return the new sentence.
+examples:
+  - input: {dictionary: ["cat", "bat", "rat"], sentence: "the cattle was rattled by the battery"}
+    output: "the cat was rat by the bat"
+  - input: {dictionary: ["a", "b", "c"], sentence: "aadsfasf absbs bbab cadsfafs"}
+    output: "a a b c"
+constraints:
+  - "1 ≤ dictionary.length ≤ 1000, 1 ≤ root length ≤ 100"
+  - "1 ≤ sentence.length ≤ 10^6; lowercase letters and single spaces"
+
+signature:
+  fn: replaceWords
+  params: [{name: dictionary, type: "List[str]"}, {name: sentence, type: str}]
+  returns: str
+
+recognition: >
+  "Does any of many strings start this word, and which is the shortest?": put them in a **trie** and walk the word
+  down it, stopping at the first node that ends a root.
+
+pattern_quiz:
+  - {pattern: tries, correct: true, why: "All roots share one prefix tree; one walk per word finds the shortest root."}
+  - {pattern: arrays-hashing, why: "A set of roots plus checking every prefix works too (O(L²) per word); the trie walks each word once."}
+  - {pattern: two-pointers, why: "Comparing word and root letter by letter is what the trie does for all roots at once."}
+  - {pattern: binary-search, why: "Binary search on sorted roots finds candidates, but not the shortest prefix cleanly."}
+
+approach_quiz:
+  - question: "While walking a word down the trie, when do you stop?"
+    options:
+      - {text: "At the first node marked as a root's end, or when the next letter is missing", correct: true, why: "The first marked node is the shortest root; a missing letter means no root fits."}
+      - {text: "At the end of the word, then pick the shortest root seen", why: "You can stop earlier: the first root met is already the shortest."}
+      - {text: "When the path is longer than the longest root", why: "That's implied by a missing letter."}
+  - question: "A word reaches a trie node that isn't marked as an end, then the path breaks. Replace it?"
+    options:
+      - {text: "No: a path is only a root if it ends at a marked node", correct: true, why: "'ca' is on the path of 'cat' but isn't a root."}
+      - {text: "Yes, with the letters matched so far", why: "That invents roots that aren't in the dictionary."}
+      - {text: "Yes, with the first letter", why: "Only real roots count."}
+
+lesson:
+  intuition: |
+    Think of the roots as signposts along a road of letters. Drive a word letter by letter along that road; the
+    first signpost you pass is the shortest root. If the road ends before any signpost, the word has no root.
+  brute_force: |
+    For every word, test every root with startswith.
+
+    {{brute}}
+  bottleneck: |
+    That's **O(words × roots × length)**: a long sentence with a big dictionary means millions of comparisons, most
+    failing on the first letter.
+  key_insight: |
+    **A trie compares a word against all roots at once.** Each step follows one letter; a marked node means a root
+    ends there. The first marked node is the shortest root, found in at most len(word) steps.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After i letters, `node` is the trie node for word[:i]**, and no shorter prefix was a root (or we'd have
+    returned).
+  complexity: |
+    - **Time O(D + S):** D = total length of the roots (building), S = sentence length (each letter followed once
+      at most).
+    - **Space O(D):** the trie.
+  edge_cases: |
+    - **Several roots fit** ("a" and "aa"): the shortest wins.
+    - **A word equal to a root:** replaced by itself.
+    - **A path without an end mark** ("ca" when the only root is "cat"): not a root, so the word stays.
+
+hints:
+  - "Which data structure answers 'which stored strings are prefixes of this word?'"
+  - "Build a trie of the roots; mark where each root ends."
+  - "Walk each word down; return the prefix at the first end mark, or the word if the path breaks."
+pseudocode: |
+  ```
+  build trie from roots, marking ends
+  for word in sentence:
+      walk letters; at the first end mark → replace with that prefix
+      if a letter is missing → keep word
+  join with spaces
+  ```
+scaffold: |
+  class Solution:
+      def replaceWords(self, dictionary: List[str], sentence: str) -> str:
+          trie = {}
+          for root in dictionary:
+              node = trie
+              for ch in root:
+                  node = node.setdefault(ch, {})
+              node["$"] = True  # a root ends here
+
+          def shortest_root(word):
+              node = trie
+              for i, ch in enumerate(word):
+                  if ch not in node:
+                      return word  # no root is a prefix of word
+                  node = node[ch]
+                  if ___:
+                      return ___  # the first root we meet is the shortest
+              return word  # the word ended before any root did
+
+          return " ".join(shortest_root(w) for w in sentence.split())
+scaffold_answers: ["\"$\" in node", "word[:i + 1]"]
+
+walkthrough:
+  - title: "A trie of roots"
+    explain: "Nested dicts; '$' marks where a root ends."
+    code: |
+      class Solution:
+          def replaceWords(self, dictionary: List[str], sentence: str) -> str:
+              trie = {}
+              for root in dictionary:
+                  node = trie
+                  for ch in root:
+                      node = node.setdefault(ch, {})
+                  node["$"] = True  # a root ends here
+  - title: "Walk each word to its first root"
+    explain: "Stop at the first end mark (shortest root) or when the path breaks."
+    code: |
+      class Solution:
+          def replaceWords(self, dictionary: List[str], sentence: str) -> str:
+              trie = {}
+              for root in dictionary:
+                  node = trie
+                  for ch in root:
+                      node = node.setdefault(ch, {})
+                  node["$"] = True  # a root ends here
+
+              def shortest_root(word):
+                  node = trie
+                  for i, ch in enumerate(word):
+                      if ch not in node:
+                          return word  # no root is a prefix of word
+                      node = node[ch]
+                      if "$" in node:
+                          return word[:i + 1]  # the first root we meet is the shortest
+                  return word  # the word ended before any root did
+
+              return " ".join(shortest_root(w) for w in sentence.split())
+
+complexity:
+  solution: {time: "O(D + S)", space: "O(D)"}
+  brute: {time: "O(words · roots · L)", space: "O(S)"}
+
+faq:
+  - q: "Why '$' as the end marker?"
+    a: "It can't collide with a lowercase letter key. A small TrieNode class with an `end` flag works the same."
+  - q: "Could a set of roots replace the trie?"
+    a: "Yes: check word[:1], word[:2], … in the set. That's O(L²) per word because of slicing and hashing; the trie is O(L)."
+follow_ups:
+  - q: "Replace with the longest root instead?"
+    a: "Keep walking after an end mark and remember the last one; stop when the path breaks."
+key_points:
+  - "Trie of roots, end marks where roots stop."
+  - "Walk the word; the first end mark is the shortest root."
+  - "A broken path means no replacement."
+  - "O(total input size)."
+
+tests:
+  - {input: {dictionary: ["cat", "bat", "rat"], sentence: "the cattle was rattled by the battery"}, tags: [basic], visible: true}
+  - {input: {dictionary: ["a", "b", "c"], sentence: "aadsfasf absbs bbab cadsfafs"}, tags: [basic], visible: true}
+  - {input: {dictionary: ["a", "aa", "aaa"], sentence: "aaaa aa"}, tags: [shortest], visible: true}
+  - {input: {dictionary: ["cat"], sentence: "ca cab"}, tags: [not-a-root]}
+  - {input: {dictionary: ["abc", "ab"], sentence: "abcd"}, tags: [shortest]}
+  - {input: {dictionary: ["xyz"], sentence: "hello world"}, tags: [none]}
+  - {input: {dictionary: ["go"], sentence: "go"}, tags: [exact]}
+  - {generated: {n: 20000, roots: 3000, alphabet: 4, maxlen: 10, seed: 39}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {dictionary: ["cat", "bat", "rat"], sentence: "the cattle was rattled by the battery"}}
+  - {label: "Shortest root wins", input: {dictionary: ["a", "aa", "aaa"], sentence: "aaaa aa b"}}
+
+common_mistakes:
+  - id: longest-root
+    file: mutants/longest_root.py
+    tags: [shortest]
+    message: "You keep walking after the first root and use the last one you saw, so the longest root wins."
+    fix_hint: "Return at the first end mark."
+  - id: any-path
+    file: mutants/any_path.py
+    tags: [not-a-root]
+    message: "When the path breaks you cut the word at that point, even though no root ends there."
+    fix_hint: "Replace only at a node that ends a root; otherwise keep the whole word."
