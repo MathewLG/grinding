@@ -1,0 +1,200 @@
+id: find-minimum-in-rotated-sorted-array
+title: Find Minimum in Rotated Sorted Array
+difficulty: medium
+pattern: binary-search
+subpattern: boundary search (where the order drops)
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/
+
+statement: |
+  A list of **distinct** integers was sorted in increasing order and then **rotated**: some number of elements were
+  moved from the end to the front, keeping their order. For example, `[0, 1, 2, 4, 5, 6, 7]` rotated by 3 becomes
+  `[5, 6, 7, 0, 1, 2, 4]`. It might also not be rotated at all.
+
+  Return the smallest element in **O(log n)** time. The tests count how many elements you read.
+examples:
+  - input: {nums: [3, 4, 5, 1, 2]}
+    output: 1
+  - input: {nums: [4, 5, 6, 7, 0, 1, 2]}
+    output: 0
+  - input: {nums: [11, 13, 15, 17]}
+    output: 11
+    explanation: "Not rotated: the first element is the smallest."
+constraints:
+  - "1 ≤ nums.length ≤ 5000 (the perf test is larger)"
+  - "-5000 ≤ nums[i] ≤ 5000, all distinct"
+
+signature:
+  fn: findMin
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  **Sorted-then-rotated** input with an **O(log n)** requirement: binary search for the **boundary** where the order
+  drops. Comparing nums[mid] with nums[r] tells you which side of the drop mid is on.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Elements ≤ nums[last] form a suffix and the minimum is its first element. That's a monotonic yes/no boundary, found in O(log n)."}
+  - {pattern: two-pointers, why: "Walking pointers inward one step at a time is O(n)."}
+  - {pattern: arrays-hashing, why: "Hashing doesn't use the order and costs O(n)."}
+  - {pattern: sliding-window, why: "There's no window property here."}
+
+approach_quiz:
+  - question: "nums[mid] > nums[r]. What does that tell you?"
+    options:
+      - {text: "The drop lies between mid and r, so the minimum is right of mid", correct: true, why: "In a sorted run, values only increase. A larger value before a smaller one means the drop is in between."}
+      - {text: "The minimum is left of mid", why: "Then nums[mid..r] would be increasing, so nums[mid] ≤ nums[r]."}
+      - {text: "nums[mid] is the minimum", why: "Something to its right is smaller (nums[r])."}
+  - question: "nums[mid] ≤ nums[r]. Why set r = mid instead of mid − 1?"
+    options:
+      - {text: "mid itself might be the minimum", correct: true, why: "nums[mid..r] is increasing, so mid is the smallest of that part and must be kept."}
+      - {text: "To avoid an infinite loop", why: "r = mid is safe with `while l < r`, since mid < r. The reason is correctness: mid could be the answer."}
+      - {text: "It doesn't matter", why: "With r = mid − 1, [2, 1] → mid = 0, 2 > 1 → l = 1 is fine, but [1, 2] → r = −1 skips the answer."}
+
+lesson:
+  intuition: |
+    A rotated sorted list is **two increasing runs**: `[4, 5, 6, 7 | 0, 1, 2]`. The minimum is the first element of the
+    second run, right where the values **drop**. Every element of the second run is ≤ the last element, and every
+    element of the first run is greater. So "is nums[i] ≤ nums[last]?" goes no, no, …, yes, yes, and the minimum is the first yes.
+  brute_force: |
+    Scan everything for the minimum.
+
+    {{brute}}
+  bottleneck: |
+    The scan reads all n elements and ignores that both runs are sorted. One comparison at mid can tell us which run mid
+    is in, and that rules out half of the list.
+  key_insight: |
+    Compare `nums[mid]` with `nums[r]`:
+    - **`nums[mid] > nums[r]`:** mid is in the first (higher) run, and the drop is to its right: `l = mid + 1`.
+    - **otherwise:** `nums[mid..r]` is increasing, so the minimum is mid or to its left: `r = mid`.
+
+    That's the boundary-search template (`while l < r`), and it ends with l == r on the minimum.
+  optimal: |
+    {{solution}}
+
+    - Compare with **nums[r]**, not nums[l]. With nums[l], a non-rotated list looks just like a rotated one.
+    - `r = mid` keeps mid in play, because it might be the minimum.
+  invariant: |
+    **The minimum's index is always in [l, r].** If nums[mid] > nums[r], something after mid is smaller than nums[mid],
+    so the drop (and the minimum) is in (mid, r]. Otherwise nums[mid..r] is increasing, so nothing in (mid, r] beats nums[mid].
+    The range shrinks every step and ends with l == r.
+  complexity: |
+    - **Time O(log n):** the range halves every iteration.
+    - **Space O(1).**
+  edge_cases: |
+    - **Not rotated** (or rotated by n): the answer is nums[0], and the loop keeps moving r left.
+    - **One element.**
+    - **Two elements**, in either order.
+    - **Rotated by one** (`[7, 1, 2, 3, 4, 5, 6]`): the minimum is at index 1.
+
+hints:
+  - "The list is two increasing runs. Where is the minimum relative to them?"
+  - "Compare nums[mid] with nums[r]. If nums[mid] is bigger, which side must the drop be on?"
+  - "while l < r: if nums[mid] > nums[r]: l = mid + 1 else r = mid. Return nums[l]."
+pseudocode: |
+  ```
+  l, r = 0, n - 1
+  while l < r:
+      mid = (l + r) // 2
+      if nums[mid] > nums[r]: l = mid + 1
+      else: r = mid
+  return nums[l]
+  ```
+scaffold: |
+  class Solution:
+      def findMin(self, nums: List[int]) -> int:
+          l, r = 0, len(nums) - 1
+          while l < r:
+              mid = (l + r) // 2
+              if ___:
+                  l = mid + 1
+              else:
+                  ___
+          return nums[l]
+scaffold_answers: ["nums[mid] > nums[r]", "r = mid"]
+
+walkthrough:
+  - title: "Boundary search over the whole list"
+    explain: "The minimum is somewhere in [l, r]. The loop narrows that range down to a single index."
+    code: |
+      class Solution:
+          def findMin(self, nums: List[int]) -> int:
+              l, r = 0, len(nums) - 1  # the minimum is somewhere in nums[l..r]
+              while l < r:
+                  mid = (l + r) // 2
+              return nums[l]
+  - title: "Which side of the drop is mid on?"
+    explain: "If nums[mid] > nums[r], the drop is right of mid. Otherwise mid..r is increasing, so keep mid as a candidate."
+    code: |
+      class Solution:
+          def findMin(self, nums: List[int]) -> int:
+              l, r = 0, len(nums) - 1  # the minimum is somewhere in nums[l..r]
+              while l < r:
+                  mid = (l + r) // 2
+                  if nums[mid] > nums[r]:
+                      l = mid + 1  # the drop, and so the minimum, is right of mid
+                  else:
+                      r = mid  # nums[mid..r] is sorted, so the minimum is at mid or left of it
+              return nums[l]
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Why compare with nums[r] rather than nums[l]?"
+    a: "nums[r] always belongs to the second (lower) run, or to the only run if the list isn't rotated, so the comparison always means the same thing. nums[mid] ≥ nums[l] holds both when mid is in the first run and when the list isn't rotated, so it can't tell those apart."
+  - q: "What if values can repeat?"
+    a: "When nums[mid] == nums[r] you can't tell the side, so shrink r by one. The worst case becomes O(n) (Find Minimum in Rotated Sorted Array II)."
+follow_ups:
+  - q: "Return the rotation count."
+    a: "It's the index of the minimum: return l."
+  - q: "Search for a target in the rotated list."
+    a: "See Search in Rotated Sorted Array: at each step, one half is sorted, so check whether the target lies in it."
+key_points:
+  - "A rotated sorted list is two increasing runs, and the minimum starts the second one."
+  - "Compare nums[mid] with nums[r] to decide which side the drop is on."
+  - "Boundary template: while l < r; l = mid + 1 or r = mid."
+  - "O(log n) time."
+
+tests:
+  - {input: {nums: [3, 4, 5, 1, 2]}, tags: [basic], visible: true}
+  - {input: {nums: [4, 5, 6, 7, 0, 1, 2]}, tags: [basic], visible: true}
+  - {input: {nums: [11, 13, 15, 17]}, tags: [not-rotated], visible: true}
+  - {input: {nums: [1]}, tags: [single]}
+  - {input: {nums: [2, 1]}, tags: [two]}
+  - {input: {nums: [1, 2]}, tags: [two, not-rotated]}
+  - {input: {nums: [7, 1, 2, 3, 4, 5, 6]}, tags: [basic]}
+  - {input: {nums: [2, 3, 4, 5, 6, 7, 1]}, tags: [basic]}
+  - {input: {nums: [-3, -1, 0, 5, -8, -6]}, tags: [basic]}
+  - {input: {nums: [1, 2, 3, 4, 5]}, tags: [not-rotated]}
+  - {generated: {n: 100000, seed: 27, lo: -1000000, hi: 1000000, k: 3}, tags: [perf]}
+
+perf: {ratio: 50, floor_ms: 200}
+
+probe:
+  params: [nums]
+  limit: "2 * log2(n) + 4"
+  target: "binary search needs about 2·log₂(n)"
+
+viz_inputs:
+  - {label: "Example 2", input: {nums: [4, 5, 6, 7, 0, 1, 2]}}
+  - {label: "Not rotated", input: {nums: [11, 13, 15, 17]}}
+  - {label: "Rotated by one", input: {nums: [7, 1, 2, 3, 4, 5, 6]}}
+
+common_mistakes:
+  - id: compares-left
+    file: mutants/compares_left.py
+    tags: [not-rotated]
+    message: "Comparing with **nums[l]** can't tell 'mid is in the first run' from 'the list isn't rotated', so on a sorted list you walk right, past the minimum."
+    fix_hint: "Compare with the right end: `if nums[mid] > nums[r]`."
+  - id: drops-mid
+    file: mutants/drops_mid.py
+    tags: [basic, two, not-rotated]
+    message: "When nums[mid..r] is increasing, **mid itself** may be the minimum. `r = mid - 1` throws it away."
+    fix_hint: "Use `r = mid`."
+  - id: returns-index
+    file: mutants/returns_index.py
+    tags: [basic]
+    message: "You return the minimum's **index**. The problem asks for its **value**."
+    fix_hint: "`return nums[l]`."

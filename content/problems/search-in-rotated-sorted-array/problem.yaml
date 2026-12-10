@@ -1,0 +1,237 @@
+id: search-in-rotated-sorted-array
+title: Search in Rotated Sorted Array
+difficulty: medium
+pattern: binary-search
+subpattern: one half is always sorted
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/search-in-rotated-sorted-array/
+
+statement: |
+  A list of **distinct** integers was sorted in increasing order and then possibly **rotated** (some elements moved from
+  the end to the front, keeping their order), like `[4, 5, 6, 7, 0, 1, 2]`.
+
+  Return the index of `target`, or `-1` if it isn't present, in **O(log n)** time. The tests count how many elements you read.
+examples:
+  - input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 0}
+    output: 4
+  - input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 3}
+    output: -1
+  - input: {nums: [1], target: 0}
+    output: -1
+constraints:
+  - "1 ≤ nums.length ≤ 5000 (the perf test is larger)"
+  - "-10^4 ≤ nums[i], target ≤ 10^4, all values distinct"
+
+signature:
+  fn: search
+  params: [{name: nums, type: "List[int]"}, {name: target, type: int}]
+  returns: int
+
+recognition: >
+  Sorted-then-rotated input, O(log n) required. Split at mid: **at least one half is always sorted**, and for a sorted
+  half you can check in O(1) whether the target lies inside it. That decides which half to keep.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Each step identifies the sorted half, checks whether the target is within its range, and discards the other half: O(log n)."}
+  - {pattern: two-pointers, why: "Moving pointers inward one by one is O(n)."}
+  - {pattern: arrays-hashing, why: "A value → index map costs O(n) to build."}
+  - {pattern: sliding-window, why: "There's no window to maintain."}
+
+approach_quiz:
+  - question: "nums[l] ≤ nums[mid]. What do you know?"
+    options:
+      - {text: "nums[l..mid] is sorted, so check whether nums[l] ≤ target < nums[mid]", correct: true, why: "With no drop between l and mid, that half is an increasing run, and a range check is exact."}
+      - {text: "The target is in the left half", why: "Only if it falls within that half's range."}
+      - {text: "The right half is sorted", why: "It may or may not be. The drop could be on the right."}
+  - question: "Why `nums[l] <= nums[mid]` and not `<`?"
+    options:
+      - {text: "When l == mid, the one-element left half is trivially sorted", correct: true, why: "With `<`, a two-element range like [3, 1] would wrongly treat the right half as the sorted one."}
+      - {text: "Because values can repeat", why: "Values are distinct here. The equality only happens when l == mid."}
+      - {text: "It makes no difference", why: "It does in two-element ranges."}
+
+lesson:
+  intuition: |
+    Cut the rotated list at any point and **at least one side is in order**. In `[4, 5, 6, 7, 0, 1, 2]` with mid at 7:
+    the left side `4, 5, 6, 7` is sorted. For a sorted side, "is the target in here?" is just a range check: is
+    4 ≤ target < 7? If yes, search there. If not, the target can only be on the other side.
+  brute_force: |
+    Scan the whole list.
+
+    {{brute}}
+  bottleneck: |
+    A scan reads up to n elements. Plain binary search fails because the list isn't sorted overall. But we can recover
+    enough order: with one comparison (nums[l] vs nums[mid]) we know which half is sorted.
+  key_insight: |
+    At each step:
+    1. If `nums[mid] == target`, done.
+    2. If `nums[l] <= nums[mid]`, the **left half is sorted**: keep it if `nums[l] <= target < nums[mid]`, otherwise go right.
+    3. Otherwise the **right half is sorted**: keep it if `nums[mid] < target <= nums[r]`, otherwise go left.
+
+    Each step discards half, just like ordinary binary search.
+  optimal: |
+    {{solution}}
+
+    - Ranges include the sorted half's far end (`nums[l]` or `nums[r]`) and exclude `nums[mid]`, which was already checked.
+    - `<=` in `nums[l] <= nums[mid]` handles l == mid.
+  invariant: |
+    **If target is present, its index is in [l, r].** At each step we discard a half only when the target can't be in it:
+    either it's the sorted half and the target is outside its value range, or the other half is sorted and contains the
+    target's range. The range halves, so the loop ends in O(log n) steps.
+  complexity: |
+    - **Time O(log n).**
+    - **Space O(1).**
+  edge_cases: |
+    - **Not rotated:** the left half is always the sorted one, and this becomes ordinary binary search.
+    - **One or two elements.**
+    - **The target at either end** of a sorted half, which tests the `<=` boundaries.
+    - **Target absent.**
+
+hints:
+  - "Split the range at mid. Is at least one of the two halves guaranteed to be sorted?"
+  - "For a sorted half you can check in O(1) whether the target lies within it. Use that to decide where to go."
+  - "If nums[l] <= nums[mid]: left half sorted → go left if nums[l] <= target < nums[mid], else right. Otherwise mirror it for the right half."
+pseudocode: |
+  ```
+  l, r = 0, n - 1
+  while l <= r:
+      mid = (l + r) // 2
+      if nums[mid] == target: return mid
+      if nums[l] <= nums[mid]:            # left half sorted
+          if nums[l] <= target < nums[mid]: r = mid - 1
+          else: l = mid + 1
+      else:                               # right half sorted
+          if nums[mid] < target <= nums[r]: l = mid + 1
+          else: r = mid - 1
+  return -1
+  ```
+scaffold: |
+  class Solution:
+      def search(self, nums: List[int], target: int) -> int:
+          l, r = 0, len(nums) - 1
+          while l <= r:
+              mid = (l + r) // 2
+              if nums[mid] == target:
+                  return mid
+              if ___:
+                  if ___:
+                      r = mid - 1
+                  else:
+                      l = mid + 1
+              else:
+                  if ___:
+                      l = mid + 1
+                  else:
+                      r = mid - 1
+          return -1
+scaffold_answers: ["nums[l] <= nums[mid]", "nums[l] <= target < nums[mid]", "nums[mid] < target <= nums[r]"]
+
+walkthrough:
+  - title: "Binary search skeleton"
+    explain: "The usual inclusive range. Check mid first."
+    code: |
+      class Solution:
+          def search(self, nums: List[int], target: int) -> int:
+              l, r = 0, len(nums) - 1
+              while l <= r:
+                  mid = (l + r) // 2
+                  if nums[mid] == target:
+                      return mid
+              return -1
+  - title: "If the left half is sorted, range-check it"
+    explain: "nums[l] <= nums[mid] means no drop between l and mid. The target is in this half exactly when nums[l] <= target < nums[mid]."
+    code: |
+      class Solution:
+          def search(self, nums: List[int], target: int) -> int:
+              l, r = 0, len(nums) - 1
+              while l <= r:
+                  mid = (l + r) // 2
+                  if nums[mid] == target:
+                      return mid
+                  if nums[l] <= nums[mid]:  # the left half nums[l..mid] is sorted
+                      if nums[l] <= target < nums[mid]:
+                          r = mid - 1  # target is inside the sorted left half
+                      else:
+                          l = mid + 1
+              return -1
+  - title: "Otherwise the right half is sorted"
+    explain: "Mirror image: the target is in the right half exactly when nums[mid] < target <= nums[r]."
+    code: |
+      class Solution:
+          def search(self, nums: List[int], target: int) -> int:
+              l, r = 0, len(nums) - 1
+              while l <= r:
+                  mid = (l + r) // 2
+                  if nums[mid] == target:
+                      return mid
+                  if nums[l] <= nums[mid]:  # the left half nums[l..mid] is sorted
+                      if nums[l] <= target < nums[mid]:
+                          r = mid - 1  # target is inside the sorted left half
+                      else:
+                          l = mid + 1
+                  else:  # the right half nums[mid..r] is sorted
+                      if nums[mid] < target <= nums[r]:
+                          l = mid + 1  # target is inside the sorted right half
+                      else:
+                          r = mid - 1
+              return -1
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Can I find the rotation point first, then binary-search one side?"
+    a: "Yes: find the minimum's index (Find Minimum in Rotated Sorted Array), then run normal binary search on the side whose range contains the target. Two O(log n) passes, also fine."
+  - q: "What if values can repeat?"
+    a: "When nums[l] == nums[mid] == nums[r] you can't tell which half is sorted, so shrink both ends by one. The worst case becomes O(n) (Search in Rotated Sorted Array II)."
+follow_ups:
+  - q: "Return whether the target exists, with duplicates allowed."
+    a: "Add the `nums[l] == nums[mid] == nums[r] → l += 1; r -= 1` case."
+key_points:
+  - "At any split, at least one half of a rotated sorted list is sorted."
+  - "Range-check the sorted half to decide where the target can be."
+  - "Use `nums[l] <= nums[mid]` (≤ for the l == mid case)."
+  - "O(log n)."
+
+tests:
+  - {input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 0}, tags: [rotated], visible: true}
+  - {input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 3}, tags: [missing], visible: true}
+  - {input: {nums: [1], target: 0}, tags: [single, missing], visible: true}
+  - {input: {nums: [1], target: 1}, tags: [single]}
+  - {input: {nums: [3, 1], target: 1}, tags: [two, rotated]}
+  - {input: {nums: [1, 3], target: 3}, tags: [two]}
+  - {input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 4}, tags: [rotated, at-left-end]}
+  - {input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 2}, tags: [rotated, at-right-end]}
+  - {input: {nums: [5, 1, 3], target: 5}, tags: [rotated, at-left-end]}
+  - {input: {nums: [6, 7, 8, 1, 2, 3, 4, 5], target: 8}, tags: [rotated]}
+  - {input: {nums: [1, 2, 3, 4, 5, 6], target: 4}, tags: [not-rotated]}
+  - {generated: {n: 100000, seed: 28, lo: -1000000, hi: 1000000, k: 40000, target_last: true}, tags: [perf]}
+
+perf: {ratio: 50, floor_ms: 200}
+
+probe:
+  params: [nums]
+  limit: "5 * log2(n) + 10"
+  target: "binary search needs at most about 5·log₂(n) here"
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 0}}
+  - {label: "Not present", input: {nums: [4, 5, 6, 7, 0, 1, 2], target: 3}}
+  - {label: "Right half sorted", input: {nums: [6, 7, 8, 1, 2, 3, 4, 5], target: 4}}
+
+common_mistakes:
+  - id: strict-sorted-check
+    file: mutants/strict_sorted_check.py
+    tags: [two]
+    message: "With `nums[l] < nums[mid]`, a range where **l == mid** (two elements left) is misread: the one-element left half is sorted, but you treat the right half as the sorted one."
+    fix_hint: "Use `nums[l] <= nums[mid]`."
+  - id: open-range
+    file: mutants/open_range.py
+    tags: [at-left-end, at-right-end]
+    message: "Your range check **excludes the ends** of the sorted half, so a target equal to nums[l] or nums[r] is sent to the wrong side."
+    fix_hint: "Left half: `nums[l] <= target < nums[mid]`. Right half: `nums[mid] < target <= nums[r]`."
+  - id: ignores-rotation
+    file: mutants/ignores_rotation.py
+    tags: [rotated]
+    message: "Plain binary search assumes the whole list is sorted. After a rotation, 'nums[mid] < target' doesn't mean the target is to the right."
+    fix_hint: "First find which half is sorted (compare nums[l] with nums[mid]), then range-check that half."
