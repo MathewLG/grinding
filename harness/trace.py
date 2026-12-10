@@ -23,6 +23,7 @@ from .viz import MAX_FRAMES, Viz, _jsonable
 
 REF_FILENAME = "<reference>"
 SCALARS = (bool, int, float, str, type(None))
+DP_NAMES = {"dp", "memo", "table", "cache", "ways", "best", "fewest"}
 
 
 class _Shape(ast.NodeVisitor):
@@ -233,6 +234,10 @@ class Tracer:
                 v.set(name, sorted(val, key=lambda x: (str(type(x)), x)) if _sortable(val) else list(val))
             elif isinstance(val, collections.deque):
                 v.array(name, list(val))
+            elif isinstance(val, list) and (name.lower() in DP_NAMES or name.lower().startswith("dp")) and (
+                    all(isinstance(x, SCALARS) for x in val) or
+                    all(isinstance(r, list) and all(isinstance(x, SCALARS) for x in r) for r in val)):
+                v.dp(name, val)
             elif isinstance(val, list):
                 if val and all(isinstance(r, (list, str)) for r in val) and \
                         all(isinstance(x, SCALARS) for r in val for x in r):
@@ -253,12 +258,13 @@ class Tracer:
                 continue
             for arr in self.shape.pointers.get(var, []):
                 s = drawn.get(arr)
-                if s and s["kind"] in ("array", "stack") and -1 <= val <= len(s["obj"]):
+                if s and (s["kind"] in ("array", "stack") or s["kind"] == "dp" and not any(isinstance(x, list) for x in s["obj"])) \
+                        and -1 <= val <= len(s["obj"]):
                     pointers[arr][var] = val
         for g, r, c in self.shape.cells:
             s = drawn.get(g)
             rv, cv = scalars.get(r), scalars.get(c)
-            if s and s["kind"] == "grid" and isinstance(rv, int) and isinstance(cv, int) \
+            if s and s["kind"] in ("grid", "dp") and isinstance(rv, int) and isinstance(cv, int) \
                     and 0 <= rv < len(s["obj"]) and 0 <= cv < len(s["obj"][rv]):
                 marks[g][(rv, cv)] = "active"
         shown_vars = {k: x for k, x in scalars.items() if not any(k in pointers[a] for a in pointers)}
@@ -293,7 +299,7 @@ class Tracer:
             v.step(at="", say="", pointers={k: p for k, p in pointers.items() if p and k in drawn or k in self.trees and p},
                    marks={k: m for k, m in marks.items() if m}, vars=shown_vars)
         except Exception:  # noqa: BLE001 - drawing is best effort; fall back to variables only
-            v.structs = [s for s in v.structs if s["kind"] in ("array", "map", "set", "stack", "grid")]
+            v.structs = [s for s in v.structs if s["kind"] in ("array", "map", "set", "stack", "grid", "dp")]
             v.step(at="", say="", vars=shown_vars)
         f = v.frames[-1]
         f.pop("at")
@@ -409,6 +415,11 @@ def divergence(spec: Dict, code: str, raw_input: Dict[str, Any], mine: Optional[
     mine = mine or trace(spec, code, raw_input)
     ref = trace(spec, spec["reference"], raw_input, REF_FILENAME)
     a, b = mine["events"], ref["events"]
+    if a and b and a[-1].get("final") and b[-1].get("final"):
+        if a[-1]["value"] == b[-1]["value"]:
+            return {"index": None, "same_before": len(a)}
+        if len(a) == 1 or len(b) == 1:  # one side keeps everything in plain variables: only the answers line up
+            a, b = a[-1:], b[-1:]
     for i in range(min(len(a), len(b))):
         if a[i]["value"] != b[i]["value"]:
             return {"index": i, "frame": a[i]["frame"], "line": a[i]["line"], "mine": a[i]["value"],

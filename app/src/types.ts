@@ -34,13 +34,18 @@ export interface Mistake { id: string; tags: string[]; message: string; fix_hint
 
 export interface VizStruct {
   name: string;
-  kind: "array" | "map" | "set" | "stack" | "grid" | "linked" | "tree" | "trie" | "heap" | "calltree" | "graph";
+  kind: "array" | "map" | "set" | "stack" | "grid" | "linked" | "tree" | "trie" | "heap" | "calltree" | "graph"
+    | "dp" | "intervals" | "unionfind" | "bits";
   value: unknown;
   pointers?: Record<string, number>;
   marks?: [unknown, string][];
   range?: [number, number];
   blocks?: number;
   rows?: number[];
+  /** DP tables: axis labels, and arrows into a cell from the cells its value comes from. */
+  row_labels?: unknown[];
+  col_labels?: unknown[];
+  deps?: [unknown, unknown[]][];
 }
 export interface VizFrame { line: number; say: string; structs: VizStruct[]; vars: Record<string, unknown> }
 export interface VizRun { label: string; input: Record<string, unknown>; frames: VizFrame[]; result: unknown }

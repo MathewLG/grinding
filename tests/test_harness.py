@@ -444,3 +444,24 @@ def test_divergence_points_at_the_first_differing_value():
     out = json.loads(trace_json(json.dumps(spec), "class Solution:\n    def twoSum(self, nums, target):\n"
                                 "        x = float('inf')\n        return [0, 1]\n", json.dumps({"nums": [1, 2], "target": 3})))
     assert any(f["vars"].get("x") == "inf" for f in out["frames"])  # JSON.parse can't read Infinity
+
+
+def test_dp_intervals_unionfind_and_bits_snapshots():
+    v = Viz()
+    dp = [[0, 0], [0, 0]]
+    parent = [0, 1, 1, 2]
+    rows = [5, -1]
+    v.dp("dp", dp, rows=["ε", "a"], cols=["ε", "b"])
+    v.intervals("iv", [[1, 3], [2, 6]])
+    v.union_find("uf", parent, hide=[0])
+    v.bits("bits", rows, labels=["x", "y"], width=4)
+    dp[1][1] = 1
+    v.step(at="", say="", deps={"dp": {(1, 1): [(0, 0)]}}, pointers={"iv": {"t": 2}, "uf": {"a": 3}},
+           marks={"iv": {1: "hit"}, "bits": {(0, 2): "insert"}})
+    d, iv, uf, bits = v.frames[0]["structs"]
+    assert d["value"] == [[0, 0], [0, 1]] and d["deps"] == [[[1, 1], [[0, 0]]]] and d["row_labels"] == ["ε", "a"]
+    assert iv["value"] == [[1, 3], [2, 6]] and iv["pointers"] == {"t": 2} and iv["marks"] == [[1, "hit"]]
+    assert uf["value"] == {"ids": [1, 2, 3], "nodes": [1, 2, 3], "parent": [0, 0, 1]} and uf["pointers"] == {"a": 3}
+    assert bits["value"] == {"rows": [5, 15], "ints": [5, -1], "width": 4, "labels": ["x", "y"]}
+    with pytest.raises(VizError):
+        v.step(at="", say="", deps={"nope": {0: [1]}})

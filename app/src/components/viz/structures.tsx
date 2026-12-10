@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { VizStruct } from "../../types";
 import { cx } from "../ui";
+import { BitsView, DpView, IntervalsView, UnionFindView } from "./more";
 
-const key = (v: unknown) => JSON.stringify(v);
+export const key = (v: unknown) => JSON.stringify(v);
 
 export function fmt(v: unknown, quoteStrings = true): string {
   if (typeof v === "string") return quoteStrings ? `'${v}'` : v === " " ? "␣" : v;
@@ -12,7 +13,7 @@ export function fmt(v: unknown, quoteStrings = true): string {
   return String(v);
 }
 
-const MARK_CELL: Record<string, string> = {
+export const MARK_CELL: Record<string, string> = {
   match: "border-ok bg-ok/20 text-ink",
   hit: "border-ok bg-ok/20 text-ink",
   mismatch: "border-bad bg-bad/20 text-ink",
@@ -24,15 +25,15 @@ const MARK_CELL: Record<string, string> = {
   done: "border-line-strong text-muted",
 };
 
-const MARK_LABEL: Record<string, string> = {
+export const MARK_LABEL: Record<string, string> = {
   match: "match", hit: "found", mismatch: "mismatch", miss: "not found", insert: "added", push: "pushed", skip: "skipped",
 };
 
-function marksMap(s: VizStruct): Map<string, string> {
+export function marksMap(s: VizStruct): Map<string, string> {
   return new Map((s.marks ?? []).map(([k, v]) => [key(k), v]));
 }
 
-function Title({ s, extra }: { s: VizStruct; extra?: string }) {
+export function Title({ s, extra }: { s: VizStruct; extra?: string }) {
   return (
     <div className="mb-1.5 flex items-baseline gap-2">
       <span className="font-mono text-xs font-semibold text-ink">{s.name}</span>
@@ -116,13 +117,15 @@ export function ArrayView({ s, pick }: { s: VizStruct; pick?: Pick }) {
               );
             })}
           </div>
-          {s.range && (
-            <div
-              className="viz-anim absolute bottom-[-6px] h-1.5 rounded-full bg-accent/60"
-              style={{ left: s.range[0] * CW + 4, width: (s.range[1] - s.range[0] + 1) * CW - 8 }}
-            />
+          {s.range && s.range[1] >= s.range[0] && (
+            <div className="viz-anim absolute flex flex-col items-center" aria-label={`window ${s.range[0]}..${s.range[1]}, size ${s.range[1] - s.range[0] + 1}`}
+              style={{ left: s.range[0] * CW + 3, width: (s.range[1] - s.range[0] + 1) * CW - 6, bottom: -20 }}>
+              <div className="h-2 w-full rounded-b-md border-x-2 border-b-2 border-accent/70" />
+              <span className="font-mono text-[10px] leading-3 text-accent">size {s.range[1] - s.range[0] + 1}</span>
+            </div>
           )}
         </div>
+        {s.range && <div className="h-5" />}
       </div>
     </div>
   );
@@ -249,7 +252,7 @@ export function GridView({ s }: { s: VizStruct }) {
   );
 }
 
-const SVG_MARK: Record<string, string> = {
+export const SVG_MARK: Record<string, string> = {
   match: "fill-ok/20 stroke-ok", hit: "fill-ok/20 stroke-ok", mismatch: "fill-bad/20 stroke-bad", miss: "fill-bad/15 stroke-bad",
   insert: "fill-accent/20 stroke-accent", push: "fill-accent/20 stroke-accent", active: "fill-ptr/15 stroke-ptr",
   skip: "fill-transparent stroke-line opacity-50", done: "fill-ok/10 stroke-ok/60",
@@ -624,6 +627,10 @@ export function StructView({ s, pick }: { s: VizStruct; pick?: Pick }) {
     case "trie": case "calltree": return <TrieView s={s} />;
     case "graph": return <GraphView s={s} />;
     case "heap": return <TreeView s={s} extra={heapLabel(s)} />;
+    case "dp": return <DpView s={s} />;
+    case "intervals": return <IntervalsView s={s} />;
+    case "unionfind": return <UnionFindView s={s} />;
+    case "bits": return <BitsView s={s} />;
     default: return null;
   }
 }

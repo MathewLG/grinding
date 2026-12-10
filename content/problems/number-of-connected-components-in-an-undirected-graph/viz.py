@@ -2,7 +2,7 @@ def visualize(v, n, edges):
     G = "graph"
     v.graph(G, list(range(n)), [list(e) for e in edges])
     parent = list(range(n))
-    v.array("parent", parent)
+    v.union_find("parent", parent)
 
     def find(x):
         while parent[x] != x:
@@ -26,7 +26,7 @@ def visualize(v, n, edges):
             say = (f"Edge {a}-{b}: both are already in the piece led by {ra}. This edge closes a cycle and joins "
                    f"nothing; count stays {count}.")
             mk = "skip"
-        v.step(at="if ra != rb:", say=say, pointers={G: {"a": a, "b": b}},
+        v.step(at="if ra != rb:", say=say, pointers={G: {"a": a, "b": b}, "parent": {"a": a, "b": b}},
                marks={G: {**done, (a, b): mk}, "parent": {ra: "insert"} if mk == "hit" else {}}, vars={"count": count})
     v.step(at="return count", say=f"All edges processed: {count} separate piece" + ("" if count == 1 else "s") + ".",
            vars={"count": count})

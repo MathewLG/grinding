@@ -103,6 +103,31 @@ class Viz:
         a mark keyed by an (a, b) tuple colours that edge."""
         return self._register("graph", name, (nodes, edges), directed=directed, **opts)
 
+    def dp(self, name: str, obj: Any, rows: Any = None, cols: Any = None, **opts: Any) -> Any:
+        """A DP table: a list (1-D) or a list of lists (2-D), drawn as cells. `rows` / `cols` label the axes (e.g.
+        "" then the letters of each string). step(deps={name: {cell: [cells]}}) draws arrows into a cell from the cells
+        its value comes from; 1-D cells are indices, 2-D cells are (row, col). Marks and pointers work as on arrays."""
+        return self._register("dp", name, obj, rows=rows, cols=cols, **opts)
+
+    def intervals(self, name: str, obj: Any, **opts: Any) -> Any:
+        """A list of [start, end] pairs drawn as bars on a number line, one per row. Marks name list indices;
+        pointers={name: {"t": x}} draw a labelled sweep line at position x."""
+        return self._register("intervals", name, obj, **opts)
+
+    def union_find(self, name: str, parent: Any, labels: Any = None, hide: Any = (), **opts: Any) -> Any:
+        """A parent list (or dict) drawn as a forest: node i hangs under parent[i]; a node that is its own parent is a
+        root. `labels` names list nodes; `hide` drops unused indices (e.g. 0 when nodes are 1..n). Marks and
+        pointers name nodes (list indices or dict keys)."""
+        return self._register("unionfind", name, parent, labels=labels, hide=list(hide), **opts)
+
+    def bits(self, name: str, obj: Any, labels: Any = None, width: int = 0, **opts: Any) -> Any:
+        """Integers drawn as rows of binary digits, most significant bit on the left. Pass a list, or a function
+        returning one (for values held in plain variables). `labels` names the rows. Marks key a row index or
+        (row, bit) with bit 0 the rightmost; pointers={name: {"i": k}} highlight bit column k. Negative numbers show
+        their two's complement in `width` bits."""
+        getter = obj if callable(obj) else (lambda o=obj: o)
+        return self._register("bits", name, getter, labels=labels, width=width, **opts)
+
     def heap(self, name: str, obj: Any, show: Any = None, **opts: Any) -> Any:
         """A list kept as a binary heap (heapq), drawn as the tree it encodes: index i has children 2i+1 and 2i+2.
         Pointers and marks name list indices. `show` maps an item to what is drawn (e.g. lambda x: -x for a
@@ -242,10 +267,34 @@ class Viz:
         return entry
 
     # -- frames -------------------------------------------------------------------------------
+    def _unionfind_snapshot(self, s: Dict[str, Any]) -> Dict[str, Any]:
+        parent, labels, hide = s["obj"], s["opts"].get("labels"), set(s["opts"].get("hide") or [])
+        if isinstance(parent, dict):
+            keys = list(parent.keys())
+            pos = {k: i for i, k in enumerate(keys)}
+            return {"value": {"ids": _jsonable(keys), "nodes": _jsonable(keys),
+                              "parent": [pos.get(parent[k], i) for i, k in enumerate(keys)]}}
+        keep = [i for i in range(len(parent)) if i not in hide]
+        pos = {i: j for j, i in enumerate(keep)}
+        return {"value": {"ids": keep, "nodes": [_jsonable(labels[i]) if labels else i for i in keep],
+                          "parent": [pos.get(parent[i], j) for j, i in enumerate(keep)]}}
+
+    def _bits_snapshot(self, s: Dict[str, Any]) -> Dict[str, Any]:
+        rows = [int(x) for x in s["obj"]()]
+        w = max([s["opts"].get("width") or 0, s["opts"].get("_w", 0)] +
+                [x.bit_length() + (1 if x < 0 else 0) for x in rows] + [4])
+        if any(x < 0 for x in rows) and s["opts"].get("width"):
+            w = s["opts"]["width"]
+        s["opts"]["_w"] = w  # columns never shrink between frames
+        mask = (1 << w) - 1
+        return {"value": {"rows": [x & mask for x in rows], "ints": rows, "width": w,
+                          "labels": _jsonable(list(s["opts"]["labels"])) if s["opts"].get("labels") else None}}
+
     def step(self, at: str, say: str, pointers: Optional[Dict[str, Dict[str, int]]] = None,
              marks: Optional[Dict[str, Dict[Any, str]]] = None,
              ranges: Optional[Dict[str, List[int]]] = None,
-             vars: Optional[Dict[str, Any]] = None) -> None:
+             vars: Optional[Dict[str, Any]] = None,
+             deps: Optional[Dict[str, Dict[Any, List[Any]]]] = None) -> None:
         if len(self.frames) >= MAX_FRAMES:
             raise VizError(f"Visualization exceeded {MAX_FRAMES} frames; use a smaller input.")
         structs = []
@@ -276,12 +325,27 @@ class Viz:
                 structs.append({"name": name, "kind": s["kind"],
                                 **self._trie_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
                 continue
+            if s["kind"] in ("unionfind", "bits"):
+                snap = self._unionfind_snapshot(s) if s["kind"] == "unionfind" else self._bits_snapshot(s)
+                if pointers and name in pointers:
+                    snap["pointers"] = {k: _jsonable(x) for k, x in pointers[name].items()}
+                if marks and name in marks:
+                    snap["marks"] = _sorted_marks([_jsonable(k), m] for k, m in marks[name].items())
+                structs.append({"name": name, "kind": s["kind"], **snap})
+                continue
             if s["kind"] == "linked":
                 structs.append({"name": name, "kind": "linked",
                                 **self._linked_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
                 continue
             entry: Dict[str, Any] = {"name": name, "kind": s["kind"], "value": _jsonable(
                 list(value) if isinstance(value, str) else copy.copy(value))}
+            if s["kind"] == "dp":
+                entry["value"] = [_jsonable(list(r)) if isinstance(r, (list, tuple)) else _jsonable(r) for r in value]
+                for axis in ("rows", "cols"):
+                    if s["opts"].get(axis) is not None:
+                        entry[axis[:-1] + "_labels"] = _jsonable(list(s["opts"][axis]))
+                if deps and name in deps:
+                    entry["deps"] = [[_jsonable(to), _jsonable(list(src))] for to, src in deps[name].items()]
             if s["kind"] == "grid":
                 entry["value"] = [list(row) if isinstance(row, str) else _jsonable(copy.copy(row)) for row in value]
                 if s["opts"].get("blocks"):
@@ -293,7 +357,8 @@ class Viz:
             if ranges and name in ranges:
                 entry["range"] = list(ranges[name])
             structs.append(entry)
-        unknown = set((pointers or {}).keys()) | set((marks or {}).keys()) | set((ranges or {}).keys())
+        unknown = set((pointers or {}).keys()) | set((marks or {}).keys()) | set((ranges or {}).keys()) | \
+            set((deps or {}).keys())
         unknown -= {s["name"] for s in self.structs}
         if unknown:
             raise VizError(f"step() refers to unregistered structure(s): {sorted(unknown)}")
