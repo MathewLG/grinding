@@ -1,0 +1,42 @@
+summary: "A table indexed by two things (two strings' prefixes, a grid cell, an index and an amount), each cell built from its neighbors."
+idea: |
+  Same recipe as 1-D DP, but the state needs **two numbers** to describe a subproblem:
+
+  - **Two sequences:** `dp[i][j]` about the prefixes `a[:i]` and `b[:j]` (Longest Common Subsequence, Edit
+    Distance, Interleaving String, Distinct Subsequences, Regular Expression Matching). The recurrence looks at the
+    last characters: match them, or drop one from either string.
+  - **A grid:** `dp[r][c]` from the cells above and to the left (Unique Paths), or from all four neighbors with
+    memoized DFS when the order isn't obvious (Longest Increasing Path).
+  - **Index × budget:** `dp[i][s]` = ways or feasibility using the first i items with total s (Coin Change II,
+    Target Sum).
+  - **Interval:** `dp[l][r]` for a range, filled by increasing length (Burst Balloons).
+  - **Index × state:** a small state machine per day, such as holding / sold / resting (stock with cooldown).
+
+  Draw the table, fill a few cells by hand, and note which neighbors each cell reads: that fixes the fill order.
+  When each row only reads the previous row, keep one or two rows instead of the whole table.
+signals:
+  - "Two strings or arrays compared position by position."
+  - "Paths through a grid moving in limited directions."
+  - "Choose items toward a target sum, counting ways or checking feasibility."
+  - "An answer for a range built from smaller ranges inside it."
+template: |
+  def solve(a, b):
+      m, n = len(a), len(b)
+      dp = [[0] * (n + 1) for _ in range(m + 1)]   # dp[i][j]: answer for a[:i], b[:j]
+      for i in range(1, m + 1):
+          for j in range(1, n + 1):
+              if a[i - 1] == b[j - 1]:
+                  dp[i][j] = dp[i - 1][j - 1] + 1
+              else:
+                  dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+      return dp[m][n]
+complexity: "Number of cells × work per cell: usually O(m · n) time and O(m · n) space, often O(n) space with rolling rows. Interval DP is O(n³)."
+pitfalls:
+  - "Off-by-one between table indices and string indices: dp[i][j] usually refers to a[i - 1] and b[j - 1]."
+  - "Forgetting the empty-prefix row and column (base cases)."
+  - "Rolling a single row in the wrong direction, overwriting values still needed."
+  - "Counting combinations vs permutations: in Coin Change II the coin loop must be outside."
+related:
+  - "1-D DP: the same ideas with one index."
+  - "Graphs: memoized DFS on a grid (Longest Increasing Path) is DP over a DAG."
+  - "Backtracking: the brute force for most of these; the table removes repeated work."

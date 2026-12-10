@@ -1,0 +1,179 @@
+id: longest-common-subsequence
+title: Longest Common Subsequence
+difficulty: medium
+pattern: dp-2d
+subpattern: two-string prefixes
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/longest-common-subsequence/
+
+statement: |
+  Return the length of the longest sequence of letters that appears in both `text1` and `text2` in the same order
+  (not necessarily contiguous). Return 0 if they share no letter.
+examples:
+  - input: {text1: "abcde", text2: "ace"}
+    output: 3
+    explanation: "\"ace\"."
+  - input: {text1: "abc", text2: "def"}
+    output: 0
+  - input: {text1: "bsbininm", text2: "jmjkbkjkv"}
+    output: 1
+    explanation: "Only one letter can line up in order."
+constraints:
+  - "1 ≤ text1.length, text2.length ≤ 1000; lowercase letters"
+
+signature:
+  fn: longestCommonSubsequence
+  params: [{name: text1, type: str}, {name: text2, type: str}]
+  returns: int
+
+recognition: >
+  Two sequences compared **in order, skipping allowed**: the canonical two-string DP. dp[i][j] for the prefixes
+  text1[:i], text2[:j]; the last letters either match (use them) or one of them is dropped.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "dp[i][j] over prefix pairs, from dp[i-1][j-1], dp[i-1][j], dp[i][j-1]."}
+  - {pattern: two-pointers, why: "Greedily matching letters with two pointers can lock in a bad match."}
+  - {pattern: dp-1d, why: "One index isn't enough: the state involves a prefix of each string."}
+  - {pattern: arrays-hashing, why: "Counting common letters ignores order."}
+
+approach_quiz:
+  - question: "If text1[i-1] == text2[j-1], what is dp[i][j]?"
+    options:
+      - {text: "dp[i-1][j-1] + 1", correct: true, why: "Matching the two last letters together is always safe."}
+      - {text: "max(dp[i-1][j], dp[i][j-1]) + 1", why: "Those may already use one of the letters, counting it twice."}
+      - {text: "dp[i-1][j-1]", why: "That ignores the match."}
+  - question: "If they differ?"
+    options:
+      - {text: "max(dp[i-1][j], dp[i][j-1])", correct: true, why: "At least one of the last letters isn't part of the common subsequence."}
+      - {text: "0", why: "Earlier matches still count."}
+      - {text: "dp[i-1][j-1]", why: "Dropping both can miss a match that uses one of them."}
+
+lesson:
+  intuition: |
+    "abcde" vs "ace": look at the last letters, e and e. They're equal, so pair them and solve "abcd" vs "ac". There,
+    d ≠ c: one of them isn't in the answer, so try dropping each and keep the better. Every subproblem is a pair of
+    prefixes, so a table indexed by (i, j) holds all of them.
+  brute_force: |
+    Recurse on the last letters:
+
+    {{brute}}
+
+    Mismatches branch in two: up to O(2^(m + n)).
+  bottleneck: |
+    Only (m + 1)(n + 1) prefix pairs exist; recursion revisits them many times. Fill a table, row by row.
+  key_insight: |
+    - `dp[0][*] = dp[*][0] = 0`.
+    - Match: `dp[i][j] = dp[i-1][j-1] + 1`. Otherwise `max(dp[i-1][j], dp[i][j-1])`.
+    - Answer `dp[m][n]`.
+  optimal: |
+    {{solution}}
+
+    - Each row reads only the previous row, so two rows suffice if memory matters.
+  invariant: |
+    **When dp[i][j] is computed, the three cells it reads (up, left, diagonal) are final.**
+  complexity: |
+    - **Time O(m · n).**
+    - **Space O(m · n)** (O(n) with two rows).
+  edge_cases: |
+    - **No common letters:** 0.
+    - **Identical strings:** their length.
+    - **Repeated letters:** handled; the diagonal prevents reusing one letter.
+
+hints:
+  - "Look at the last letter of each string. What if they're equal? What if not?"
+  - "Define dp[i][j] for prefixes. Which smaller pairs does it depend on?"
+  - "Table of size (m + 1) × (n + 1): diagonal + 1 on match, else max of up and left."
+pseudocode: |
+  ```
+  dp = (m + 1) × (n + 1) zeros
+  for i in 1..m, j in 1..n:
+    dp[i][j] = dp[i-1][j-1] + 1 if text1[i-1] == text2[j-1] else max(dp[i-1][j], dp[i][j-1])
+  return dp[m][n]
+  ```
+scaffold: |
+  class Solution:
+      def longestCommonSubsequence(self, text1: str, text2: str) -> int:
+          m, n = len(text1), len(text2)
+          dp = [[0] * (n + 1) for _ in range(m + 1)]
+          for i in range(1, m + 1):
+              for j in range(1, n + 1):
+                  if text1[i - 1] == text2[j - 1]:
+                      dp[i][j] = ___
+                  else:
+                      dp[i][j] = ___
+          return dp[m][n]
+scaffold_answers: ["dp[i - 1][j - 1] + 1", "max(dp[i - 1][j], dp[i][j - 1])"]
+
+walkthrough:
+  - title: "A table over prefix pairs"
+    explain: "An extra row and column for the empty prefixes, all 0."
+    code: |
+      class Solution:
+          def longestCommonSubsequence(self, text1: str, text2: str) -> int:
+              m, n = len(text1), len(text2)
+              dp = [[0] * (n + 1) for _ in range(m + 1)]  # dp[i][j]: LCS of text1[:i] and text2[:j]; empty prefixes give 0
+              # next: fill the table row by row
+              return dp[m][n]
+  - title: "Match or drop a letter"
+    explain: "Equal last letters extend the diagonal; otherwise take the better of dropping either letter."
+    code: |
+      class Solution:
+          def longestCommonSubsequence(self, text1: str, text2: str) -> int:
+              m, n = len(text1), len(text2)
+              dp = [[0] * (n + 1) for _ in range(m + 1)]  # dp[i][j]: LCS of text1[:i] and text2[:j]; empty prefixes give 0
+              for i in range(1, m + 1):
+                  for j in range(1, n + 1):
+                      if text1[i - 1] == text2[j - 1]:
+                          dp[i][j] = dp[i - 1][j - 1] + 1  # the equal last letters can end the common subsequence
+                      else:
+                          dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])  # one of the two last letters isn't used
+              return dp[m][n]
+
+complexity:
+  solution: {time: "O(m · n)", space: "O(m · n)"}
+  brute: {time: "O(2^(m + n))", space: "O(m + n)"}
+
+faq:
+  - q: "How do I recover the subsequence itself?"
+    a: "Walk back from dp[m][n]: on a match go diagonally and record the letter; otherwise move to the larger of up/left."
+  - q: "Why is matching equal last letters always safe?"
+    a: "Any common subsequence that doesn't use both can be changed to use them without getting shorter."
+follow_ups:
+  - q: "Edit Distance."
+    a: "Same table shape with three operations; mismatches cost 1."
+  - q: "Shortest common supersequence."
+    a: "m + n - LCS(text1, text2) letters; build it by walking the LCS table."
+key_points:
+  - "dp over pairs of prefixes."
+  - "Match → diagonal + 1."
+  - "Mismatch → max(up, left)."
+  - "O(m · n)."
+
+tests:
+  - {input: {text1: "abcde", text2: "ace"}, tags: [basic, gap], visible: true}
+  - {input: {text1: "abc", text2: "def"}, tags: [none], visible: true}
+  - {input: {text1: "bsbininm", text2: "jmjkbkjkv"}, tags: [basic], visible: true}
+  - {input: {text1: "aa", text2: "a"}, tags: [repeat]}
+  - {input: {text1: "abc", text2: "ac"}, tags: [gap]}
+  - {input: {text1: "a", text2: "a"}, tags: [basic]}
+  - {input: {text1: "abab", text2: "baba"}, tags: [repeat, gap]}
+  - {input: {text1: "oxcpqrsvwf", text2: "shmtulqrypy"}, tags: [gap]}
+  - {generated: {n: 12, disjoint: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "abcde vs ace", input: {text1: "abcde", text2: "ace"}}
+  - {label: "abab vs baba", input: {text1: "abab", text2: "baba"}}
+
+common_mistakes:
+  - id: match-adds-to-max
+    file: mutants/match_adds_to_max.py
+    tags: [repeat]
+    message: "On a match, 1 is added to max(up, left), which may already use one of the two letters, counting it twice."
+    fix_hint: "On a match use dp[i - 1][j - 1] + 1."
+  - id: mismatch-zero
+    file: mutants/mismatch_zero.py
+    tags: [gap]
+    message: "Mismatched cells stay 0, so earlier matches are forgotten as soon as letters differ."
+    fix_hint: "On a mismatch take max(dp[i - 1][j], dp[i][j - 1])."

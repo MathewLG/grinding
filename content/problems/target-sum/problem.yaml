@@ -1,0 +1,179 @@
+id: target-sum
+title: Target Sum
+difficulty: medium
+pattern: dp-2d
+subpattern: index × running sum (counting)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/target-sum/
+
+statement: |
+  Put a `+` or a `-` in front of every number in `nums` and add them up. Return how many of the sign choices give
+  exactly `target`.
+examples:
+  - input: {nums: [1, 1, 1, 1, 1], target: 3}
+    output: 5
+    explanation: "Choose which one of the five 1s gets the minus sign."
+  - input: {nums: [1], target: 1}
+    output: 1
+  - input: {nums: [0, 1], target: 1}
+    output: 2
+    explanation: "+0 + 1 and -0 + 1 are different choices."
+constraints:
+  - "1 ≤ nums.length ≤ 20, 0 ≤ nums[i] ≤ 1000, sum(nums) ≤ 1000, -1000 ≤ target ≤ 1000"
+
+signature:
+  fn: findTargetSumWays
+  params: [{name: nums, type: "List[int]"}, {name: target, type: int}]
+  returns: int
+
+recognition: >
+  Each item gets one of two choices and you **count** choice sequences hitting a total. Sums are bounded (|sum| ≤
+  1000), so many sequences share a running sum: DP over (index, running sum), merging equal sums.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "dp[i][s] = number of sign choices for the first i numbers with sum s."}
+  - {pattern: backtracking, why: "All 2ⁿ sign choices: fine for tiny n, but the bounded sums make DP much faster."}
+  - {pattern: dp-1d, why: "It can be reduced to a 1-D subset-sum count ((total + target) / 2), but the direct state has two parts."}
+  - {pattern: greedy, why: "There's nothing to optimize; every valid sequence counts."}
+
+approach_quiz:
+  - question: "Why is a dictionary from sum to count enough?"
+    options:
+      - {text: "Later choices only care about the current sum, not how it was reached", correct: true, why: "Equal sums can be merged by adding their counts."}
+      - {text: "Because sums are unique", why: "Many sequences reach the same sum; that's why counts add."}
+      - {text: "To sort the sums", why: "Order doesn't matter."}
+  - question: "What happens with x = 0?"
+    options:
+      - {text: "Both s + 0 and s - 0 are s, so the count for s doubles", correct: true, why: "+0 and -0 are different choices."}
+      - {text: "Nothing changes", why: "The number of choices doubles."}
+      - {text: "It's skipped", why: "Skipping would undercount by half for each zero."}
+
+lesson:
+  intuition: |
+    [1, 1, 1, 1, 1], target 3: after the first number, sums are {+1: 1, −1: 1}. After the second, {2: 1, 0: 2, −2: 1}:
+    two different choices both reach 0. From here on only the sum matters, so merge them. After five numbers, sum 3
+    is reached 5 ways.
+  brute_force: |
+    Try every sign choice:
+
+    {{brute}}
+
+    O(2ⁿ).
+  bottleneck: |
+    Sums stay between −total and +total, so there are at most 2 · total + 1 distinct sums at each step. Count them
+    instead of enumerating paths.
+  key_insight: |
+    - `ways = {0: 1}`.
+    - For each x: every sum s with count c adds c to s + x and to s − x.
+    - Answer `ways.get(target, 0)`.
+  optimal: |
+    {{solution}}
+
+    - A list offset by total works too; the dictionary skips sums that can't occur.
+  invariant: |
+    **After the first i numbers, ways[s] = number of sign choices for them that sum to s.**
+  complexity: |
+    - **Time O(n · S)** where S = sum(nums): at most 2S + 1 sums per step.
+    - **Space O(S).**
+  edge_cases: |
+    - **Zeros:** double the count.
+    - **|target| > sum(nums):** 0.
+    - **Single number:** 1 if target is ±x (2 if x = 0 and target 0).
+
+hints:
+  - "After choosing signs for some numbers, what's the only thing that matters for the rest?"
+  - "Track how many ways each running sum can be reached."
+  - "Map sum → count; for each x, spread every count to s + x and s − x."
+pseudocode: |
+  ```
+  ways = {0: 1}
+  for x in nums:
+    nxt = {}
+    for s, c in ways: nxt[s + x] += c; nxt[s - x] += c
+    ways = nxt
+  return ways[target] or 0
+  ```
+scaffold: |
+  class Solution:
+      def findTargetSumWays(self, nums: list[int], target: int) -> int:
+          ways = {0: 1}
+          for x in nums:
+              nxt = {}
+              for s, count in ways.items():
+                  nxt[s + x] = ___
+                  nxt[s - x] = ___
+              ways = nxt
+          return ways.get(target, 0)
+scaffold_answers: ["nxt.get(s + x, 0) + count", "nxt.get(s - x, 0) + count"]
+
+walkthrough:
+  - title: "One way to have sum 0"
+    explain: "Before any number, the running sum is 0."
+    code: |
+      class Solution:
+          def findTargetSumWays(self, nums: list[int], target: int) -> int:
+              ways = {0: 1}  # ways[s]: sign choices for the numbers so far that add up to s
+              # next: add one number at a time
+              return ways.get(target, 0)
+  - title: "Spread each count to both signs"
+    explain: "Sequences reaching the same sum are merged by adding counts."
+    code: |
+      class Solution:
+          def findTargetSumWays(self, nums: list[int], target: int) -> int:
+              ways = {0: 1}  # ways[s]: sign choices for the numbers so far that add up to s
+              for x in nums:
+                  nxt = {}
+                  for s, count in ways.items():
+                      nxt[s + x] = nxt.get(s + x, 0) + count  # put + in front of x
+                      nxt[s - x] = nxt.get(s - x, 0) + count  # put - in front of x
+                  ways = nxt  # different sign choices reaching the same sum are merged into one count
+              return ways.get(target, 0)
+
+complexity:
+  solution: {time: "O(n · S)", space: "O(S)"}
+  brute: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "What's the subset-sum trick?"
+    a: "If P is the set with +, sum(P) − (total − sum(P)) = target, so sum(P) = (total + target) / 2: count subsets with that sum (0/1 knapsack)."
+  - q: "Why not memoized recursion?"
+    a: "It works too: @cache on (i, s). Same complexity."
+follow_ups:
+  - q: "Return one valid assignment."
+    a: "Keep, per sum, one predecessor; walk back from the target."
+  - q: "Signs plus multiplication."
+    a: "Expression Add Operators: backtracking tracking the last term."
+key_points:
+  - "State: (index, running sum)."
+  - "Merge equal sums by adding counts."
+  - "Zeros double the count."
+  - "O(n · S)."
+
+tests:
+  - {input: {nums: [1, 1, 1, 1, 1], target: 3}, tags: [basic, merge], visible: true}
+  - {input: {nums: [1], target: 1}, tags: [basic], visible: true}
+  - {input: {nums: [0, 1], target: 1}, tags: [zero], visible: true}
+  - {input: {nums: [0], target: 0}, tags: [zero]}
+  - {input: {nums: [1, 1], target: 0}, tags: [merge]}
+  - {input: {nums: [2, 3], target: 7}, tags: [impossible]}
+  - {input: {nums: [1, 2, 1], target: 0}, tags: [merge]}
+  - {input: {nums: [7, 9, 3, 8, 0, 2], target: 5}, tags: [zero, merge]}
+  - {generated: {n: 22, ones: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Five ones", input: {nums: [1, 1, 1, 1, 1], target: 3}}
+  - {label: "A zero", input: {nums: [0, 1, 2], target: 1}}
+
+common_mistakes:
+  - id: overwrites
+    file: mutants/overwrites.py
+    tags: [merge]
+    message: "Counts are overwritten instead of added, so different sign choices reaching the same sum are lost."
+    fix_hint: "nxt[s + x] = nxt.get(s + x, 0) + count."
+  - id: skips-zero
+    file: mutants/skips_zero.py
+    tags: [zero]
+    message: "Zeros are skipped, but +0 and −0 are two different choices, which doubles the count."
+    fix_hint: "Treat 0 like any other number."

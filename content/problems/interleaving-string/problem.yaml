@@ -1,0 +1,189 @@
+id: interleaving-string
+title: Interleaving String
+difficulty: medium
+pattern: dp-2d
+subpattern: two-string prefixes (feasibility)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/interleaving-string/
+
+statement: |
+  Return `True` if `s3` can be formed by interleaving `s1` and `s2`: taking all letters of both, keeping each
+  string's letters in their original order, and merging them into one sequence.
+examples:
+  - input: {s1: "aabcc", s2: "dbbca", s3: "aadbbcbcac"}
+    output: true
+  - input: {s1: "aabcc", s2: "dbbca", s3: "aadbbbaccc"}
+    output: false
+  - input: {s1: "", s2: "", s3: ""}
+    output: true
+constraints:
+  - "0 ≤ s1.length, s2.length ≤ 100, 0 ≤ s3.length ≤ 200; lowercase letters"
+
+signature:
+  fn: isInterleave
+  params: [{name: s1, type: str}, {name: s2, type: str}, {name: s3, type: str}]
+  returns: bool
+
+recognition: >
+  Matching a string against two sources **in order**: after using i letters of s1 and j of s2, you've produced
+  s3[:i + j]. The state is (i, j), and each step takes the next letter from one source: a 2-D boolean DP.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "ok[i][j] from ok[i - 1][j] and ok[i][j - 1] with letter checks."}
+  - {pattern: two-pointers, why: "Two pointers with a greedy choice fail when both strings offer the same letter."}
+  - {pattern: backtracking, why: "Trying both sources at every letter is exponential."}
+  - {pattern: sliding-window, why: "There's no contiguous window: letters alternate between two sources."}
+
+approach_quiz:
+  - question: "When is ok[i][j] True?"
+    options:
+      - {text: "If ok[i - 1][j] and s1[i - 1] == s3[i + j - 1], or ok[i][j - 1] and s2[j - 1] == s3[i + j - 1]", correct: true, why: "The last letter of s3[:i + j] came from one of the two strings."}
+      - {text: "If s1[i - 1] == s2[j - 1]", why: "They're compared with s3, not with each other."}
+      - {text: "If s3[:i + j] contains s1[:i]", why: "Order and use of s2 matter too."}
+  - question: "Why check lengths first?"
+    options:
+      - {text: "Every letter of s3 must come from exactly one of s1 and s2", correct: true, why: "Otherwise the table can be True while s3 has extra letters."}
+      - {text: "To avoid an index error only", why: "It's needed for correctness, not only safety."}
+      - {text: "It's optional", why: "Without it, s3 = 'ab' with s1 = 'a', s2 = '' would wrongly pass."}
+
+lesson:
+  intuition: |
+    s1 = "b", s2 = "ba", s3 = "bab": greedily taking the first "b" from s1 leaves "ab" to come from "ba": impossible.
+    Taking it from s2 instead works: s2's b, s2's a, s1's b. Whether a choice works depends on what comes later, so
+    record for every pair (i, j) whether that much of both strings can produce the matching prefix of s3.
+  brute_force: |
+    Try both sources at each letter:
+
+    {{brute}}
+
+    Up to O(2^(m + n)) when both strings keep offering the right letter.
+  bottleneck: |
+    Only (m + 1)(n + 1) pairs (i, j) exist; recursion revisits them. Fill a boolean table instead.
+  key_insight: |
+    - Lengths must add up.
+    - `ok[0][0] = True`; `ok[i][j]` = (from s1: `ok[i-1][j]` and `s1[i-1] == s3[i+j-1]`) or (from s2: `ok[i][j-1]`
+      and `s2[j-1] == s3[i+j-1]`).
+    - Answer `ok[m][n]`.
+  optimal: |
+    {{solution}}
+
+    - Filling row by row guarantees the cell above and the cell to the left are ready.
+  invariant: |
+    **ok[i][j] is True exactly when s1[:i] and s2[:j] can be interleaved into s3[:i + j].**
+  complexity: |
+    - **Time O(m · n).**
+    - **Space O(m · n)** (O(n) with one row).
+  edge_cases: |
+    - **Empty strings:** ok[0][0] = True.
+    - **Length mismatch:** False.
+    - **Both strings offer the same letter:** both options are tracked.
+
+hints:
+  - "Greedy two pointers fail when both strings offer the same letter. What state captures progress in both?"
+  - "After using i letters of s1 and j of s2, how much of s3 is built?"
+  - "ok[i][j] from the cell above (take from s1) or the cell to the left (take from s2), checking the letter."
+pseudocode: |
+  ```
+  if m + n != len(s3): return False
+  ok[0][0] = True
+  for i in 0..m, j in 0..n:
+    ok[i][j] |= i > 0 and ok[i-1][j] and s1[i-1] == s3[i+j-1]
+    ok[i][j] |= j > 0 and ok[i][j-1] and s2[j-1] == s3[i+j-1]
+  return ok[m][n]
+  ```
+scaffold: |
+  class Solution:
+      def isInterleave(self, s1: str, s2: str, s3: str) -> bool:
+          m, n = len(s1), len(s2)
+          if m + n != len(s3):
+              return False
+          ok = [[False] * (n + 1) for _ in range(m + 1)]
+          ok[0][0] = True
+          for i in range(m + 1):
+              for j in range(n + 1):
+                  if i > 0 and ___ and s1[i - 1] == s3[i + j - 1]:
+                      ok[i][j] = True
+                  if j > 0 and ___ and s2[j - 1] == s3[i + j - 1]:
+                      ok[i][j] = True
+          return ok[m][n]
+scaffold_answers: ["ok[i - 1][j]", "ok[i][j - 1]"]
+
+walkthrough:
+  - title: "Lengths and the empty start"
+    explain: "The lengths must add up; two empty prefixes make the empty prefix of s3."
+    code: |
+      class Solution:
+          def isInterleave(self, s1: str, s2: str, s3: str) -> bool:
+              m, n = len(s1), len(s2)
+              if m + n != len(s3):
+                  return False  # every letter of s3 must come from exactly one of s1, s2
+              ok = [[False] * (n + 1) for _ in range(m + 1)]  # ok[i][j]: s1[:i] and s2[:j] interleave into s3[:i + j]
+              ok[0][0] = True
+              # next: fill the table
+              return ok[m][n]
+  - title: "The last letter came from s1 or from s2"
+    explain: "Each cell checks both sources against s3's letter at position i + j - 1."
+    code: |
+      class Solution:
+          def isInterleave(self, s1: str, s2: str, s3: str) -> bool:
+              m, n = len(s1), len(s2)
+              if m + n != len(s3):
+                  return False  # every letter of s3 must come from exactly one of s1, s2
+              ok = [[False] * (n + 1) for _ in range(m + 1)]  # ok[i][j]: s1[:i] and s2[:j] interleave into s3[:i + j]
+              ok[0][0] = True
+              for i in range(m + 1):
+                  for j in range(n + 1):
+                      if i > 0 and ok[i - 1][j] and s1[i - 1] == s3[i + j - 1]:
+                          ok[i][j] = True  # the last letter of s3[:i + j] came from s1
+                      if j > 0 and ok[i][j - 1] and s2[j - 1] == s3[i + j - 1]:
+                          ok[i][j] = True  # or it came from s2
+              return ok[m][n]
+
+complexity:
+  solution: {time: "O(m · n)", space: "O(m · n)"}
+  brute: {time: "O(2^(m + n))", space: "O(m + n)"}
+
+faq:
+  - q: "Why does greedy fail?"
+    a: "When s1 and s2 both offer the needed letter, the right choice depends on later letters."
+  - q: "Could I memoize the recursion instead?"
+    a: "Yes, @cache on (i, j) gives the same O(m · n)."
+follow_ups:
+  - q: "Interleave three strings."
+    a: "A 3-D table over (i, j, k); the same idea with three sources."
+  - q: "Return which letters came from s1."
+    a: "Walk back from (m, n), choosing a True predecessor at each step."
+key_points:
+  - "State (i, j): letters used from each string."
+  - "Last letter from s1 (above) or s2 (left)."
+  - "Check lengths first."
+  - "O(m · n)."
+
+tests:
+  - {input: {s1: "aabcc", s2: "dbbca", s3: "aadbbcbcac"}, tags: [basic, choice], visible: true}
+  - {input: {s1: "aabcc", s2: "dbbca", s3: "aadbbbaccc"}, tags: [basic], visible: true}
+  - {input: {s1: "", s2: "", s3: ""}, tags: [empty], visible: true}
+  - {input: {s1: "", s2: "", s3: "b"}, tags: [length]}
+  - {input: {s1: "a", s2: "", s3: "ab"}, tags: [length]}
+  - {input: {s1: "b", s2: "ba", s3: "bab"}, tags: [choice]}
+  - {input: {s1: "ab", s2: "ab", s3: "aabb"}, tags: [choice]}
+  - {input: {s1: "abc", s2: "", s3: "abc"}, tags: [empty]}
+  - {generated: {n: 11, trap: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Greedy fails", input: {s1: "b", s2: "ba", s3: "bab"}}
+  - {label: "ab + ab", input: {s1: "ab", s2: "ab", s3: "abab"}}
+
+common_mistakes:
+  - id: no-length-check
+    file: mutants/no_length_check.py
+    tags: [length]
+    message: "Without comparing lengths, s3 can have extra letters that come from neither string."
+    fix_hint: "Return False unless len(s1) + len(s2) == len(s3)."
+  - id: greedy-prefers-s1
+    file: mutants/greedy_prefers_s1.py
+    tags: [choice]
+    message: "Taking each letter from s1 whenever possible can't recover when s2 should have supplied it."
+    fix_hint: "Track both options with the (i, j) table."

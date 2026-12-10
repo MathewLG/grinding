@@ -1,0 +1,172 @@
+id: distinct-subsequences
+title: Distinct Subsequences
+difficulty: hard
+pattern: dp-2d
+subpattern: two-string prefixes (counting)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/distinct-subsequences/
+
+statement: |
+  Return how many different ways `t` can be picked out of `s` as a subsequence: choose letters of `s` (keeping their
+  order) that spell `t`. Two ways differ if they use a different set of positions in `s`.
+examples:
+  - input: {s: "rabbbit", t: "rabbit"}
+    output: 3
+    explanation: "Choose which two of the three b's to use."
+  - input: {s: "babgbag", t: "bag"}
+    output: 5
+  - input: {s: "abc", t: "abcd"}
+    output: 0
+constraints:
+  - "1 ≤ s.length, t.length ≤ 1000; letters only; the answer fits in a 32-bit signed integer"
+
+signature:
+  fn: numDistinct
+  params: [{name: s, type: str}, {name: t, type: str}]
+  returns: int
+
+recognition: >
+  **Counting** ways to match one string inside another, in order: dp over (prefix of s, prefix of t). Each letter of
+  s is either used for the next letter of t (if equal) or skipped.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "dp[i][j] = dp[i-1][j] + (s[i-1] == t[j-1]) · dp[i-1][j-1], rolled into one row."}
+  - {pattern: backtracking, why: "Trying every choice of positions is exponential."}
+  - {pattern: two-pointers, why: "Two pointers check whether t is a subsequence, not how many ways."}
+  - {pattern: sliding-window, why: "The chosen letters needn't be contiguous."}
+
+approach_quiz:
+  - question: "When you read a letter ch of s, how does ways[j] change?"
+    options:
+      - {text: "If t[j-1] == ch, it gains ways[j-1]: ch can finish t[:j] after any way of picking t[:j-1]", correct: true, why: "Not using ch keeps the old count; using it adds the new ways."}
+      - {text: "It doubles", why: "Only if every previous way could be extended, which isn't the case in general."}
+      - {text: "It's set to ways[j-1]", why: "That forgets the ways that don't use ch."}
+  - question: "Why update j from right to left?"
+    options:
+      - {text: "So ways[j-1] still excludes the current letter, which can be used only once per subsequence", correct: true, why: "Left to right, one 'b' could fill both b's of \"bb\"."}
+      - {text: "It's faster", why: "Same work either way."}
+      - {text: "Because t is read backwards", why: "t is matched forwards; the direction is about reusing ch."}
+
+lesson:
+  intuition: |
+    s = "babgbag", t = "bag": scan s and keep, for each prefix of t, how many ways it can be picked so far. Each "b"
+    adds 1 way to "b"; each "a" adds the current "b" count to "ba"; each "g" adds the "ba" count to "bag". After the
+    whole string, "bag" has 5 ways.
+  brute_force: |
+    Use or skip each letter of s:
+
+    {{brute}}
+
+    Exponential when many partial matches exist.
+  bottleneck: |
+    The answer for (i, j) is recomputed along many paths. A table over prefix pairs, filled once, avoids that, and
+    one row is enough when j runs right to left.
+  key_insight: |
+    - `ways[0] = 1`, others 0.
+    - For each letter ch of s, for j from len(t) down to 1: if `t[j-1] == ch`, `ways[j] += ways[j-1]`.
+    - Answer `ways[len(t)]`.
+  optimal: |
+    {{solution}}
+
+    - This is dp[i][j] = dp[i-1][j] + dp[i-1][j-1] (on a match), with row i - 1 overwritten in place.
+  invariant: |
+    **After reading s[:i], ways[j] = number of ways to pick t[:j] from s[:i].**
+  complexity: |
+    - **Time O(|s| · |t|).**
+    - **Space O(|t|).**
+  edge_cases: |
+    - **t longer than s:** 0.
+    - **t equal to s:** 1.
+    - **Repeated letters in t:** handled by the right-to-left update.
+
+hints:
+  - "Each letter of s is used for the next letter of t or skipped. What state describes progress?"
+  - "dp over (letters of s read, letters of t matched). What happens on a match?"
+  - "One row ways[0..len(t)], ways[0] = 1; for each ch, j from right to left: ways[j] += ways[j-1] on a match."
+pseudocode: |
+  ```
+  ways = [1] + [0] * len(t)
+  for ch in s:
+    for j from len(t) down to 1:
+      if t[j-1] == ch: ways[j] += ways[j-1]
+  return ways[len(t)]
+  ```
+scaffold: |
+  class Solution:
+      def numDistinct(self, s: str, t: str) -> int:
+          ways = [1] + [0] * len(t)
+          for ch in s:
+              for j in range(___):
+                  if t[j - 1] == ch:
+                      ___
+          return ways[len(t)]
+scaffold_answers: ["len(t), 0, -1", "ways[j] += ways[j - 1]"]
+
+walkthrough:
+  - title: "One way to pick nothing"
+    explain: "ways[0] = 1; no other prefix of t can be picked yet."
+    code: |
+      class Solution:
+          def numDistinct(self, s: str, t: str) -> int:
+              ways = [1] + [0] * len(t)  # ways[j]: ways to pick t[:j] from the letters of s read so far; t[:0] one way
+              # next: read s letter by letter
+              return ways[len(t)]
+  - title: "Each letter of s extends matching prefixes"
+    explain: "Right to left so a letter isn't used twice in one subsequence."
+    code: |
+      class Solution:
+          def numDistinct(self, s: str, t: str) -> int:
+              ways = [1] + [0] * len(t)  # ways[j]: ways to pick t[:j] from the letters of s read so far; t[:0] one way
+              for ch in s:
+                  for j in range(len(t), 0, -1):  # right to left, so this ch is used at most once in each subsequence
+                      if t[j - 1] == ch:
+                          ways[j] += ways[j - 1]  # use ch as the j-th letter of t, after any way to pick t[:j - 1]
+              return ways[len(t)]
+
+complexity:
+  solution: {time: "O(|s| · |t|)", space: "O(|t|)"}
+  brute: {time: "O(2^|s|)", space: "O(|s|)"}
+
+faq:
+  - q: "Why does ways[0] = 1 matter?"
+    a: "It's how the first letter of t gets counted: matching t[0] adds ways[0] = 1."
+  - q: "What's the 2-D version?"
+    a: "dp[i][j] for s[:i], t[:j]: dp[i][j] = dp[i-1][j] + (s[i-1] == t[j-1]) · dp[i-1][j-1]."
+follow_ups:
+  - q: "Is t a subsequence of s at all?"
+    a: "Two pointers in O(|s|)."
+  - q: "Count distinct subsequences of s (all of them)."
+    a: "Distinct Subsequences II: dp with subtraction of the previous occurrence of each letter."
+key_points:
+  - "Each letter of s: use or skip."
+  - "ways[j] += ways[j-1] on a match."
+  - "Right to left to avoid reuse."
+  - "O(|s| · |t|)."
+
+tests:
+  - {input: {s: "rabbbit", t: "rabbit"}, tags: [basic, repeat], visible: true}
+  - {input: {s: "babgbag", t: "bag"}, tags: [basic], visible: true}
+  - {input: {s: "abc", t: "abcd"}, tags: [none], visible: true}
+  - {input: {s: "a", t: "a"}, tags: [basic]}
+  - {input: {s: "b", t: "bbb"}, tags: [repeat]}
+  - {input: {s: "aaa", t: "aa"}, tags: [repeat]}
+  - {input: {s: "abab", t: "ab"}, tags: [basic]}
+  - {generated: {n: 24, trap: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "babgbag / bag", input: {s: "babgbag", t: "bag"}}
+  - {label: "aaa / aa", input: {s: "aaa", t: "aa"}}
+
+common_mistakes:
+  - id: left-to-right
+    file: mutants/left_to_right.py
+    tags: [repeat]
+    message: "Updating left to right lets one letter of s count as two letters of t (\"b\" matching \"bb\")."
+    fix_hint: "Loop j from len(t) down to 1."
+  - id: empty-zero
+    file: mutants/empty_zero.py
+    tags: [basic]
+    message: "ways[0] is 0, so the first letter of t is never counted and everything stays 0."
+    fix_hint: "ways[0] = 1."
