@@ -87,3 +87,15 @@ test("after a failure, the smallest failing input is shown and can be reused", a
   await page.getByRole("button", { name: "Add as custom input" }).click();
   await expect(page.getByRole("button", { name: "Custom input", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("class-design problems run operation sequences and diagnose mistakes", async ({ page }) => {
+  await page.goto("/#/problem/min-stack");
+  await expect(page.locator(".cm-content").first()).toContainText("class MinStack");
+  await setCode(page, mutant("min-stack", "single_min"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Wrong answer" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/single min variable/).first()).toBeVisible();
+  await setCode(page, solution("min-stack"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Accepted" })).toBeVisible({ timeout: 60_000 });
+});

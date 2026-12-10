@@ -1,0 +1,213 @@
+id: longest-consecutive-sequence
+title: Longest Consecutive Sequence
+difficulty: medium
+pattern: arrays-hashing
+subpattern: set + run starts
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/longest-consecutive-sequence/
+
+statement: |
+  You're given an unsorted list of integers `nums`. Return the length of the longest run of **consecutive
+  integers** (like 4, 5, 6, 7) whose values all appear in `nums`. Positions don't matter, only values.
+
+  Aim for O(n) time.
+examples:
+  - input: {nums: [100, 4, 200, 1, 3, 2]}
+    output: 4
+    explanation: "1, 2, 3 and 4 are all present: a run of length 4. 100 and 200 are runs of length 1."
+  - input: {nums: [0, 3, 7, 2, 5, 8, 4, 6, 0, 1]}
+    output: 9
+    explanation: "0 through 8 are all present (0 appears twice, which doesn't matter)."
+  - input: {nums: []}
+    output: 0
+constraints:
+  - "0 ≤ nums.length ≤ 10^5"
+  - "-10^9 ≤ nums[i] ≤ 10^9"
+
+signature:
+  fn: longestConsecutive
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  Order in the array is irrelevant, only **which values exist** matters, so think of a set. "Is x + 1 present?" is
+  an O(1) set lookup. The trick for O(n) is to only start counting at the **beginning** of a run.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "A hash set answers 'is this value present?' in O(1), and counting only from run starts keeps the total work O(n)."}
+  - {pattern: sliding-window, why: "The run is about consecutive *values*, not adjacent positions. The array isn't sorted, so a window over it means nothing."}
+  - {pattern: two-pointers, why: "That would need a sorted array, costing O(n log n). A set does it in O(n)."}
+  - {pattern: binary-search, why: "Also needs sorted data. The set approach skips sorting altogether."}
+
+approach_quiz:
+  - question: "Which numbers should start a count upward?"
+    options:
+      - {text: "Only x where x − 1 is not in the set", correct: true, why: "Those are run starts. Counting only from them means each number is walked over once."}
+      - {text: "Every number", why: "Correct, but a run of length L gets re-counted from each of its L members: O(n²) for one long run."}
+      - {text: "Only the smallest number", why: "There can be many separate runs, and the longest may not contain the minimum."}
+  - question: "Why is the set solution O(n) even though it has a nested while loop?"
+    options:
+      - {text: "The while loop only runs from run starts, so each number is visited at most twice overall", correct: true, why: "Once in the outer loop and once inside the single run that contains it."}
+      - {text: "Set lookups are O(1)", why: "True, but that alone doesn't bound how many lookups happen. The run-start check does."}
+      - {text: "Because the runs are short", why: "One run can have length n. The analysis must not depend on run length."}
+
+lesson:
+  intuition: |
+    Forget positions: `[100, 4, 200, 1, 3, 2]` might as well be the set `{1, 2, 3, 4, 100, 200}`. A run is
+    "x, x+1, x+2, … all present". If you could ask "**is y present?**" instantly, you could walk up from any
+    number and measure its run: from 1, find 2, 3, 4, then 5 is missing, so the length is 4.
+  brute_force: |
+    For every number, walk upward while the next value is present, and keep the longest walk.
+
+    {{brute}}
+  bottleneck: |
+    Inside one long run, **every member re-walks the rest of the run**. For the run 1..n we start from 1 (n steps),
+    from 2 (n−1 steps), and so on: n²/2 lookups. Starting from 2 is pointless, because 1 is present and its walk
+    already covers everything 2's walk would.
+  key_insight: |
+    **Only start walking at the beginning of a run**: a number x such that x − 1 is *not* present. Middle numbers
+    get skipped with one O(1) check. Each run is then walked exactly once, from its start, so across all runs the
+    walking totals n steps. Sorting would also find runs, but costs O(n log n). The set plus the start check is O(n).
+  optimal: |
+    {{solution}}
+
+    - Iterating over `seen` instead of `nums` means duplicates are processed once.
+    - `if x - 1 in seen: continue` is the whole trick. Without it the code is still correct but O(n²).
+    - `x + length` is the next value we need. `length` counts the elements in the run so far.
+  invariant: |
+    **When the while loop stops, x, x+1, …, x+length−1 are all present and x+length is not.** Because x−1 is also
+    absent, that's a *maximal* run. Every run has exactly one start, so every maximal run is measured exactly once,
+    and `best` ends up as the maximum length.
+  complexity: |
+    - **Time O(n):** building the set is O(n). The outer loop does O(1) work per number, plus the inner walks.
+      Each number is stepped over by at most one inner walk (the one from its run's start), so the inner loops total O(n).
+    - **Space O(n):** the set.
+  edge_cases: |
+    - **Empty list:** no runs, answer 0 (not 1).
+    - **Duplicates** (`[1, 2, 2, 3]`): the set removes them, so the run 1..3 has length 3.
+    - **Negative numbers:** −1, 0, 1 is a perfectly good run.
+    - **All numbers isolated:** every run has length 1.
+
+hints:
+  - "Positions don't matter. What structure lets you ask 'is value y present?' in O(1)?"
+  - "If you count upward from every number, long runs get counted many times. From which numbers is it worth starting?"
+  - "Start counting only from x when x − 1 is NOT in the set. Then walk x+1, x+2, … while present."
+pseudocode: |
+  ```
+  seen = set(nums)
+  best = 0
+  for x in seen:
+      if x - 1 in seen: continue        # not a run start
+      length = 1
+      while x + length in seen: length += 1
+      best = max(best, length)
+  return best
+  ```
+scaffold: |
+  class Solution:
+      def longestConsecutive(self, nums: List[int]) -> int:
+          seen = set(nums)
+          best = 0
+          for x in seen:
+              if ___:
+                  continue
+              length = 1
+              while ___:
+                  length += 1
+              best = max(best, length)
+          return best
+scaffold_answers: ["x - 1 in seen", "x + length in seen"]
+
+walkthrough:
+  - title: "A set of values"
+    explain: "Only the values matter, and we'll ask 'is y present?' a lot, so put everything in a set. `best = 0` handles the empty list."
+    code: |
+      class Solution:
+          def longestConsecutive(self, nums: List[int]) -> int:
+              seen = set(nums)
+              best = 0
+  - title: "Skip numbers in the middle of a run"
+    explain: "If x − 1 exists, the run containing x will be counted from an earlier start. Skipping x is what makes the total O(n)."
+    code: |
+      class Solution:
+          def longestConsecutive(self, nums: List[int]) -> int:
+              seen = set(nums)
+              best = 0
+              for x in seen:
+                  if x - 1 in seen:
+                      continue  # x isn't the start of a run
+  - title: "Walk up from each run start"
+    explain: "Count x, x+1, x+2, … while they're present, then keep the longest run."
+    code: |
+      class Solution:
+          def longestConsecutive(self, nums: List[int]) -> int:
+              seen = set(nums)
+              best = 0
+              for x in seen:
+                  if x - 1 in seen:
+                      continue  # x isn't the start of a run
+                  length = 1
+                  while x + length in seen:
+                      length += 1
+                  best = max(best, length)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Isn't a while loop inside a for loop O(n²)?"
+    a: "Not here. Count the total work instead of multiplying the loop sizes: the inner loop runs only from run starts, and each number belongs to exactly one run. Across all iterations the inner loop does at most n steps."
+  - q: "Why not just sort?"
+    a: "Sorting and scanning works in O(n log n) and is a fine first answer. The question asks for O(n), which rules out comparison sorting."
+  - q: "Why iterate over `seen` instead of `nums`?"
+    a: "With many duplicates of a run start, iterating `nums` would walk the same run once per copy. Iterating the set processes each distinct value once."
+follow_ups:
+  - q: "Return the run itself, not just its length."
+    a: "Remember the start x along with best, then return range(start, start + best)."
+  - q: "Numbers arrive one at a time; report the longest run after each."
+    a: "Union-find, or a map from each run's endpoints to its length: when x arrives, merge with the runs ending at x−1 and starting at x+1 in O(1)."
+key_points:
+  - "Only values matter, so use a set."
+  - "Count only from run starts (x − 1 absent). That turns O(n²) into O(n)."
+  - "Analyse nested loops by total work, not by multiplying loop sizes."
+  - "The empty input returns 0."
+
+tests:
+  - {input: {nums: [100, 4, 200, 1, 3, 2]}, tags: [basic], visible: true}
+  - {input: {nums: [0, 3, 7, 2, 5, 8, 4, 6, 0, 1]}, tags: [duplicates], visible: true}
+  - {input: {nums: []}, tags: [empty], visible: true}
+  - {input: {nums: [7]}, tags: [single]}
+  - {input: {nums: [1, 2, 2, 3]}, tags: [duplicates]}
+  - {input: {nums: [9, 1, -1, 0, 8, 10]}, tags: [negatives, basic]}
+  - {input: {nums: [10, 30, 20]}, tags: [isolated]}
+  - {input: {nums: [5, 4, 3, 2, 1]}, tags: [basic]}
+  - {input: {nums: [1, 3, 5, 2, 4, 4, 4]}, tags: [duplicates]}
+  - {generated: {n: 5000, seed: 6, runs: 1}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+small_inputs: {lo: -5, hi: 5}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [100, 4, 200, 1, 3, 2]}}
+  - {label: "Duplicates", input: {nums: [1, 2, 2, 3, 7]}}
+  - {label: "Negatives", input: {nums: [9, 1, -1, 0, 8, 10]}}
+
+common_mistakes:
+  - id: duplicates-break
+    file: mutants/duplicates_break.py
+    tags: [duplicates]
+    message: "**Duplicates break your runs.** After sorting, `[1, 2, 2, 3]` has 2 followed by 2, which isn't +1, so your count resets."
+    fix_hint: "Skip equal neighbours without resetting, or use a set so duplicates disappear."
+  - id: empty-returns-one
+    file: mutants/empty_returns_one.py
+    tags: [empty]
+    message: "An **empty list** has no runs at all, so the answer is 0, but you start `best` at 1."
+    fix_hint: "Initialise `best = 0`."
+  - id: counts-steps
+    file: mutants/counts_steps.py
+    tags: [basic, single]
+    message: "Your lengths are **one too short**. You're counting the steps between numbers instead of the numbers themselves: 1, 2, 3 is length 3, not 2."
+    fix_hint: "Start `length = 1` (x itself) and test `x + length in seen`."

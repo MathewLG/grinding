@@ -1,0 +1,205 @@
+id: group-anagrams
+title: Group Anagrams
+difficulty: medium
+pattern: arrays-hashing
+subpattern: canonical key
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/group-anagrams/
+
+statement: |
+  You're given a list of lowercase words `strs`. Put words that are **anagrams** of each other
+  (the same letters with the same counts, possibly in a different order) into the same group.
+
+  Return the list of groups. The order of the groups, and of the words inside each group, doesn't matter.
+  Every word, including repeats, must appear exactly once in the output.
+examples:
+  - input: {strs: ["eat", "tea", "tan", "ate", "nat", "bat"]}
+    output: [["eat", "tea", "ate"], ["tan", "nat"], ["bat"]]
+    explanation: "'eat', 'tea' and 'ate' all use one each of a, e and t. 'tan' and 'nat' share a, n, t. 'bat' is alone."
+  - input: {strs: [""]}
+    output: [[""]]
+    explanation: "The empty word is a group by itself."
+  - input: {strs: ["a"]}
+    output: [["a"]]
+constraints:
+  - "1 ≤ strs.length ≤ 10^4"
+  - "0 ≤ strs[i].length ≤ 100"
+  - "strs[i] contains only lowercase English letters."
+
+signature:
+  fn: groupAnagrams
+  params: [{name: strs, type: "List[str]"}]
+  returns: "List[List[str]]"
+  compare: unordered_deep
+
+recognition: >
+  You must put items into **buckets by an equivalence** ("are anagrams of each other"). Whenever equivalent items
+  can be mapped to one **canonical key**, a hash map from key to bucket groups everything in one pass.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Give every word a key that's identical for anagrams (its sorted letters), then bucket words in a hash map by that key."}
+  - {pattern: two-pointers, why: "Two pointers can compare two given strings, but it doesn't help gather thousands of words into groups."}
+  - {pattern: sliding-window, why: "There's no contiguous range to grow or shrink. Each word is handled on its own."}
+  - {pattern: stack, why: "Nothing here is nested or depends on 'the most recent unmatched item'."}
+
+approach_quiz:
+  - question: "Which key is the same for 'eat', 'tea' and 'ate', and different for any non-anagram?"
+    options:
+      - {text: "The word's letters, sorted: 'aet'", correct: true, why: "Anagrams have the same multiset of letters, and sorting writes that multiset in one fixed order."}
+      - {text: "The set of letters: {a, e, t}", why: "A set forgets counts. 'aab' and 'abb' would get the same key but aren't anagrams."}
+      - {text: "The sum of the letter codes", why: "Different words can have the same sum ('ad' and 'bc' both sum to 197), so unrelated words would collide."}
+  - question: "With n words of length up to k, what does the sorted-key approach cost?"
+    options:
+      - {text: "O(n · k log k)", correct: true, why: "Each of the n words is sorted once (k log k), and each map operation is O(k) to hash the key."}
+      - {text: "O(n² · k)", why: "That's comparing every pair of words, which is the brute force."}
+      - {text: "O(n log n)", why: "We never sort the list of words. We sort the letters inside each word."}
+
+lesson:
+  intuition: |
+    Two words are anagrams when they're made of **the same letters, the same number of times**. Order doesn't matter.
+    So if we write every word's letters in one fixed order, alphabetical, anagrams turn into the **exact same string**:
+    `eat → aet`, `tea → aet`, `ate → aet`. That shared string is a label we can file each word under.
+  brute_force: |
+    Take the first unused word, scan all later words, and pull in every one with the same letter counts.
+    Repeat until every word is used.
+
+    {{brute}}
+  bottleneck: |
+    Each word gets compared with every later word: about n²/2 comparisons, each costing O(k) to count letters.
+    With n = 10⁴ words that's 50 million comparisons. The waste: we keep **re-deriving the same fact** ("this word's
+    letters are a, e, t") instead of computing it once and filing the word under it.
+  key_insight: |
+    Compute a **canonical key** per word, once, such that two words get the same key exactly when they're anagrams.
+    Sorted letters is such a key. Then a hash map `key → list of words` does all the grouping: words with equal keys
+    land in the same list automatically, and no pair of words is ever compared directly.
+  optimal: |
+    {{solution}}
+
+    - `defaultdict(list)` creates an empty list the first time a key appears, so we can always `append`.
+    - `"".join(sorted(word))` turns `"tea"` into `"aet"`. `sorted` returns a list of characters, and we join it
+      back into a string because lists can't be dict keys.
+    - The answer is just the map's values: one list per signature.
+  invariant: |
+    **After processing the first i words, `groups[key]` holds exactly the words among them whose sorted letters equal `key`.**
+    Each word is appended to precisely one list, so nothing is lost or duplicated, and two words share a list exactly
+    when their sorted letters match, which is exactly when they're anagrams.
+  complexity: |
+    - **Time O(n · k log k):** we sort each of the n words once (k log k for length k), and hashing a key of length k costs O(k).
+    - **Space O(n · k):** the map stores every word plus one key per group.
+
+    You can drop the log factor with a **count key**: a tuple of 26 letter counts, built in O(k). That's
+    O(n · k) overall, but for words of length ≤ 100 the sorted key is just as fast in practice and easier to read.
+  edge_cases: |
+    - **The empty word** `""`: sorted letters are `""`, a perfectly good key. It forms its own group.
+    - **Repeated words** (`["a", "a"]`): both copies must appear, so buckets must be lists, not sets.
+    - **Same letters, different counts** (`"aab"` vs `"abb"`): sorted keys `"aab"` and `"abb"` differ, so they stay apart.
+
+hints:
+  - "If you rewrote every word with its letters in alphabetical order, what would anagrams have in common?"
+  - "Use that rewritten form as a dictionary key. What should the value be?"
+  - "groups = defaultdict(list); for each word append it to groups[''.join(sorted(word))]; return the values."
+pseudocode: |
+  ```
+  groups = map from key -> list of words (empty list by default)
+  for word in strs:
+      key = letters of word in sorted order, joined into a string
+      append word to groups[key]
+  return all lists in groups
+  ```
+scaffold: |
+  class Solution:
+      def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+          groups = defaultdict(list)
+          for word in strs:
+              key = ___
+              ___
+          return ___
+scaffold_answers: ['"".join(sorted(word))', "groups[key].append(word)", "list(groups.values())"]
+
+walkthrough:
+  - title: "Buckets keyed by signature"
+    explain: "A `defaultdict(list)` gives us an empty list for any new key, so we never have to check whether a bucket exists."
+    code: |
+      class Solution:
+          def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+              groups = defaultdict(list)  # signature -> words with that signature
+  - title: "Compute each word's signature"
+    explain: "Sorting the letters makes all anagrams identical: 'tea' and 'ate' both become 'aet'. Join the letters back into a string so it can be a key."
+    code: |
+      class Solution:
+          def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+              groups = defaultdict(list)  # signature -> words with that signature
+              for word in strs:
+                  key = "".join(sorted(word))
+  - title: "File the word and return the buckets"
+    explain: "Append the original word, not the key. Each bucket is one group of anagrams."
+    code: |
+      class Solution:
+          def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+              groups = defaultdict(list)  # signature -> words with that signature
+              for word in strs:
+                  key = "".join(sorted(word))
+                  groups[key].append(word)
+              return list(groups.values())
+
+complexity:
+  solution: {time: "O(n · k log k)", space: "O(n · k)"}
+  brute: {time: "O(n² · k)", space: "O(n · k)"}
+
+faq:
+  - q: "Why join the sorted letters instead of using the list as the key?"
+    a: "Lists are mutable, so Python won't hash them. A string (or a tuple) is immutable and works as a dict key."
+  - q: "Is the 26-count tuple key better?"
+    a: "Asymptotically yes: O(k) per word instead of O(k log k). `key = [0] * 26`, increment `key[ord(c) - ord('a')]`, then use `tuple(key)`. For short words both are fine. Mention it in an interview to show you know the trade-off."
+  - q: "Do I need to keep the groups in input order?"
+    a: "No, any order is accepted. Python dicts happen to preserve insertion order, so you'll get first-seen order anyway."
+follow_ups:
+  - q: "The words can contain any Unicode character, not just a–z."
+    a: "The sorted key still works. The 26-count array doesn't, but a `Counter` turned into a sorted tuple of (char, count) pairs does."
+  - q: "Return only the groups with at least 2 words."
+    a: "Filter the values: `[g for g in groups.values() if len(g) > 1]`."
+  - q: "Stream of words: report each word's group size as it arrives."
+    a: "Same map, but store counts: `count[key] += 1` and report `count[key]` right away."
+key_points:
+  - "Equivalence classes → map each item to a canonical key."
+  - "Sorted letters are identical for anagrams and different otherwise."
+  - "defaultdict(list) collects each class; the answer is the map's values."
+  - "O(n · k log k) time; a 26-count tuple key makes it O(n · k)."
+
+tests:
+  - {input: {strs: ["eat", "tea", "tan", "ate", "nat", "bat"]}, tags: [basic], visible: true}
+  - {input: {strs: [""]}, tags: [empty-word], visible: true}
+  - {input: {strs: ["a"]}, tags: [single], visible: true}
+  - {input: {strs: ["aab", "abb", "bab", "aba"]}, tags: [counts]}
+  - {input: {strs: ["abc", "abc", "cba"]}, tags: [repeats]}
+  - {input: {strs: ["", "", "b"]}, tags: [empty-word, repeats]}
+  - {input: {strs: ["ab", "ba", "abc", "bca", "cab", "c"]}, tags: [basic]}
+  - {input: {strs: ["ddc", "dcd", "cdd", "dd", "c"]}, tags: [counts]}
+  - {input: {strs: ["listen", "silent", "enlist", "google", "gogole"]}, tags: [basic]}
+  - {generated: {n: 4000, seed: 3, length: 12, alphabet: 26, groups: 4000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+small_inputs: {length: 3, alphabet: 3}
+
+viz_inputs:
+  - {label: "Example 1", input: {strs: ["eat", "tea", "tan", "ate", "nat", "bat"]}}
+  - {label: "Same letters, different counts", input: {strs: ["aab", "abb", "aba"]}}
+  - {label: "Repeats and empty word", input: {strs: ["", "ab", "ba", "", "ab"]}}
+
+common_mistakes:
+  - id: set-key
+    file: mutants/set_key.py
+    tags: [counts]
+    message: "Your key ignores **how many times** each letter appears. 'aab' and 'abb' have the same set of letters but aren't anagrams."
+    fix_hint: "Use the sorted letters (`''.join(sorted(word))`) or a tuple of 26 counts, not `set(word)`."
+  - id: drops-duplicates
+    file: mutants/drops_duplicates.py
+    tags: [repeats]
+    message: "**Repeated words** are disappearing. If you collect each group in a set, two copies of 'abc' collapse into one."
+    fix_hint: "Collect words in a list (`defaultdict(list)`), so every input word appears in the output."
+  - id: unsorted-key
+    file: mutants/unsorted_key.py
+    tags: [basic]
+    message: "Anagrams aren't being grouped together. Your key must be **identical for every anagram**, and the raw word isn't: 'eat' ≠ 'tea'."
+    fix_hint: "Normalize the word first: sort its letters."

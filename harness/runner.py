@@ -47,9 +47,14 @@ def base_namespace() -> Dict[str, Any]:
     return ns
 
 
-def load_solution(code: str, fn: str, filename: str = USER_FILENAME) -> Callable:
+def load_solution(code: str, fn: str, filename: str = USER_FILENAME, design: Optional[Dict] = None) -> Callable:
     ns = base_namespace()
     exec(compile(code, filename, "exec"), ns)
+    if design:
+        cls = ns.get(design["class"])
+        if not isinstance(cls, type):
+            raise NameError(f"Define `class {design['class']}`")
+        return _design_driver(cls, design)
     if "Solution" in ns:
         method = getattr(ns["Solution"](), fn, None)
         if method is None:
@@ -58,6 +63,47 @@ def load_solution(code: str, fn: str, filename: str = USER_FILENAME) -> Callable
     if fn in ns:
         return ns[fn]
     raise NameError(f"Define `class Solution` with a method `{fn}`")
+
+
+def load_entry(spec: Dict, code: str, filename: str = USER_FILENAME) -> Callable:
+    """The callable a test drives: a Solution method, or a driver for a class-design problem."""
+    return load_solution(code, spec["fn"], filename, spec.get("design"))
+
+
+def _design_driver(cls: type, design: Dict) -> Callable:
+    """Class-design problems.
+
+    Default: inputs are `ops` (["MinStack", "push", "getMin", ...]) and `args` ([[], [3], [], ...]); the first op
+    constructs the object and the result is the list of return values (None for the constructor and void methods).
+    With `pipeline` ([{method, returns?}, ...]) one object is built and each method's output feeds the next
+    (e.g. encode then decode); `returns: str` checks the intermediate type.
+    """
+    pipeline = design.get("pipeline")
+    if pipeline:
+        def run_pipeline(*args: Any) -> Any:
+            obj = cls()
+            out: Any = args
+            for k, step in enumerate(pipeline):
+                out = getattr(obj, step["method"])(*(out if k == 0 else (out,)))
+                want = step.get("returns")
+                if want == "str" and not isinstance(out, str):
+                    raise TypeError(f"{step['method']}() must return a str, got {type(out).__name__}")
+            return out
+        return run_pipeline
+
+    def run_ops(ops: List[str], args: List[List[Any]]) -> List[Any]:
+        if len(ops) != len(args):
+            raise ValueError("ops and args must have the same length")
+        if not ops or ops[0] != cls.__name__:
+            raise ValueError(f"the first operation must be {cls.__name__!r} (the constructor)")
+        obj = cls(*args[0])
+        out: List[Any] = [None]
+        for op, a in zip(ops[1:], args[1:]):
+            if op.startswith("_"):
+                raise ValueError(f"unknown operation {op!r}")
+            out.append(getattr(obj, op)(*a))
+        return out
+    return run_ops
 
 
 def generate_input(generator_code: str, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -96,12 +142,12 @@ def run_suite(spec: Dict, code: str, mode: str = "run", custom_inputs: Optional[
     """mode: 'run' (visible + custom tests) or 'submit' (all tests, perf last)."""
     result: Dict[str, Any] = {"status": "accepted", "tests": [], "mode": mode}
     try:
-        user_fn = load_solution(code, spec["fn"])
+        user_fn = load_entry(spec, code)
     except BaseException as exc:  # noqa: BLE001 - we report everything to the learner
         result["status"] = "compile_error"
         result["error"] = describe(exc, code)
         return result
-    reference = load_solution(spec["reference"], spec["fn"], "<reference>")
+    reference = load_entry(spec, spec["reference"], "<reference>")
 
     tests = list(spec["tests"])
     if mode == "run":
@@ -209,10 +255,10 @@ def find_small_failure(spec: Dict, code: str, max_n: int = 8, seeds_per_n: int =
     if not spec.get("generator"):
         return None
     try:
-        user_fn = load_solution(code, spec["fn"])
+        user_fn = load_entry(spec, code)
     except BaseException:  # noqa: BLE001 - compile errors are reported elsewhere
         return None
-    reference = load_solution(spec["reference"], spec["fn"], "<reference>")
+    reference = load_entry(spec, spec["reference"], "<reference>")
     opts = dict(spec.get("small_inputs") or {})
     start = time.perf_counter()
     seen = set()

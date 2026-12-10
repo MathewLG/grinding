@@ -120,6 +120,8 @@ export function MapView({ s }: { s: VizStruct }) {
   const marks = marksMap(s);
   const present = new Set(pairs.map(([k]) => key(k)));
   const ghosts = (s.marks ?? []).filter(([k, m]) => m === "miss" && !present.has(key(k)));
+  // Align the arrow and values across rows: the key column is as wide as the longest key.
+  const keyWidth = `${Math.max(1, ...pairs.map(([k]) => fmt(k).length))}ch`;
   return (
     <div className="min-w-[9rem]">
       <Title s={s} extra="hash map" />
@@ -128,8 +130,8 @@ export function MapView({ s }: { s: VizStruct }) {
         {pairs.map(([k, v]) => {
           const m = marks.get(key(k));
           return (
-            <div key={key(k)} className={cx("viz-pop flex items-center justify-between gap-4 border-b border-line px-3 py-1 font-mono text-sm last:border-b-0", m && MARK_CELL[m])}>
-              <span>{fmt(k)}</span>
+            <div key={key(k)} style={{ gridTemplateColumns: `${keyWidth} auto 1fr` }} className={cx("viz-pop grid items-center gap-3 border-b border-line px-3 py-1 font-mono text-sm last:border-b-0", m && MARK_CELL[m])}>
+              <span className="whitespace-nowrap">{fmt(k)}</span>
               <span className="text-faint">→</span>
               <span>{fmt(v)}</span>
             </div>
@@ -176,7 +178,7 @@ export function StackView({ s }: { s: VizStruct }) {
   const items = (s.value as unknown[]) ?? [];
   const marks = marksMap(s);
   return (
-    <div className="min-w-[6rem]">
+    <div className="min-w-[6rem] pr-12">
       <Title s={s} extra="stack" />
       <div className="flex min-h-24 w-24 flex-col-reverse justify-start gap-1 rounded-b-md border-x-2 border-b-2 border-line-strong p-1.5">
         {items.length === 0 && <span className="py-2 text-center text-xs italic text-faint">empty</span>}

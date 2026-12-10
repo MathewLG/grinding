@@ -25,12 +25,17 @@ from harness import runner
 from harness.viz import run_viz
 
 
+def pattern_ids() -> set:
+    from content_lib import CONTENT, load_yaml
+    return {p["id"] for p in load_yaml(CONTENT / "seed-list.yaml")["patterns"]}
+
+
 def check_problem(meta) -> list[str]:
     errs: list[str] = []
     pid = meta["id"]
     spec = build_spec(meta)
     files = meta["_files"]
-    ref = runner.load_solution(files["solution"], spec["fn"], "<reference>")
+    ref = runner.load_entry(spec, files["solution"], "<reference>")
     render_lesson(meta)
 
     # 1. examples
@@ -119,6 +124,13 @@ def check_problem(meta) -> list[str]:
             errs.append("pattern_quiz needs exactly one correct option")
         if any(not o.get("why") for o in meta["pattern_quiz"]):
             errs.append("every pattern_quiz option needs a 'why'")
+        known = pattern_ids()
+        bad = [o["pattern"] for o in meta["pattern_quiz"] if o.get("pattern") not in known]
+        if bad:
+            errs.append(f"pattern_quiz names unknown pattern(s) {bad}")
+        correct = [o["pattern"] for o in meta["pattern_quiz"] if o.get("correct")]
+        if correct and correct[0] != meta["pattern"]:
+            errs.append(f"pattern_quiz's correct option {correct[0]!r} differs from pattern {meta['pattern']!r}")
     for q in meta.get("approach_quiz") or []:
         if sum(1 for o in q["options"] if o.get("correct")) != 1:
             errs.append(f"approach_quiz '{q['question']}' needs exactly one correct option")

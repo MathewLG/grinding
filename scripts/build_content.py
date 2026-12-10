@@ -42,6 +42,13 @@ def build_problem(d: Path) -> dict:
 
 def starter_code(meta: dict) -> str:
     sig = meta["signature"]
+    if sig.get("design"):
+        out = [f"class {sig['design']}:"]
+        for m in sig["methods"]:
+            params = "".join(f", {p['name']}: {p['type']}" for p in m.get("params", []))
+            ret = f" -> {m['returns']}" if m.get("returns") else ""
+            out += [f"    def {m['name']}(self{params}){ret}:", "        pass", ""]
+        return "\n".join(out).rstrip() + "\n"
     params = ", ".join(f"{p['name']}: {p['type']}" for p in sig["params"])
     ret = f" -> {sig['returns']}" if sig.get("returns") else ""
     return f"class Solution:\n    def {sig['fn']}(self, {params}){ret}:\n        pass\n"

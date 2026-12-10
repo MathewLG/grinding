@@ -128,3 +128,50 @@ def test_shrinker_finds_small_counterexample():
     assert found is not None
     assert len(found["input"]["nums"]) <= 4
     assert runner.find_small_failure(spec, meta["_files"]["solution"]) is None
+
+
+COUNTER = '''
+class Counter2:
+    def __init__(self, start):
+        self.n = start
+    def inc(self):
+        self.n += 1
+    def get(self):
+        return self.n
+'''
+
+
+def test_design_ops_driver():
+    spec = {"fn": "Counter2", "design": {"class": "Counter2"}, "reference": COUNTER, "compare": "exact",
+            "params": [{"name": "ops", "type": "List[str]"}, {"name": "args", "type": "List[list]"}],
+            "tests": [{"id": "t1", "input": {"ops": ["Counter2", "inc", "get"], "args": [[5], [], []]},
+                       "tags": ["basic"], "visible": True}]}
+    assert runner.run_suite(spec, COUNTER, "run")["status"] == "accepted"
+    res = runner.run_suite(spec, COUNTER.replace("self.n += 1", "self.n += 2"), "run")
+    assert res["status"] == "wrong_answer" and res["tests"][0]["actual"] == [None, None, 7]
+    res = runner.run_suite(spec, "class Other: pass", "run")
+    assert res["status"] == "compile_error" and "Counter2" in res["error"]["message"]
+
+
+def test_design_pipeline_checks_intermediate_type():
+    codec = '''
+class Codec:
+    def encode(self, strs):
+        return "".join(f"{len(s)}#{s}" for s in strs)
+    def decode(self, s):
+        out, i = [], 0
+        while i < len(s):
+            j = s.index("#", i)
+            n = int(s[i:j])
+            out.append(s[j + 1:j + 1 + n])
+            i = j + 1 + n
+        return out
+'''
+    cheat = "class Codec:\n    def encode(self, strs):\n        return strs\n    def decode(self, s):\n        return s\n"
+    spec = {"fn": "Codec", "reference": codec, "compare": "exact",
+            "design": {"class": "Codec", "pipeline": [{"method": "encode", "returns": "str"}, {"method": "decode"}]},
+            "params": [{"name": "strs", "type": "List[str]"}],
+            "tests": [{"id": "t1", "input": {"strs": ["a#b", "", "12"]}, "tags": ["basic"], "visible": True}]}
+    assert runner.run_suite(spec, codec, "run")["status"] == "accepted"
+    res = runner.run_suite(spec, cheat, "run")
+    assert res["status"] == "runtime_error" and "must return a str" in res["tests"][0]["error"]["message"]

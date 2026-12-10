@@ -1,0 +1,232 @@
+id: min-stack
+title: Min Stack
+difficulty: medium
+pattern: stack
+subpattern: auxiliary stack
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/min-stack/
+
+statement: |
+  Design a class `MinStack` that behaves like a normal stack and can also report its smallest element.
+  **Every operation must run in O(1) time.**
+
+  - `MinStack()` creates an empty stack.
+  - `push(val)` puts `val` on top.
+  - `pop()` removes the top element.
+  - `top()` returns the top element.
+  - `getMin()` returns the smallest element currently in the stack.
+
+  `pop`, `top` and `getMin` are only called on a non-empty stack.
+
+  **How tests are written:** `ops` lists the calls in order and `args` lists each call's arguments.
+  The expected output lists each call's return value, with `null` for the constructor and for `push`/`pop`.
+examples:
+  - input: {ops: [MinStack, push, push, push, getMin, pop, top, getMin], args: [[], [-2], [0], [-3], [], [], [], []]}
+    output: [null, null, null, null, -3, null, 0, -2]
+    explanation: "After pushing −2, 0, −3 the minimum is −3. Popping −3 leaves [−2, 0]: the top is 0 and the minimum is back to −2."
+  - input: {ops: [MinStack, push, push, getMin, pop, getMin], args: [[], [1], [1], [], [], []]}
+    output: [null, null, null, 1, null, 1]
+    explanation: "Two copies of the minimum: after popping one, the other is still there."
+constraints:
+  - "-2^31 ≤ val ≤ 2^31 − 1"
+  - "pop, top and getMin are only called when the stack is non-empty."
+  - "At most 3 · 10^4 calls in total."
+
+signature:
+  design: MinStack
+  methods:
+    - {name: __init__, params: []}
+    - {name: push, params: [{name: val, type: int}], returns: None}
+    - {name: pop, params: [], returns: None}
+    - {name: top, params: [], returns: int}
+    - {name: getMin, params: [], returns: int}
+
+recognition: >
+  A stack only ever changes at the top, so **the minimum "at each height" never changes** once it's computed.
+  Store it alongside each element (an auxiliary stack), and popping automatically restores the previous minimum.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "It's a stack design problem. A second stack of running minimums makes getMin O(1)."}
+  - {pattern: heap, why: "A heap finds the min quickly, but removing the stack's *top* (not the min) from a heap is O(n) or needs lazy deletion. Overkill."}
+  - {pattern: arrays-hashing, why: "A hash map doesn't track order or 'the minimum after removing the last element'."}
+  - {pattern: binary-search, why: "Nothing is sorted, and keeping a sorted copy makes push O(n)."}
+
+approach_quiz:
+  - question: "Why isn't a single `self.min` variable enough?"
+    options:
+      - {text: "After popping the minimum you'd have to search for the new one", correct: true, why: "A single number can't tell you what the minimum was *before* the current one arrived."}
+      - {text: "Because the values can be negative", why: "Negative values are fine for a min variable. The problem is pop."}
+      - {text: "It is enough", why: "Push −3 onto [−2, 0], then pop: a single variable still says −3."}
+  - question: "What does mins[i] store?"
+    options:
+      - {text: "The smallest value among stack[0..i]", correct: true, why: "It's the answer to getMin() for as long as stack[i] is the top. Popping reveals mins[i−1], the earlier answer."}
+      - {text: "The i-th smallest value overall", why: "That would be a sorted list, which can't be updated in O(1)."}
+      - {text: "The index of the minimum", why: "That works too, but storing values is simpler and just as fast."}
+
+lesson:
+  intuition: |
+    `push`, `pop` and `top` are what a Python list already does at its end. The only hard part is `getMin` after a `pop`.
+    Push −2, 0, −3: the min is −3. Pop: the min must go back to −2. **What the min was before −3 arrived** is exactly
+    what we need. A stack never changes below its top, so that earlier min is still valid. We just have to remember it.
+  brute_force: |
+    Keep a plain list and compute `min(self.stack)` whenever `getMin` is called.
+
+    {{brute}}
+  bottleneck: |
+    `getMin` scans the whole stack: **O(n) per call**. With 15,000 elements and 15,000 `getMin` calls that's
+    over 10⁸ comparisons. And it's wasted work: the minimum of the bottom elements was already known when they were pushed.
+  key_insight: |
+    Pair each element with **the minimum at that height**: when you push `val`, record `min(val, previous min)`.
+    Because a stack only changes at the top, that recorded value stays correct until that element is popped, and
+    popping it reveals the record below it, the previous minimum. A second list `mins`, pushed and popped in
+    lockstep with `stack`, does exactly this.
+  optimal: |
+    {{solution}}
+
+    - `mins` always has the same height as `stack`.
+    - `push` writes the new running minimum. `pop` removes it, which restores the previous one for free.
+    - Every method touches only the end of a list: O(1).
+  invariant: |
+    **For every i, `mins[i]` = min(`stack[0..i]`).** `push` keeps it true for the new top (min of the new value and
+    the previous running min). `pop` removes the top entry of both lists, and every remaining entry was correct before
+    and still describes the same elements. So `mins[-1]` is always the minimum of the whole stack.
+  complexity: |
+    - **Time O(1)** for every operation: each one appends, pops or reads at the end of a list.
+    - **Space O(n):** a second list the same size as the stack.
+
+    You can save space by pushing onto `mins` only when `val <= mins[-1]`, at the cost of a trickier `pop`.
+    The `<=` matters for duplicate minimums.
+  edge_cases: |
+    - **Duplicate minimums** (push 1, push 1, pop): the min must still be 1. The lockstep version handles this automatically.
+    - **The first push:** there's no previous min, so the running min is the value itself.
+    - **Popping down to one element:** `mins[-1]` is that element.
+
+hints:
+  - "push, pop and top are just list operations. Focus on getMin after a pop: what information would you need?"
+  - "The stack never changes below its top. Could you store, next to each element, the minimum at the moment it was pushed?"
+  - "Keep a second list `mins` with mins[i] = min(stack[0..i]). Push and pop it together with the main stack."
+pseudocode: |
+  ```
+  init:   stack = [], mins = []
+  push v: stack.append(v); mins.append(min(v, mins[-1]) if mins else v)
+  pop:    stack.pop(); mins.pop()
+  top:    return stack[-1]
+  getMin: return mins[-1]
+  ```
+scaffold: |
+  class MinStack:
+      def __init__(self):
+          self.stack = []
+          self.mins = []
+
+      def push(self, val: int) -> None:
+          self.stack.append(val)
+          self.mins.append(___)
+
+      def pop(self) -> None:
+          self.stack.pop()
+          ___
+
+      def top(self) -> int:
+          return self.stack[-1]
+
+      def getMin(self) -> int:
+          return ___
+scaffold_answers: ["min(val, self.mins[-1]) if self.mins else val", "self.mins.pop()", "self.mins[-1]"]
+
+walkthrough:
+  - title: "Two lists, same height"
+    explain: "`stack` holds the values. `mins[i]` will hold the smallest value among stack[0..i]."
+    code: |
+      class MinStack:
+          def __init__(self):
+              self.stack = []
+              self.mins = []  # mins[i] = smallest value in stack[0..i]
+  - title: "Push records the running minimum"
+    explain: "The new minimum is the smaller of val and the previous minimum. The first push has nothing to compare with."
+    code: |
+      class MinStack:
+          def __init__(self):
+              self.stack = []
+              self.mins = []  # mins[i] = smallest value in stack[0..i]
+
+          def push(self, val: int) -> None:
+              self.stack.append(val)
+              self.mins.append(min(val, self.mins[-1]) if self.mins else val)
+  - title: "Pop both, read the tops"
+    explain: "Popping both lists together restores the previous minimum automatically. top and getMin just read the ends."
+    code: |
+      class MinStack:
+          def __init__(self):
+              self.stack = []
+              self.mins = []  # mins[i] = smallest value in stack[0..i]
+
+          def push(self, val: int) -> None:
+              self.stack.append(val)
+              self.mins.append(min(val, self.mins[-1]) if self.mins else val)
+
+          def pop(self) -> None:
+              self.stack.pop()
+              self.mins.pop()
+
+          def top(self) -> int:
+              return self.stack[-1]
+
+          def getMin(self) -> int:
+              return self.mins[-1]
+
+complexity:
+  solution: {time: "O(1) per operation", space: "O(n)"}
+  brute: {time: "O(n) per getMin", space: "O(n)"}
+
+faq:
+  - q: "Could I store (value, min) tuples in a single list?"
+    a: "Yes: `self.stack.append((val, low))`. It's the same idea with one list instead of two. Pick whichever reads better to you."
+  - q: "Why not use a heap for the minimum?"
+    a: "A heap gives the min in O(1), but `pop` removes the stack's top, which can be anywhere in the heap. Removing an arbitrary heap element is O(n) unless you add lazy deletion."
+  - q: "Is there an O(1)-extra-space trick?"
+    a: "Yes: store differences from the current min and decode on pop. It's clever but error-prone. Mention it, but write the two-stack version in an interview."
+follow_ups:
+  - q: "Also support getMax()."
+    a: "Add a third lockstep list of running maximums."
+  - q: "Design a queue with O(1) amortized getMin."
+    a: "Build the queue from two min-stacks (in and out). The queue's min is the smaller of the two stacks' mins."
+key_points:
+  - "A stack never changes below its top, so the 'min at each height' stays valid."
+  - "Keep a lockstep list of running minimums: mins[i] = min(stack[0..i])."
+  - "pop restores the previous min for free."
+  - "Every operation is O(1)."
+
+tests:
+  - {input: {ops: [MinStack, push, push, push, getMin, pop, top, getMin], args: [[], [-2], [0], [-3], [], [], [], []]}, tags: [basic, pop-min], visible: true}
+  - {input: {ops: [MinStack, push, push, getMin, pop, getMin], args: [[], [1], [1], [], [], []]}, tags: [duplicate-min], visible: true}
+  - {input: {ops: [MinStack, push, top, getMin], args: [[], [7], [], []]}, tags: [single], visible: true}
+  - {input: {ops: [MinStack, push, push, push, pop, getMin, pop, getMin], args: [[], [5], [3], [4], [], [], [], []]}, tags: [pop-min]}
+  - {input: {ops: [MinStack, push, push, push, pop, pop, getMin], args: [[], [2], [0], [0], [], [], []]}, tags: [duplicate-min, pop-min]}
+  - {input: {ops: [MinStack, push, pop, push, getMin], args: [[], [-1], [], [4], []]}, tags: [pop-min, empty-again]}
+  - {input: {ops: [MinStack, push, push, push, getMin, top], args: [[], [9], [8], [10], [], []]}, tags: [basic]}
+  - {input: {ops: [MinStack, push, push, push, push, pop, pop, getMin, top], args: [[], [3], [1], [2], [1], [], [], [], []]}, tags: [duplicate-min, pop-min]}
+  - {generated: {n: 16000, seed: 8, heavy: true, lo: -100000, hi: 100000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [MinStack, push, push, push, getMin, pop, top, getMin], args: [[], [-2], [0], [-3], [], [], [], []]}}
+  - {label: "Duplicate minimum", input: {ops: [MinStack, push, push, push, pop, getMin], args: [[], [2], [1], [1], [], []]}}
+
+common_mistakes:
+  - id: single-min
+    file: mutants/single_min.py
+    tags: [pop-min]
+    message: "After popping the minimum, `getMin` still returns the old value. A **single min variable** can't remember what the minimum was before."
+    fix_hint: "Keep the running minimum for every height: a second list pushed and popped together with the stack."
+  - id: strict-min-push
+    file: mutants/strict_min_push.py
+    tags: [duplicate-min]
+    message: "**Duplicate minimums** break your min stack. You only push onto `mins` when `val < mins[-1]`, so with two 1s, popping one also removes the only 1 in `mins`."
+    fix_hint: "Push when `val <= self.mins[-1]`, or simply push the running min on every push."
+  - id: forgets-mins-pop
+    file: mutants/forgets_mins_pop.py
+    tags: [pop-min]
+    message: "`pop` removes from `stack` but not from `mins`, so the two lists drift apart and `getMin` reports a minimum that's already gone."
+    fix_hint: "Pop both lists in `pop`."

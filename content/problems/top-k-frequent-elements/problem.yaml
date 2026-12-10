@@ -1,0 +1,227 @@
+id: top-k-frequent-elements
+title: Top K Frequent Elements
+difficulty: medium
+pattern: arrays-hashing
+subpattern: counting + bucket sort
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/top-k-frequent-elements/
+
+statement: |
+  You're given a list of integers `nums` and an integer `k`.
+  Return the `k` values that occur **most often** in `nums`, in any order.
+
+  The input guarantees the answer is unique: the k-th most frequent value is strictly more frequent than every value left out.
+examples:
+  - input: {nums: [1, 1, 1, 2, 2, 3], k: 2}
+    output: [1, 2]
+    explanation: "1 appears 3 times, 2 appears twice, 3 once. The two most frequent are 1 and 2."
+  - input: {nums: [1], k: 1}
+    output: [1]
+  - input: {nums: [4, 4, -1, -1, -1, 7], k: 1}
+    output: [-1]
+    explanation: "-1 appears 3 times, more than any other value."
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "-10^4 ≤ nums[i] ≤ 10^4"
+  - "1 ≤ k ≤ number of distinct values"
+  - "The answer is unique."
+
+signature:
+  fn: topKFrequent
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: "List[int]"
+  compare: unordered
+
+recognition: >
+  "Most frequent" means you need **counts**, so start with a hash map from value to count. Then you need the top k
+  by count. A count can never exceed n, so you can **index by count** (bucket sort) instead of sorting.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Count with a hash map, then pick the top k by count. Bucketing by count avoids a full sort."}
+  - {pattern: two-pointers, why: "There's no sorted order or pair to close in on. Frequencies have to be counted first."}
+  - {pattern: sliding-window, why: "The answer depends on the whole array, not on a contiguous window."}
+  - {pattern: binary-search, why: "Nothing is sorted or monotonic to search over."}
+
+approach_quiz:
+  - question: "After counting, how can you find the k largest counts without sorting all values?"
+    options:
+      - {text: "Buckets indexed by count: buckets[f] lists the values that appear f times", correct: true, why: "A count is between 1 and n, so n + 1 buckets cover every case. Walk them from n down until you have k values."}
+      - {text: "Sort the values by count", why: "That works but costs O(d log d) for d distinct values. Buckets get O(n)."}
+      - {text: "Sort nums itself", why: "Sorting nums groups equal values but doesn't order them by frequency."}
+  - question: "Why can the bucket list have exactly len(nums) + 1 slots?"
+    options:
+      - {text: "No value can appear more than len(nums) times", correct: true, why: "The highest possible count is n (every element equal), so indices 0..n are enough."}
+      - {text: "Because values are between −10⁴ and 10⁴", why: "The buckets are indexed by count, not by value."}
+      - {text: "Because k ≤ n", why: "k limits how many values we return, not how many times a value can appear."}
+
+lesson:
+  intuition: |
+    Two questions hide in this problem: **how often** does each value appear, and **which k** have the biggest counts?
+    The first is pure counting: a hash map from value to count, one pass. For `[1, 1, 1, 2, 2, 3]` that's
+    `{1: 3, 2: 2, 3: 1}`. The second is "top k", and the trick is that counts are small whole numbers.
+  brute_force: |
+    For every distinct value, count it by scanning the whole array, sort the distinct values by that count
+    (biggest first), and take the first k.
+
+    {{brute}}
+  bottleneck: |
+    Two kinds of waste. `nums.count(x)` scans all n elements **for every distinct value**: O(n · d), which is
+    10⁹ steps when n = 10⁵ and every value is distinct. Even with a Counter, sorting all d values costs O(d log d)
+    when we only want k of them.
+  key_insight: |
+    Fix the counting with one `Counter` pass: O(n). Fix the sorting by noticing that a count is an integer from
+    1 to n. That's a small range, so instead of *comparing* counts we can use them as **list indices**:
+    put value `x` in `buckets[count[x]]`, then walk the buckets from n down to 1, collecting values until we have k.
+    This is **bucket sort**, and it's O(n) because nothing is ever compared.
+  optimal: |
+    {{solution}}
+
+    - `buckets[f]` collects every value that appears exactly f times. Several values can share a bucket.
+    - We walk from the largest possible count down, so the first k values we collect are the k most frequent.
+    - We stop as soon as `len(out) == k`.
+  invariant: |
+    **When we visit bucket f, `out` already holds every value whose count is greater than f** (unless we've already
+    stopped). The walk goes strictly from high counts to low, so values enter `out` in non-increasing count order,
+    and the first k collected are the top k. The input guarantees there's no tie at the cut-off.
+  complexity: |
+    - **Time O(n):** counting is one pass, filling the buckets is one pass over at most n distinct values, and the
+      walk visits n + 1 buckets plus at most n values in total.
+    - **Space O(n):** the counter and the buckets each hold at most n entries.
+
+    A **heap** of size k is the common alternative: O(n log k). It's better when you can't afford n + 1 buckets,
+    for example when you process a stream.
+  edge_cases: |
+    - **k equals the number of distinct values:** you return all of them.
+    - **One value only** (`[1]`, k = 1): count 1, bucket 1, done.
+    - **Every element the same:** the single value lands in bucket n, the very last slot. That's why the list needs n + 1 slots.
+
+hints:
+  - "Start by counting how many times each value appears. Which structure does that in one pass?"
+  - "Counts are whole numbers between 1 and n. Could you use the count as a list index instead of sorting?"
+  - "buckets[f] = values that appear f times. Walk f from n down to 1 and collect values until you have k."
+pseudocode: |
+  ```
+  count = counter of nums
+  buckets = n + 1 empty lists
+  for value, f in count: buckets[f].append(value)
+  out = []
+  for f from n down to 1:
+      for value in buckets[f]:
+          out.append(value)
+          if len(out) == k: return out
+  ```
+scaffold: |
+  class Solution:
+      def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+          count = Counter(nums)
+          buckets = [[] for _ in range(___)]
+          for x, f in count.items():
+              ___
+          out = []
+          for f in range(___):
+              for x in buckets[f]:
+                  out.append(x)
+                  if len(out) == k:
+                      return out
+          return out
+scaffold_answers: ["len(nums) + 1", "buckets[f].append(x)", "len(nums), 0, -1"]
+
+walkthrough:
+  - title: "Count every value"
+    explain: "`Counter(nums)` is a dict of value → count, built in one O(n) pass."
+    code: |
+      class Solution:
+          def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+              count = Counter(nums)  # value -> how many times it appears
+  - title: "One bucket per possible count"
+    explain: "Counts run from 1 to n, so n + 1 buckets cover them all. Put each value in the bucket for its count."
+    code: |
+      class Solution:
+          def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+              count = Counter(nums)  # value -> how many times it appears
+              buckets = [[] for _ in range(len(nums) + 1)]  # buckets[f] = values seen exactly f times
+              for x, f in count.items():
+                  buckets[f].append(x)
+  - title: "Collect from the top bucket down"
+    explain: "Walk counts from n down to 1. The first k values we meet are the most frequent. Stop as soon as we have k."
+    code: |
+      class Solution:
+          def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+              count = Counter(nums)  # value -> how many times it appears
+              buckets = [[] for _ in range(len(nums) + 1)]  # buckets[f] = values seen exactly f times
+              for x, f in count.items():
+                  buckets[f].append(x)
+              out = []
+              for f in range(len(nums), 0, -1):
+                  for x in buckets[f]:
+                      out.append(x)
+                      if len(out) == k:
+                          return out
+              return out
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n · d)", space: "O(d)"}
+
+faq:
+  - q: "Isn't `Counter(nums).most_common(k)` enough?"
+    a: "It's correct and fine in practice: it uses a heap, so O(n log k). In an interview, say you know it exists, then show the bucket idea, which is what the question is testing."
+  - q: "Why `[[] for _ in range(...)]` and not `[[]] * (n + 1)`?"
+    a: "`[[]] * m` makes m references to the **same** list, so appending to one bucket appends to all of them. The comprehension creates m separate lists."
+  - q: "When would a heap be better than buckets?"
+    a: "When n is huge or unbounded, such as a stream, and k is small. A min-heap of size k uses O(k) memory and O(log k) per element."
+follow_ups:
+  - q: "Ties are allowed: return any valid answer."
+    a: "The same code works. It just takes whichever tied values it meets first in the bottom bucket."
+  - q: "Top k frequent words, sorted by count then alphabetically."
+    a: "Count, then sort by (−count, word), or use a heap with that key: O(n log k)."
+  - q: "The data arrives as a stream and you must answer at any time."
+    a: "Keep a running counter. For exact answers, maintain a heap or an ordered structure. For approximate answers with little memory, use a Count-Min sketch."
+key_points:
+  - "Frequency questions start with a Counter."
+  - "Counts are integers in 1..n, so you can index by them (bucket sort) instead of sorting."
+  - "Walk buckets from high to low and stop at k: O(n) time."
+  - "A size-k heap gives O(n log k) and is the go-to choice for streams."
+
+tests:
+  - {input: {nums: [1, 1, 1, 2, 2, 3], k: 2}, tags: [basic], visible: true}
+  - {input: {nums: [1], k: 1}, tags: [single], visible: true}
+  - {input: {nums: [4, 4, -1, -1, -1, 7], k: 1}, tags: [negatives], visible: true}
+  - {input: {nums: [5, 5, 5, 5], k: 1}, tags: [all-same]}
+  - {input: {nums: [3, 0, 1, 0], k: 1}, tags: [basic]}
+  - {input: {nums: [9, 1, 9, 1, 9, 2], k: 2}, tags: [repeats]}
+  - {input: {nums: [1, 2, 3], k: 3}, tags: [k-all]}
+  - {input: {nums: [100, 2, 2, 2, 100, 7], k: 1}, tags: [largest-not-frequent]}
+  - {input: {nums: [6, 6, 6, 1, 1, 8, 8, 8, 8, 2], k: 2}, tags: [basic, largest-not-frequent]}
+  - {generated: {n: 40000, seed: 2, distinct: 10000, k: 10}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+small_inputs: {lo: -9, hi: 9}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 1, 1, 2, 2, 3], k: 2}}
+  - {label: "Biggest value isn't most frequent", input: {nums: [100, 2, 2, 2, 100, 7], k: 1}}
+  - {label: "All the same", input: {nums: [5, 5, 5], k: 1}}
+
+common_mistakes:
+  - id: least-frequent
+    file: mutants/least_frequent.py
+    tags: [basic]
+    message: "You're returning the **least** frequent values. To get the most frequent first, walk the buckets from the highest count down."
+    fix_hint: "Iterate `for f in range(len(nums), 0, -1)`."
+  - id: repeats-in-output
+    file: mutants/repeats_in_output.py
+    tags: [repeats, all-same]
+    message: "Your output contains the **same value more than once**. Sorting `nums` by frequency keeps every copy of each value."
+    fix_hint: "Work with the distinct values (the Counter's keys), not with `nums` itself."
+  - id: largest-values
+    file: mutants/largest_values.py
+    tags: [largest-not-frequent]
+    message: "You're returning the **largest values**, not the most **frequent** ones. Sort or bucket by count, not by value."
+    fix_hint: "Count first: `count = Counter(nums)`, then rank values by `count[x]`."
+  - id: bucket-too-small
+    file: mutants/bucket_too_small.py
+    tags: [all-same, single]
+    message: "Index out of range when every element is the same. A value can appear **n** times, so you need n + 1 buckets (indices 0..n)."
+    fix_hint: "`buckets = [[] for _ in range(len(nums) + 1)]` and start the walk at `len(nums)`."

@@ -1,0 +1,216 @@
+id: product-of-array-except-self
+title: Product of Array Except Self
+difficulty: medium
+pattern: arrays-hashing
+subpattern: prefix / suffix products
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/product-of-array-except-self/
+
+statement: |
+  You're given a list of integers `nums`. Build a list `out` of the same length where `out[i]` is the
+  product of **every element except `nums[i]`**.
+
+  Do it in O(n) time **without using division**. Every product fits in a 32-bit integer.
+examples:
+  - input: {nums: [1, 2, 3, 4]}
+    output: [24, 12, 8, 6]
+    explanation: "out[0] = 2·3·4 = 24, out[1] = 1·3·4 = 12, out[2] = 1·2·4 = 8, out[3] = 1·2·3 = 6."
+  - input: {nums: [-1, 1, 0, -3, 3]}
+    output: [0, 0, 9, 0, 0]
+    explanation: "Every product that includes the 0 is 0. Leaving the 0 out gives (−1)·1·(−3)·3 = 9."
+constraints:
+  - "2 ≤ nums.length ≤ 10^5"
+  - "-30 ≤ nums[i] ≤ 30"
+  - "Each answer fits in a 32-bit integer."
+  - "No division."
+
+signature:
+  fn: productExceptSelf
+  params: [{name: nums, type: "List[int]"}]
+  returns: "List[int]"
+
+recognition: >
+  The answer for position i combines **everything before i** and **everything after i**. When an answer splits
+  like that, precompute running totals from the left (prefix) and from the right (suffix) and combine them.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "It's an array-scanning problem solved with prefix and suffix running products: two linear passes."}
+  - {pattern: two-pointers, why: "Nothing moves toward anything. Every position needs both sides of the array."}
+  - {pattern: sliding-window, why: "The 'window' for out[i] is everything except one element, not a contiguous range that slides."}
+  - {pattern: stack, why: "There's no nearest-greater or matching relationship to track."}
+
+approach_quiz:
+  - question: "How can you express out[i] without division?"
+    options:
+      - {text: "(product of nums[0..i−1]) × (product of nums[i+1..n−1])", correct: true, why: "Everything except nums[i] is exactly the part to its left plus the part to its right."}
+      - {text: "total product ÷ nums[i]", why: "That uses division, which is forbidden, and it breaks when nums[i] = 0."}
+      - {text: "nums[i−1] × nums[i+1]", why: "That's only the two neighbours, not every other element."}
+  - question: "How much extra space do you need besides the output list?"
+    options:
+      - {text: "O(1): one running variable per pass", correct: true, why: "Store left products directly in out, then multiply in a single running suffix variable on the way back."}
+      - {text: "O(n) for a separate suffix array", why: "That works but isn't needed. The suffix can be a single running number."}
+      - {text: "O(n²)", why: "Nothing here needs a table of pairs."}
+
+lesson:
+  intuition: |
+    Look at `out[2]` for `[1, 2, 3, 4]`: it's `1 · 2 · 4`. Split it at position 2: **left part** `1 · 2 = 2`
+    and **right part** `4`. Multiply them: `8`. Every answer is (product of what's left of i) × (product of what's right of i).
+    So if we knew all the left products and all the right products, each answer would be one multiplication.
+  brute_force: |
+    For each position, multiply all the other elements.
+
+    {{brute}}
+  bottleneck: |
+    Each answer re-multiplies almost the whole array: n answers × n multiplications = **O(n²)**.
+    But neighbouring answers share nearly all their work: the left part of `out[3]` is the left part of `out[2]`
+    times `nums[2]`. We keep recomputing the same partial products.
+  key_insight: |
+    Build the left products **incrementally**: walk left to right with a running product `prefix`. Before
+    including `nums[i]`, `prefix` is exactly the product of `nums[0..i-1]`. Do the same from the right with `suffix`.
+    Store the left products in `out` on the first pass, then multiply each `out[i]` by the running suffix on the
+    way back. Two passes, no division, and **zeros need no special case**.
+  optimal: |
+    {{solution}}
+
+    - First pass: write `prefix` into `out[i]` **before** multiplying in `nums[i]`, so `out[i]` excludes `nums[i]`.
+    - Second pass: the same trick from the right with `suffix`.
+    - For `[1, 2, 3, 4]` the first pass gives `out = [1, 1, 2, 6]` and the second multiplies by `[24, 12, 4, 1]`, giving `[24, 12, 8, 6]`.
+  invariant: |
+    **During the first pass, at the top of iteration i, `prefix` = product of `nums[0..i-1]`.** During the second
+    pass, at iteration i, `suffix` = product of `nums[i+1..n-1]` and `out[i]` still holds the left product.
+    After `out[i] *= suffix`, `out[i]` is left × right, which is the product of everything except `nums[i]`.
+  complexity: |
+    - **Time O(n):** two passes, each doing O(1) work per element.
+    - **Space O(1) extra:** just `prefix` and `suffix`. The output list doesn't count as extra space, by convention.
+  edge_cases: |
+    - **One zero:** every answer except the zero's own position is 0, and the zero's position gets the product of the rest. The passes handle this naturally.
+    - **Two or more zeros:** every answer is 0.
+    - **Negative numbers:** signs just multiply through.
+    - **Length 2:** `out = [nums[1], nums[0]]`.
+
+hints:
+  - "Write out[i] as (something about the elements before i) × (something about the elements after i)."
+  - "Can you compute 'product of everything before i' for every i in one left-to-right pass, with a running product?"
+  - "Store the left products in out, then sweep right to left with a running suffix product and multiply it in."
+pseudocode: |
+  ```
+  out = [1] * n
+  prefix = 1
+  for i from 0 to n-1:
+      out[i] = prefix          # product of nums[0..i-1]
+      prefix *= nums[i]
+  suffix = 1
+  for i from n-1 down to 0:
+      out[i] *= suffix         # times product of nums[i+1..n-1]
+      suffix *= nums[i]
+  return out
+  ```
+scaffold: |
+  class Solution:
+      def productExceptSelf(self, nums: List[int]) -> List[int]:
+          n = len(nums)
+          out = [1] * n
+          prefix = 1
+          for i in range(n):
+              ___
+              prefix *= nums[i]
+          suffix = 1
+          for i in range(___):
+              ___
+              suffix *= nums[i]
+          return out
+scaffold_answers: ["out[i] = prefix", "n - 1, -1, -1", "out[i] *= suffix"]
+
+walkthrough:
+  - title: "An output list of 1s"
+    explain: "1 is the identity for multiplication, so it's the right starting value for products."
+    code: |
+      class Solution:
+          def productExceptSelf(self, nums: List[int]) -> List[int]:
+              n = len(nums)
+              out = [1] * n
+  - title: "Left-to-right: products of everything before i"
+    explain: "Write prefix into out[i] *before* multiplying in nums[i], so out[i] = product of nums[0..i−1]."
+    code: |
+      class Solution:
+          def productExceptSelf(self, nums: List[int]) -> List[int]:
+              n = len(nums)
+              out = [1] * n
+              prefix = 1  # product of everything left of i
+              for i in range(n):
+                  out[i] = prefix
+                  prefix *= nums[i]
+  - title: "Right-to-left: multiply in everything after i"
+    explain: "A running suffix product does the mirror job. Multiplying it into out[i] gives left × right."
+    code: |
+      class Solution:
+          def productExceptSelf(self, nums: List[int]) -> List[int]:
+              n = len(nums)
+              out = [1] * n
+              prefix = 1  # product of everything left of i
+              for i in range(n):
+                  out[i] = prefix
+                  prefix *= nums[i]
+              suffix = 1  # product of everything right of i
+              for i in range(n - 1, -1, -1):
+                  out[i] *= suffix
+                  suffix *= nums[i]
+              return out
+
+complexity:
+  solution: {time: "O(n)", space: "O(1) extra"}
+  brute: {time: "O(n²)", space: "O(1) extra"}
+
+faq:
+  - q: "Why is division forbidden?"
+    a: "Partly to make you find the prefix/suffix idea, and partly because division breaks on zeros: total ÷ 0 is undefined, and with one zero the total is 0, which tells you nothing about the other products."
+  - q: "Is it OK to use separate prefix and suffix arrays?"
+    a: "Yes, that's O(n) extra space and a fine first version. Folding the suffix into a single variable is the O(1)-extra-space refinement interviewers often ask for next."
+  - q: "Why does the second loop go to −1?"
+    a: "`range(n - 1, -1, -1)` counts n−1, n−2, …, 0. The stop value is exclusive, so stopping at −1 includes index 0."
+follow_ups:
+  - q: "Return the sum of everything except self."
+    a: "Easy with subtraction: total − nums[i]. Products are harder only because division isn't safe."
+  - q: "Answer many queries 'product of nums[l..r]'."
+    a: "Prefix products answer it with a division when there are no zeros. Otherwise use a segment tree, or track zero counts with prefix sums."
+key_points:
+  - "out[i] = (product before i) × (product after i)."
+  - "Running prefix and suffix products compute these in two passes."
+  - "Write the running value before multiplying in nums[i]: that's how you exclude self."
+  - "O(n) time, O(1) extra space, and zeros need no special case."
+
+tests:
+  - {input: {nums: [1, 2, 3, 4]}, tags: [basic], visible: true}
+  - {input: {nums: [-1, 1, 0, -3, 3]}, tags: [zero, negatives], visible: true}
+  - {input: {nums: [2, 3]}, tags: [two], visible: true}
+  - {input: {nums: [0, 0, 2]}, tags: [zero]}
+  - {input: {nums: [0, 4, 5]}, tags: [zero]}
+  - {input: {nums: [5, 2, 0]}, tags: [zero]}
+  - {input: {nums: [-2, -3, 4]}, tags: [negatives]}
+  - {input: {nums: [3, 1, 2, 5, 2]}, tags: [basic]}
+  - {input: {nums: [1, 1, 1, 1]}, tags: [basic]}
+  - {generated: {n: 3000, seed: 4}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 3, 4]}}
+  - {label: "With a zero", input: {nums: [-1, 1, 0, -3, 3]}}
+  - {label: "Two elements", input: {nums: [2, 3]}}
+
+common_mistakes:
+  - id: division
+    file: mutants/division.py
+    tags: [zero]
+    message: "Dividing the total product by `nums[i]` breaks as soon as there's a **zero**: you divide by zero, or the total is 0 and every answer comes out 0."
+    fix_hint: "Avoid division. Combine a left running product and a right running product."
+  - id: includes-self
+    file: mutants/includes_self.py
+    tags: [basic, two]
+    message: "Your products **include nums[i] itself**. You multiply `nums[i]` into the running product before storing it."
+    fix_hint: "Store first, then multiply: `out[i] = prefix`, then `prefix *= nums[i]`."
+  - id: skips-first
+    file: mutants/skips_first.py
+    tags: [basic, two]
+    message: "`out[0]` is wrong. Your right-to-left loop stops before index 0, so the first position never gets its right-hand product."
+    fix_hint: "Use `range(n - 1, -1, -1)`: the stop value is exclusive."

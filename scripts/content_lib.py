@@ -51,14 +51,27 @@ def load_problem(d: Path) -> Dict[str, Any]:
     return meta
 
 
+DESIGN_PARAMS = [{"name": "ops", "type": "List[str]"}, {"name": "args", "type": "List[list]"}]
+
+
+def signature_params(sig: Dict[str, Any]) -> List[Dict[str, str]]:
+    if sig.get("design") and not sig.get("pipeline"):
+        return DESIGN_PARAMS
+    return sig["params"]
+
+
 def build_spec(meta: Dict[str, Any], compute_expected: bool = True) -> Dict[str, Any]:
     sig = meta["signature"]
     files = meta["_files"]
     spec: Dict[str, Any] = {
-        "fn": sig["fn"], "params": sig["params"], "returns": sig.get("returns"),
+        "fn": sig.get("fn") or sig.get("design"), "params": signature_params(sig), "returns": sig.get("returns"),
         "compare": sig.get("compare", "exact"), "reference": files["solution"],
         "perf": meta.get("perf", {}), "tests": [],
     }
+    if sig.get("design"):
+        spec["design"] = {"class": sig["design"]}
+        if sig.get("pipeline"):
+            spec["design"]["pipeline"] = sig["pipeline"]
     if sig.get("mutates"):
         spec["mutates"] = sig["mutates"]
     if "gen" in files:
@@ -67,7 +80,7 @@ def build_spec(meta: Dict[str, Any], compute_expected: bool = True) -> Dict[str,
         spec["checker"] = files["checker"]
     if meta.get("small_inputs"):
         spec["small_inputs"] = meta["small_inputs"]
-    ref = runner.load_solution(files["solution"], sig["fn"], "<reference>")
+    ref = runner.load_entry(spec, files["solution"], "<reference>")
     for i, t in enumerate(meta["tests"]):
         test = {"id": f"t{i + 1}", "tags": t.get("tags", []), "visible": bool(t.get("visible"))}
         if "generated" in t:
@@ -111,7 +124,7 @@ def build_viz(meta: Dict[str, Any], spec: Dict[str, Any]) -> List[Dict[str, Any]
     files = meta["_files"]
     if "viz" not in files:
         return []
-    ref = runner.load_solution(files["solution"], spec["fn"], "<reference>")
+    ref = runner.load_entry(spec, files["solution"], "<reference>")
     out = []
     for item in viz_inputs(meta):
         res = run_viz(files["viz"], files["solution"], spec["params"], item["input"])
