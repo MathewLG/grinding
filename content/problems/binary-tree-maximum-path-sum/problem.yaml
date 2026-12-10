@@ -8,7 +8,7 @@ leetcode_url: https://leetcode.com/problems/binary-tree-maximum-path-sum/
 
 statement: |
   You get the `root` of a binary tree whose values can be negative. A **path** is a sequence of at least one node
-  where each pair of neighbours is connected by an edge, and no node is used twice. It doesn't have to pass through
+  where each pair of neighbors is connected by an edge, and no node is used twice. It doesn't have to pass through
   the root. Return the largest possible **sum of values** on a path.
 
   Tests write a tree in level order, with `None` for a missing child.

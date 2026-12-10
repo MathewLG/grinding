@@ -71,6 +71,8 @@ def starter_code(meta: dict) -> str:
         return "\n".join(out).rstrip() + "\n"
     params = ", ".join(f"{p['name']}: {p['type']}" for p in sig["params"] if not p.get("input_only"))
     ret = f" -> {sig['returns']}" if sig.get("returns") else ""
+    # GraphNode is the harness's name for the graph flavour of `Node`; solutions just call it Node.
+    params, ret = params.replace("GraphNode", "Node"), ret.replace("GraphNode", "Node")
     return f"class Solution:\n    def {sig['fn']}(self, {params}){ret}:\n        pass\n"
 
 

@@ -1,0 +1,215 @@
+id: course-schedule-ii
+title: Course Schedule II
+difficulty: medium
+pattern: graphs
+subpattern: topological order
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/course-schedule-ii/
+
+statement: |
+  There are `numCourses` courses, numbered 0 to `numCourses - 1`. Each pair `[a, b]` in `prerequisites` means you
+  must take course `b` before course `a`. Return an order in which all courses can be taken. If several orders
+  work, any of them is accepted. If no order exists, return an empty list.
+examples:
+  - input: {numCourses: 2, prerequisites: [[1, 0]]}
+    output: [0, 1]
+    explanation: "0 has no prerequisites; 1 needs 0."
+  - input: {numCourses: 4, prerequisites: [[1, 0], [2, 0], [3, 1], [3, 2]]}
+    output: [0, 1, 2, 3]
+    explanation: "1 and 2 both need 0, and 3 needs both. [0, 2, 1, 3] is also correct."
+  - input: {numCourses: 3, prerequisites: [[1, 0], [2, 1], [1, 2]]}
+    output: []
+    explanation: "1 needs 2 and 2 needs 1: they can never be taken."
+constraints:
+  - "1 ≤ numCourses ≤ 2000, 0 ≤ prerequisites.length ≤ numCourses · (numCourses - 1); pairs are distinct"
+
+signature:
+  fn: findOrder
+  params: [{name: numCourses, type: int}, {name: prerequisites, type: "List[List[int]]"}]
+  returns: "List[int]"
+
+recognition: >
+  **Dependencies** and a request for an **order that respects them**: a topological sort of a directed graph. Kahn's
+  algorithm produces the order directly, and tells you when a cycle makes it impossible.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Courses are nodes, prerequisites are directed edges, and the answer is a topological order."}
+  - {pattern: backtracking, why: "Trying permutations is factorial; a topological sort takes linear time."}
+  - {pattern: heap, why: "A heap would pick the smallest ready course, which only matters if one specific order is required."}
+  - {pattern: intervals, why: "There are no ranges on a line; the constraints form a graph."}
+
+approach_quiz:
+  - question: "Which course can be placed next in the order?"
+    options:
+      - {text: "Any course whose prerequisites are all already placed", correct: true, why: "Placing it now breaks no rule, and waiting gains nothing."}
+      - {text: "The course with the fewest prerequisites overall", why: "Its prerequisites might not be placed yet."}
+      - {text: "The course with the smallest number", why: "Numbers say nothing about dependencies."}
+  - question: "Kahn's algorithm placed 3 of 4 courses and the queue is empty. What do you return?"
+    options:
+      - {text: "An empty list: the remaining course is on a cycle or waits for one", correct: true, why: "No valid order includes it, so no full order exists."}
+      - {text: "The 3 placed courses", why: "The answer must contain every course."}
+      - {text: "The 3 courses plus the last one at the end", why: "It would come before one of its prerequisites."}
+
+lesson:
+  intuition: |
+    Example 2: 0 needs nothing, so it goes first. That satisfies one prerequisite of 1, 2 (their only one) and 3 (one
+    of two). Now 1 and 2 are free: place 1, then 2, which finally frees 3. The order is [0, 1, 2, 3]. We always place
+    a course whose prerequisites are already placed, so no rule is ever broken.
+  brute_force: |
+    Repeatedly scan for a course whose prerequisites are all placed:
+
+    {{brute}}
+
+    Up to n rounds, each scanning every course and every pair: O(n² · P).
+  bottleneck: |
+    Each round rechecks everything. Instead keep, per course, a **counter** of prerequisites not yet placed, and the
+    list of courses that depend on it. Placing a course only updates its dependents.
+  key_insight: |
+    - Same as Course Schedule, but **record the order** in which courses leave the queue.
+    - `after[b]` lists the courses that need b; `need[a]` counts a's unplaced prerequisites.
+    - If fewer than `numCourses` courses get placed, there's a cycle: return `[]`.
+  optimal: |
+    {{solution}}
+
+    - Any ready course may go next, so different queues give different (all valid) orders.
+  invariant: |
+    **A course enters `order` only after all its prerequisites are in `order`.** So every prefix of `order` is
+    valid, and a full `order` is a valid answer.
+  complexity: |
+    - **Time O(n + P)** for n courses and P pairs: each course is placed once, each pair decremented once.
+    - **Space O(n + P)** for the lists, counters and the order.
+  edge_cases: |
+    - **No prerequisites:** any permutation, for example [0, 1, ..., n-1].
+    - **A cycle plus free courses:** still [], even though some courses could be placed.
+    - **One course:** [0].
+
+hints:
+  - "This is Course Schedule plus 'record the order'. Which courses can be placed first?"
+  - "Count unplaced prerequisites per course. When a course is placed, which counters change?"
+  - "Kahn's algorithm: queue courses at 0, append each popped course to the order, decrement its dependents. Return [] if the order is short."
+pseudocode: |
+  ```
+  build after[b] and need[a] from the pairs
+  ready = courses with need 0; order = []
+  while ready:
+    b = pop; order.append(b)
+    for a in after[b]: need[a] -= 1; if need[a] == 0: push a
+  return order if len(order) == numCourses else []
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def findOrder(self, numCourses: int, prerequisites: list[list[int]]) -> list[int]:
+          after = [[] for _ in range(numCourses)]
+          need = [0] * numCourses
+          for a, b in prerequisites:
+              after[b].append(a)
+              need[a] += 1
+          ready = deque(c for c in range(numCourses) if need[c] == 0)
+          order = []
+          while ready:
+              b = ready.popleft()
+              ___
+              for a in after[b]:
+                  need[a] -= 1
+                  if need[a] == 0:
+                      ready.append(a)
+          return ___
+scaffold_answers: ["order.append(b)", "order if len(order) == numCourses else []"]
+
+walkthrough:
+  - title: "Who depends on whom, and how many prerequisites are left"
+    explain: "after[b] lists the courses unlocked by b; need[a] counts what a still waits for."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def findOrder(self, numCourses: int, prerequisites: list[list[int]]) -> list[int]:
+              after = [[] for _ in range(numCourses)]  # after[b]: the courses that need b first
+              need = [0] * numCourses  # how many prerequisites each course is still waiting for
+              for a, b in prerequisites:
+                  after[b].append(a)
+                  need[a] += 1
+              # next: place courses as they become free
+  - title: "Place ready courses in order"
+    explain: "Popped courses are appended to the order. A short order means a cycle, so the answer is []."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def findOrder(self, numCourses: int, prerequisites: list[list[int]]) -> list[int]:
+              after = [[] for _ in range(numCourses)]  # after[b]: the courses that need b first
+              need = [0] * numCourses  # how many prerequisites each course is still waiting for
+              for a, b in prerequisites:
+                  after[b].append(a)
+                  need[a] += 1
+              ready = deque(c for c in range(numCourses) if need[c] == 0)
+              order = []
+              while ready:
+                  b = ready.popleft()
+                  order.append(b)  # every prerequisite of b is already in order
+                  for a in after[b]:
+                      need[a] -= 1
+                      if need[a] == 0:  # its last prerequisite is done: it can be taken now
+                          ready.append(a)
+              return order if len(order) == numCourses else []  # a cycle leaves some course out
+
+complexity:
+  solution: {time: "O(n + P)", space: "O(n + P)"}
+  brute: {time: "O(n² · P)", space: "O(n)"}
+
+faq:
+  - q: "My order differs from the example. Is it wrong?"
+    a: "No. Any order where each course follows its prerequisites is accepted; the checker verifies exactly that."
+  - q: "Can I use DFS?"
+    a: "Yes: add a course to a list after all courses reachable from it are finished, then reverse the list. A grey (in-progress) node met again means a cycle."
+follow_ups:
+  - q: "Return the smallest order in dictionary order."
+    a: "Replace the queue with a min-heap: O((n + P) log n)."
+  - q: "How many semesters at minimum, if any number of ready courses can be taken at once?"
+    a: "Process the queue layer by layer; the number of layers is the answer."
+key_points:
+  - "Topological order = Kahn's algorithm + record pop order."
+  - "A course is placed only after all its prerequisites."
+  - "Short order ⇒ cycle ⇒ []."
+  - "O(n + P)."
+
+tests:
+  - {input: {numCourses: 2, prerequisites: [[1, 0]]}, tags: [basic, order], visible: true}
+  - {input: {numCourses: 4, prerequisites: [[1, 0], [2, 0], [3, 1], [3, 2]]}, tags: [waits-for-all, order], visible: true}
+  - {input: {numCourses: 3, prerequisites: [[1, 0], [2, 1], [1, 2]]}, tags: [cycle], visible: true}
+  - {input: {numCourses: 1, prerequisites: []}, tags: [single]}
+  - {input: {numCourses: 3, prerequisites: []}, tags: [independent]}
+  - {input: {numCourses: 4, prerequisites: [[0, 1], [1, 2], [2, 3]]}, tags: [order]}
+  - {input: {numCourses: 2, prerequisites: [[0, 1], [1, 0]]}, tags: [cycle]}
+  - {input: {numCourses: 5, prerequisites: [[1, 0], [2, 1], [3, 2], [1, 3]]}, tags: [cycle, partial-cycle]}
+  - {input: {numCourses: 4, prerequisites: [[3, 0], [3, 1], [3, 2], [1, 0]]}, tags: [waits-for-all, order]}
+  - {input: {numCourses: 6, prerequisites: [[1, 0], [2, 0], [2, 1], [3, 2], [4, 5], [5, 4]]}, tags: [waits-for-all, cycle]}
+  - {generated: {n: 500, chain: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Two paths into course 3", input: {numCourses: 4, prerequisites: [[1, 0], [2, 0], [3, 1], [3, 2]]}}
+  - {label: "A cycle", input: {numCourses: 3, prerequisites: [[1, 0], [2, 1], [1, 2]]}}
+
+common_mistakes:
+  - id: returns-partial
+    file: mutants/returns_partial.py
+    tags: [cycle]
+    message: "With a cycle, the partially built order is returned. It's missing courses, so it isn't a valid answer."
+    fix_hint: "Return [] when len(order) < numCourses."
+  - id: reversed-edges
+    file: mutants/reversed_edges.py
+    tags: [order]
+    message: "The pair [a, b] is read as 'a before b', so every course comes before its prerequisites."
+    fix_hint: "[a, b] means b first: after[b].append(a) and need[a] += 1."
+  - id: ignores-other-prereqs
+    file: mutants/ignores_other_prereqs.py
+    tags: [waits-for-all]
+    message: "A course is queued as soon as ONE prerequisite is placed, so it can be placed too early, or twice."
+    fix_hint: "Queue a course only when need[a] reaches 0."

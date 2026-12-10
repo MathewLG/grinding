@@ -1,0 +1,199 @@
+id: redundant-connection
+title: Redundant Connection
+difficulty: medium
+pattern: graphs
+subpattern: union-find (cycle edge)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/redundant-connection/
+
+statement: |
+  A tree with nodes labelled 1 to `n` got one extra edge, so `edges` now has `n` undirected edges and exactly one
+  cycle. Return an edge you can remove so the rest is a tree again. If several edges work, return the one that
+  appears **last** in `edges`.
+examples:
+  - input: {edges: [[1, 2], [1, 3], [2, 3]]}
+    output: [2, 3]
+    explanation: "All three edges form the cycle; [2, 3] comes last."
+  - input: {edges: [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]}
+    output: [1, 4]
+    explanation: "The cycle is 1-2-3-4-1. Of its edges, [1, 4] appears last; [1, 5] isn't on the cycle."
+constraints:
+  - "3 ≤ n ≤ 1000, edges.length = n, 1 ≤ a < b ≤ n; no repeated edges"
+
+signature:
+  fn: findRedundantConnection
+  params: [{name: edges, type: "List[List[int]]"}]
+  returns: "List[int]"
+
+recognition: >
+  Edges arriving one by one, and the question "**which edge connects two nodes that were already connected?**"
+  That's the job of **union-find**: the first edge whose endpoints share a root closes the cycle.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Detecting the edge that closes a cycle in an undirected graph, typically with union-find."}
+  - {pattern: trees, why: "The input was a tree, but with the extra edge it's a general graph."}
+  - {pattern: greedy, why: "There's nothing to optimize: the answer is determined by the cycle and the input order."}
+  - {pattern: backtracking, why: "No search over choices is needed; one pass over the edges suffices."}
+
+approach_quiz:
+  - question: "Why is the first edge that joins two already-connected nodes the right answer?"
+    options:
+      - {text: "It's the cycle edge that appears last: all other cycle edges came before it", correct: true, why: "The cycle only exists once its final edge arrives, and removing that edge leaves a tree."}
+      - {text: "It's the first edge in the input", why: "The first edge can't close anything: nothing was connected before it."}
+      - {text: "Any edge would work equally", why: "Only edges on the cycle can be removed, and the latest one is required."}
+  - question: "How do you tell that a and b are already connected?"
+    options:
+      - {text: "find(a) == find(b)", correct: true, why: "Same root means same piece."}
+      - {text: "parent[a] == parent[b]", why: "Direct parents can differ even within one piece."}
+      - {text: "b is in a's adjacency list", why: "That only detects a direct edge, not a path."}
+
+lesson:
+  intuition: |
+    Example 2: add edges in order. 1-2, 2-3 and 3-4 each join separate pieces. Then 1-4 arrives, but 1 and 4 are
+    already connected through 2 and 3. This edge closes the cycle. Every other edge on the cycle came earlier, so it's
+    the latest removable edge, exactly what we must return.
+  brute_force: |
+    Remove each edge, from the last to the first, and check whether the rest is a tree:
+
+    {{brute}}
+
+    Up to n removals, each followed by an O(n) search: O(n²).
+  bottleneck: |
+    Each check rebuilds the whole graph. Processing edges in order with **union-find** answers "already connected?"
+    incrementally, and the first "yes" is the answer.
+  key_insight: |
+    - Keep `parent` for nodes 1..n; `find` climbs to the root.
+    - For each edge: if `find(a) == find(b)`, return it; otherwise link the roots.
+  optimal: |
+    {{solution}}
+
+    - Since there's exactly one cycle, the first edge that closes it is also the last cycle edge in the input.
+  invariant: |
+    **Before edge i, the processed edges form a forest** and union-find holds its pieces. The first edge with both
+    ends in one piece is the only edge that closes a cycle.
+  complexity: |
+    - **Time O(n log n)** in the worst case with path halving, close to O(n) in practice.
+    - **Space O(n)** for `parent`.
+  edge_cases: |
+    - **The cycle edges come first** and the rest later: still found as soon as the cycle closes.
+    - **Nodes start at 1:** size `parent` as n + 1.
+    - **Triangle:** the third edge is returned.
+
+hints:
+  - "Add the edges one at a time. At what moment does the cycle appear?"
+  - "You need a fast way to ask: are a and b already connected?"
+  - "Union-find: for each edge, if find(a) == find(b) return it; else link the roots."
+pseudocode: |
+  ```
+  parent = [0..n]
+  for a, b in edges:
+    ra, rb = find(a), find(b)
+    if ra == rb: return [a, b]
+    parent[ra] = rb
+  ```
+scaffold: |
+  class Solution:
+      def findRedundantConnection(self, edges: list[list[int]]) -> list[int]:
+          parent = list(range(___))
+
+          def find(x):
+              while parent[x] != x:
+                  parent[x] = parent[parent[x]]
+                  x = parent[x]
+              return x
+
+          for a, b in edges:
+              ra, rb = find(a), find(b)
+              if ___:
+                  return [a, b]
+              ___
+          return []
+scaffold_answers: ["len(edges) + 1", "ra == rb", "parent[ra] = rb"]
+
+walkthrough:
+  - title: "Union-find over nodes 1..n"
+    explain: "There are n edges and n nodes, numbered from 1, so parent needs n + 1 slots."
+    code: |
+      class Solution:
+          def findRedundantConnection(self, edges: list[list[int]]) -> list[int]:
+              parent = list(range(len(edges) + 1))  # nodes are 1..n, and there are n edges
+
+              def find(x):
+                  while parent[x] != x:
+                      parent[x] = parent[parent[x]]  # path halving: skip to the grandparent
+                      x = parent[x]
+                  return x
+
+              # next: add edges until one joins a piece to itself
+  - title: "The first edge inside one piece is the answer"
+    explain: "Before it, every edge merged two pieces. It's the edge that completes the cycle."
+    code: |
+      class Solution:
+          def findRedundantConnection(self, edges: list[list[int]]) -> list[int]:
+              parent = list(range(len(edges) + 1))  # nodes are 1..n, and there are n edges
+
+              def find(x):
+                  while parent[x] != x:
+                      parent[x] = parent[parent[x]]  # path halving: skip to the grandparent
+                      x = parent[x]
+                  return x
+
+              for a, b in edges:
+                  ra, rb = find(a), find(b)
+                  if ra == rb:  # a and b are already connected: this edge closes the cycle
+                      return [a, b]
+                  parent[ra] = rb
+              return []
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why not DFS to find the cycle?"
+    a: "You can find the cycle's nodes with DFS and then pick the cycle edge that's latest in the input. Union-find does both in one pass."
+  - q: "Does it matter which root points to which?"
+    a: "Not for correctness. Linking the smaller piece under the bigger one (union by size) keeps trees shallow."
+follow_ups:
+  - q: "The edges are directed and the tree is rooted (Redundant Connection II)."
+    a: "Also check for a node with two parents; the answer is one of those two edges or the cycle edge."
+  - q: "Several extra edges: return all of them."
+    a: "Keep going instead of returning: every edge with find(a) == find(b) is redundant."
+key_points:
+  - "Exactly one extra edge ⇒ exactly one cycle."
+  - "First edge with both ends in one piece = last cycle edge."
+  - "Compare roots with find."
+  - "Nodes are 1-based: parent has n + 1 slots."
+
+tests:
+  - {input: {edges: [[1, 2], [1, 3], [2, 3]]}, tags: [basic, labels, indirect], visible: true}
+  - {input: {edges: [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]}, tags: [basic, labels, indirect], visible: true}
+  - {input: {edges: [[1, 2], [2, 3], [1, 3]]}, tags: [indirect], visible: true}
+  - {input: {edges: [[2, 4], [2, 3], [3, 4], [1, 2]]}, tags: [indirect, labels]}
+  - {input: {edges: [[1, 3], [1, 2], [2, 3]]}, tags: [indirect]}
+  - {input: {edges: [[3, 4], [1, 2], [2, 4], [3, 5], [2, 5]]}, tags: [labels]}
+  - {input: {edges: [[1, 4], [3, 4], [1, 3], [1, 2], [4, 5]]}, tags: [labels, indirect]}
+  - {generated: {n: 1000, chain: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 12}
+
+viz_inputs:
+  - {label: "A square cycle", input: {edges: [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]}}
+  - {label: "Triangle", input: {edges: [[1, 2], [1, 3], [2, 3]]}}
+
+common_mistakes:
+  - id: shallow-parent
+    file: mutants/shallow_parent.py
+    tags: [indirect]
+    message: "Direct parents are compared instead of roots, so a path through other nodes goes unnoticed."
+    fix_hint: "Compare find(a) and find(b)."
+  - id: zero-based
+    file: mutants/zero_based.py
+    tags: [labels]
+    message: "parent has n slots, but nodes go up to n, so parent[n] is out of range."
+    fix_hint: "Use list(range(len(edges) + 1))."
+  - id: links-nodes
+    file: mutants/links_nodes.py
+    tags: [indirect]
+    message: "parent[a] = b re-points a itself, detaching it from the piece it was in, instead of joining the two roots."
+    fix_hint: "Link the roots: parent[ra] = rb."

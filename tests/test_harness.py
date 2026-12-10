@@ -364,3 +364,34 @@ def test_calltree_viz_keeps_child_order_and_labels():
     r = nodes[s["value"]["root"]]
     assert r[1] == "[]" and [nodes[c][1] for c in r[3]] == ["[2]", "[1]"]
     assert nodes[s["pointers"]["call"]][2] is True
+
+
+def test_graph_nodes_round_trip_and_reject_original_nodes():
+    import pytest
+    from harness.structures import Node, deserialize, serialize
+
+    adj = [[2, 4], [1, 3], [2, 4], [1, 3]]
+    node = deserialize(adj, "Optional[GraphNode]")
+    assert node.val == 1 and [m.val for m in node.neighbors] == [2, 4]
+    with pytest.raises(ValueError, match="ORIGINAL"):
+        serialize(node, "Optional[GraphNode]")
+    copies = {i: Node(i) for i in range(1, 5)}
+    for i, nbrs in enumerate(adj, 1):
+        copies[i].neighbors = [copies[j] for j in nbrs]
+    assert serialize(copies[1], "Optional[GraphNode]") == adj
+    assert serialize(None, "Optional[GraphNode]") == []
+    assert Node(3, []).neighbors == [] and Node(3).next is None
+
+
+def test_graph_viz_snapshots_nodes_edges_and_edge_marks():
+    from harness.viz import Viz
+
+    nodes, edges = [0, 1], [[0, 1]]
+    v = Viz()
+    v.graph("g", nodes, edges, directed=True)
+    nodes.append(2)
+    edges.append([1, 2])
+    v.step(at="x", say="s", pointers={"g": {"cur": 1}}, marks={"g": {2: "hit", (1, 2): "active"}})
+    s = v.frames[0]["structs"][0]
+    assert s["value"] == {"nodes": [0, 1, 2], "edges": [[0, 1], [1, 2]], "directed": True}
+    assert s["pointers"] == {"cur": 1} and [[1, 2], "active"] in s["marks"] and [2, "hit"] in s["marks"]

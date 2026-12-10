@@ -44,7 +44,7 @@ approach_quiz:
     options:
       - {text: "(product of nums[0..i−1]) × (product of nums[i+1..n−1])", correct: true, why: "Everything except nums[i] is exactly the part to its left plus the part to its right."}
       - {text: "total product ÷ nums[i]", why: "That uses division, which is forbidden, and it breaks when nums[i] = 0."}
-      - {text: "nums[i−1] × nums[i+1]", why: "That's only the two neighbours, not every other element."}
+      - {text: "nums[i−1] × nums[i+1]", why: "That's only the two neighbors, not every other element."}
   - question: "How much extra space do you need besides the output list?"
     options:
       - {text: "O(1): one running variable per pass", correct: true, why: "Store left products directly in out, then multiply in a single running suffix variable on the way back."}
@@ -62,7 +62,7 @@ lesson:
     {{brute}}
   bottleneck: |
     Each answer re-multiplies almost the whole array: n answers × n multiplications = **O(n²)**.
-    But neighbouring answers share nearly all their work: the left part of `out[3]` is the left part of `out[2]`
+    But neighboring answers share nearly all their work: the left part of `out[3]` is the left part of `out[2]`
     times `nums[2]`. We keep recomputing the same partial products.
   key_insight: |
     Build the left products **incrementally**: walk left to right with a running product `prefix`. Before

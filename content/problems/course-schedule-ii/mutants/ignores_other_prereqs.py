@@ -1,0 +1,19 @@
+from collections import deque
+
+
+class Solution:
+    def findOrder(self, numCourses: int, prerequisites: list[list[int]]) -> list[int]:
+        after = [[] for _ in range(numCourses)]  # after[b]: the courses that need b first
+        need = [0] * numCourses  # how many prerequisites each course is still waiting for
+        for a, b in prerequisites:
+            after[b].append(a)
+            need[a] += 1
+        ready = deque(c for c in range(numCourses) if need[c] == 0)
+        order = []
+        while ready and len(order) < numCourses:
+            b = ready.popleft()
+            order.append(b)  # every prerequisite of b is already in order
+            for a in after[b]:
+                need[a] -= 1
+                ready.append(a)  # bug: queued after ANY prerequisite, so it can appear twice
+        return order if len(order) == numCourses else []  # a cycle leaves some course out

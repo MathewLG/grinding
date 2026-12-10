@@ -1,0 +1,200 @@
+id: walls-and-gates
+title: Walls and Gates
+difficulty: medium
+pattern: graphs
+subpattern: multi-source BFS
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/walls-and-gates/
+
+statement: |
+  You get a grid `rooms` where `-1` is a wall, `0` is a gate and `2147483647` (call it INF) is an empty room. Fill
+  **in place** each empty room with the number of steps to its **nearest** gate, moving up, down, left or right and
+  never through walls. Rooms that can't reach any gate stay INF. The function returns nothing; tests check `rooms`
+  afterwards.
+examples:
+  - input: {rooms: [[2147483647, -1, 0, 2147483647], [2147483647, 2147483647, 2147483647, -1], [2147483647, -1, 2147483647, -1], [0, -1, 2147483647, 2147483647]]}
+    output: [[3, -1, 0, 1], [2, 2, 1, -1], [1, -1, 2, -1], [0, -1, 3, 4]]
+    explanation: "The room at (1, 1) is 2 steps from the gate at (0, 2) and 3 from the gate at (3, 0): it gets 2."
+  - input: {rooms: [[0, 2147483647]]}
+    output: [[0, 1]]
+  - input: {rooms: [[0, -1, 2147483647]]}
+    output: [[0, -1, 2147483647]]
+    explanation: "The wall blocks the only way to the last room."
+constraints:
+  - "1 ≤ rows, cols ≤ 250; cells are -1, 0 or 2147483647"
+
+signature:
+  fn: wallsAndGates
+  params: [{name: rooms, type: "List[List[int]]"}]
+  returns: None
+  mutates: rooms
+
+recognition: >
+  **Shortest distance to the nearest of many sources** on an unweighted grid. BFS finds shortest distances in
+  layers; starting it from **all sources at once** (a multi-source BFS) gives every cell its distance to the
+  closest source in one pass.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "One BFS seeded with every gate: the first time a room is reached is its shortest distance to any gate."}
+  - {pattern: dp-2d, why: "Distances depend on paths in all four directions and around walls; one or two DP sweeps can't follow them."}
+  - {pattern: backtracking, why: "There's no choice to undo; BFS order already guarantees shortest distances."}
+  - {pattern: heap, why: "Dijkstra would work, but every step costs 1, so a plain queue already processes cells in distance order."}
+
+approach_quiz:
+  - question: "Why start the BFS from all gates at once instead of one BFS per gate?"
+    options:
+      - {text: "Layers then grow from every gate together, so each room is first reached from its nearest gate: one O(R · C) pass", correct: true, why: "One BFS per gate costs O(gates · R · C)."}
+      - {text: "It gives different (better) distances", why: "Both give the same distances; the single BFS is just much faster."}
+      - {text: "One BFS per gate would be wrong", why: "It's correct if you keep the minimum, only slow."}
+  - question: "Why may a room be filled the first time it's reached and never updated?"
+    options:
+      - {text: "BFS reaches cells in non-decreasing distance order", correct: true, why: "Any later arrival is at least as far."}
+      - {text: "Because walls block the other paths", why: "Walls have nothing to do with it."}
+      - {text: "It may need updating later", why: "With a queue (not a stack) it never does."}
+
+lesson:
+  intuition: |
+    Imagine water spreading from every gate at the same speed, one cell per minute. The minute water first reaches
+    a room is its distance to the nearest gate, because the closest gate's water gets there first. A queue
+    simulates exactly that: all gates at minute 0, then all cells at minute 1, and so on.
+  brute_force: |
+    Run a BFS from each gate and keep the minimum distance per room:
+
+    {{brute}}
+
+    That's O(G · R · C) for G gates: 125 000 operations per gate on a 250 × 250 grid.
+  bottleneck: |
+    Separate BFSs explore the same rooms over and over. Since we only want the nearest gate, the gates can race
+    each other in one shared BFS: a room claimed first never needs to be revisited.
+  key_insight: |
+    - Put every gate in the queue.
+    - Pop a cell; for each neighbor that is still INF, set it to this cell's value + 1 and enqueue it.
+    - Walls (-1), gates (0) and filled rooms are never INF, so they're never touched again.
+  optimal: |
+    {{solution}}
+
+    - The grid itself is the visited set: a room stops being INF once it has its distance.
+  invariant: |
+    **The queue holds cells in non-decreasing order of distance, and a room's value is final as soon as it's set.**
+    All gates start at 0 and every push is the popped cell's distance + 1.
+  complexity: |
+    - **Time O(R · C):** each cell enters the queue at most once.
+    - **Space O(R · C)** for the queue.
+  edge_cases: |
+    - **Rooms walled off from every gate:** stay INF.
+    - **No empty rooms:** nothing changes.
+    - **Several gates:** each room takes the nearest.
+
+hints:
+  - "If water spread from every gate at the same speed, when would it reach each room?"
+  - "BFS gives shortest distances from a source. What if all gates are sources at the same time?"
+  - "Queue all gates; pop a cell; for each INF neighbor, set it to cell + 1 and push it."
+pseudocode: |
+  ```
+  queue = all gates
+  while queue:
+    (r, c) = pop front
+    for each neighbor (nr, nc) that is INF:
+      rooms[nr][nc] = rooms[r][c] + 1
+      push (nr, nc)
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def wallsAndGates(self, rooms: list[list[int]]) -> None:
+          INF = 2147483647
+          rows, cols = len(rooms), len(rooms[0])
+          queue = deque((r, c) for r in range(rows) for c in range(cols) if ___)
+          while queue:
+              r, c = queue.popleft()
+              for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                  if 0 <= nr < rows and 0 <= nc < cols and rooms[nr][nc] == INF:
+                      rooms[nr][nc] = ___
+                      queue.append((nr, nc))
+scaffold_answers: ["rooms[r][c] == 0", "rooms[r][c] + 1"]
+
+walkthrough:
+  - title: "Every gate is a source"
+    explain: "Seed the queue with all gates; they're at distance 0."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def wallsAndGates(self, rooms: list[list[int]]) -> None:
+              INF = 2147483647
+              rows, cols = len(rooms), len(rooms[0])
+              queue = deque((r, c) for r in range(rows) for c in range(cols) if rooms[r][c] == 0)  # all gates at once
+              # next: spread outwards from all gates together
+  - title: "Spread one layer at a time"
+    explain: "Each INF neighbor of a popped cell is one step farther; set it once and queue it."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def wallsAndGates(self, rooms: list[list[int]]) -> None:
+              INF = 2147483647
+              rows, cols = len(rooms), len(rooms[0])
+              queue = deque((r, c) for r in range(rows) for c in range(cols) if rooms[r][c] == 0)  # all gates at once
+              while queue:
+                  r, c = queue.popleft()
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols and rooms[nr][nc] == INF:
+                          rooms[nr][nc] = rooms[r][c] + 1  # reached first = closest to some gate
+                          queue.append((nr, nc))
+
+complexity:
+  solution: {time: "O(R · C)", space: "O(R · C)"}
+  brute: {time: "O(G · R · C)", space: "O(R · C)"}
+
+faq:
+  - q: "Why not DFS?"
+    a: "DFS reaches a room along some path, not necessarily the shortest, so it would need to revisit rooms whenever a shorter path appears."
+follow_ups:
+  - q: "Also report which gate is nearest."
+    a: "Carry the gate's id along with the distance in the BFS."
+  - q: "Moves cost different amounts."
+    a: "Use Dijkstra (a heap) instead of a plain queue."
+key_points:
+  - "Nearest of many sources → multi-source BFS."
+  - "First arrival is final; the grid is the visited set."
+  - "Walls and gates are never INF, so they're skipped."
+  - "O(R · C)."
+
+tests:
+  - {input: {rooms: [[2147483647, -1, 0, 2147483647], [2147483647, 2147483647, 2147483647, -1], [2147483647, -1, 2147483647, -1], [0, -1, 2147483647, 2147483647]]}, tags: [basic, multi-gate], visible: true}
+  - {input: {rooms: [[0, 2147483647]]}, tags: [basic], visible: true}
+  - {input: {rooms: [[0, -1, 2147483647]]}, tags: [unreachable, edge], visible: true}
+  - {input: {rooms: [[2147483647, 2147483647, 0], [0, 2147483647, 2147483647]]}, tags: [multi-gate]}
+  - {input: {rooms: [[0, 2147483647, 2147483647, 2147483647, 0]]}, tags: [multi-gate]}
+  - {input: {rooms: [[0], [2147483647], [2147483647]]}, tags: [basic]}
+  - {input: {rooms: [[2147483647, 0, -1, 2147483647]]}, tags: [edge, unreachable]}
+  - {input: {rooms: [[0, 2147483647, 2147483647], [2147483647, 2147483647, 2147483647], [2147483647, 2147483647, 2147483647]]}, tags: [basic, order]}
+  - {input: {rooms: [[2147483647, 2147483647, 2147483647, 2147483647], [0, -1, -1, 2147483647], [2147483647, 2147483647, 2147483647, 2147483647]]}, tags: [order]}
+  - {generated: {rows: 60, cols: 60, gate: 0.05, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {rooms: [[2147483647, -1, 0, 2147483647], [2147483647, 2147483647, 2147483647, -1], [2147483647, -1, 2147483647, -1], [0, -1, 2147483647, 2147483647]]}}
+  - {label: "Two gates race", input: {rooms: [[0, 2147483647, 2147483647, 2147483647, 0]]}}
+
+common_mistakes:
+  - id: depth-first
+    file: mutants/depth_first.py
+    tags: [order, multi-gate]
+    message: "Popping from the end makes it a DFS: a room is filled along whatever path reaches it first, not the shortest one, and is never corrected."
+    fix_hint: "Use popleft(): a queue processes cells in distance order."
+  - id: first-gate-only
+    file: mutants/first_gate_only.py
+    tags: [multi-gate]
+    message: "Only the first gate starts the search, so rooms closer to another gate get distances from the wrong one (or stay INF)."
+    fix_hint: "Seed the queue with every gate."
+  - id: wraps-around
+    file: mutants/wraps_around.py
+    tags: [edge]
+    message: "Without 0 ≤ r and 0 ≤ c, index −1 reaches the opposite edge, so distances 'teleport' across the grid."
+    fix_hint: "Check 0 <= nr < rows and 0 <= nc < cols."

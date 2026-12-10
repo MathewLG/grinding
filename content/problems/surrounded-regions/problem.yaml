@@ -1,0 +1,192 @@
+id: surrounded-regions
+title: Surrounded Regions
+difficulty: medium
+pattern: graphs
+subpattern: search from the border
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/surrounded-regions/
+
+statement: |
+  A board holds `'X'` and `'O'`. A region of `'O'` cells (connected up, down, left, right) is **captured** if none of
+  its cells is on the board's border: then all its cells become `'X'`. Modify `board` **in place** so that every
+  captured region is flipped. The function returns nothing; tests check `board` afterwards.
+examples:
+  - input: {board: [[X, X, X, X], [X, O, O, X], [X, X, O, X], [X, O, X, X]]}
+    output: [[X, X, X, X], [X, X, X, X], [X, X, X, X], [X, O, X, X]]
+    explanation: "The middle region never touches the border, so it's captured. The 'O' at (3, 1) is on the border and stays."
+  - input: {board: [[X]]}
+    output: [[X]]
+  - input: {board: [[O, O], [O, O]]}
+    output: [[O, O], [O, O]]
+    explanation: "Everything is on the border."
+constraints:
+  - "1 ≤ rows, cols ≤ 200; cells are 'X' or 'O'"
+
+signature:
+  fn: solve
+  params: [{name: board, type: "List[List[str]]"}]
+  returns: None
+  mutates: board
+
+recognition: >
+  Decide for each region whether it **touches the border**. Checking each region on its own is wasteful; instead,
+  flood from the border cells and mark everything reachable as safe. What's left unmarked is captured.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "One flood from all border 'O' cells marks the safe ones; every other 'O' is flipped."}
+  - {pattern: dp-2d, why: "Whether a cell connects to the border depends on paths in every direction."}
+  - {pattern: backtracking, why: "Nothing is undone; it's plain reachability."}
+  - {pattern: arrays-hashing, why: "A set of safe cells can replace the 'S' marks, but the core is the flood."}
+
+approach_quiz:
+  - question: "Why start from the border instead of from each 'O' region?"
+    options:
+      - {text: "Safe means 'reachable from the border', so one flood from the border answers it for every cell at once", correct: true, why: "O(R · C) in total."}
+      - {text: "Because border cells are always 'O'", why: "They can be 'X'; those are skipped."}
+      - {text: "It gives a different answer", why: "Same answer, much less work."}
+  - question: "Why mark safe cells as 'S' instead of leaving them as 'O'?"
+    options:
+      - {text: "So the final pass can tell safe 'O's from captured ones", correct: true, why: "After the flood: 'S' → 'O', remaining 'O' → 'X'."}
+      - {text: "To prevent infinite loops only", why: "It also prevents revisits, but its main job is the final pass."}
+      - {text: "The problem requires 'S'", why: "'S' is temporary; the output has only 'X' and 'O'."}
+
+lesson:
+  intuition: |
+    A region escapes capture as soon as one of its cells is on the border. So walk around the border: every 'O'
+    there is safe, and so is every 'O' connected to it. In example 1 that's only (3, 1). Everything else that is
+    'O' after this walk is enclosed and becomes 'X'.
+  brute_force: |
+    For each 'O', search its region and check whether it reaches the border:
+
+    {{brute}}
+
+    One search per cell: O((R · C)²) on a big enclosed region.
+  bottleneck: |
+    Each region is searched once per cell it contains. Asking the question from the border side visits every
+    cell at most once.
+  key_insight: |
+    - Push every border cell. Pop; if it's an 'O', mark it 'S' and push its four neighbors.
+    - Final pass: 'S' becomes 'O', everything else becomes 'X'.
+  optimal: |
+    {{solution}}
+
+    - The bounds check happens when popping, so out-of-board neighbors are pushed but ignored.
+  invariant: |
+    **After the flood, a cell is 'S' exactly when its region touches the border.** Only 'O' cells are marked and
+    expanded, so the flood stays inside border-connected regions.
+  complexity: |
+    - **Time O(R · C):** each cell is marked at most once, and each mark pushes four neighbors.
+    - **Space O(R · C)** for the stack.
+  edge_cases: |
+    - **One row or column:** every cell is on the border; nothing changes.
+    - **All 'X':** nothing changes.
+    - **An 'O' on the border connected to a large inner area:** the whole area survives.
+
+hints:
+  - "When exactly does a region survive?"
+  - "Instead of testing each region, which cells do you know for sure are safe? What else is safe because of them?"
+  - "Flood from all border 'O' cells, marking them 'S'. Then flip remaining 'O' to 'X' and 'S' back to 'O'."
+pseudocode: |
+  ```
+  stack = all border cells
+  while stack: pop (r, c); if in bounds and 'O': mark 'S', push 4 neighbors
+  for every cell: 'S' → 'O', otherwise → 'X'
+  ```
+scaffold: |
+  class Solution:
+      def solve(self, board: list[list[str]]) -> None:
+          rows, cols = len(board), len(board[0])
+          stack = [(r, c) for r in range(rows) for c in (0, cols - 1)]
+          stack += [(r, c) for r in (0, rows - 1) for c in range(cols)]
+          while stack:
+              r, c = stack.pop()
+              if 0 <= r < rows and 0 <= c < cols and board[r][c] == "O":
+                  board[r][c] = ___
+                  stack += [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]
+          for r in range(rows):
+              for c in range(cols):
+                  board[r][c] = ___
+scaffold_answers: ["\"S\"", "\"O\" if board[r][c] == \"S\" else \"X\""]
+
+walkthrough:
+  - title: "Flood from the border"
+    explain: "Every 'O' reachable from a border cell is safe: mark it 'S'."
+    code: |
+      class Solution:
+          def solve(self, board: list[list[str]]) -> None:
+              rows, cols = len(board), len(board[0])
+              stack = [(r, c) for r in range(rows) for c in (0, cols - 1)]
+              stack += [(r, c) for r in (0, rows - 1) for c in range(cols)]  # every border cell
+              while stack:  # mark each 'O' connected to the border as safe
+                  r, c = stack.pop()
+                  if 0 <= r < rows and 0 <= c < cols and board[r][c] == "O":
+                      board[r][c] = "S"
+                      stack += [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]
+              # next: flip everything that wasn't reached
+  - title: "Flip what wasn't reached"
+    explain: "Unmarked 'O's are enclosed and become 'X'; safe cells go back to 'O'."
+    code: |
+      class Solution:
+          def solve(self, board: list[list[str]]) -> None:
+              rows, cols = len(board), len(board[0])
+              stack = [(r, c) for r in range(rows) for c in (0, cols - 1)]
+              stack += [(r, c) for r in (0, rows - 1) for c in range(cols)]  # every border cell
+              while stack:  # mark each 'O' connected to the border as safe
+                  r, c = stack.pop()
+                  if 0 <= r < rows and 0 <= c < cols and board[r][c] == "O":
+                      board[r][c] = "S"
+                      stack += [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]
+              for r in range(rows):
+                  for c in range(cols):
+                      board[r][c] = "O" if board[r][c] == "S" else "X"  # safe cells stay 'O'; every other 'O' is captured
+
+complexity:
+  solution: {time: "O(R · C)", space: "O(R · C)"}
+  brute: {time: "O((R · C)²)", space: "O(R · C)"}
+
+faq:
+  - q: "Is 'X' on the border a problem for the flood?"
+    a: "No: popped cells that aren't 'O' are ignored, so the flood only spreads through 'O' cells."
+follow_ups:
+  - q: "Count enclosed regions instead (Number of Closed Islands)."
+    a: "Flood from the border to remove open regions, then count the remaining regions with Number of Islands."
+key_points:
+  - "Safe = connected to the border → search from the border."
+  - "Mark safe cells temporarily ('S'), then one final pass."
+  - "Four directions only."
+  - "O(R · C)."
+
+tests:
+  - {input: {board: [[X, X, X, X], [X, O, O, X], [X, X, O, X], [X, O, X, X]]}, tags: [basic, border], visible: true}
+  - {input: {board: [[X]]}, tags: [single], visible: true}
+  - {input: {board: [[O, O], [O, O]]}, tags: [border], visible: true}
+  - {input: {board: [[X, O, X], [X, O, X], [X, X, X]]}, tags: [connected]}
+  - {input: {board: [[X, X, X], [X, O, X], [X, X, X]]}, tags: [basic]}
+  - {input: {board: [[X, X, X, X], [X, O, X, X], [X, X, O, X], [X, X, X, X]]}, tags: [diagonal]}
+  - {input: {board: [[X, X, X, X], [O, O, X, X], [X, O, O, X], [X, X, X, X]]}, tags: [connected, border]}
+  - {input: {board: [[X, X, X, X], [X, O, O, O], [X, X, X, X]]}, tags: [border, connected]}
+  - {input: {board: [[O, X, X], [X, O, X], [X, X, X]]}, tags: [diagonal, border]}
+  - {generated: {rows: 30, cols: 30, sealed: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Example 1", input: {board: [[X, X, X, X], [X, O, O, X], [X, X, O, X], [X, O, X, X]]}}
+  - {label: "Escape through the edge", input: {board: [[X, X, X, X], [O, O, X, X], [X, O, O, X], [X, X, X, X]]}}
+
+common_mistakes:
+  - id: border-cells-only
+    file: mutants/border_cells_only.py
+    tags: [connected]
+    message: "Only the border cells themselves are marked safe; inner 'O's connected to them are wrongly captured."
+    fix_hint: "Push the neighbors of each safe cell so the flood spreads inward."
+  - id: diagonals-connect
+    file: mutants/diagonals_connect.py
+    tags: [diagonal]
+    message: "The flood spreads diagonally, so a region touching a safe cell only at a corner escapes capture."
+    fix_hint: "Spread in four directions only."
+  - id: rows-only-border
+    file: mutants/rows_only_border.py
+    tags: [border]
+    message: "The flood starts from the top and bottom rows only; regions touching the left or right edge are captured by mistake."
+    fix_hint: "Seed the stack with all four edges."

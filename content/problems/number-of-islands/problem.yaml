@@ -1,0 +1,216 @@
+id: number-of-islands
+title: Number of Islands
+difficulty: medium
+pattern: graphs
+subpattern: flood fill
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/number-of-islands/
+
+statement: |
+  You get a grid of `'1'` (land) and `'0'` (water). An **island** is a group of land cells connected up, down,
+  left or right (not diagonally). Return the number of islands. Everything outside the grid is water.
+examples:
+  - input: {grid: [["1", "1", "0", "0"], ["1", "0", "0", "1"], ["0", "0", "1", "1"]]}
+    output: 2
+    explanation: "The top-left three cells form one island, the bottom-right three another."
+  - input: {grid: [["1", "0", "1"], ["0", "1", "0"]]}
+    output: 3
+    explanation: "Diagonal neighbors don't connect, so each land cell is its own island."
+  - input: {grid: [["0"]]}
+    output: 0
+constraints:
+  - "1 ≤ rows, cols ≤ 300"
+
+signature:
+  fn: numIslands
+  params: [{name: grid, type: "List[List[str]]"}]
+  returns: int
+
+recognition: >
+  Count **connected regions** in a grid. A grid is a graph (cells are nodes, neighbors are edges), and each
+  island is a connected component. Scan the cells; each unvisited land cell starts a new component, which you then
+  flood with DFS or BFS so it's never counted again.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Islands are connected components of the grid graph: count the flood fills."}
+  - {pattern: backtracking, why: "The flood looks like Word Search's DFS, but cells stay marked forever; nothing is undone."}
+  - {pattern: dp-2d, why: "A cell's island depends on cells in every direction, not just up and left, so a single DP pass can't label it."}
+  - {pattern: arrays-hashing, why: "A visited set is part of the solution, but the core is the traversal."}
+
+approach_quiz:
+  - question: "Why erase (or mark) an island's cells while flooding it?"
+    options:
+      - {text: "So the scan doesn't count the same island again from another of its cells", correct: true, why: "Each island must start exactly one flood."}
+      - {text: "To save memory", why: "Marking in place avoids a visited set, but the reason to mark at all is correctness."}
+      - {text: "To find the island's size", why: "Size is a different question (Max Area of Island)."}
+  - question: "Why use an explicit stack instead of recursion here?"
+    options:
+      - {text: "A 300 × 300 island can be 90 000 cells deep; Python's recursion limit is about 1 000", correct: true, why: "Recursive DFS would raise RecursionError on large islands."}
+      - {text: "Stacks are always faster", why: "The asymptotic cost is the same; the issue is the recursion depth."}
+      - {text: "Recursion can't mark cells", why: "It can; it just runs out of depth."}
+
+lesson:
+  intuition: |
+    Read example 1 row by row. (0, 0) is land we haven't seen: that's island 1. Before moving on, paint over
+    everything connected to it: (0, 1) and (1, 0). Continue the scan: (1, 3) is land and not painted, so island 2;
+    paint (2, 3) and (2, 2). Nothing else is left. Two islands, and each was found exactly once because painting
+    removed it from the grid.
+  brute_force: |
+    For every land cell, flood its island from scratch and count the cell only if it's the island's first cell:
+
+    {{brute}}
+
+    Each flood costs O(island size), so a big island costs O(size²) in total: quadratic in the number of cells.
+  bottleneck: |
+    The brute force floods the same island once per cell of it. Marking cells as they're flooded, and never
+    flooding a marked cell again, visits each cell once.
+  key_insight: |
+    - Scan every cell. When a cell is `'1'`, increment `count` and **sink** its island: turn every connected land
+      cell into `'0'`.
+    - Sink with a stack: mark a cell when you push it, pop cells and push their land neighbors.
+  optimal: |
+    {{solution}}
+
+    - Writing '0' into the grid is the visited mark; no extra set is needed.
+  invariant: |
+    **When the scan reaches a cell, every island that has a cell earlier in reading order is completely erased.**
+    So a remaining '1' belongs to an island never counted before.
+  complexity: |
+    - **Time O(R · C):** each cell is scanned once and pushed at most once.
+    - **Space O(R · C)** for the stack in the worst case (one huge island).
+  edge_cases: |
+    - **All water:** 0.
+    - **All land:** 1.
+    - **Diagonal land cells:** separate islands.
+    - **Edges:** check 0 ≤ r and 0 ≤ c, since negative indices wrap in Python.
+
+hints:
+  - "Think of each land cell as a node connected to its land neighbors. What is an island, in graph words?"
+  - "When you find land, how do you make sure the rest of that island isn't counted again?"
+  - "Scan; at each '1': count += 1, then flood from it with a stack, turning every connected '1' into '0'."
+pseudocode: |
+  ```
+  for each cell (r, c):
+    if grid[r][c] == '1':
+      count += 1
+      grid[r][c] = '0'; stack = [(r, c)]
+      while stack: pop a cell; for each land neighbor: set it to '0', push it
+  return count
+  ```
+scaffold: |
+  class Solution:
+      def numIslands(self, grid: list[list[str]]) -> int:
+          rows, cols = len(grid), len(grid[0])
+          count = 0
+
+          def sink(r, c):
+              grid[r][c] = "0"
+              stack = [(r, c)]
+              while stack:
+                  r, c = stack.pop()
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == "1":
+                          ___
+                          stack.append((nr, nc))
+
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == "1":
+                      count += 1
+                      ___
+          return count
+scaffold_answers: ["grid[nr][nc] = \"0\"", "sink(r, c)"]
+
+walkthrough:
+  - title: "Scan and count new land"
+    explain: "Each land cell that's still '1' when the scan reaches it starts a new island."
+    code: |
+      class Solution:
+          def numIslands(self, grid: list[list[str]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              count = 0
+
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == "1":
+                          count += 1  # land that no earlier island reached: a new island
+                          # next: erase the rest of this island
+              return count
+  - title: "Sink the island so it's counted once"
+    explain: "Flood from the new cell with a stack, turning every connected land cell into water as it's pushed."
+    code: |
+      class Solution:
+          def numIslands(self, grid: list[list[str]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              count = 0
+
+              def sink(r, c):  # erase the whole island containing (r, c)
+                  grid[r][c] = "0"
+                  stack = [(r, c)]  # an explicit stack: recursion could overflow on a huge island
+                  while stack:
+                      r, c = stack.pop()
+                      for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                          if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == "1":
+                              grid[nr][nc] = "0"  # mark when pushing, so no cell is pushed twice
+                              stack.append((nr, nc))
+
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == "1":
+                          count += 1  # land that no earlier island reached: a new island
+                          sink(r, c)
+              return count
+
+complexity:
+  solution: {time: "O(R · C)", space: "O(R · C)"}
+  brute: {time: "O((R · C)²)", space: "O(R · C)"}
+
+faq:
+  - q: "BFS or DFS?"
+    a: "Either; both visit each cell once. A deque with popleft gives BFS, a list with pop gives DFS."
+  - q: "May I modify the input grid?"
+    a: "Here yes. If not, keep a visited set (or a copy) instead of writing '0'."
+follow_ups:
+  - q: "Land is added one cell at a time; report the count after each addition."
+    a: "Number of Islands II: Union-Find, merging the new cell with its land neighbors, O(α(n)) per addition."
+  - q: "Count islands with distinct shapes."
+    a: "Record each island's cells relative to its first cell and put the shape in a set."
+key_points:
+  - "Grid = graph; island = connected component."
+  - "Each unseen land cell starts a new island; flood it right away."
+  - "Mark when pushing; iterative stack to avoid recursion limits."
+  - "O(R · C)."
+
+tests:
+  - {input: {grid: [["1", "1", "0", "0"], ["1", "0", "0", "1"], ["0", "0", "1", "1"]]}, tags: [basic, big-island], visible: true}
+  - {input: {grid: [["1", "0", "1"], ["0", "1", "0"]]}, tags: [diagonal], visible: true}
+  - {input: {grid: [["0"]]}, tags: [water], visible: true}
+  - {input: {grid: [["1", "1"], ["1", "1"]]}, tags: [big-island]}
+  - {input: {grid: [["1", "0", "1"]]}, tags: [edge, basic]}
+  - {input: {grid: [["1"], ["0"], ["1"]]}, tags: [edge]}
+  - {input: {grid: [["1", "1", "1"], ["0", "1", "0"], ["1", "1", "1"]]}, tags: [big-island]}
+  - {input: {grid: [["1", "0"], ["0", "1"]]}, tags: [diagonal]}
+  - {generated: {rows: 50, cols: 50, land: 0.6, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {grid: [["1", "1", "0", "0"], ["1", "0", "0", "1"], ["0", "0", "1", "1"]]}}
+  - {label: "Diagonals don't connect", input: {grid: [["1", "0", "1"], ["0", "1", "0"]]}}
+
+common_mistakes:
+  - id: diagonals-connect
+    file: mutants/diagonals_connect.py
+    tags: [diagonal]
+    message: "Diagonal cells are treated as neighbors, so islands that only touch at a corner are merged."
+    fix_hint: "Use only the four directions: up, down, left, right."
+  - id: counts-cells
+    file: mutants/counts_cells.py
+    tags: [big-island]
+    message: "The island isn't erased after counting it, so every land cell counts as its own island."
+    fix_hint: "Flood the island (sink it) right after counting it."
+  - id: wraps-around
+    file: mutants/wraps_around.py
+    tags: [edge]
+    message: "Without 0 ≤ r and 0 ≤ c, index −1 reads the last row or column: islands on opposite edges merge."
+    fix_hint: "Check 0 <= nr < rows and 0 <= nc < cols."

@@ -1,0 +1,207 @@
+id: clone-graph
+title: Clone Graph
+difficulty: medium
+pattern: graphs
+subpattern: copy with a map
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/clone-graph/
+
+statement: |
+  You get one node of a connected, undirected graph. Each `Node` has a value `val` and a list `neighbors`. Values
+  are 1, 2, …, n, one per node. Return a **deep copy** of the graph: brand-new nodes with the same values and the
+  same connections (the copy of node 1 must be connected to the copies of node 1's neighbors, and so on), and
+  return the copy of the node you were given.
+
+  Tests write the graph as adjacency lists: the i-th list holds the neighbors of node i + 1. Your function receives
+  node 1 (or `None` for an empty graph), and the returned copy is read back the same way.
+examples:
+  - input: {node: [[2, 4], [1, 3], [2, 4], [1, 3]]}
+    output: [[2, 4], [1, 3], [2, 4], [1, 3]]
+    explanation: "A square 1-2-3-4-1. The copy has the same shape, made of new nodes."
+  - input: {node: [[]]}
+    output: [[]]
+    explanation: "One node, no neighbors."
+  - input: {node: []}
+    output: []
+    explanation: "An empty graph: return None."
+constraints:
+  - "0 ≤ n ≤ 2000, node values 1..n, no repeated edges or self-loops"
+
+signature:
+  fn: cloneGraph
+  params: [{name: node, type: "Optional[GraphNode]"}]
+  returns: "Optional[GraphNode]"
+
+recognition: >
+  Deep-copy a structure **with cycles and shared references**. Walk it (BFS or DFS) and keep a map from each
+  original node to its copy: the map both prevents copying a node twice and tells you which copy an edge should
+  point to.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Traverse the graph once, creating each copy the first time its original is reached, and mirror every edge."}
+  - {pattern: arrays-hashing, why: "The original → copy dict is essential, but it serves a graph traversal."}
+  - {pattern: linked-list, why: "Copy List with Random Pointer uses the same map idea, but here nodes have any number of neighbors."}
+  - {pattern: trees, why: "A tree copy can recurse without a visited set; a graph with cycles would loop forever."}
+
+approach_quiz:
+  - question: "Why can't we create a new copy every time we see a neighbor?"
+    options:
+      - {text: "A node with several neighbors would get several copies, and the copied graph would fall apart", correct: true, why: "Each original must map to exactly one copy, shared by all edges."}
+      - {text: "It would use too much memory, but the answer would be right", why: "The answer would be wrong: the copy would not have the original's shape."}
+      - {text: "Because of the cycle 1-2-3-4-1 only", why: "Any node with two neighbors causes it, cycle or not."}
+  - question: "What does the dict copies = {original: copy} do?"
+    options:
+      - {text: "It's the visited set and the lookup for 'which copy does this edge point to?'", correct: true, why: "One structure for both jobs."}
+      - {text: "It stores the answer as adjacency lists", why: "It stores node objects; the copies hold the edges."}
+      - {text: "It's only for the return value", why: "Every edge uses it."}
+
+lesson:
+  intuition: |
+    Take the square 1-2-3-4-1. Copy node 1. Its neighbors are 2 and 4: they have no copies yet, so create them and
+    connect copy-1 to them. Later, visiting 2, its neighbor 1 already has a copy: connect copy-2 to that **same**
+    copy-1, don't make another. Remembering original → copy is the whole trick.
+  brute_force: |
+    A recursive copy without memory (copy the node, then copy each neighbor) never stops on a cycle: 1 copies 2,
+    which copies 1, which copies 2…, and even without cycles it duplicates shared nodes.
+  bottleneck: |
+    The naive copy forgets what it already copied. A dict from original to copy answers "is it copied, and where is
+    the copy?" in O(1).
+  key_insight: |
+    - `copies = {node: Node(node.val)}`; BFS from node.
+    - For each popped `cur` and each neighbor `nb`: if `nb` isn't in copies, create its copy and enqueue it. Then
+      append `copies[nb]` to `copies[cur].neighbors`.
+  optimal: |
+    {{solution}}
+
+    - Each undirected edge appears in both nodes' lists, so it's mirrored twice, once from each side, just like the
+      original.
+  invariant: |
+    **Every original node in copies has exactly one copy, and a node is enqueued exactly when its copy is created.**
+    When a node is popped, all its edges are mirrored, so after the BFS every edge exists between the right copies.
+  complexity: |
+    - **Time O(V + E):** each node is enqueued once, each adjacency entry is processed once.
+    - **Space O(V)** for the dict and the queue (plus the copy itself).
+  edge_cases: |
+    - **Empty graph:** return None.
+    - **One node:** a single copy with no neighbors.
+    - **Cycles:** handled by the dict.
+
+hints:
+  - "When you copy node 1 and then its neighbor 2, and 2 lists 1 as a neighbor, which copy of 1 should copy-2 point to?"
+  - "Keep a dict from each original node to its copy. What else can that dict tell you during a traversal?"
+  - "BFS: for each neighbor nb of cur, create copies[nb] (and enqueue nb) if missing, then append copies[nb] to copies[cur].neighbors."
+pseudocode: |
+  ```
+  if node is None: return None
+  copies = {node: new Node(node.val)}; queue = [node]
+  while queue:
+    cur = pop front
+    for nb in cur.neighbors:
+      if nb not in copies: copies[nb] = new Node(nb.val); queue.append(nb)
+      copies[cur].neighbors.append(copies[nb])
+  return copies[node]
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def cloneGraph(self, node: "Optional[Node]") -> "Optional[Node]":
+          if node is None:
+              return None
+          copies = {node: Node(node.val)}
+          queue = deque([node])
+          while queue:
+              cur = queue.popleft()
+              for nb in cur.neighbors:
+                  if nb not in copies:
+                      copies[nb] = ___
+                      queue.append(nb)
+                  copies[cur].neighbors.append(___)
+          return copies[node]
+scaffold_answers: ["Node(nb.val)", "copies[nb]"]
+
+walkthrough:
+  - title: "Map each original to its copy"
+    explain: "Start with the given node's copy; the dict doubles as the visited set."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def cloneGraph(self, node: "Optional[Node]") -> "Optional[Node]":
+              if node is None:
+                  return None
+              copies = {node: Node(node.val)}  # original node -> its copy (also the visited set)
+              # next: visit the graph, copying as we go
+              return copies[node]
+  - title: "BFS, creating copies on first sight and mirroring every edge"
+    explain: "A neighbor gets a copy (and a place in the queue) only once; every edge links the two copies."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def cloneGraph(self, node: "Optional[Node]") -> "Optional[Node]":
+              if node is None:
+                  return None
+              copies = {node: Node(node.val)}  # original node -> its copy (also the visited set)
+              queue = deque([node])
+              while queue:
+                  cur = queue.popleft()
+                  for nb in cur.neighbors:
+                      if nb not in copies:
+                          copies[nb] = Node(nb.val)  # first time we meet nb: make its copy and visit it later
+                          queue.append(nb)
+                      copies[cur].neighbors.append(copies[nb])  # mirror the edge cur-nb between the copies
+              return copies[node]
+
+complexity:
+  solution: {time: "O(V + E)", space: "O(V)"}
+
+faq:
+  - q: "DFS instead of BFS?"
+    a: "Works the same: recursive clone(n) returns copies[n] if present, else creates it, stores it, then clones the neighbors. Store before recursing, or cycles loop."
+  - q: "How is the answer checked?"
+    a: "The returned node's graph is read back into adjacency lists; original nodes, or two nodes with the same value, are rejected."
+follow_ups:
+  - q: "Copy a linked list whose nodes also have a random pointer."
+    a: "Copy List with Random Pointer: the same original → copy map (or the interleaving trick for O(1) extra space)."
+key_points:
+  - "Deep copy of a graph = traversal + original → copy map."
+  - "Create a copy the first time a node is reached; reuse it afterwards."
+  - "Mirror each adjacency entry between copies."
+  - "O(V + E)."
+
+tests:
+  - {input: {node: [[2, 4], [1, 3], [2, 4], [1, 3]]}, tags: [basic, deep, shared], visible: true}
+  - {input: {node: [[]]}, tags: [single, deep], visible: true}
+  - {input: {node: []}, tags: [empty], visible: true}
+  - {input: {node: [[2], [1]]}, tags: [deep, shared]}
+  - {input: {node: [[2, 3], [1, 3], [1, 2]]}, tags: [shared, basic]}
+  - {input: {node: [[2, 3, 4], [1], [1], [1]]}, tags: [deep]}
+  - {input: {node: [[3], [3], [1, 2]]}, tags: [shared]}
+  - {generated: {n: 2000, extra: 2.0, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {node: [[2, 4], [1, 3], [2, 4], [1, 3]]}}
+  - {label: "A star", input: {node: [[2, 3, 4], [1], [1], [1]]}}
+
+common_mistakes:
+  - id: links-originals
+    file: mutants/links_originals.py
+    tags: [deep]
+    message: "The copies' neighbor lists point at ORIGINAL nodes, so the 'copy' is still wired into the input graph."
+    fix_hint: "Append copies[nb], not nb."
+  - id: copy-per-edge
+    file: mutants/copy_per_edge.py
+    tags: [shared]
+    message: "A fresh node is created for every edge, so a node with several neighbors ends up with several unconnected copies."
+    fix_hint: "Look the copy up in the dict: copies[nb]."
+  - id: returns-original
+    file: mutants/returns_original.py
+    tags: [basic, single]
+    message: "The original node is returned instead of its copy."
+    fix_hint: "Return copies[node]."

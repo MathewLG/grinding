@@ -1,0 +1,199 @@
+id: graph-valid-tree
+title: Graph Valid Tree
+difficulty: medium
+pattern: graphs
+subpattern: connectivity + edge count
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/graph-valid-tree/
+
+statement: |
+  You're given `n` nodes labelled 0 to `n - 1` and a list of undirected `edges`. Return `True` if these edges form a
+  valid tree: every node is connected to every other node, and there are no cycles.
+examples:
+  - input: {n: 5, edges: [[0, 1], [0, 2], [0, 3], [1, 4]]}
+    output: true
+    explanation: "4 edges, and every node can reach 0."
+  - input: {n: 5, edges: [[0, 1], [1, 2], [2, 3], [1, 3], [1, 4]]}
+    output: false
+    explanation: "1 - 2 - 3 - 1 is a cycle."
+  - input: {n: 4, edges: [[0, 1], [2, 3]]}
+    output: false
+    explanation: "Two separate pieces: 0 can't reach 2."
+constraints:
+  - "1 ≤ n ≤ 2000, 0 ≤ edges.length ≤ 5000; no repeated edges and no self-loops"
+
+signature:
+  fn: validTree
+  params: [{name: n, type: int}, {name: edges, type: "List[List[int]]"}]
+  returns: bool
+
+recognition: >
+  "Is this graph a **tree**?" combines two graph checks: **connected** and **acyclic**. The shortcut: a graph with n
+  nodes is a tree exactly when it has n - 1 edges and is connected, so one count plus one search is enough.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "It's a question about connectivity and cycles in an undirected graph."}
+  - {pattern: trees, why: "The answer is about trees, but the input is a plain edge list: you have to check the graph is one."}
+  - {pattern: backtracking, why: "No choices to explore: a single traversal answers it."}
+  - {pattern: greedy, why: "There's nothing to optimize; it's a yes/no structural check."}
+
+approach_quiz:
+  - question: "A graph has n nodes, n - 1 edges, and is connected. Can it have a cycle?"
+    options:
+      - {text: "No: a connected graph needs n - 1 edges, and a cycle would need one more", correct: true, why: "Removing a cycle edge keeps it connected with n - 2 edges, which is impossible."}
+      - {text: "Yes, cycles don't depend on the edge count", why: "With n - 1 edges, a connected graph has no edge to spare for a cycle."}
+      - {text: "Only if n is even", why: "Parity doesn't matter."}
+  - question: "Why store each edge in both adjacency lists?"
+    options:
+      - {text: "Edges are undirected: a search from either end must be able to cross them", correct: true, why: "Otherwise [1, 0] couldn't be followed from 0."}
+      - {text: "To detect duplicates", why: "Duplicates aren't in the input."}
+      - {text: "To count edges", why: "len(edges) already counts them."}
+
+lesson:
+  intuition: |
+    Example 3: 2 edges for 4 nodes. A tree on 4 nodes always has 3 edges, so we already know the answer is no. In
+    example 2 there are 5 edges for 5 nodes, one too many, so some edge closes a cycle. Once the count is exactly
+    n - 1, the only thing that can still go wrong is a split graph, which a single search from node 0 detects.
+  brute_force: |
+    Spread "smallest reachable label" along the edges until nothing changes:
+
+    {{brute}}
+
+    Each pass is O(E), and labels can move one edge per pass, so up to n passes: O(n · E).
+  bottleneck: |
+    The passes redo work on edges whose labels are already settled. A graph search (DFS/BFS) visits each node and
+    edge once.
+  key_insight: |
+    - **Tree ⇔ n - 1 edges and connected.** Check the count first.
+    - Build adjacency lists **in both directions**, run DFS from 0, and count the nodes reached.
+  optimal: |
+    {{solution}}
+
+    - The iterative stack avoids Python's recursion limit on long paths.
+  invariant: |
+    **`seen` holds exactly the nodes reachable from 0 that have been discovered**, and each is pushed once. When the
+    stack empties, `seen` is the whole component of 0.
+  complexity: |
+    - **Time O(n + E):** each node is pushed once and each edge is looked at twice (once from each end).
+    - **Space O(n + E)** for the adjacency lists, `seen` and the stack.
+  edge_cases: |
+    - **n = 1, no edges:** a single node is a tree (True).
+    - **Right count but split:** a cycle in one piece and an isolated node elsewhere; the search catches it.
+    - **Too many edges:** rejected immediately.
+
+hints:
+  - "How many edges does a tree on n nodes have?"
+  - "If the count is right, what else could make it not a tree?"
+  - "Check len(edges) == n - 1, then DFS from 0 over undirected adjacency lists and check that all n nodes were reached."
+pseudocode: |
+  ```
+  if len(edges) != n - 1: return False
+  build adj (both directions)
+  seen = {0}; stack = [0]
+  while stack: pop node; push unseen neighbors, marking them seen
+  return len(seen) == n
+  ```
+scaffold: |
+  class Solution:
+      def validTree(self, n: int, edges: list[list[int]]) -> bool:
+          if ___:
+              return False
+          adj = [[] for _ in range(n)]
+          for a, b in edges:
+              adj[a].append(b)
+              ___
+          seen = {0}
+          stack = [0]
+          while stack:
+              node = stack.pop()
+              for nxt in adj[node]:
+                  if nxt not in seen:
+                      seen.add(nxt)
+                      stack.append(nxt)
+          return ___
+scaffold_answers: ["len(edges) != n - 1", "adj[b].append(a)", "len(seen) == n"]
+
+walkthrough:
+  - title: "Count the edges"
+    explain: "A tree on n nodes has exactly n - 1 edges; any other count is an immediate no."
+    code: |
+      class Solution:
+          def validTree(self, n: int, edges: list[list[int]]) -> bool:
+              if len(edges) != n - 1:  # a tree on n nodes has exactly n - 1 edges
+                  return False
+              # next: check that the edges connect all n nodes
+  - title: "Check that everything is connected"
+    explain: "With the right count, a single DFS from 0 must reach every node."
+    code: |
+      class Solution:
+          def validTree(self, n: int, edges: list[list[int]]) -> bool:
+              if len(edges) != n - 1:  # a tree on n nodes has exactly n - 1 edges
+                  return False
+              adj = [[] for _ in range(n)]
+              for a, b in edges:
+                  adj[a].append(b)
+                  adj[b].append(a)
+              seen = {0}
+              stack = [0]
+              while stack:
+                  node = stack.pop()
+                  for nxt in adj[node]:
+                      if nxt not in seen:
+                          seen.add(nxt)
+                          stack.append(nxt)
+              return len(seen) == n  # n - 1 edges and connected: no room left for a cycle
+
+complexity:
+  solution: {time: "O(n + E)", space: "O(n + E)"}
+  brute: {time: "O(n · E)", space: "O(n)"}
+
+faq:
+  - q: "Could I use union-find instead?"
+    a: "Yes: union each edge's endpoints; if they're already in the same set, that edge closes a cycle. With n - 1 edges and no cycle, the graph is a tree."
+  - q: "Why not just detect cycles with DFS?"
+    a: "You can, but in an undirected graph you must ignore the edge back to the parent. The edge count makes that unnecessary."
+follow_ups:
+  - q: "Return the number of separate pieces instead."
+    a: "Number of Connected Components: run a search from every unseen node and count the searches."
+  - q: "Which edge should be removed to make it a tree, if there's exactly one extra?"
+    a: "Redundant Connection: union-find reports the first edge whose endpoints are already connected."
+key_points:
+  - "Tree ⇔ n - 1 edges + connected."
+  - "Undirected: add each edge to both lists."
+  - "One DFS from 0, count reached nodes."
+  - "O(n + E)."
+
+tests:
+  - {input: {n: 5, edges: [[0, 1], [0, 2], [0, 3], [1, 4]]}, tags: [basic, direction], visible: true}
+  - {input: {n: 5, edges: [[0, 1], [1, 2], [2, 3], [1, 3], [1, 4]]}, tags: [cycle], visible: true}
+  - {input: {n: 4, edges: [[0, 1], [2, 3]]}, tags: [disconnected], visible: true}
+  - {input: {n: 1, edges: []}, tags: [single]}
+  - {input: {n: 2, edges: [[1, 0]]}, tags: [direction]}
+  - {input: {n: 4, edges: [[0, 1], [1, 2], [2, 0]]}, tags: [disconnected, cycle]}
+  - {input: {n: 4, edges: [[3, 2], [2, 1], [1, 0]]}, tags: [direction]}
+  - {input: {n: 3, edges: [[0, 1], [1, 2], [2, 0]]}, tags: [cycle]}
+  - {input: {n: 3, edges: []}, tags: [disconnected]}
+  - {generated: {n: 2000, chain: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "A tree", input: {n: 5, edges: [[0, 1], [0, 2], [0, 3], [1, 4]]}}
+  - {label: "Right count, but split", input: {n: 4, edges: [[0, 1], [1, 2], [2, 0]]}}
+
+common_mistakes:
+  - id: skips-edge-count
+    file: mutants/skips_edge_count.py
+    tags: [cycle]
+    message: "Only connectivity is checked, so a connected graph with a cycle is accepted."
+    fix_hint: "Reject first if len(edges) != n - 1."
+  - id: only-counts-edges
+    file: mutants/only_counts_edges.py
+    tags: [disconnected]
+    message: "n - 1 edges is necessary but not enough: they could form a cycle in one piece and leave a node alone."
+    fix_hint: "Also check that a search from 0 reaches all n nodes."
+  - id: one-way-edges
+    file: mutants/one_way_edges.py
+    tags: [direction]
+    message: "Edges are stored in one direction only, so the search can't cross [1, 0] from 0."
+    fix_hint: "Undirected: append b to adj[a] and a to adj[b]."

@@ -35,7 +35,7 @@ pattern_quiz:
   - {pattern: binary-search, correct: true, why: "Row-by-row order is fully sorted, so one binary search over positions 0..m·n−1 finds the target in O(log(m·n))."}
   - {pattern: two-pointers, why: "The staircase walk from the top-right corner is O(m + n). It's the right tool when only the rows and the columns are separately sorted (Search a 2D Matrix II)."}
   - {pattern: arrays-hashing, why: "Putting everything in a set costs O(m·n), far more than O(log(m·n))."}
-  - {pattern: graphs, why: "There's no need to explore neighbours. The global sorted order gives direct access."}
+  - {pattern: graphs, why: "There's no need to explore neighbors. The global sorted order gives direct access."}
 
 approach_quiz:
   - question: "Which cell holds position p of the row-by-row order, for an m × n matrix?"

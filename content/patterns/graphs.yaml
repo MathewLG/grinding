@@ -1,0 +1,49 @@
+summary: "Nodes and edges, explored with BFS or DFS while marking what's already visited: islands in grids, dependencies, connectivity, shortest steps."
+idea: |
+  A **graph** is a set of nodes joined by edges. Many problems hide one: a grid is a graph whose nodes are cells
+  and whose edges join neighboring cells; courses with prerequisites are a directed graph; words that differ by
+  one letter form a graph too.
+
+  Almost every graph problem is a traversal with a **visited** mark:
+
+  - **DFS** (a stack, or recursion) explores one branch as deep as possible: good for flooding a region,
+    finding components, detecting cycles.
+  - **BFS** (a queue) explores in layers of equal distance: good for the **fewest steps** from one or many sources
+    (Rotting Oranges, Walls and Gates, Word Ladder).
+  - **Topological order** (Kahn's algorithm: repeatedly take nodes with no remaining prerequisites) orders a
+    directed graph, and fails exactly when there's a cycle (Course Schedule).
+  - **Union-Find** merges nodes into components as edges arrive; an edge inside one component closes a cycle
+    (Redundant Connection, Graph Valid Tree).
+
+  Mark nodes as visited **when you push them**, not when you pop them, so nothing is queued twice.
+signals:
+  - "Grids of cells with 'connected', 'region', 'island', 'flood'."
+  - "Dependencies or prerequisites: an order, or whether an order exists."
+  - "Minimum number of steps/moves/transformations: BFS."
+  - "Connected components, cycles, whether a graph is a tree."
+template: |
+  from collections import deque
+
+  def bfs(start):
+      seen = {start}
+      queue = deque([start])
+      steps = 0
+      while queue:
+          for _ in range(len(queue)):      # one layer = one more step
+              node = queue.popleft()
+              for nxt in neighbors(node):
+                  if nxt not in seen:
+                      seen.add(nxt)        # mark when pushing
+                      queue.append(nxt)
+          steps += 1
+complexity: "BFS and DFS visit every node and edge once: O(V + E). On an R × C grid that's O(R · C)."
+pitfalls:
+  - "Forgetting to mark visited cells: infinite loops or double counting."
+  - "Marking on pop instead of on push: the same node gets queued many times."
+  - "Recursive DFS on a large grid overflows Python's recursion limit; use an explicit stack."
+  - "Negative indices wrap around in Python: check 0 ≤ r and 0 ≤ c explicitly."
+  - "Single-source BFS from each source separately when one multi-source BFS would do."
+related:
+  - "Trees: a tree is a connected graph without cycles; tree DFS/BFS are special cases."
+  - "Backtracking: Word Search un-marks cells after exploring; graph traversals keep them marked."
+  - "Advanced Graphs: weighted shortest paths (Dijkstra) and minimum spanning trees."

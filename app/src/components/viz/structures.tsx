@@ -522,6 +522,71 @@ export function TrieView({ s }: { s: VizStruct }) {
   );
 }
 
+type GraphValue = { nodes: unknown[]; edges: [unknown, unknown][]; directed: boolean };
+
+export function GraphView({ s }: { s: VizStruct }) {
+  const g = (s.value as GraphValue) ?? { nodes: [], edges: [], directed: false };
+  const marks = marksMap(s);
+  const n = g.nodes.length;
+  const longest = Math.max(1, ...g.nodes.map((v) => fmt(v, false).length));
+  const R = Math.max(15, Math.ceil(longest * 3.7 + 5)); // fit the label (12px monospace ≈ 7.2px per character)
+  const radius = n <= 1 ? 0 : Math.max(48, (n * (2 * R + 18)) / (2 * Math.PI));
+  const size = 2 * (radius + R + 18);
+  const at = new Map(g.nodes.map((v, i) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n);
+    return [key(v), { x: size / 2 + radius * Math.cos(a), y: size / 2 + radius * Math.sin(a) }];
+  }));
+  const pointers = Object.entries(s.pointers ?? {}) as [string, unknown][];
+  const pointed = new Map<string, string[]>();
+  for (const [label, v] of pointers) pointed.set(key(v), [...(pointed.get(key(v)) ?? []), label]);
+  return (
+    <div>
+      <Title s={s} extra={`${g.directed ? "directed " : ""}graph · ${n} ${n === 1 ? "node" : "nodes"}`} />
+      <div className="overflow-x-auto scrollbar-thin pb-1">
+        {n === 0 ? (
+          <div className="flex h-11 items-center px-2 text-xs italic text-faint">empty graph</div>
+        ) : (
+          <svg width={size} height={size} className="mx-auto block" role="img" aria-label={`${s.name}: graph`}>
+            <defs>
+              <marker id={`arrow-${s.name.replace(/\W/g, "")}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" className="fill-line-strong" />
+              </marker>
+            </defs>
+            {g.edges.map(([a, b], i) => {
+              const p = at.get(key(a)), q = at.get(key(b));
+              if (!p || !q) return null;
+              const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
+              const m = marks.get(key([a, b])) ?? (g.directed ? undefined : marks.get(key([b, a])));
+              return (
+                <line key={i} x1={p.x + (dx / len) * R} y1={p.y + (dy / len) * R} x2={q.x - (dx / len) * (R + 2)} y2={q.y - (dy / len) * (R + 2)}
+                  strokeWidth={m ? 2.5 : 1.5} className={cx("viz-anim", m ? (m === "miss" || m === "mismatch" ? "stroke-bad" : m === "skip" ? "stroke-line opacity-40" : "stroke-ok") : "stroke-line-strong")}
+                  markerEnd={g.directed ? `url(#arrow-${s.name.replace(/\W/g, "")})` : undefined} />
+              );
+            })}
+            {g.nodes.map((v) => {
+              const p = at.get(key(v))!;
+              const m = marks.get(key(v));
+              const labels = pointed.get(key(v));
+              return (
+                <g key={key(v)} className="viz-anim">
+                  <circle cx={p.x} cy={p.y} r={R} strokeWidth={1.5}
+                    className={m ? SVG_MARK[m] : labels ? "fill-ptr/10 stroke-ptr" : "fill-raised stroke-line-strong"}>
+                    {m && <title>{MARK_LABEL[m] ?? m}</title>}
+                  </circle>
+                  <text x={p.x} y={p.y + 4} textAnchor="middle" className="fill-ink font-mono text-xs">{fmt(v, false)}</text>
+                  {labels && (
+                    <text x={p.x} y={p.y - R - 4} textAnchor="middle" className="fill-ptr font-mono text-[11px] font-bold">{labels.join(", ")}</text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function heapLabel(s: VizStruct): string {
   const n = (s.value as TreeValue)?.nodes.length ?? 0;
   return `heap · ${n} ${n === 1 ? "item" : "items"}`;
@@ -537,6 +602,7 @@ export function StructView({ s }: { s: VizStruct }) {
     case "linked": return <LinkedView s={s} />;
     case "tree": return <TreeView s={s} />;
     case "trie": case "calltree": return <TrieView s={s} />;
+    case "graph": return <GraphView s={s} />;
     case "heap": return <TreeView s={s} extra={heapLabel(s)} />;
     default: return null;
   }

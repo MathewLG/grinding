@@ -43,7 +43,7 @@ approach_quiz:
     options:
       - {text: "window length − count of its most common letter", correct: true, why: "Keep the most common letter and change everything else."}
       - {text: "The number of distinct letters minus 1", why: "Each distinct letter may appear many times, and every occurrence must change."}
-      - {text: "The number of letter changes between neighbours", why: "'ABAB' has three changes between neighbours but needs only two replacements."}
+      - {text: "The number of letter changes between neighbors", why: "'ABAB' has three changes between neighbors but needs only two replacements."}
   - question: "Why may we keep only one window and move l forward?"
     options:
       - {text: "If a window is invalid, every window that contains it is invalid too", correct: true, why: "Adding letters never reduces the number of replacements needed, so a start that fails for r also fails for every later r."}

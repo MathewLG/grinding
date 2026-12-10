@@ -1,0 +1,216 @@
+id: course-schedule
+title: Course Schedule
+difficulty: medium
+pattern: graphs
+subpattern: topological order (cycle check)
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/course-schedule/
+
+statement: |
+  There are `numCourses` courses, numbered 0 to `numCourses - 1`. Each pair `[a, b]` in `prerequisites` means you
+  must take course `b` before course `a`. Return `True` if it's possible to take every course, and `False` otherwise.
+examples:
+  - input: {numCourses: 2, prerequisites: [[1, 0]]}
+    output: true
+    explanation: "Take 0, then 1."
+  - input: {numCourses: 2, prerequisites: [[1, 0], [0, 1]]}
+    output: false
+    explanation: "0 needs 1 and 1 needs 0: neither can ever be taken."
+  - input: {numCourses: 4, prerequisites: [[1, 0], [2, 1], [3, 2], [1, 3]]}
+    output: false
+    explanation: "1 → 2 → 3 → 1 is a cycle; course 0 is fine, but the rest is stuck."
+constraints:
+  - "1 ≤ numCourses ≤ 2000, 0 ≤ prerequisites.length ≤ 5000; pairs are distinct"
+
+signature:
+  fn: canFinish
+  params: [{name: numCourses, type: int}, {name: prerequisites, type: "List[List[int]]"}]
+  returns: bool
+
+recognition: >
+  **Dependencies** between items, and the question "is there an order that respects them?" That's a directed graph
+  and a topological order, which exists exactly when there's no cycle. Kahn's algorithm builds the order by
+  repeatedly taking items with no remaining prerequisites.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Courses are nodes and prerequisites are directed edges; an order exists iff the graph has no cycle (topological sort)."}
+  - {pattern: greedy, why: "Kahn's algorithm takes any ready course greedily, but proving it works is graph theory: the question is whether a cycle exists."}
+  - {pattern: backtracking, why: "Trying orders one by one is exponential; a topological sort is linear."}
+  - {pattern: heap, why: "A heap would choose among ready courses (e.g. smallest first), but the order among them doesn't matter here."}
+
+approach_quiz:
+  - question: "When does a course become 'ready' in Kahn's algorithm?"
+    options:
+      - {text: "When the number of its untaken prerequisites drops to 0", correct: true, why: "Then every course it needs has been taken."}
+      - {text: "When one of its prerequisites is taken", why: "It may have other prerequisites still pending."}
+      - {text: "At the start, for every course", why: "Only courses with no prerequisites start ready."}
+  - question: "The queue empties after taking 3 of 5 courses. What does that mean?"
+    options:
+      - {text: "The other 2 sit on a cycle or depend on one: they can never be taken", correct: true, why: "On a cycle, each course waits for another one on the cycle."}
+      - {text: "Those 2 courses have no prerequisites", why: "Then they would have been ready from the start."}
+      - {text: "Process the queue again", why: "Nothing changes: no counter can drop any further."}
+
+lesson:
+  intuition: |
+    Example 3: course 0 has no prerequisites, so take it. That removes one prerequisite of course 1, but 1 still
+    needs 3, which needs 2, which needs 1. None of them ever reaches zero prerequisites, so we get stuck with three
+    courses left. Taking courses as soon as they're free works whenever an order exists; getting stuck means a cycle.
+  brute_force: |
+    Repeatedly scan for a course whose prerequisites are all done:
+
+    {{brute}}
+
+    Up to n rounds, each scanning every course and every prerequisite pair: O(n² · P).
+  bottleneck: |
+    Each round rechecks every course from scratch. Keep, per course, a **counter** of prerequisites not yet taken,
+    and a list of the courses that depend on it: taking a course only touches its dependents.
+  key_insight: |
+    - `after[b]` lists courses that need b; `need[a]` counts a's untaken prerequisites.
+    - Queue every course with `need == 0`. Pop one, count it as taken, and decrement `need` of each course in
+      `after[b]`; queue those that reach 0.
+    - Possible exactly when all courses get taken.
+  optimal: |
+    {{solution}}
+
+    - The order in which ready courses are taken doesn't matter for this yes/no question.
+  invariant: |
+    **A course is queued exactly when all its prerequisites have been taken**, so the taken courses always form a
+    valid partial order. A course on a cycle always waits for another course on that cycle, so it's never queued.
+  complexity: |
+    - **Time O(n + P)** for n courses and P prerequisite pairs: each course is queued once, each pair decremented once.
+    - **Space O(n + P)** for the lists and counters.
+  edge_cases: |
+    - **No prerequisites:** True.
+    - **A course that needs itself** would be a cycle of length 1 (the tests don't include it, but the algorithm handles it).
+    - **A cycle plus independent courses:** still False.
+
+hints:
+  - "Draw courses as nodes and 'b before a' as an arrow b → a. When is it impossible to take them all?"
+  - "Which courses can you take first? After taking one, which courses might become available?"
+  - "Count prerequisites per course; queue courses at 0; when you take one, decrement its dependents and queue those that hit 0. Check whether all were taken."
+pseudocode: |
+  ```
+  build after[b] and need[a] from the pairs
+  ready = courses with need 0; taken = 0
+  while ready:
+    b = pop; taken += 1
+    for a in after[b]: need[a] -= 1; if need[a] == 0: push a
+  return taken == numCourses
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def canFinish(self, numCourses: int, prerequisites: list[list[int]]) -> bool:
+          after = [[] for _ in range(numCourses)]
+          need = [0] * numCourses
+          for a, b in prerequisites:
+              after[b].append(a)
+              need[a] += 1
+          ready = deque(c for c in range(numCourses) if need[c] == 0)
+          taken = 0
+          while ready:
+              b = ready.popleft()
+              taken += 1
+              for a in after[b]:
+                  need[a] -= 1
+                  if ___:
+                      ready.append(a)
+          return ___
+scaffold_answers: ["need[a] == 0", "taken == numCourses"]
+
+walkthrough:
+  - title: "Who depends on whom, and how many prerequisites are left"
+    explain: "after[b] lists the courses unlocked by b; need[a] counts what a still waits for."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def canFinish(self, numCourses: int, prerequisites: list[list[int]]) -> bool:
+              after = [[] for _ in range(numCourses)]  # after[b]: the courses that need b first
+              need = [0] * numCourses  # how many prerequisites each course is still waiting for
+              for a, b in prerequisites:
+                  after[b].append(a)
+                  need[a] += 1
+              # next: take courses as they become free
+  - title: "Take ready courses, unlocking others"
+    explain: "A course becomes ready when its counter reaches 0. If some course is never taken, there's a cycle."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def canFinish(self, numCourses: int, prerequisites: list[list[int]]) -> bool:
+              after = [[] for _ in range(numCourses)]  # after[b]: the courses that need b first
+              need = [0] * numCourses  # how many prerequisites each course is still waiting for
+              for a, b in prerequisites:
+                  after[b].append(a)
+                  need[a] += 1
+              ready = deque(c for c in range(numCourses) if need[c] == 0)
+              taken = 0
+              while ready:
+                  b = ready.popleft()
+                  taken += 1
+                  for a in after[b]:
+                      need[a] -= 1
+                      if need[a] == 0:  # its last prerequisite is done: it can be taken now
+                          ready.append(a)
+              return taken == numCourses  # courses on (or behind) a cycle never become ready
+
+complexity:
+  solution: {time: "O(n + P)", space: "O(n + P)"}
+  brute: {time: "O(n² · P)", space: "O(n)"}
+
+faq:
+  - q: "Can I use DFS instead?"
+    a: "Yes: colour nodes white/grey/black and report a cycle when DFS meets a grey node. Kahn's algorithm avoids deep recursion and also yields an order."
+  - q: "What about duplicate pairs?"
+    a: "They're excluded here; with duplicates, counting each pair in need and decrementing once per pair still works."
+follow_ups:
+  - q: "Return an order in which to take the courses."
+    a: "Course Schedule II: record the courses in the order they're taken."
+  - q: "Minimum number of semesters if any number of ready courses can be taken at once."
+    a: "Process the queue in layers (like BFS levels); the number of layers is the answer."
+key_points:
+  - "Prerequisites = directed graph; feasible ⇔ no cycle."
+  - "Kahn: counters of untaken prerequisites; queue courses at 0."
+  - "All courses taken ⇔ True."
+  - "O(n + P)."
+
+tests:
+  - {input: {numCourses: 2, prerequisites: [[1, 0]]}, tags: [basic], visible: true}
+  - {input: {numCourses: 2, prerequisites: [[1, 0], [0, 1]]}, tags: [cycle], visible: true}
+  - {input: {numCourses: 4, prerequisites: [[1, 0], [2, 1], [3, 2], [1, 3]]}, tags: [partial-cycle, cycle], visible: true}
+  - {input: {numCourses: 3, prerequisites: []}, tags: [independent, start]}
+  - {input: {numCourses: 3, prerequisites: [[1, 0], [2, 0], [2, 1]]}, tags: [waits-for-all, basic]}
+  - {input: {numCourses: 3, prerequisites: [[0, 1], [0, 2]]}, tags: [start, waits-for-all]}
+  - {input: {numCourses: 3, prerequisites: [[0, 1], [1, 2], [2, 0]]}, tags: [cycle]}
+  - {input: {numCourses: 5, prerequisites: [[1, 0], [3, 2], [4, 3], [2, 4]]}, tags: [partial-cycle]}
+  - {input: {numCourses: 4, prerequisites: [[0, 3], [1, 3], [2, 0], [2, 1], [1, 0]]}, tags: [waits-for-all, start]}
+  - {input: {numCourses: 6, prerequisites: [[1, 0], [2, 0], [2, 1], [3, 2], [4, 5], [5, 4]]}, tags: [waits-for-all, cycle]}
+  - {generated: {n: 500, chain: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "A cycle behind course 0", input: {numCourses: 4, prerequisites: [[1, 0], [2, 1], [3, 2], [1, 3]]}}
+  - {label: "Two prerequisites", input: {numCourses: 4, prerequisites: [[0, 3], [1, 3], [2, 0], [2, 1], [1, 0]]}}
+
+common_mistakes:
+  - id: any-progress
+    file: mutants/any_progress.py
+    tags: [partial-cycle]
+    message: "Returning True as soon as some course could be taken ignores the courses stuck on a cycle."
+    fix_hint: "Return taken == numCourses."
+  - id: starts-at-zero
+    file: mutants/starts_at_zero.py
+    tags: [start]
+    message: "Only course 0 is considered as a starting point, but any course with no prerequisites can start."
+    fix_hint: "Queue every course whose need is 0."
+  - id: ignores-other-prereqs
+    file: mutants/ignores_other_prereqs.py
+    tags: [waits-for-all]
+    message: "A course is queued as soon as ONE prerequisite is taken, so courses with several prerequisites are taken too early and counted twice, which can hide a cycle elsewhere."
+    fix_hint: "Queue a course only when need[a] reaches 0."

@@ -1,6 +1,6 @@
 class Solution:
     def subsetsWithDup(self, nums: list[int]) -> list[list[int]]:
-        nums = sorted(nums)  # equal values become neighbours
+        nums = sorted(nums)  # equal values become neighbors
         out = []
         path = []
 

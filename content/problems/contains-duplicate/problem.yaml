@@ -40,7 +40,7 @@ approach_quiz:
   - question: "What is the fastest general approach?"
     options:
       - {text: "One pass with a hash set", correct: true, why: "Each value is checked and inserted in O(1) on average: O(n) total."}
-      - {text: "Sort, then compare neighbours", why: "Correct, with O(1) extra space if sorting in place, but O(n log n) time. A good answer if memory is tight."}
+      - {text: "Sort, then compare neighbors", why: "Correct, with O(1) extra space if sorting in place, but O(n log n) time. A good answer if memory is tight."}
       - {text: "Compare every pair", why: "Correct but O(n²): about 5 billion comparisons for n = 10⁵."}
 
 lesson:
@@ -70,10 +70,10 @@ lesson:
     - **Time O(n):** n iterations, each with an O(1) average set lookup and insert.
     - **Space O(n):** the set can hold every element (when there are no duplicates).
 
-    **The alternative:** sort and compare neighbours, for O(n log n) time and O(1) extra space. Mention the trade-off in an interview.
+    **The alternative:** sort and compare neighbors, for O(n log n) time and O(1) extra space. Mention the trade-off in an interview.
   edge_cases: |
     - **A single element:** the loop runs once, never finds a repeat, and returns `False`.
-    - **Duplicates far apart** (`[5, 6, 7, 6, 8]`): a set catches these; comparing only neighbours misses them.
+    - **Duplicates far apart** (`[5, 6, 7, 6, 8]`): a set catches these; comparing only neighbors misses them.
     - **Negative numbers:** a set handles any hashable value.
 
 hints:
@@ -140,7 +140,7 @@ follow_ups:
   - q: "Return True only if the two equal values are at most k indices apart."
     a: "That's Contains Duplicate II: keep a map value → last index, or a sliding-window set of size k."
   - q: "You can't use extra memory."
-    a: "Sort in place and compare neighbours: O(n log n) time, O(1) extra space."
+    a: "Sort in place and compare neighbors: O(n log n) time, O(1) extra space."
 key_points:
   - "'Seen before?' is a set membership test."
   - "Check before adding; return as soon as a check succeeds."
@@ -170,7 +170,7 @@ common_mistakes:
   - id: adjacent-only
     file: mutants/adjacent_only.py
     tags: [non-adjacent]
-    message: "You may be comparing only **neighbouring** elements. Duplicates can be anywhere in an unsorted list."
+    message: "You may be comparing only **neighboring** elements. Duplicates can be anywhere in an unsorted list."
     fix_hint: "Either sort first, or track every value you've seen in a set."
   - id: inverted
     file: mutants/inverted.py
