@@ -216,4 +216,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   - ✅ Batch 8 (Trees, complete): symmetric tree, path sum, average of levels, minimum difference in BST, sum
     root-to-leaf numbers, flatten to linked list, BST iterator (design problems can now take a tree in the
     constructor), count complete tree nodes
+  - ✅ Batch 9 (Tries + Heap, complete): replace words, longest word in dictionary, find K pairs with smallest
+    sums, reorganize string, longest happy string, IPO
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

@@ -1,0 +1,168 @@
+id: find-k-pairs-with-smallest-sums
+title: Find K Pairs with Smallest Sums
+difficulty: medium
+pattern: heap
+subpattern: k-way merge over sorted rows
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/find-k-pairs-with-smallest-sums/
+
+statement: |
+  `nums1` and `nums2` are sorted in non-decreasing order. A pair takes one value from each. Return the `k` pairs
+  `[u, v]` with the **smallest sums** `u + v`. Pairs with equal sums may come in any order, and any valid choice
+  among tied pairs is accepted.
+examples:
+  - input: {nums1: [1, 7, 11], nums2: [2, 4, 6], k: 3}
+    output: [[1, 2], [1, 4], [1, 6]]
+  - input: {nums1: [1, 1, 2], nums2: [1, 2, 3], k: 2}
+    output: [[1, 1], [1, 1]]
+constraints:
+  - "1 ≤ nums1.length, nums2.length ≤ 10^5"
+  - "1 ≤ k ≤ 10^4 and k ≤ nums1.length · nums2.length"
+
+signature:
+  fn: kSmallestPairs
+  params: [{name: nums1, type: "List[int]"}, {name: nums2, type: "List[int]"}, {name: k, type: int}]
+  returns: "List[List[int]]"
+
+recognition: >
+  The pairs form a grid whose **rows are each sorted**: the k smallest overall come from merging sorted rows, which
+  a min-heap holding one candidate per row does lazily.
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "A min-heap merges the sorted rows, producing pairs in increasing sum order."}
+  - {pattern: two-pointers, why: "Two pointers can't track all the frontier candidates at once."}
+  - {pattern: binary-search, why: "Binary search on the k-th sum works but is harder and still needs to list pairs."}
+  - {pattern: arrays-hashing, why: "Generating all pairs is O(m·n)."}
+
+approach_quiz:
+  - question: "After popping pair (i, j), which new candidate is needed?"
+    options:
+      - {text: "(i, j + 1), the next pair in the same row", correct: true, why: "Every row starts in the heap, so only the row's next column is new."}
+      - {text: "(i + 1, j) and (i, j + 1)", why: "That works only with a visited set; otherwise pairs repeat."}
+      - {text: "All pairs of row i", why: "That's too many pushes."}
+  - question: "Why seed only min(k, len(nums1)) rows?"
+    options:
+      - {text: "Rows beyond k can't contribute: their first pair is beaten by the first pairs of k earlier rows", correct: true, why: "nums1 is sorted, so row k's smallest sum is ≥ those of rows 0..k-1."}
+      - {text: "To save memory only", why: "It's also correct to skip them."}
+      - {text: "Because k ≤ len(nums1)", why: "k can be bigger than len(nums1)."}
+
+lesson:
+  intuition: |
+    Lay out all sums in a grid: row i is nums1[i] + nums2[j] for each j. Each row grows left to right. Finding the
+    k smallest is like merging k sorted lists: always take the smallest front element, then expose the next one in
+    that list.
+  brute_force: |
+    Generate every pair and sort by sum.
+
+    {{brute}}
+  bottleneck: |
+    That's **m · n** pairs (10^10 at the limits) even when k is 3.
+  key_insight: |
+    **Each row is sorted, so a min-heap with one frontier pair per row always holds the next smallest pair.** Pop it,
+    push the next pair from the same row. After k pops you're done: O(k log k).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The heap holds, for every row still in play, the smallest pair of that row not yet output.** So its minimum is
+    the smallest pair not yet output overall.
+  complexity: |
+    - **Time O(k log k):** at most k rows seeded and k pops/pushes, each O(log k).
+    - **Space O(k):** the heap and the output.
+  edge_cases: |
+    - **Ties:** any order or choice among equal sums is fine.
+    - **k = m · n:** every pair is returned.
+    - **Duplicate values:** pairs like [1, 1] can appear more than once.
+
+hints:
+  - "Picture the sums as a grid with sorted rows. What does that remind you of?"
+  - "Merging k sorted lists with a min-heap."
+  - "Seed (nums1[i] + nums2[0], i, 0) for the first k rows; pop, output, push (i, j + 1)."
+pseudocode: |
+  ```
+  heap = [(nums1[i] + nums2[0], i, 0) for i < min(k, m)]
+  while heap and len(out) < k:
+      pop (s, i, j); output (nums1[i], nums2[j])
+      if j + 1 < n: push (nums1[i] + nums2[j+1], i, j+1)
+  ```
+scaffold: |
+  class Solution:
+      def kSmallestPairs(self, nums1: List[int], nums2: List[int], k: int) -> List[List[int]]:
+          heap = [(nums1[i] + nums2[0], i, 0) for i in range(min(k, len(nums1)))]  # each row starts at column 0
+          heapq.heapify(heap)
+          out = []
+          while heap and len(out) < k:
+              _, i, j = heapq.heappop(heap)
+              out.append([nums1[i], nums2[j]])
+              if j + 1 < len(nums2):
+                  heapq.heappush(heap, ___)  # the next pair in row i
+          return out
+scaffold_answers: ["(nums1[i] + nums2[j + 1], i, j + 1)"]
+
+walkthrough:
+  - title: "One candidate per row"
+    explain: "Each row's smallest pair is in column 0."
+    code: |
+      class Solution:
+          def kSmallestPairs(self, nums1: List[int], nums2: List[int], k: int) -> List[List[int]]:
+              heap = [(nums1[i] + nums2[0], i, 0) for i in range(min(k, len(nums1)))]  # each row starts at column 0
+              heapq.heapify(heap)
+              out = []
+  - title: "Pop the smallest, expose the row's next pair"
+    explain: "k pops give the k smallest pairs."
+    code: |
+      class Solution:
+          def kSmallestPairs(self, nums1: List[int], nums2: List[int], k: int) -> List[List[int]]:
+              heap = [(nums1[i] + nums2[0], i, 0) for i in range(min(k, len(nums1)))]  # each row starts at column 0
+              heapq.heapify(heap)
+              out = []
+              while heap and len(out) < k:
+                  _, i, j = heapq.heappop(heap)
+                  out.append([nums1[i], nums2[j]])
+                  if j + 1 < len(nums2):
+                      heapq.heappush(heap, (nums1[i] + nums2[j + 1], i, j + 1))  # the next pair in row i
+              return out
+
+complexity:
+  solution: {time: "O(k log k)", space: "O(k)"}
+  brute: {time: "O(m·n log(m·n))", space: "O(m·n)"}
+
+faq:
+  - q: "Why store indices in the heap and not just values?"
+    a: "The indices tell you which pair comes next in the row."
+  - q: "Could I start from (0, 0) and push both neighbours?"
+    a: "Yes, but (i+1, j+1) is reachable two ways, so you need a visited set to avoid duplicates."
+follow_ups:
+  - q: "k-th smallest element in a sorted matrix?"
+    a: "The same heap-merge over rows, popping k times; or binary search on the value with a counting pass."
+key_points:
+  - "Pairs form a grid of sorted rows."
+  - "Min-heap with one frontier pair per row (first k rows)."
+  - "Pop, output, push the next pair in that row."
+  - "O(k log k)."
+
+tests:
+  - {input: {nums1: [1, 7, 11], nums2: [2, 4, 6], k: 3}, tags: [basic], visible: true}
+  - {input: {nums1: [1, 1, 2], nums2: [1, 2, 3], k: 2}, tags: [dupes], visible: true}
+  - {input: {nums1: [1, 2], nums2: [3], k: 2}, tags: [all-pairs], visible: true}
+  - {input: {nums1: [1, 1, 2], nums2: [1, 2, 3], k: 9}, tags: [all-pairs, dupes]}
+  - {input: {nums1: [-10, -4, 0, 0, 6], nums2: [3, 5, 6, 7, 8, 100], k: 10}, tags: [basic]}
+  - {input: {nums1: [1, 2, 4], nums2: [-1, 1, 2], k: 5}, tags: [basic]}
+  - {generated: {n: 900, m: 900, k: 50, lo: -1000, hi: 1000, seed: 40}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums1: [1, 7, 11], nums2: [2, 4, 6], k: 3}}
+  - {label: "Mixed rows", input: {nums1: [1, 2, 4], nums2: [-1, 1, 2], k: 5}}
+
+common_mistakes:
+  - id: first-column-only
+    file: mutants/first_column_only.py
+    tags: [basic]
+    message: "You walk a single path through the grid with two pointers, so pairs from rows you've left behind are never reconsidered."
+    fix_hint: "Keep one candidate per row in a min-heap."
+  - id: no-visited
+    file: mutants/no_visited.py
+    tags: [dupes]
+    message: "You push both neighbours of every popped pair without remembering which were pushed, so some pairs are output twice."
+    fix_hint: "Seed every row's first pair and push only (i, j + 1), or keep a visited set."

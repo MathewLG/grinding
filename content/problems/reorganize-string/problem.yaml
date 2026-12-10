@@ -1,0 +1,176 @@
+id: reorganize-string
+title: Reorganize String
+difficulty: medium
+pattern: heap
+subpattern: greedy with a cooldown
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/reorganize-string/
+
+statement: |
+  Rearrange the letters of `s` so that **no two adjacent letters are equal**. Return any such arrangement, or `""`
+  if none exists.
+examples:
+  - input: {s: "aab"}
+    output: "aba"
+  - input: {s: "aaab"}
+    output: ""
+constraints:
+  - "1 ≤ s.length ≤ 500"
+  - "lowercase English letters"
+
+signature:
+  fn: reorganizeString
+  params: [{name: s, type: str}]
+  returns: str
+
+recognition: >
+  Arrange items so equal ones are **never next to each other**: greedily place the most frequent item that's
+  allowed (a max-heap), making the one just placed wait a turn.
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "A max-heap by remaining count picks the most frequent allowed letter each step."}
+  - {pattern: greedy, why: "It is greedy, and the heap is what makes the greedy choice fast; we file it under heap."}
+  - {pattern: backtracking, why: "Trying arrangements is factorial."}
+  - {pattern: sliding-window, why: "There's no window over the input."}
+
+approach_quiz:
+  - question: "When is it impossible?"
+    options:
+      - {text: "When some letter appears more than (n + 1) // 2 times", correct: true, why: "Even placed every other slot, its copies would have to touch."}
+      - {text: "When some letter appears more than n // 2 times", why: "'aba' has 2 a's in 3 letters: possible."}
+      - {text: "When there are only two distinct letters", why: "'abab' works."}
+  - question: "Why place the most frequent letter first?"
+    options:
+      - {text: "It's the hardest to spread out; leaving it for later can force copies together", correct: true, why: "With 'aaabc', starting with b and c leaves 'aaa' at the end."}
+      - {text: "It's alphabetically first", why: "Frequency matters, not order."}
+      - {text: "It doesn't matter", why: "A poor order can fail even when an answer exists."}
+
+lesson:
+  intuition: |
+    Deal out letters like cards, always from the biggest pile, but never twice in a row from the same pile. The
+    biggest pile is the one that could get stuck at the end, so keep shrinking it whenever you're allowed to.
+  brute_force: |
+    Trying every permutation (and checking neighbours) is O(n!·n). With 500 letters that's hopeless, so there's no
+    brute force to time; the greedy is the first sensible solution.
+  bottleneck: |
+    Permutations ignore the only thing that matters: how many copies of each letter there are.
+  key_insight: |
+    **Feasible iff the top count ≤ (n + 1) // 2, and then greedy works:** each step, place the most frequent letter
+    other than the previous one. A max-heap gives that letter in O(log 26); the previous letter is held aside for
+    one turn.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`out` never has equal neighbours, and no remaining count exceeds half (rounded up) of the remaining slots**, so
+    the greedy never gets stuck.
+  complexity: |
+    - **Time O(n log σ):** n placements with heap operations on at most σ = 26 letters.
+    - **Space O(σ):** counts and heap (plus the output).
+  edge_cases: |
+    - **One letter:** itself.
+    - **Exactly half, rounded up** ("aab", "aaabb"): possible.
+    - **One too many** ("aaab"): impossible.
+
+hints:
+  - "When is it impossible, in terms of letter counts?"
+  - "Which letter should you place next to avoid getting stuck?"
+  - "Max-heap of (count, letter); pop, place, and push back the previous letter (the one that sat out)."
+pseudocode: |
+  ```
+  if max count > (n + 1) // 2: return ""
+  heap of (-count, letter); held = None
+  while heap:
+      pop most frequent; append it
+      push held back (if any)
+      held = this letter with count - 1 (if > 0)
+  ```
+scaffold: |
+  class Solution:
+      def reorganizeString(self, s: str) -> str:
+          count = collections.Counter(s)
+          if max(count.values()) > ___:
+              return ""  # the most common letter can't be spread out
+          heap = [(-c, ch) for ch, c in count.items()]
+          heapq.heapify(heap)
+          out = []
+          held = None  # the letter just used must sit out one turn
+          while heap:
+              c, ch = heapq.heappop(heap)  # the most common letter that's allowed now
+              out.append(ch)
+              if held:
+                  heapq.heappush(heap, held)
+              held = (c + 1, ch) if c + 1 < 0 else None
+          return "".join(out)
+scaffold_answers: ["(len(s) + 1) // 2"]
+
+walkthrough:
+  - title: "Check feasibility"
+    explain: "The most common letter needs every other slot at worst."
+    code: |
+      class Solution:
+          def reorganizeString(self, s: str) -> str:
+              count = collections.Counter(s)
+              if max(count.values()) > (len(s) + 1) // 2:
+                  return ""  # the most common letter can't be spread out
+  - title: "Greedy with a one-turn cooldown"
+    explain: "Pop the most frequent allowed letter, then release the letter that sat out."
+    code: |
+      class Solution:
+          def reorganizeString(self, s: str) -> str:
+              count = collections.Counter(s)
+              if max(count.values()) > (len(s) + 1) // 2:
+                  return ""  # the most common letter can't be spread out
+              heap = [(-c, ch) for ch, c in count.items()]
+              heapq.heapify(heap)
+              out = []
+              held = None  # the letter just used must sit out one turn
+              while heap:
+                  c, ch = heapq.heappop(heap)  # the most common letter that's allowed now
+                  out.append(ch)
+                  if held:
+                      heapq.heappush(heap, held)
+                  held = (c + 1, ch) if c + 1 < 0 else None
+              return "".join(out)
+
+complexity:
+  solution: {time: "O(n log σ)", space: "O(σ)"}
+
+faq:
+  - q: "Why negative counts?"
+    a: "Python's heapq is a min-heap; negating counts makes the most frequent letter come out first."
+  - q: "Another way?"
+    a: "Sort letters by count and fill even indices 0, 2, 4, … first, then odd ones. Also O(n) after counting."
+follow_ups:
+  - q: "Equal letters must be at least k apart?"
+    a: "Same heap, but hold used letters in a queue for k - 1 turns before pushing them back (Rearrange String k Distance Apart)."
+key_points:
+  - "Impossible iff max count > (n + 1) // 2."
+  - "Place the most frequent allowed letter; the previous one sits out a turn."
+  - "Max-heap over at most 26 letters: O(n log 26)."
+
+tests:
+  - {input: {s: "aab"}, tags: [basic], visible: true}
+  - {input: {s: "aaab"}, tags: [impossible], visible: true}
+  - {input: {s: "a"}, tags: [single], visible: true}
+  - {input: {s: "aaabb"}, tags: [odd]}
+  - {input: {s: "aaabc"}, tags: [odd]}
+  - {input: {s: "vvvlo"}, tags: [odd]}
+  - {input: {s: "aabbcc"}, tags: [basic]}
+  - {input: {s: "bbbbaaacc"}, tags: [odd]}
+  # No perf test: at most 500 letters.
+
+viz_inputs:
+  - {label: "Tight but possible", input: {s: "aaabc"}}
+  - {label: "Impossible", input: {s: "aaab"}}
+
+common_mistakes:
+  - id: strict-half
+    file: mutants/strict_half.py
+    tags: [odd]
+    message: "You call it impossible when a letter fills more than n // 2 slots, but with odd n it can take (n + 1) // 2."
+    fix_hint: "The limit is (len(s) + 1) // 2."
+  - id: no-cooldown
+    file: mutants/no_cooldown.py
+    tags: [basic]
+    message: "You group letters by frequency, which puts equal letters next to each other."
+    fix_hint: "Interleave: place the most frequent letter, then a different one, using a heap and a one-turn hold."

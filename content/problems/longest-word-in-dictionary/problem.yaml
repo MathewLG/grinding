@@ -1,0 +1,187 @@
+id: longest-word-in-dictionary
+title: Longest Word in Dictionary
+difficulty: medium
+pattern: tries
+subpattern: walk only through word ends
+lists: [extended]
+leetcode_url: https://leetcode.com/problems/longest-word-in-dictionary/
+
+statement: |
+  Return the longest word in `words` that can be **built one letter at a time** by other words of the list: every
+  prefix of it (length 1, 2, …) must also be in `words`. If several have the same length, return the
+  alphabetically smallest. Return `""` if there's none.
+examples:
+  - input: {words: ["w", "wo", "wor", "worl", "world"]}
+    output: "world"
+  - input: {words: ["a", "banana", "app", "appl", "ap", "apply", "apple"]}
+    output: "apple"
+    explanation: "Both 'apple' and 'apply' can be built; 'apple' comes first alphabetically."
+constraints:
+  - "1 ≤ words.length ≤ 1000"
+  - "1 ≤ words[i].length ≤ 30, lowercase letters"
+
+signature:
+  fn: longestWord
+  params: [{name: words, type: "List[str]"}]
+  returns: str
+
+recognition: >
+  "Every prefix must also be a word" is a condition on **paths in a trie**: walk only through nodes that end a word,
+  and the deepest reachable word wins.
+
+pattern_quiz:
+  - {pattern: tries, correct: true, why: "A word is buildable exactly when every node on its trie path ends a word."}
+  - {pattern: arrays-hashing, why: "Sorting plus a set of buildable words also works; the trie makes the prefix chain explicit."}
+  - {pattern: graphs, why: "It's a search over a tree, so no visited set is needed."}
+  - {pattern: dp-1d, why: "Buildability does chain (w is buildable if w[:-1] is), but the trie walk is the natural tool."}
+
+approach_quiz:
+  - question: "Which trie nodes may the search step onto?"
+    options:
+      - {text: "Only nodes that end some word", correct: true, why: "A gap in the chain means the longer words aren't buildable."}
+      - {text: "Any node", why: "Then 'banana' would be accepted without 'b', 'ba', …"}
+      - {text: "Only leaves", why: "Inner nodes that end words are the steps of the chain."}
+  - question: "How are ties broken?"
+    options:
+      - {text: "The alphabetically smallest word of the longest length", correct: true, why: "That's the rule in the statement."}
+      - {text: "The first one in the input", why: "Input order doesn't matter."}
+      - {text: "The alphabetically largest", why: "The statement asks for the smallest."}
+
+lesson:
+  intuition: |
+    Picture climbing a ladder where each rung is a word one letter longer than the last. In a trie, rungs are nodes
+    that end words; you may only step on those. The highest rung you can reach is the answer.
+  brute_force: |
+    For each word, check that every shorter prefix is in the list.
+
+    {{brute}}
+  bottleneck: |
+    Each `in words` scans the list, so that's O(n² · L). With a set it's O(n · L²), still recomputing prefixes that
+    many words share. With at most 1000 short words either finishes instantly, so there's no perf test here.
+  key_insight: |
+    **Shared prefixes share trie nodes.** Insert every word, then search from the root, moving only onto children that
+    end a word. Every word reached this way is buildable; keep the longest (alphabetically smallest on ties).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Every node on the search stack ends a word whose prefixes all end words too.**
+  complexity: |
+    - **Time O(total letters · log σ):** building the trie, plus sorting each node's children (σ ≤ 26).
+    - **Space O(total letters):** the trie.
+  edge_cases: |
+    - **No one-letter words:** nothing is buildable; return "".
+    - **A long word with a missing step** ("banana" without "b").
+    - **Ties:** compare alphabetically.
+
+hints:
+  - "In a trie, what does 'every prefix is a word' look like?"
+  - "Every node on the word's path ends some word."
+  - "DFS/BFS from the root through end-of-word nodes only; track the best word."
+pseudocode: |
+  ```
+  build trie, storing the word at its end node
+  search from root, only into children that end a word
+  best = longest reached (smallest alphabetically on ties)
+  ```
+scaffold: |
+  class Solution:
+      def longestWord(self, words: List[str]) -> str:
+          trie = {}
+          for w in words:
+              node = trie
+              for ch in w:
+                  node = node.setdefault(ch, {})
+              node["$"] = w  # the word that ends here
+
+          best = ""
+          stack = [trie]
+          while stack:
+              node = stack.pop()
+              for ch in sorted((c for c in node if c != "$"), reverse=True):
+                  child = node[ch]
+                  if ___:  # only step onto nodes that finish a word
+                      w = child["$"]
+                      if len(w) > len(best) or (len(w) == len(best) and w < best):
+                          best = w
+                      stack.append(child)
+          return best
+scaffold_answers: ["\"$\" in child"]
+
+walkthrough:
+  - title: "Build the trie"
+    explain: "Store each word at the node where it ends."
+    code: |
+      class Solution:
+          def longestWord(self, words: List[str]) -> str:
+              trie = {}
+              for w in words:
+                  node = trie
+                  for ch in w:
+                      node = node.setdefault(ch, {})
+                  node["$"] = w  # the word that ends here
+  - title: "Search through word ends only"
+    explain: "Each reachable node is a buildable word; keep the best."
+    code: |
+      class Solution:
+          def longestWord(self, words: List[str]) -> str:
+              trie = {}
+              for w in words:
+                  node = trie
+                  for ch in w:
+                      node = node.setdefault(ch, {})
+                  node["$"] = w  # the word that ends here
+
+              best = ""
+              stack = [trie]
+              while stack:
+                  node = stack.pop()
+                  for ch in sorted((c for c in node if c != "$"), reverse=True):
+                      child = node[ch]
+                      if "$" in child:  # only step onto nodes that finish a word
+                          w = child["$"]
+                          if len(w) > len(best) or (len(w) == len(best) and w < best):
+                              best = w
+                          stack.append(child)
+              return best
+
+complexity:
+  solution: {time: "O(total letters · log σ)", space: "O(total letters)"}
+  brute: {time: "O(n² · L)", space: "O(1)"}
+
+faq:
+  - q: "Why the '$' key?"
+    a: "It marks a word end and stores the word, and can't collide with a letter."
+  - q: "Simpler alternative?"
+    a: "Sort the words; keep a set of buildable words; a word is buildable if it has length 1 or its prefix without the last letter is in the set."
+follow_ups:
+  - q: "Return all buildable words of maximum length?"
+    a: "Same search; collect every word of the best length instead of one."
+key_points:
+  - "Buildable = every trie node on the path ends a word."
+  - "Search only through word-end nodes."
+  - "Longest wins; alphabetically smallest on ties."
+
+tests:
+  - {input: {words: ["w", "wo", "wor", "worl", "world"]}, tags: [basic], visible: true}
+  - {input: {words: ["a", "banana", "app", "appl", "ap", "apply", "apple"]}, tags: [tie, chain], visible: true}
+  - {input: {words: ["ab", "abc"]}, tags: [none], visible: true}
+  - {input: {words: ["b", "a", "ba", "ab"]}, tags: [tie]}
+  - {input: {words: ["a", "abc", "ab", "abcd", "x", "xyzab"]}, tags: [chain]}
+  - {input: {words: ["k"]}, tags: [single]}
+  # No perf test: at most 1000 words of 30 letters, so even the list-scanning version finishes quickly.
+
+viz_inputs:
+  - {label: "Example 2", input: {words: ["a", "banana", "app", "appl", "ap", "apply", "apple"]}}
+  - {label: "A broken chain", input: {words: ["a", "abc", "ab", "abcd", "x", "xyzab"]}}
+
+common_mistakes:
+  - id: no-chain
+    file: mutants/no_chain.py
+    tags: [chain]
+    message: "You return the longest word without checking that all its prefixes are words too."
+    fix_hint: "Walk the trie only through nodes that end a word."
+  - id: tie-largest
+    file: mutants/tie_largest.py
+    tags: [tie]
+    message: "Among equally long words you keep the alphabetically largest; the rule is the smallest."
+    fix_hint: "On equal length, replace best only when w < best."

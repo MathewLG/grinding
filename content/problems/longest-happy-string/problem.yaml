@@ -1,0 +1,189 @@
+id: longest-happy-string
+title: Longest Happy String
+difficulty: medium
+pattern: heap
+subpattern: greedy with a runner-up
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/longest-happy-string/
+
+statement: |
+  A string is **happy** if it uses only the letters `a`, `b` and `c`, and never contains `"aaa"`, `"bbb"` or
+  `"ccc"`. Using at most `a` a's, `b` b's and `c` c's, return the **longest** happy string. Any longest one is
+  accepted; return `""` if none can be made.
+examples:
+  - input: {a: 1, b: 1, c: 7}
+    output: "ccaccbcc"
+  - input: {a: 7, b: 1, c: 0}
+    output: "aabaa"
+constraints:
+  - "0 ≤ a, b, c ≤ 100, and a + b + c > 0"
+
+signature:
+  fn: longestDiverseString
+  params: [{name: a, type: int}, {name: b, type: int}, {name: c, type: int}]
+  returns: str
+
+recognition: >
+  Build the longest sequence under a "**no k equal in a row**" rule: always use the most plentiful item, and when
+  the rule blocks it, use the runner-up once as a separator. A max-heap keeps them ordered.
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "A max-heap by remaining count gives the most plentiful and the runner-up."}
+  - {pattern: greedy, why: "The strategy is greedy; the heap delivers the greedy choice."}
+  - {pattern: dp-2d, why: "A DP over counts works but is far heavier than needed."}
+  - {pattern: backtracking, why: "Search is exponential and unnecessary."}
+
+approach_quiz:
+  - question: "The last two letters are 'cc' and 'c' is still the most plentiful. What now?"
+    options:
+      - {text: "Place one copy of the runner-up, then keep going", correct: true, why: "It separates the c's so more of them can be used later."}
+      - {text: "Stop", why: "Other letters can still break the run."}
+      - {text: "Place a third c", why: "That breaks the rule."}
+  - question: "Why use the most plentiful letter first?"
+    options:
+      - {text: "It's the one most likely to be stranded at the end with nothing to separate it", correct: true, why: "Spending it early keeps separators for later."}
+      - {text: "It makes the string alphabetical", why: "Order doesn't matter."}
+      - {text: "It doesn't matter", why: "Using the scarce letters first leaves an unbreakable run of the plentiful one."}
+
+lesson:
+  intuition: |
+    The danger is ending up with many copies of one letter and nothing left to put between them. So keep the big
+    pile small: take from it whenever allowed, and only when two in a row block it, spend a single separator from
+    the next pile.
+  brute_force: |
+    Trying all strings is exponential in a + b + c. There's nothing sensible to time, so the greedy is the first
+    real solution.
+  bottleneck: |
+    The search space is huge, but the counts alone decide what to do next.
+  key_insight: |
+    **Greedy on counts: most plentiful allowed letter first; when blocked by two in a row, one runner-up.** A
+    max-heap of (count, letter) gives both in O(log 3).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`out` is always happy**, and the letters still in the heap are exactly those with copies left.
+  complexity: |
+    - **Time O(a + b + c):** one letter per iteration, constant heap work (3 entries).
+    - **Space O(1)** besides the output.
+  edge_cases: |
+    - **Only one letter available** (a = 7, b = c = 0): "aa".
+    - **One letter dominates:** it's capped at 2·(others + 1).
+    - **Balanced counts:** everything is used.
+
+hints:
+  - "Which letter is most at risk of being left over?"
+  - "Use it first, unless the last two letters are already that letter."
+  - "Max-heap of counts; when blocked, pop the runner-up, use it once, push both back."
+pseudocode: |
+  ```
+  heap of (-count, letter)
+  while heap:
+      pop top
+      if last two == top letter:
+          if heap empty: stop
+          pop runner-up; use it once; push both back
+      else: use top; push back if any left
+  ```
+scaffold: |
+  class Solution:
+      def longestDiverseString(self, a: int, b: int, c: int) -> str:
+          heap = [(-n, ch) for n, ch in ((a, "a"), (b, "b"), (c, "c")) if n > 0]
+          heapq.heapify(heap)
+          out = []
+          while heap:
+              n, ch = heapq.heappop(heap)
+              if ___:
+                  if not heap:
+                      break  # only this letter is left, and a third copy isn't allowed
+                  n2, ch2 = heapq.heappop(heap)  # use the runner-up once instead
+                  out.append(ch2)
+                  if n2 + 1 < 0:
+                      heapq.heappush(heap, (n2 + 1, ch2))
+                  heapq.heappush(heap, (n, ch))
+              else:
+                  out.append(ch)
+                  if n + 1 < 0:
+                      heapq.heappush(heap, (n + 1, ch))
+          return "".join(out)
+scaffold_answers: ["len(out) >= 2 and out[-1] == out[-2] == ch"]
+
+walkthrough:
+  - title: "Most plentiful first"
+    explain: "A max-heap (negated counts) of the letters that remain."
+    code: |
+      class Solution:
+          def longestDiverseString(self, a: int, b: int, c: int) -> str:
+              heap = [(-n, ch) for n, ch in ((a, "a"), (b, "b"), (c, "c")) if n > 0]
+              heapq.heapify(heap)
+              out = []
+              while heap:
+                  n, ch = heapq.heappop(heap)
+                  out.append(ch)
+                  if n + 1 < 0:
+                      heapq.heappush(heap, (n + 1, ch))
+              return "".join(out)
+  - title: "Separate with the runner-up when blocked"
+    explain: "Two in a row of the top letter: use one runner-up instead, or stop if there is none."
+    code: |
+      class Solution:
+          def longestDiverseString(self, a: int, b: int, c: int) -> str:
+              heap = [(-n, ch) for n, ch in ((a, "a"), (b, "b"), (c, "c")) if n > 0]
+              heapq.heapify(heap)
+              out = []
+              while heap:
+                  n, ch = heapq.heappop(heap)
+                  if len(out) >= 2 and out[-1] == out[-2] == ch:
+                      if not heap:
+                          break  # only this letter is left, and a third copy isn't allowed
+                      n2, ch2 = heapq.heappop(heap)  # use the runner-up once instead
+                      out.append(ch2)
+                      if n2 + 1 < 0:
+                          heapq.heappush(heap, (n2 + 1, ch2))
+                      heapq.heappush(heap, (n, ch))
+                  else:
+                      out.append(ch)
+                      if n + 1 < 0:
+                          heapq.heappush(heap, (n + 1, ch))
+              return "".join(out)
+
+complexity:
+  solution: {time: "O(a + b + c)", space: "O(1)"}
+
+faq:
+  - q: "Why use the runner-up only once?"
+    a: "One letter is enough to break the run; using more would waste separators the top letter may need later."
+  - q: "Is the result unique?"
+    a: "No: many strings have the maximum length. Any of them is accepted."
+follow_ups:
+  - q: "At most k equal letters in a row?"
+    a: "Same greedy; check the last k letters instead of the last two."
+key_points:
+  - "Use the most plentiful letter whenever allowed."
+  - "Blocked by two in a row → one runner-up as a separator."
+  - "No runner-up → stop."
+  - "O(a + b + c)."
+
+tests:
+  - {input: {a: 1, b: 1, c: 7}, tags: [basic, switch], visible: true}
+  - {input: {a: 7, b: 1, c: 0}, tags: [switch], visible: true}
+  - {input: {a: 0, b: 0, c: 5}, tags: [single-letter], visible: true}
+  - {input: {a: 2, b: 2, c: 1}, tags: [balanced]}
+  - {input: {a: 4, b: 4, c: 3}, tags: [balanced, triple]}
+  - {input: {a: 0, b: 8, c: 11}, tags: [switch, triple]}
+  # No perf test: at most 300 letters.
+
+viz_inputs:
+  - {label: "Example 1", input: {a: 1, b: 1, c: 7}}
+  - {label: "Two letters", input: {a: 0, b: 3, c: 6}}
+
+common_mistakes:
+  - id: allows-triple
+    file: mutants/allows_triple.py
+    tags: [triple]
+    message: "You always take the most plentiful letter, even when it would make three in a row."
+    fix_hint: "Check the last two letters before placing."
+  - id: stops-at-triple
+    file: mutants/stops_at_triple.py
+    tags: [switch]
+    message: "When the top letter is blocked you stop, instead of placing a different letter to separate it."
+    fix_hint: "Use the runner-up once, then continue."
