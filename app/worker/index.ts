@@ -146,8 +146,16 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   return json({ error: "method not allowed" }, 405);
 }
 
+/** Settings pasted into the dashboard often pick up spaces or newlines; ignore them. */
+function tidy(env: Env): Env {
+  const t = (v?: string) => v?.trim() || undefined;
+  return { ...env, GITHUB_CLIENT_ID: t(env.GITHUB_CLIENT_ID), GITHUB_CLIENT_SECRET: t(env.GITHUB_CLIENT_SECRET),
+    ALLOWED_GITHUB_USERS: t(env.ALLOWED_GITHUB_USERS), DEV_USER: t(env.DEV_USER) };
+}
+
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, rawEnv: Env): Promise<Response> {
+    const env = tidy(rawEnv);
     const url = new URL(req.url);
     if (url.pathname.startsWith("/api/")) return handleApi(req, env, url);
     return env.ASSETS.fetch(req);
