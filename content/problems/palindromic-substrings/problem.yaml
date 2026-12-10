@@ -1,0 +1,178 @@
+id: palindromic-substrings
+title: Palindromic Substrings
+difficulty: medium
+pattern: dp-1d
+subpattern: expand around centers (counting)
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/palindromic-substrings/
+
+statement: |
+  Return how many contiguous substrings of `s` read the same forwards and backwards. Substrings at different
+  positions count separately even if they're equal.
+examples:
+  - input: {s: "abc"}
+    output: 3
+    explanation: "\"a\", \"b\", \"c\"."
+  - input: {s: "aaa"}
+    output: 6
+    explanation: "Three \"a\", two \"aa\", one \"aaa\"."
+  - input: {s: "abba"}
+    output: 6
+    explanation: "Four single letters, \"bb\" and \"abba\"."
+constraints:
+  - "1 ≤ s.length ≤ 2000; lowercase letters"
+
+signature:
+  fn: countSubstrings
+  params: [{name: s, type: str}]
+  returns: int
+
+recognition: >
+  Counting palindromic substrings: each one grows from a smaller palindrome with the same center. **Expanding around
+  all 2n - 1 centers** enumerates every palindrome exactly once, with no table.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "is_pal(l, r) depends on is_pal(l + 1, r - 1); center expansion follows that recurrence."}
+  - {pattern: sliding-window, why: "Windows don't grow outward from a center."}
+  - {pattern: arrays-hashing, why: "Hashing substrings doesn't tell you which are palindromes."}
+  - {pattern: backtracking, why: "There's nothing to choose; each substring is or isn't a palindrome."}
+
+approach_quiz:
+  - question: "Around one center, how many palindromes are there?"
+    options:
+      - {text: "One per successful expansion step", correct: true, why: "Each step adds a matching outer pair, giving a new, longer palindrome."}
+      - {text: "At most one", why: "\"aaa\" has \"a\" and \"aaa\" around its middle letter."}
+      - {text: "Two: an odd and an even one", why: "Odd and even palindromes have different centers."}
+  - question: "Why does every palindrome get counted exactly once?"
+    options:
+      - {text: "Each palindrome has exactly one center, and expansions from that center reach it", correct: true, why: "Different centers produce different substrings."}
+      - {text: "Because we use a set", why: "No set is used; equal substrings at different positions count separately."}
+      - {text: "Because we skip duplicates", why: "Duplicates at different positions must be counted."}
+
+lesson:
+  intuition: |
+    "aaa": around letter 1, "a" is a palindrome, then the outer pair a = a gives "aaa": 2. Around letter 0 and 2:
+    1 each. Around each of the 2 gaps: "aa": 1 each. Total 6. Every palindrome is found from its own center, and an
+    expansion stops as soon as the outer letters differ.
+  brute_force: |
+    Check every substring:
+
+    {{brute}}
+
+    O(n²) substrings × O(n) check: O(n³).
+  bottleneck: |
+    Palindromes sharing a center are rechecked from scratch. Expanding outward checks each new one with a single
+    comparison.
+  key_insight: |
+    - For each of the 2n - 1 centers, expand while `s[l] == s[r]`, adding 1 per step.
+  optimal: |
+    {{solution}}
+
+    - The count is the number of palindromes, so it can be as large as n(n + 1)/2 for "aaaa…", which is also the
+      number of loop steps.
+  invariant: |
+    **Each loop step around a center adds exactly one new palindrome**, s[l:r + 1], longer than the previous one.
+  complexity: |
+    - **Time O(n²)** in the worst case (all equal letters); O(n + number of palindromes) in general.
+    - **Space O(1).**
+  edge_cases: |
+    - **One letter:** 1.
+    - **All equal:** n(n + 1)/2.
+    - **No repeated neighbors:** just n.
+
+hints:
+  - "Where is the middle of a palindrome? Count the possible middles."
+  - "From a middle, how do you find all palindromes around it?"
+  - "Expand from each of the 2n - 1 centers, counting each successful step."
+pseudocode: |
+  ```
+  count = 0
+  for center in 0 .. 2n - 2:
+    l, r = center // 2, (center + 1) // 2
+    while in range and s[l] == s[r]: count += 1; l -= 1; r += 1
+  return count
+  ```
+scaffold: |
+  class Solution:
+      def countSubstrings(self, s: str) -> int:
+          count = 0
+          for center in range(___):
+              l, r = center // 2, (center + 1) // 2
+              while l >= 0 and r < len(s) and s[l] == s[r]:
+                  ___
+                  l -= 1
+                  r += 1
+          return count
+scaffold_answers: ["2 * len(s) - 1", "count += 1"]
+
+walkthrough:
+  - title: "All centers"
+    explain: "Letters and gaps: 2n - 1 places a palindrome can be centered."
+    code: |
+      class Solution:
+          def countSubstrings(self, s: str) -> int:
+              count = 0
+              for center in range(2 * len(s) - 1):  # len(s) centers on letters, len(s) - 1 between letters
+                  l, r = center // 2, (center + 1) // 2
+                  # next: count palindromes around this center
+              return count
+  - title: "Count every successful expansion"
+    explain: "Each matching outer pair gives one more palindrome."
+    code: |
+      class Solution:
+          def countSubstrings(self, s: str) -> int:
+              count = 0
+              for center in range(2 * len(s) - 1):  # len(s) centers on letters, len(s) - 1 between letters
+                  l, r = center // 2, (center + 1) // 2
+                  while l >= 0 and r < len(s) and s[l] == s[r]:
+                      count += 1  # s[l:r + 1] is a palindrome; the next one around this center needs a matching outer pair
+                      l -= 1
+                      r += 1
+              return count
+
+complexity:
+  solution: {time: "O(n²)", space: "O(1)"}
+  brute: {time: "O(n³)", space: "O(1)"}
+
+faq:
+  - q: "Do equal substrings count twice?"
+    a: "Yes: \"a\" at index 0 and \"a\" at index 2 are different substrings."
+  - q: "Is there a table-based DP?"
+    a: "is_pal[l][r] filled by increasing length; count the True entries. Same O(n²) time, O(n²) space."
+follow_ups:
+  - q: "Return the longest one instead."
+    a: "Longest Palindromic Substring: same expansion, keep the best range."
+  - q: "Minimum cuts to split s into palindromes."
+    a: "Palindrome Partitioning II: cuts[i] = min over palindromes ending at i of cuts[start - 1] + 1."
+key_points:
+  - "2n - 1 centers."
+  - "One palindrome per successful expansion step."
+  - "O(n²) time, O(1) space."
+
+tests:
+  - {input: {s: "abc"}, tags: [basic], visible: true}
+  - {input: {s: "aaa"}, tags: [nested, even], visible: true}
+  - {input: {s: "abba"}, tags: [even], visible: true}
+  - {input: {s: "a"}, tags: [single]}
+  - {input: {s: "aba"}, tags: [nested]}
+  - {input: {s: "aabbaa"}, tags: [even, nested]}
+  - {input: {s: "abcdcbx"}, tags: [nested]}
+  - {generated: {n: 1600}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "aaa", input: {s: "aaa"}}
+  - {label: "abba", input: {s: "abba"}}
+
+common_mistakes:
+  - id: odd-only
+    file: mutants/odd_only.py
+    tags: [even]
+    message: "Only letter centers are tried, so even-length palindromes like \"bb\" are never counted."
+    fix_hint: "Also expand from the gaps between letters."
+  - id: one-per-center
+    file: mutants/one_per_center.py
+    tags: [nested]
+    message: "Each center counts at most one palindrome, but \"aba\" and \"b\" share a center."
+    fix_hint: "Keep expanding while the ends match, counting each step."

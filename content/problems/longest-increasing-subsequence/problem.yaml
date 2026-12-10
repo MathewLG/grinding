@@ -1,0 +1,194 @@
+id: longest-increasing-subsequence
+title: Longest Increasing Subsequence
+difficulty: medium
+pattern: dp-1d
+subpattern: LIS (DP, then patience sorting)
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/longest-increasing-subsequence/
+
+statement: |
+  Return the length of the longest strictly increasing subsequence of `nums`. A subsequence keeps the original order
+  but may skip elements.
+examples:
+  - input: {nums: [10, 9, 2, 5, 3, 7, 101, 18]}
+    output: 4
+    explanation: "For example 2, 3, 7, 101."
+  - input: {nums: [0, 1, 0, 3, 2, 3]}
+    output: 4
+    explanation: "0, 1, 2, 3."
+  - input: {nums: [7, 7, 7, 7]}
+    output: 1
+    explanation: "Equal values don't count as increasing."
+constraints:
+  - "1 ≤ nums.length ≤ 2500, -10⁴ ≤ nums[i] ≤ 10⁴"
+
+signature:
+  fn: lengthOfLIS
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Longest **subsequence** with an order property" is DP over the position where it ends: longest[i] = 1 + max
+  longest[j] over earlier j with nums[j] < nums[i]. The O(n log n) refinement keeps only the **smallest ending for
+  each length** and binary-searches it.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "longest[i] from earlier positions; the tails array is an optimized form of that DP."}
+  - {pattern: binary-search, why: "Binary search speeds up the tails version, but the idea that makes it correct is DP."}
+  - {pattern: sliding-window, why: "A subsequence can skip elements; windows are contiguous."}
+  - {pattern: greedy, why: "Keeping the first increasing run you see fails on [3, 0, 2]; replacing endings is what fixes it."}
+
+approach_quiz:
+  - question: "In the O(n²) DP, what is longest[i]?"
+    options:
+      - {text: "The longest increasing subsequence that ends exactly at index i", correct: true, why: "Then the answer is the max over all i."}
+      - {text: "The longest increasing subsequence within nums[:i + 1]", why: "That's the running answer, but it doesn't say what the last value is, which the recurrence needs."}
+      - {text: "The number of elements smaller than nums[i]", why: "Smaller elements may not be in increasing order."}
+  - question: "Why replace tails[k] with x instead of ignoring x?"
+    options:
+      - {text: "A smaller ending for the same length lets more future numbers extend it", correct: true, why: "In [3, 0, 2, …], 0 replacing 3 lets 2 extend to length 2."}
+      - {text: "To keep tails sorted", why: "It stays sorted either way; replacing is about better endings."}
+      - {text: "Because x is the newest", why: "Recency doesn't matter; size does."}
+
+lesson:
+  intuition: |
+    [0, 1, 0, 3, 2, 3]: the subsequence ending at the last 3 can come after 2, which comes after 1, after 0: length 4.
+    For every position, the best subsequence ending there extends the best one ending at some smaller earlier value.
+    That's an O(n²) DP. A sharper observation: for each length, only the **smallest possible ending** matters.
+  brute_force: |
+    The O(n²) DP: for each i, look back at every j < i:
+
+    {{brute}}
+  bottleneck: |
+    Looking back at all j is wasteful. Keep `tails[k]` = smallest ending of any increasing subsequence of length
+    k + 1. tails is strictly increasing, so the right place for x is found by **binary search**.
+  key_insight: |
+    - For each x, find the first tail ≥ x (`bisect_left`).
+    - If none, x extends the longest: append. Otherwise replace that tail with x.
+    - The answer is `len(tails)`.
+  optimal: |
+    {{solution}}
+
+    - `bisect_left` (not right) makes the comparison strict, so equal values never extend a subsequence.
+  invariant: |
+    **tails is strictly increasing, and tails[k] is the smallest end of an increasing subsequence of length k + 1
+    among the numbers seen so far.**
+  complexity: |
+    - **Time O(n log n):** one binary search per number.
+    - **Space O(n)** for tails.
+  edge_cases: |
+    - **All equal:** 1.
+    - **Strictly decreasing:** 1 (tails keeps getting its only entry replaced).
+    - **Already increasing:** n.
+
+hints:
+  - "Define the best subsequence ending at index i. Which earlier positions can it extend?"
+  - "For each length, does it matter which subsequence you keep? Which ending is the most useful?"
+  - "Keep tails (smallest ending per length); binary search where x goes; append or replace."
+pseudocode: |
+  ```
+  tails = []
+  for x in nums:
+    k = first index with tails[k] >= x
+    if k == len(tails): append x else tails[k] = x
+  return len(tails)
+  ```
+scaffold: |
+  from bisect import bisect_left
+
+
+  class Solution:
+      def lengthOfLIS(self, nums: list[int]) -> int:
+          tails = []
+          for x in nums:
+              k = ___
+              if k == len(tails):
+                  ___
+              else:
+                  tails[k] = x
+          return len(tails)
+scaffold_answers: ["bisect_left(tails, x)", "tails.append(x)"]
+
+walkthrough:
+  - title: "Smallest ending per length"
+    explain: "tails starts empty: no subsequence seen yet."
+    code: |
+      from bisect import bisect_left
+
+
+      class Solution:
+          def lengthOfLIS(self, nums: list[int]) -> int:
+              tails = []  # tails[k]: smallest last value of any increasing subsequence of length k + 1 seen so far
+              # next: place each number with binary search
+              return len(tails)
+  - title: "Append or replace via binary search"
+    explain: "x extends the longest if it beats every tail; otherwise it improves the ending for some shorter length."
+    code: |
+      from bisect import bisect_left
+
+
+      class Solution:
+          def lengthOfLIS(self, nums: list[int]) -> int:
+              tails = []  # tails[k]: smallest last value of any increasing subsequence of length k + 1 seen so far
+              for x in nums:
+                  k = bisect_left(tails, x)  # first tail >= x: x can end a subsequence of length k + 1
+                  if k == len(tails):
+                      tails.append(x)  # x is bigger than every tail: the longest subsequence grows by one
+                  else:
+                      tails[k] = x  # same length, smaller ending: leaves more room for later numbers
+              return len(tails)
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Is tails an actual increasing subsequence?"
+    a: "Not necessarily; it mixes endings from different subsequences. Only its length is meaningful."
+  - q: "Is the O(n²) DP acceptable in an interview?"
+    a: "Usually yes for n ≤ 2500; the O(n log n) version is the follow-up."
+follow_ups:
+  - q: "Return one longest subsequence."
+    a: "With the O(n²) DP, store a parent index per i and walk back from the best end."
+  - q: "Count the longest increasing subsequences."
+    a: "O(n²) DP keeping (length, count) for each i."
+key_points:
+  - "DP: longest ending at i, from smaller earlier values."
+  - "Only the smallest ending per length matters."
+  - "bisect_left for strictly increasing."
+  - "O(n log n)."
+
+tests:
+  - {input: {nums: [10, 9, 2, 5, 3, 7, 101, 18]}, tags: [basic, replace], visible: true}
+  - {input: {nums: [0, 1, 0, 3, 2, 3]}, tags: [basic, gap], visible: true}
+  - {input: {nums: [7, 7, 7, 7]}, tags: [duplicates], visible: true}
+  - {input: {nums: [5]}, tags: [single]}
+  - {input: {nums: [3, 0, 2]}, tags: [replace]}
+  - {input: {nums: [-4, -1, -3, 4]}, tags: [gap]}
+  - {input: {nums: [4, 10, 4, 3, 8, 9]}, tags: [replace, gap]}
+  - {input: {nums: [1, 3, 3, 4]}, tags: [duplicates]}
+  - {input: {nums: [5, 4, 3, 2, 1]}, tags: [basic]}
+  - {generated: {n: 2500, top: 10000}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Eight numbers", input: {nums: [10, 9, 2, 5, 3, 7, 101, 18]}}
+  - {label: "Replacing a tail", input: {nums: [4, 10, 4, 3, 8, 9]}}
+
+common_mistakes:
+  - id: allows-equal
+    file: mutants/allows_equal.py
+    tags: [duplicates]
+    message: "bisect_right lets an equal value extend a subsequence, but it must be strictly increasing."
+    fix_hint: "Use bisect_left."
+  - id: never-replaces
+    file: mutants/never_replaces.py
+    tags: [replace]
+    message: "Only appending keeps the first run of endings; a smaller ending found later is ignored, so longer subsequences are missed."
+    fix_hint: "Replace the first tail ≥ x with x."
+  - id: contiguous-run
+    file: mutants/contiguous_run.py
+    tags: [gap]
+    message: "Counting adjacent increases finds the longest increasing run, but a subsequence may skip elements."
+    fix_hint: "Use the DP over subsequences ending at each index (or tails)."

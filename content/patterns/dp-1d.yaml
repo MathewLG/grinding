@@ -1,0 +1,45 @@
+summary: "Answer for position i built from the answers for a few earlier positions: stairs, robbers, decodings, coin sums, subsequences."
+idea: |
+  **Dynamic programming** solves a problem by solving smaller versions of it **once** and reusing the answers.
+  It applies when:
+
+  - the answer for a size-i problem can be written in terms of answers for smaller sizes (a **recurrence**), and
+  - the same smaller problems come up again and again (**overlapping subproblems**), which is what makes plain
+    recursion exponential.
+
+  The recipe:
+
+  1. **Define the state** in words: "dp[i] = the number of ways to reach step i", "the most money from the first i
+     houses", "can s[:i] be split into words?".
+  2. **Write the recurrence** by looking at the last decision: the last step was 1 or 2 stairs; the last house was
+     robbed or not; the last coin was c.
+  3. **Base cases** for the smallest sizes.
+  4. **Order**: fill i from small to large so everything dp[i] needs is ready.
+  5. **Compress** when dp[i] only uses the last one or two values: keep two variables instead of a list.
+
+  Top-down recursion with memoization (`@cache`) and bottom-up loops compute the same table; bottom-up avoids
+  Python's recursion limit.
+signals:
+  - "Count the ways, or find the min/max, over sequences of choices."
+  - "The brute force recursion calls itself on the same arguments many times."
+  - "Each choice only depends on a prefix (or the last few elements)."
+  - "Words like 'decode', 'climb', 'rob', 'coins', 'break into', 'subsequence'."
+template: |
+  def solve(nums):
+      n = len(nums)
+      dp = [0] * (n + 1)          # dp[i]: answer for the first i items
+      dp[0] = BASE
+      for i in range(1, n + 1):
+          dp[i] = best_of(dp[i - 1] ..., dp[i - 2] ...)   # last decision
+      return dp[n]
+complexity: "O(number of states × work per state). Most 1-D problems are O(n) time; O(1) space after compression. Coin Change is O(amount · coins), LIS O(n²) (or O(n log n))."
+pitfalls:
+  - "Fuzzy state definitions: write down exactly what dp[i] means, including whether i is inclusive."
+  - "Wrong base cases (dp[0] for 'empty' is often 1 for counting and 0 for sums)."
+  - "Filling in the wrong order, reading entries that aren't computed yet."
+  - "Top-down recursion overflowing Python's recursion limit on large n."
+  - "Greedy shortcuts that look right but fail (Coin Change with coins 1, 3, 4 and amount 6)."
+related:
+  - "Backtracking: the brute force; DP is backtracking plus remembering results."
+  - "2-D DP: the same recipe when the state needs two indices."
+  - "Greedy: when one choice is always safe, the table collapses to a single pass."

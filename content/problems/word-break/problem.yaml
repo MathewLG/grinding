@@ -1,0 +1,180 @@
+id: word-break
+title: Word Break
+difficulty: medium
+pattern: dp-1d
+subpattern: prefix splits
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/word-break/
+
+statement: |
+  Return `True` if the string `s` can be cut into a sequence of one or more words from `wordDict` (words may be
+  reused), and `False` otherwise.
+examples:
+  - input: {s: "applepenapple", wordDict: ["apple", "pen"]}
+    output: true
+    explanation: "apple + pen + apple."
+  - input: {s: "catsandog", wordDict: ["cats", "dog", "sand", "and", "cat"]}
+    output: false
+    explanation: "cats + and leaves \"og\"; cat + sand leaves \"og\"."
+  - input: {s: "aab", wordDict: ["aa", "a", "ab"]}
+    output: true
+    explanation: "a + ab. Taking the longer \"aa\" first leads to a dead end."
+constraints:
+  - "1 ≤ s.length ≤ 300, 1 ≤ wordDict.length ≤ 1000, 1 ≤ word length ≤ 20; distinct lowercase words"
+
+signature:
+  fn: wordBreak
+  params: [{name: s, type: str}, {name: wordDict, type: "List[str]"}]
+  returns: bool
+
+recognition: >
+  "Can this string be **split into valid pieces**?" The first i letters split exactly when some dictionary word ends
+  at i and the letters before it split: a yes/no DP over prefixes.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "ok[i] = any(ok[i - len(w)] and s ends with w at i)."}
+  - {pattern: tries, why: "A trie can speed up the word lookups, but the core is the prefix DP."}
+  - {pattern: backtracking, why: "Trying splits recursively is exponential without remembering results."}
+  - {pattern: greedy, why: "Taking the longest (or shortest) word first can hit a dead end (\"aab\")."}
+
+approach_quiz:
+  - question: "What does ok[i] depend on?"
+    options:
+      - {text: "ok[i - n] for each word length n with s[i - n:i] in the dictionary", correct: true, why: "The last word ends at i; the rest must split."}
+      - {text: "ok[i - 1] only", why: "The last word can be longer than one letter."}
+      - {text: "Whether s[:i] is itself a word", why: "That's one case (n = i), not the only one."}
+  - question: "Why is ok[0] = True?"
+    options:
+      - {text: "The empty prefix is split into zero words, so a first word can start there", correct: true, why: "Without it, nothing could ever be True."}
+      - {text: "Because s is non-empty", why: "It's about the empty prefix, not s."}
+      - {text: "Convention only", why: "It's what makes words at the start count."}
+
+lesson:
+  intuition: |
+    "aab" with ["aa", "a", "ab"]: greedily taking "aa" leaves "b", a dead end, but "a" + "ab" works. Rather than
+    guess, ask for each prefix length i: does some word end exactly at i, with a splittable prefix before it? "a"
+    (yes), "aa" (yes), "aab": "ab" ends here and "a" splits: yes.
+  brute_force: |
+    Try every word at every position recursively:
+
+    {{brute}}
+
+    With words like a, aa, aaa, … the same suffixes are tried exponentially often.
+  bottleneck: |
+    There are only len(s) + 1 suffixes (or prefixes). Remember whether each prefix splits.
+  key_insight: |
+    - `ok[0] = True`.
+    - For i = 1..len(s): `ok[i]` is True if, for some word length n, `ok[i - n]` and `s[i - n:i]` is a word.
+    - Only lengths that occur in the dictionary need checking.
+  optimal: |
+    {{solution}}
+
+    - With word lengths up to 20, each `ok[i]` checks at most 20 slices.
+  invariant: |
+    **When computing ok[i], every ok[j] for j < i is final.** So ok[i] tries every possible last word.
+  complexity: |
+    - **Time O(n · L · m)** for n letters, L distinct word lengths and slices of length up to m (hashing a slice
+      costs its length).
+    - **Space O(n + total dictionary size).**
+  edge_cases: |
+    - **Whole string is a word:** n = i with ok[0].
+    - **Dead ends that greedy falls into:** handled.
+    - **No word fits at all:** False.
+
+hints:
+  - "Greedy longest-first fails on \"aab\" with [\"aa\", \"a\", \"ab\"]. What must you try instead?"
+  - "Define ok[i] for prefixes. What's the last word of a split of s[:i]?"
+  - "ok[0] = True; ok[i] = any(ok[i - n] and s[i - n:i] in words); return ok[len(s)]."
+pseudocode: |
+  ```
+  ok = [True] + [False] * n
+  for i in 1..n:
+    ok[i] = any(ok[i - len] and s[i - len:i] in words for each word length)
+  return ok[n]
+  ```
+scaffold: |
+  class Solution:
+      def wordBreak(self, s: str, wordDict: list[str]) -> bool:
+          words = set(wordDict)
+          lengths = sorted({len(w) for w in words})
+          ok = ___
+          for i in range(1, len(s) + 1):
+              ok[i] = any(n <= i and ___ and s[i - n:i] in words for n in lengths)
+          return ok[len(s)]
+scaffold_answers: ["[True] + [False] * len(s)", "ok[i - n]"]
+
+walkthrough:
+  - title: "Words in a set, and the empty prefix"
+    explain: "A set gives O(1) lookups; ok[0] = True lets the first word start at 0."
+    code: |
+      class Solution:
+          def wordBreak(self, s: str, wordDict: list[str]) -> bool:
+              words = set(wordDict)
+              lengths = sorted({len(w) for w in words})
+              ok = [True] + [False] * len(s)  # ok[i]: the first i letters split into words; the empty prefix does
+              # next: decide each prefix from shorter ones
+  - title: "Try every possible last word"
+    explain: "ok[i] holds if a word ends at i after a prefix that splits."
+    code: |
+      class Solution:
+          def wordBreak(self, s: str, wordDict: list[str]) -> bool:
+              words = set(wordDict)
+              lengths = sorted({len(w) for w in words})
+              ok = [True] + [False] * len(s)  # ok[i]: the first i letters split into words; the empty prefix does
+              for i in range(1, len(s) + 1):
+                  ok[i] = any(n <= i and ok[i - n] and s[i - n:i] in words for n in lengths)  # last word is s[i - n:i]
+              return ok[len(s)]
+
+complexity:
+  solution: {time: "O(n · L · m)", space: "O(n + total dictionary size)"}
+  brute: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "Why loop over word lengths rather than all j < i?"
+    a: "Both work; lengths are fewer (≤ 20 here), so it's faster."
+  - q: "Top-down with @cache?"
+    a: "Fine too: can(i) = any(s.startswith(w, i) and can(i + len(w))). Same complexity, with recursion depth up to n."
+follow_ups:
+  - q: "Return all the sentences (Word Break II)."
+    a: "Backtracking guided by the DP (only follow splits that can finish); the output can be exponential."
+  - q: "Fewest words in a split."
+    a: "Store the minimum count instead of a boolean: best[i] = min(best[i - n] + 1)."
+key_points:
+  - "ok[i]: prefix of length i splits."
+  - "ok[0] = True."
+  - "Last word ends at i, rest must split."
+  - "Greedy fails; try all last words."
+
+tests:
+  - {input: {s: "applepenapple", wordDict: ["apple", "pen"]}, tags: [basic], visible: true}
+  - {input: {s: "catsandog", wordDict: ["cats", "dog", "sand", "and", "cat"]}, tags: [basic, chain], visible: true}
+  - {input: {s: "aab", wordDict: ["aa", "a", "ab"]}, tags: [greedy], visible: true}
+  - {input: {s: "ab", wordDict: ["b"]}, tags: [chain]}
+  - {input: {s: "a", wordDict: ["a"]}, tags: [basic]}
+  - {input: {s: "bbab", wordDict: ["ab", "bb", "bba"]}, tags: [greedy]}
+  - {input: {s: "leetcode", wordDict: ["leet", "code"]}, tags: [basic]}
+  - {input: {s: "aaaaaaab", wordDict: ["a", "aa", "aaa"]}, tags: [chain]}
+  - {generated: {n: 22, trap: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Greedy dead end", input: {s: "aab", wordDict: ["aa", "a", "ab"]}}
+  - {label: "catsandog", input: {s: "catsandog", wordDict: ["cats", "dog", "sand", "and", "cat"]}}
+
+common_mistakes:
+  - id: greedy-longest
+    file: mutants/greedy_longest.py
+    tags: [greedy]
+    message: "Always taking the longest fitting word can walk into a dead end that a shorter word avoids."
+    fix_hint: "Consider every word that could end at each position (DP)."
+  - id: ignores-prefix
+    file: mutants/ignores_prefix.py
+    tags: [chain]
+    message: "A word ending at i is accepted even if the letters before it can't be split."
+    fix_hint: "Require ok[i - n] as well."
+  - id: empty-not-ok
+    file: mutants/empty_not_ok.py
+    tags: [basic]
+    message: "ok[0] is False, so no first word can ever start and everything stays False."
+    fix_hint: "ok[0] = True."

@@ -1,0 +1,183 @@
+id: longest-palindromic-substring
+title: Longest Palindromic Substring
+difficulty: medium
+pattern: dp-1d
+subpattern: expand around centers
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/longest-palindromic-substring/
+
+statement: |
+  Return the longest contiguous piece of `s` that reads the same forwards and backwards. If several have the same
+  maximum length, any of them is accepted.
+examples:
+  - input: {s: "babad"}
+    output: "bab"
+    explanation: "\"aba\" is equally long and also accepted."
+  - input: {s: "cbbd"}
+    output: "bb"
+  - input: {s: "forgeeksskeegfor"}
+    output: "geeksskeeg"
+constraints:
+  - "1 ≤ s.length ≤ 3000; lowercase letters"
+
+signature:
+  fn: longestPalindrome
+  params: [{name: s, type: str}]
+  returns: str
+
+recognition: >
+  Palindromic **substrings** have a structure: s[l..r] is a palindrome exactly when s[l] == s[r] and s[l+1..r-1] is
+  one. That inner-to-outer dependency is DP; the space-free way to use it is to **expand around each of the 2n - 1
+  centers**.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "Palindromes grow from smaller palindromes; expanding around centers reuses that without a table."}
+  - {pattern: two-pointers, why: "The expansion uses two pointers, but the reason it's correct is the palindrome recurrence."}
+  - {pattern: sliding-window, why: "Windows move in one direction; palindromes grow outward from a center."}
+  - {pattern: dp-2d, why: "A table is[l][r] works too (O(n²) space); centers do the same in O(1) space."}
+
+approach_quiz:
+  - question: "Why are there 2n - 1 centers, not n?"
+    options:
+      - {text: "Even-length palindromes are centered between two letters", correct: true, why: "\"bb\" has no middle letter."}
+      - {text: "Each letter is visited twice", why: "Each center is visited once; there are just more centers than letters."}
+      - {text: "To handle the first and last letters", why: "Those are ordinary centers."}
+  - question: "When the expansion stops at l and r, which piece is the palindrome?"
+    options:
+      - {text: "s[l + 1:r], of length r - l - 1", correct: true, why: "The last step failed (or went out of range), so both ends overshoot by one."}
+      - {text: "s[l:r + 1]", why: "s[l] and s[r] differ, or are out of range."}
+      - {text: "s[l:r]", why: "That includes the mismatched left letter."}
+
+lesson:
+  intuition: |
+    "cbbd": a palindrome looks the same from its middle outwards. Around the gap between the two b's: b = b, so "bb"
+    works; next, c ≠ d, stop. Around each letter: "c", "b", "b", "d" can't grow. So the answer is "bb". Each center's
+    expansion reuses the fact that the inside was already a palindrome.
+  brute_force: |
+    Check every substring:
+
+    {{brute}}
+
+    O(n²) substrings, each checked in up to O(n): O(n³).
+  bottleneck: |
+    Substrings sharing a center are rechecked from scratch. Expanding from a center checks them all at once: once
+    the ends stop matching, no longer substring around that center can be a palindrome.
+  key_insight: |
+    - Centers 0..2n-2: `l, r = center // 2, (center + 1) // 2` covers letters (l == r) and gaps (r == l + 1).
+    - Expand while `s[l] == s[r]`; the palindrome is `s[l + 1:r]`.
+    - Keep the longest.
+  optimal: |
+    {{solution}}
+
+    - Even centers whose two letters differ end immediately with length 0.
+  invariant: |
+    **During expansion, s[l + 1:r] is a palindrome** (it starts empty or as one letter, and grows only by matching
+    pairs).
+  complexity: |
+    - **Time O(n²):** 2n - 1 centers, each expanding up to n/2 steps. On typical strings expansions stop quickly.
+    - **Space O(1).**
+  edge_cases: |
+    - **One letter:** itself.
+    - **All the same letter:** the whole string.
+    - **Even-length answer:** found by the gap centers.
+
+hints:
+  - "A palindrome reads the same from the middle outwards. Where can the middle be?"
+  - "There are 2n - 1 possible middles: on letters and between letters."
+  - "From each center, expand while both ends match; keep the longest s[l + 1:r]."
+pseudocode: |
+  ```
+  best = (0, 0)
+  for center in 0 .. 2n - 2:
+    l, r = center // 2, (center + 1) // 2
+    while in range and s[l] == s[r]: l -= 1; r += 1
+    if r - l - 1 > best length: best = (l + 1, r - 1)
+  return s[best]
+  ```
+scaffold: |
+  class Solution:
+      def longestPalindrome(self, s: str) -> str:
+          best_l, best_r = 0, 0
+          for center in range(2 * len(s) - 1):
+              l, r = ___
+              while l >= 0 and r < len(s) and s[l] == s[r]:
+                  l -= 1
+                  r += 1
+              if r - l - 1 > best_r - best_l + 1:
+                  best_l, best_r = ___
+          return s[best_l:best_r + 1]
+scaffold_answers: ["center // 2, (center + 1) // 2", "l + 1, r - 1"]
+
+walkthrough:
+  - title: "Visit every center"
+    explain: "Even centers sit between letters, odd ones on letters; together 2n - 1."
+    code: |
+      class Solution:
+          def longestPalindrome(self, s: str) -> str:
+              best_l, best_r = 0, 0  # s[best_l:best_r + 1] is the longest palindrome found so far
+              for center in range(2 * len(s) - 1):  # len(s) centers on letters, len(s) - 1 between letters
+                  l, r = center // 2, (center + 1) // 2
+                  # next: expand around this center
+  - title: "Expand and keep the longest"
+    explain: "Grow while both ends match; the loop overshoots by one on each side."
+    code: |
+      class Solution:
+          def longestPalindrome(self, s: str) -> str:
+              best_l, best_r = 0, 0  # s[best_l:best_r + 1] is the longest palindrome found so far
+              for center in range(2 * len(s) - 1):  # len(s) centers on letters, len(s) - 1 between letters
+                  l, r = center // 2, (center + 1) // 2
+                  while l >= 0 and r < len(s) and s[l] == s[r]:
+                      l -= 1
+                      r += 1
+                  if r - l - 1 > best_r - best_l + 1:  # the loop stopped one step too far on each side: s[l + 1:r]
+                      best_l, best_r = l + 1, r - 1
+              return s[best_l:best_r + 1]
+
+complexity:
+  solution: {time: "O(n²)", space: "O(1)"}
+  brute: {time: "O(n³)", space: "O(1)"}
+
+faq:
+  - q: "Where's the DP table?"
+    a: "is_pal[l][r] = s[l] == s[r] and is_pal[l+1][r-1]. Expanding from the center walks exactly that recurrence, so no table is needed."
+  - q: "Is there something faster than O(n²)?"
+    a: "Manacher's algorithm finds it in O(n), reusing mirror information; it's rarely expected in interviews."
+follow_ups:
+  - q: "Count all palindromic substrings."
+    a: "Palindromic Substrings: same expansion, add 1 per successful step."
+  - q: "Longest palindromic subsequence (not contiguous)."
+    a: "2-D DP: dp[l][r] = dp[l+1][r-1] + 2 if s[l] == s[r] else max(dp[l+1][r], dp[l][r-1])."
+key_points:
+  - "2n - 1 centers: letters and gaps."
+  - "Expand while ends match."
+  - "Palindrome = s[l + 1:r] after the loop."
+  - "O(n²) time, O(1) space."
+
+tests:
+  - {input: {s: "babad"}, tags: [basic], visible: true}
+  - {input: {s: "cbbd"}, tags: [even], visible: true}
+  - {input: {s: "forgeeksskeegfor"}, tags: [even, basic], visible: true}
+  - {input: {s: "a"}, tags: [single]}
+  - {input: {s: "ac"}, tags: [basic]}
+  - {input: {s: "aaaa"}, tags: [even]}
+  - {input: {s: "abacdfgdcaba"}, tags: [basic]}
+  - {input: {s: "xabay"}, tags: [basic]}
+  - {generated: {n: 2000}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "cbbd", input: {s: "cbbd"}}
+  - {label: "babad", input: {s: "babad"}}
+
+common_mistakes:
+  - id: odd-only
+    file: mutants/odd_only.py
+    tags: [even]
+    message: "Only centers on letters are tried, so palindromes of even length like \"bb\" are never found."
+    fix_hint: "Also expand from the gaps: 2n - 1 centers."
+  - id: keeps-mismatch
+    file: mutants/keeps_mismatch.py
+    tags: [basic]
+    message: "The letters where the expansion failed are kept, so the result includes a mismatched pair."
+    fix_hint: "After the loop the palindrome is s[l + 1:r]."

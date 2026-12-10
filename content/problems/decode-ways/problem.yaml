@@ -1,0 +1,186 @@
+id: decode-ways
+title: Decode Ways
+difficulty: medium
+pattern: dp-1d
+subpattern: counting with one- or two-character steps
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/decode-ways/
+
+statement: |
+  Letters are encoded as numbers: A = 1, B = 2, …, Z = 26. Given a string of digits `s`, return how many different
+  letter strings it could have come from. A code can't start with 0, so "06" isn't F, and "0" alone isn't a letter.
+examples:
+  - input: {s: "12"}
+    output: 2
+    explanation: "\"AB\" (1 2) or \"L\" (12)."
+  - input: {s: "226"}
+    output: 3
+    explanation: "2 2 6, 22 6, 2 26."
+  - input: {s: "06"}
+    output: 0
+    explanation: "Neither \"0\" nor \"06\" is a code."
+constraints:
+  - "1 ≤ s.length ≤ 100; s contains only digits"
+
+signature:
+  fn: numDecodings
+  params: [{name: s, type: str}]
+  returns: int
+
+recognition: >
+  **Count the ways** to split a string into valid pieces of length 1 or 2: the last piece is one digit or two, so
+  ways(i) = (ways(i - 1) if the last digit is valid) + (ways(i - 2) if the last two digits are valid). Climbing
+  Stairs with conditions.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "ways(i) depends on ways(i - 1) and ways(i - 2), with validity checks."}
+  - {pattern: backtracking, why: "Listing every decoding is exponential; we only need the count."}
+  - {pattern: greedy, why: "Taking two digits whenever possible misses decodings; all choices must be counted."}
+  - {pattern: arrays-hashing, why: "A map of codes helps validate, but counting is the DP's job."}
+
+approach_quiz:
+  - question: "When can the last letter use only the last digit?"
+    options:
+      - {text: "When that digit is 1-9", correct: true, why: "\"0\" alone isn't a letter."}
+      - {text: "Always", why: "A lone 0 has no letter."}
+      - {text: "When the previous digit is 1 or 2", why: "That's about the two-digit option."}
+  - question: "When can the last letter use the last two digits?"
+    options:
+      - {text: "When they form 10-26", correct: true, why: "Two-digit codes can't start with 0 and stop at 26."}
+      - {text: "When they form 1-26", why: "\"05\" is not a code; leading zeros are invalid."}
+      - {text: "When the first of them is 1 or 2", why: "27, 28 and 29 aren't letters."}
+
+lesson:
+  intuition: |
+    "226": the last letter is either "6" (then decode "22": 2 ways) or "26" (then decode "2": 1 way). Total 3. Each
+    prefix's count is built from the two shorter prefixes, as long as the pieces are valid codes.
+  brute_force: |
+    Recurse on the choice of the next piece:
+
+    {{brute}}
+
+    Up to two calls per call: O(2ⁿ) on strings like "1111…".
+  bottleneck: |
+    Suffixes are decoded many times. Compute the count for each prefix once, keeping the last two.
+  key_insight: |
+    - `prev` = ways for s[:i - 2], `cur` = ways for s[:i - 1]; start with 1 (empty) and 0 or 1 (first digit).
+    - New count = (`cur` if s[i - 1] ≠ "0") + (`prev` if "10" ≤ s[i - 2:i] ≤ "26").
+  optimal: |
+    {{solution}}
+
+    - Comparing the two-character string with "10" and "26" works because both have two digits.
+  invariant: |
+    **After iteration i, `cur` = decodings of s[:i] and `prev` = of s[:i - 1].**
+  complexity: |
+    - **Time O(n).**
+    - **Space O(1).**
+  edge_cases: |
+    - **Leading zero:** 0.
+    - **"10", "20":** the zero must pair with the digit before: 1 way.
+    - **"30", "100":** 0 ways.
+
+hints:
+  - "Think about the last letter: how many digits can it use?"
+  - "ways(i) = [last digit 1-9] · ways(i - 1) + [last two digits 10-26] · ways(i - 2)."
+  - "Roll two variables; ways(0) = 1 and ways(1) = 0 if s starts with 0, else 1."
+pseudocode: |
+  ```
+  prev, cur = 1, (0 if s[0] == "0" else 1)
+  for i in 2..n:
+    ways = cur if s[i-1] != "0" else 0
+    if "10" <= s[i-2:i] <= "26": ways += prev
+    prev, cur = cur, ways
+  return cur
+  ```
+scaffold: |
+  class Solution:
+      def numDecodings(self, s: str) -> int:
+          prev = 1
+          cur = 0 if s[0] == "0" else 1
+          for i in range(2, len(s) + 1):
+              ways = cur if ___ else 0
+              if ___:
+                  ways += prev
+              prev, cur = cur, ways
+          return cur
+scaffold_answers: ["s[i - 1] != \"0\"", "\"10\" <= s[i - 2:i] <= \"26\""]
+
+walkthrough:
+  - title: "The empty prefix and the first digit"
+    explain: "One way to decode nothing; the first digit is a letter unless it's 0."
+    code: |
+      class Solution:
+          def numDecodings(self, s: str) -> int:
+              prev = 1  # ways to decode the empty prefix
+              cur = 0 if s[0] == "0" else 1  # ways to decode the first digit: "0" alone isn't a letter
+              # next: extend one digit at a time
+              return cur
+  - title: "One-digit or two-digit last letter"
+    explain: "Add the counts of the two shorter prefixes when the last piece is a valid code."
+    code: |
+      class Solution:
+          def numDecodings(self, s: str) -> int:
+              prev = 1  # ways to decode the empty prefix
+              cur = 0 if s[0] == "0" else 1  # ways to decode the first digit: "0" alone isn't a letter
+              for i in range(2, len(s) + 1):
+                  ways = cur if s[i - 1] != "0" else 0  # the last letter is one digit, 1-9
+                  if "10" <= s[i - 2:i] <= "26":
+                      ways += prev  # the last letter is two digits, 10-26
+                  prev, cur = cur, ways
+              return cur
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "Why is ways of the empty prefix 1?"
+    a: "So that a valid two-digit code at the start (\"12\") adds 1: it's one complete decoding."
+  - q: "Can the count be 0 in the middle and recover?"
+    a: "No: once cur and prev are both 0, every later count is 0 (e.g. \"100\" has no decoding)."
+follow_ups:
+  - q: "'*' can stand for any digit 1-9 (Decode Ways II)."
+    a: "Same DP, multiplying by how many digits each '*' case allows, modulo 10⁹ + 7."
+  - q: "Return the decodings themselves."
+    a: "Backtracking; the count can be exponential, so only for short inputs."
+key_points:
+  - "Last letter: one digit (1-9) or two (10-26)."
+  - "ways(empty) = 1."
+  - "Zeros only work as the second digit of 10 or 20."
+  - "O(n), O(1) space."
+
+tests:
+  - {input: {s: "12"}, tags: [basic, range], visible: true}
+  - {input: {s: "226"}, tags: [basic, range], visible: true}
+  - {input: {s: "06"}, tags: [zero], visible: true}
+  - {input: {s: "10"}, tags: [zero]}
+  - {input: {s: "27"}, tags: [range]}
+  - {input: {s: "2101"}, tags: [zero]}
+  - {input: {s: "100"}, tags: [zero]}
+  - {input: {s: "1"}, tags: [basic]}
+  - {input: {s: "11106"}, tags: [zero, range]}
+  - {input: {s: "301"}, tags: [zero]}
+  - {generated: {n: 31, ones: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "226", input: {s: "226"}}
+  - {label: "A zero", input: {s: "2101"}}
+
+common_mistakes:
+  - id: single-zero
+    file: mutants/single_zero.py
+    tags: [zero]
+    message: "\"0\" on its own is counted as a letter, but no letter has code 0."
+    fix_hint: "Add cur only when s[i - 1] != \"0\"."
+  - id: up-to-29
+    file: mutants/up_to_29.py
+    tags: [range]
+    message: "Any pair starting with 1 or 2 is accepted, including 27, 28 and 29."
+    fix_hint: "Check \"10\" <= s[i - 2:i] <= \"26\"."
+  - id: leading-zero-pair
+    file: mutants/leading_zero_pair.py
+    tags: [zero]
+    message: "Pairs like \"05\" are accepted as two-digit codes, but codes don't start with 0."
+    fix_hint: "The pair must be at least \"10\"."

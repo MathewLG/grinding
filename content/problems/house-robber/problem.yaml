@@ -1,0 +1,166 @@
+id: house-robber
+title: House Robber
+difficulty: medium
+pattern: dp-1d
+subpattern: take or skip
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/house-robber/
+
+statement: |
+  Houses stand in a row and `nums[i]` is the money in house `i`. Robbing two adjacent houses sets off an alarm.
+  Return the most money you can take without robbing any two neighbors.
+examples:
+  - input: {nums: [1, 2, 3, 1]}
+    output: 4
+    explanation: "Houses 0 and 2: 1 + 3."
+  - input: {nums: [2, 7, 9, 3, 1]}
+    output: 12
+    explanation: "Houses 0, 2 and 4: 2 + 9 + 1."
+  - input: {nums: [2, 1, 1, 2]}
+    output: 4
+    explanation: "Houses 0 and 3, leaving a gap of two."
+constraints:
+  - "1 ≤ nums.length ≤ 100, 0 ≤ nums[i] ≤ 400"
+
+signature:
+  fn: rob
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  A row of items where you **take or skip** each one, with a rule about **neighbors**, maximizing a total. The best
+  for the first i houses depends only on the best for i - 1 and i - 2 houses: 1-D DP.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "best(i) = max(best(i - 1), best(i - 2) + nums[i - 1])."}
+  - {pattern: greedy, why: "Taking the richest house first fails on [2, 3, 2]: the answer is 4, not 3."}
+  - {pattern: backtracking, why: "Trying every valid subset is exponential."}
+  - {pattern: sliding-window, why: "The chosen houses aren't a contiguous block."}
+
+approach_quiz:
+  - question: "For the last house, what are the two options?"
+    options:
+      - {text: "Skip it (best of the rest) or rob it (its money + best without its neighbor)", correct: true, why: "Those cover every valid plan, and pick the better."}
+      - {text: "Rob it or rob its neighbor", why: "Neither might be robbed."}
+      - {text: "Rob every other house starting at 0 or 1", why: "The best plan can leave a gap of two: [2, 1, 1, 2]."}
+  - question: "Which values must you keep while scanning?"
+    options:
+      - {text: "The best for all houses so far, and for all but the last", correct: true, why: "That's exactly what the recurrence reads."}
+      - {text: "The whole list of choices", why: "Only two numbers are needed."}
+      - {text: "The largest house seen", why: "Size alone doesn't decide the plan."}
+
+lesson:
+  intuition: |
+    Example 3, [2, 1, 1, 2]: robbing every other house gives 3 either way, but houses 0 and 3 give 4. So don't think
+    in patterns; at each house, decide: **skip** it and keep the best so far, or **rob** it and add it to the best
+    that doesn't include its neighbor.
+  brute_force: |
+    Recurse on the take-or-skip choice:
+
+    {{brute}}
+
+    Two calls per call: O(2ⁿ).
+  bottleneck: |
+    The same prefixes are solved many times. Solve each prefix once, left to right; only the last two answers matter.
+  key_insight: |
+    - `cur` = best loot from the houses so far, `prev` = best excluding the last one.
+    - For each house x: `prev, cur = cur, max(cur, prev + x)`.
+  optimal: |
+    {{solution}}
+
+    - Values are non-negative, so starting from 0 is safe.
+  invariant: |
+    **After house i, `cur` = best for houses 0..i and `prev` = best for houses 0..i - 1.**
+  complexity: |
+    - **Time O(n).**
+    - **Space O(1).**
+  edge_cases: |
+    - **One house:** take it.
+    - **Two houses:** the richer one.
+    - **Gaps of two** are allowed and sometimes optimal.
+
+hints:
+  - "Look at the last house. Is it robbed or not?"
+  - "If robbed, the previous house isn't. What's the best for the houses before that?"
+  - "best(i) = max(best(i - 1), best(i - 2) + nums[i - 1]); roll two variables."
+pseudocode: |
+  ```
+  prev, cur = 0, 0
+  for x in nums: prev, cur = cur, max(cur, prev + x)
+  return cur
+  ```
+scaffold: |
+  class Solution:
+      def rob(self, nums: list[int]) -> int:
+          prev, cur = 0, 0
+          for x in nums:
+              prev, cur = ___
+          return cur
+scaffold_answers: ["cur, max(cur, prev + x)"]
+
+walkthrough:
+  - title: "Nothing robbed yet"
+    explain: "Both running answers start at 0."
+    code: |
+      class Solution:
+          def rob(self, nums: list[int]) -> int:
+              prev, cur = 0, 0  # best loot from all houses but the last one, and from all houses so far
+              # next: decide house by house
+  - title: "Take or skip each house"
+    explain: "Skip: keep cur. Take: x plus the best that avoids the neighbor (prev)."
+    code: |
+      class Solution:
+          def rob(self, nums: list[int]) -> int:
+              prev, cur = 0, 0  # best loot from all houses but the last one, and from all houses so far
+              for x in nums:
+                  prev, cur = cur, max(cur, prev + x)  # skip this house, or rob it on top of the best that avoids its neighbor
+              return cur
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "Why isn't alternating houses enough?"
+    a: "The best plan may skip two in a row, like houses 0 and 3 in [2, 1, 1, 2]."
+  - q: "Why does prev + x never rob two neighbors?"
+    a: "prev is the best for houses that end before the previous house."
+follow_ups:
+  - q: "Houses form a circle."
+    a: "House Robber II: solve the row without the first house and without the last; take the max."
+  - q: "Houses form a tree."
+    a: "House Robber III: for each node return (best if robbed, best if not) from its children."
+key_points:
+  - "Take or skip; neighbors exclude each other."
+  - "best(i) = max(best(i - 1), best(i - 2) + x)."
+  - "Two variables."
+  - "Gaps of two can be optimal."
+
+tests:
+  - {input: {nums: [1, 2, 3, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [2, 7, 9, 3, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [2, 1, 1, 2]}, tags: [gap], visible: true}
+  - {input: {nums: [5]}, tags: [single]}
+  - {input: {nums: [2, 3, 2]}, tags: [greedy]}
+  - {input: {nums: [4, 1, 2, 7, 5, 3, 1]}, tags: [gap]}
+  - {input: {nums: [0, 0, 0]}, tags: [zeros]}
+  - {input: {nums: [6, 9, 7]}, tags: [greedy]}
+  - {generated: {n: 31}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Five houses", input: {nums: [2, 7, 9, 3, 1]}}
+  - {label: "A gap of two", input: {nums: [2, 1, 1, 2]}}
+
+common_mistakes:
+  - id: even-or-odd
+    file: mutants/even_or_odd.py
+    tags: [gap]
+    message: "Only the two alternating patterns are tried, but the best plan can skip two houses in a row."
+    fix_hint: "Decide take-or-skip at every house with the DP."
+  - id: greedy-largest
+    file: mutants/greedy_largest.py
+    tags: [greedy]
+    message: "Robbing the richest house first blocks its two neighbors, which together may be worth more."
+    fix_hint: "Compare both options at each house instead of committing greedily."

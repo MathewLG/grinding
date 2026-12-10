@@ -1,0 +1,184 @@
+id: partition-equal-subset-sum
+title: Partition Equal Subset Sum
+difficulty: medium
+pattern: dp-1d
+subpattern: 0/1 knapsack (reachable sums)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/partition-equal-subset-sum/
+
+statement: |
+  Return `True` if the positive integers in `nums` can be split into two groups with equal sums (every number goes in
+  exactly one group), and `False` otherwise.
+examples:
+  - input: {nums: [1, 5, 11, 5]}
+    output: true
+    explanation: "[1, 5, 5] and [11]."
+  - input: {nums: [1, 2, 3, 5]}
+    output: false
+    explanation: "The total is 11, which is odd."
+  - input: {nums: [1, 3]}
+    output: false
+    explanation: "The halves would need 2 each, and no subset sums to 2."
+constraints:
+  - "1 ≤ nums.length ≤ 200, 1 ≤ nums[i] ≤ 100"
+
+signature:
+  fn: canPartition
+  params: [{name: nums, type: "List[int]"}]
+  returns: bool
+
+recognition: >
+  Two equal halves ⇔ **some subset sums to total / 2**. "Can a subset reach sum T, each item used once?" is the
+  0/1 knapsack: track which sums are reachable, adding one number at a time.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "A boolean array of reachable sums, updated per number (0/1 knapsack)."}
+  - {pattern: backtracking, why: "Take-or-skip recursion is 2ⁿ; the sums are bounded, so a table is far smaller."}
+  - {pattern: greedy, why: "Filling the half with the largest numbers first can miss a valid split."}
+  - {pattern: two-pointers, why: "Subsets aren't contiguous or sorted ranges."}
+
+approach_quiz:
+  - question: "Why loop s from target down to x?"
+    options:
+      - {text: "So can[s - x] still describes subsets without this x, and x is used at most once", correct: true, why: "Going up, can[s - x] may already include x."}
+      - {text: "It's faster", why: "Same number of steps either way."}
+      - {text: "To stop early at target", why: "Early stopping isn't the reason; reuse is."}
+  - question: "Why look for total / 2 instead of comparing two groups?"
+    options:
+      - {text: "If one group sums to total / 2, the other automatically does too", correct: true, why: "The two groups together make the total."}
+      - {text: "Because both groups have the same size", why: "The groups can have different sizes."}
+      - {text: "To halve the input", why: "The input stays the same; only the target changes."}
+
+lesson:
+  intuition: |
+    [1, 5, 11, 5]: the total is 22, so we need a group summing to 11. Reachable sums grow as numbers arrive: {0},
+    then {0, 1}, then {0, 1, 5, 6}, then 11 (from 0 + 11). So yes. Odd totals are impossible right away.
+  brute_force: |
+    Take or skip each number:
+
+    {{brute}}
+
+    Up to 2ⁿ paths.
+  bottleneck: |
+    Different subsets often reach the same sum, and only **which sums** are reachable matters, not how. Sums are at
+    most total / 2, so track a boolean per sum.
+  key_insight: |
+    - Odd total: False.
+    - `can[0] = True`; for each x, for s from target down to x: `can[s] |= can[s - x]`.
+    - Answer `can[target]`.
+  optimal: |
+    {{solution}}
+
+    - The downward loop is the classic 0/1-knapsack trick to avoid reusing an item.
+  invariant: |
+    **After processing a prefix of nums, can[s] is True exactly when some subset of that prefix sums to s.**
+  complexity: |
+    - **Time O(n · T)** with T = total / 2 (at most 100 · 200 / 2 = 10⁴), so about 2 · 10⁶ steps.
+    - **Space O(T).**
+  edge_cases: |
+    - **Odd total:** False.
+    - **One number:** False (its half isn't reachable).
+    - **A number larger than the target:** can't be in the half; the loop skips it.
+
+hints:
+  - "If the two groups are equal, what does each sum to?"
+  - "Can some subset reach total / 2? Which sums are reachable after each number?"
+  - "Boolean array of reachable sums; for each x, update from target down to x."
+pseudocode: |
+  ```
+  if total is odd: return False
+  can = [True] + [False] * (total // 2)
+  for x in nums:
+    for s from target down to x: if can[s - x]: can[s] = True
+  return can[target]
+  ```
+scaffold: |
+  class Solution:
+      def canPartition(self, nums: list[int]) -> bool:
+          total = sum(nums)
+          if total % 2:
+              return False
+          target = total // 2
+          can = [True] + [False] * target
+          for x in nums:
+              for s in range(___):
+                  if can[s - x]:
+                      can[s] = True
+          return can[target]
+scaffold_answers: ["target, x - 1, -1"]
+
+walkthrough:
+  - title: "Reduce to a target sum"
+    explain: "Odd totals fail; otherwise one group must reach total / 2."
+    code: |
+      class Solution:
+          def canPartition(self, nums: list[int]) -> bool:
+              total = sum(nums)
+              if total % 2:
+                  return False  # an odd total can't split into two equal halves
+              target = total // 2  # one half summing to target forces the other half to as well
+              # next: which sums can a subset reach?
+  - title: "Reachable sums, one number at a time"
+    explain: "Update from high to low so each number is used at most once."
+    code: |
+      class Solution:
+          def canPartition(self, nums: list[int]) -> bool:
+              total = sum(nums)
+              if total % 2:
+                  return False  # an odd total can't split into two equal halves
+              target = total // 2  # one half summing to target forces the other half to as well
+              can = [True] + [False] * target  # can[s]: some subset of the numbers seen so far sums to s
+              for x in nums:
+                  for s in range(target, x - 1, -1):  # go downwards so x is used at most once
+                      if can[s - x]:
+                          can[s] = True
+              return can[target]
+
+complexity:
+  solution: {time: "O(n · total)", space: "O(total)"}
+  brute: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "Could I use a set of sums?"
+    a: "Yes: sums |= {s + x for s in sums}. Same idea; the list version is usually faster."
+  - q: "Python trick?"
+    a: "A big integer as a bitset: bits |= bits << x, then test bit target. Very fast, same complexity in principle."
+follow_ups:
+  - q: "Minimize the difference between the two groups."
+    a: "Same reachable-sums table; pick the reachable s ≤ total / 2 closest to total / 2."
+  - q: "Split into k equal groups."
+    a: "Partition to K Equal Sum Subsets: backtracking with pruning or bitmask DP."
+key_points:
+  - "Equal halves ⇔ subset sums to total / 2."
+  - "Odd total ⇒ False."
+  - "Reachable-sums table (0/1 knapsack)."
+  - "Loop sums downward to use each number once."
+
+tests:
+  - {input: {nums: [1, 5, 11, 5]}, tags: [basic], visible: true}
+  - {input: {nums: [1, 2, 3, 5]}, tags: [odd], visible: true}
+  - {input: {nums: [1, 3]}, tags: [reuse], visible: true}
+  - {input: {nums: [1]}, tags: [odd]}
+  - {input: {nums: [2, 2]}, tags: [basic]}
+  - {input: {nums: [3, 3, 3, 4, 5]}, tags: [basic]}
+  - {input: {nums: [2, 6, 4]}, tags: [reuse]}
+  - {input: {nums: [1, 2, 5]}, tags: [basic]}
+  - {generated: {n: 23, evens: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "1, 5, 11, 5", input: {nums: [1, 5, 11, 5]}}
+  - {label: "No subset reaches half", input: {nums: [1, 3]}}
+
+common_mistakes:
+  - id: upward-loop
+    file: mutants/upward_loop.py
+    tags: [reuse]
+    message: "Looping sums upwards lets the same number be added several times (1 + 1 = 2 from a single 1)."
+    fix_hint: "Loop s from target down to x."
+  - id: no-odd-check
+    file: mutants/no_odd_check.py
+    tags: [odd]
+    message: "With an odd total, total // 2 rounds down and some subset may reach it, giving a wrong True."
+    fix_hint: "Return False when the total is odd."
