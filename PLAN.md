@@ -67,9 +67,13 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Read-count complexity check (`probe`): input lists count element reads, so O(log n) problems reject linear scans deterministically
 - ⬜ Growth-curve complexity check (time at n, 2n, 4n, 8n)
 - ✅ Grid primitive (`v.grid`, with optional 3×3 block lines)
-- ⬜ More primitives: window bracket (range rendering exists), linked list, tree
+- ✅ Linked-list primitive (`v.linked`): next arrows, back-links, cycles, several rows
+- ⬜ More primitives: window bracket (range rendering exists), tree
 - ✅ Class-design problems (`signature.design`): operation sequences (`ops`/`args`) or method pipelines (encode → decode)
 - ✅ Content: the first 34 problems: every NeetCode 150 problem in Arrays & Hashing, Two Pointers, Sliding Window, Stack and Binary Search
+
+## Content after M1
+- 🚧 Linked List: reverse-linked-list, merge-two-sorted-lists, linked-list-cycle, reorder-list done (4 of 11)
 
 ## M2 — Retention ⬜
 - ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox

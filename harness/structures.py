@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import deque
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 class ListNode:
@@ -101,6 +101,28 @@ def deserialize(value: Any, type_str: str) -> Any:
     if t == "List[ListNode]":
         return [list_to_linked(v) for v in value]
     return value
+
+
+def build_args(params: List[Dict[str, Any]], raw_input: Dict[str, Any]) -> List[Any]:
+    """Turn a JSON test input into call arguments. A param with `input_only` is part of the input (shown and
+    editable) but not passed to the function; `cycle_to: <param>` links a linked list's tail to the node at that
+    index (-1: no cycle)."""
+    import copy
+    built = {p["name"]: deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in params}
+    for p in params:
+        if p.get("cycle_to"):
+            pos = raw_input[p["cycle_to"]]
+            head = built[p["name"]]
+            if head is not None and pos is not None and pos >= 0:
+                nodes = []
+                node = head
+                while node:
+                    nodes.append(node)
+                    node = node.next
+                if pos >= len(nodes):
+                    raise ValueError(f"{p['cycle_to']} = {pos} is past the end of the list")
+                nodes[-1].next = nodes[pos]
+    return [built[p["name"]] for p in params if not p.get("input_only")]
 
 
 def serialize(value: Any, type_str: Optional[str] = None) -> Any:

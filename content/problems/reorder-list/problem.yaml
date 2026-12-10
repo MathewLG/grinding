@@ -1,0 +1,234 @@
+id: reorder-list
+title: Reorder List
+difficulty: medium
+pattern: linked-list
+subpattern: middle + reverse + merge
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/reorder-list/
+
+statement: |
+  You get the `head` of a linked list L0 → L1 → … → Ln. Rearrange its nodes **in place** into
+
+  L0 → Ln → L1 → Ln−1 → L2 → Ln−2 → …
+
+  (first, last, second, second-to-last, and so on). Change the `next` pointers, not the values. Return nothing:
+  the tests read the list starting from the original `head`.
+examples:
+  - input: {head: [1, 2, 3, 4]}
+    output: [1, 4, 2, 3]
+    explanation: "First 1, then the last (4), then 2, then the second-to-last (3)."
+  - input: {head: [1, 2, 3, 4, 5]}
+    output: [1, 5, 2, 4, 3]
+    explanation: "With an odd length the middle node (3) ends up last."
+constraints:
+  - "1 ≤ number of nodes ≤ 5 · 10^4"
+  - "1 ≤ Node.val ≤ 1000"
+
+signature:
+  fn: reorderList
+  params: [{name: head, type: "Optional[ListNode]"}]
+  returns: None
+  mutates: head
+
+recognition: >
+  The order alternates between the **front** and the **back**, but a singly linked list can only be walked
+  forwards. Split it at the middle and **reverse the back half**: now both halves can be walked forwards, and the
+  answer is just merging them alternately. Three linked-list basics combined.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Find the middle (fast/slow), reverse the second half, weave the two halves: three core linked-list moves."}
+  - {pattern: two-pointers, why: "With an array you'd use l and r from both ends; a singly linked list can't walk backwards, so it needs list techniques."}
+  - {pattern: stack, why: "Pushing all nodes onto a stack gives the back nodes in reverse, at O(n) extra space. Reversing in place needs O(1)."}
+  - {pattern: arrays-hashing, why: "Copying the nodes into an array works with O(n) space; the in-place version uses O(1)."}
+
+approach_quiz:
+  - question: "Why reverse the second half?"
+    options:
+      - {text: "So the back nodes can be visited from last to first by walking forwards", correct: true, why: "After reversing, the second half reads Ln, Ln−1, …, exactly the order we need to weave in."}
+      - {text: "To sort it", why: "Values don't matter here, only positions."}
+      - {text: "Because the problem says to reverse the list", why: "Only the back half's order needs to flip, so it can be walked from the end."}
+  - question: "Why must you set slow.next = None after finding the middle?"
+    options:
+      - {text: "Otherwise the first half still runs into the second, and weaving creates a cycle", correct: true, why: "The last front node would keep pointing at the old second half, which now points backwards."}
+      - {text: "To free memory", why: "No memory is freed; it's about the links."}
+      - {text: "It isn't necessary", why: "Without it the result loops forever. Try [1, 2, 3, 4]."}
+
+lesson:
+  intuition: |
+    For [1, 2, 3, 4, 5] the answer is 1, 5, 2, 4, 3: **alternate between the front and the back**. With an array
+    you'd use two indexes l and r. A singly linked list can't step backwards from the end, though. But look at the
+    back half [4, 5] reversed: [5, 4]. Weave [1, 2, 3] with [5, 4] and you get 1, 5, 2, 4, 3.
+  brute_force: |
+    Repeatedly walk to the last node, unhook it, and splice it in after the current front node.
+
+    {{brute}}
+  bottleneck: |
+    Each splice walks to the end again: **O(n²)**, over a billion steps for 50,000 nodes. We keep fetching "the
+    last node" from scratch, when reversing the back half once would line them all up.
+  key_insight: |
+    Three passes, each O(n):
+
+    1. **Find the middle** with slow/fast pointers (fast moves two steps). Start fast at `head.next` so slow stops
+       at the end of the first half.
+    2. **Cut and reverse** the second half (the Reverse Linked List loop).
+    3. **Weave**: take one node from the front half, then one from the reversed back half, saving both `next`
+       pointers before relinking.
+  optimal: |
+    {{solution}}
+
+    - The first half is equal to the second or one node longer, so the weave loop runs while `second` has nodes.
+    - `tmp1` and `tmp2` save where each half continues before the links change.
+  invariant: |
+    **During the weave, everything before `first` is already in final order, `first` heads the rest of the front
+    half, and `second` heads the rest of the reversed back half.** Each step moves one node from each half into
+    place. Since the back half is never longer, it runs out first (or together), and the front half's last node
+    already ends with None after the cut.
+  complexity: |
+    - **Time O(n):** the middle search, the reversal and the weave each visit every node at most once.
+    - **Space O(1):** a fixed number of pointers.
+  edge_cases: |
+    - **One node:** the second half is empty; nothing changes.
+    - **Two nodes:** [1, 2] stays [1, 2] (front, then back).
+    - **Odd length:** the middle node stays at the end of the front half and ends up last.
+
+hints:
+  - "With an array you'd alternate between index l and index r. What stops you here?"
+  - "Split the list at the middle and reverse the second half. What do the two halves look like now?"
+  - "Middle with slow/fast (fast = head.next), cut with slow.next = None, reverse the second half, then weave: first.next = second, second.next = old first.next."
+pseudocode: |
+  ```
+  slow, fast = head, head.next
+  while fast and fast.next: slow, fast = slow.next, fast.next.next
+  second = slow.next; slow.next = None
+  reverse second (prev/curr loop); second = prev
+  first = head
+  while second:
+    tmp1, tmp2 = first.next, second.next
+    first.next = second; second.next = tmp1
+    first, second = tmp1, tmp2
+  ```
+scaffold: |
+  class Solution:
+      def reorderList(self, head: Optional[ListNode]) -> None:
+          slow, fast = head, head.next
+          while fast and fast.next:
+              slow = slow.next
+              fast = fast.next.next
+          second = slow.next
+          ___
+          prev = None
+          while second:
+              nxt = second.next
+              second.next = prev
+              prev, second = second, nxt
+          first, second = head, prev
+          while second:
+              tmp1, tmp2 = first.next, second.next
+              first.next = ___
+              second.next = ___
+              first, second = tmp1, tmp2
+scaffold_answers: ["slow.next = None", "second", "tmp1"]
+
+walkthrough:
+  - title: "Find the middle"
+    explain: "fast moves two nodes per step; starting it at head.next makes slow stop at the end of the first half."
+    code: |
+      class Solution:
+          def reorderList(self, head: Optional[ListNode]) -> None:
+              slow, fast = head, head.next
+              while fast and fast.next:  # find the middle: slow stops at the end of the first half
+                  slow = slow.next
+                  fast = fast.next.next
+  - title: "Cut, then reverse the back half"
+    explain: "Detach the second half, then reverse it with the usual prev/curr loop. `prev` ends at its new head."
+    code: |
+      class Solution:
+          def reorderList(self, head: Optional[ListNode]) -> None:
+              slow, fast = head, head.next
+              while fast and fast.next:  # find the middle: slow stops at the end of the first half
+                  slow = slow.next
+                  fast = fast.next.next
+              second = slow.next  # the second half starts after the middle
+              slow.next = None  # cut the list in two
+              prev = None
+              while second:  # reverse the second half
+                  nxt = second.next
+                  second.next = prev
+                  prev, second = second, nxt
+  - title: "Weave the halves"
+    explain: "Save both continuations, link front → back → rest of front, then move on."
+    code: |
+      class Solution:
+          def reorderList(self, head: Optional[ListNode]) -> None:
+              slow, fast = head, head.next
+              while fast and fast.next:  # find the middle: slow stops at the end of the first half
+                  slow = slow.next
+                  fast = fast.next.next
+              second = slow.next  # the second half starts after the middle
+              slow.next = None  # cut the list in two
+              prev = None
+              while second:  # reverse the second half
+                  nxt = second.next
+                  second.next = prev
+                  prev, second = second, nxt
+              first, second = head, prev
+              while second:  # weave: one node from the front, one from the reversed back
+                  tmp1, tmp2 = first.next, second.next
+                  first.next = second
+                  second.next = tmp1
+                  first, second = tmp1, tmp2
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why does fast start at head.next?"
+    a: "So that for an even length slow stops at the end of the first half ([1, 2 | 3, 4]). Starting at head also works here, because the first half may be longer by up to one node."
+  - q: "Can I use a list of nodes instead?"
+    a: "Yes: store the nodes in an array and relink with two indexes. It's O(n) space; mention it, then do the in-place version."
+  - q: "Do I return anything?"
+    a: "No. The list is rearranged in place; the checker reads it from the original head, which stays first."
+follow_ups:
+  - q: "Check whether a linked list is a palindrome in O(1) space."
+    a: "Same first two steps (middle, reverse the second half), then compare the halves node by node."
+  - q: "Rearrange as odd-indexed nodes then even-indexed nodes."
+    a: "Two tails (odd and even) built in one pass, then join them (Odd Even Linked List)."
+key_points:
+  - "Front/back alternation on a singly linked list: reverse the back half."
+  - "Middle via slow/fast, then cut with slow.next = None."
+  - "Weave, saving both next pointers before relinking."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {head: [1, 2, 3, 4]}, tags: [basic, even], visible: true}
+  - {input: {head: [1, 2, 3, 4, 5]}, tags: [basic, odd], visible: true}
+  - {input: {head: [7]}, tags: [single], visible: true}
+  - {input: {head: [1, 2]}, tags: [two, even]}
+  - {input: {head: [1, 2, 3]}, tags: [odd, basic]}
+  - {input: {head: [5, 5, 6, 6, 7, 7]}, tags: [even, duplicates, basic]}
+  - {input: {head: [9, 8, 7, 6, 5, 4, 3]}, tags: [odd, basic]}
+  - {generated: {n: 8000, seed: 6, lo: 1, hi: 1000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {head: [1, 2, 3, 4, 5]}}
+  - {label: "Even length", input: {head: [1, 2, 3, 4]}}
+
+common_mistakes:
+  - id: no-cut
+    file: mutants/no_cut.py
+    tags: [basic, two]
+    message: "You never cut the list after the middle (`slow.next = None`), so the front half still leads into the back half and the weave **creates a cycle**."
+    fix_hint: "After finding the middle, set second = slow.next and then slow.next = None."
+  - id: no-reverse
+    file: mutants/no_reverse.py
+    tags: [basic]
+    message: "You weave the second half **without reversing it**, so [1, 2, 3, 4] becomes [1, 3, 2, 4] instead of [1, 4, 2, 3]."
+    fix_hint: "Reverse the second half first, so it starts with the last node."
+  - id: new-list
+    file: mutants/new_list.py
+    tags: [basic]
+    message: "You built a **new list** and returned it, but the problem reads the result from the **original head**, which you didn't rearrange."
+    fix_hint: "Relink the existing nodes in place; the function returns nothing."

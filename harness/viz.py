@@ -159,14 +159,14 @@ def resolve_lines(frames: List[Dict[str, Any]], solution_code: str) -> List[Dict
 
 def run_viz(viz_code: str, solution_code: str, params: List[Dict[str, str]], raw_input: Dict[str, Any],
             returns: Optional[str] = None) -> Dict:
-    from .structures import deserialize, serialize
+    from .structures import build_args, serialize
 
     from .runner import base_namespace
 
     ns: Dict[str, Any] = {**base_namespace(), "__name__": "viz"}
     exec(compile(viz_code, "<viz>", "exec"), ns)
     v = Viz()
-    args = [deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in params]
+    args = build_args(params, raw_input)
     result = ns["visualize"](v, *args)
     return {"frames": resolve_lines(v.frames, solution_code), "result": serialize(result, returns)}
 

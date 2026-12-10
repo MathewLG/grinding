@@ -226,3 +226,12 @@ def test_linked_viz_snapshots_next_pointers_and_node_pointers():
     import pytest
     with pytest.raises(Exception):
         v.step(at="x", say="s")
+
+
+def test_input_only_param_builds_a_cycle():
+    from harness.structures import build_args
+    params = [{"name": "head", "type": "Optional[ListNode]", "cycle_to": "pos"}, {"name": "pos", "type": "int", "input_only": True}]
+    (head,) = build_args(params, {"head": [3, 2, 0, -4], "pos": 1})
+    assert head.next.next.next.next is head.next
+    (head,) = build_args(params, {"head": [1, 2], "pos": -1})
+    assert head.next.next is None

@@ -1,0 +1,193 @@
+id: linked-list-cycle
+title: Linked List Cycle
+difficulty: easy
+pattern: linked-list
+subpattern: fast and slow pointers
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/linked-list-cycle/
+
+statement: |
+  You get the `head` of a linked list. Return `True` if the list contains a **cycle**: some node's `next` points
+  back to an earlier node, so following `next` never reaches `None`. Otherwise return `False`.
+
+  **How tests are written:** `head` lists the values in order, and `pos` is the index of the node the last node
+  links back to (−1 means no cycle). `pos` only builds the test input: your function receives just `head`.
+examples:
+  - input: {head: [4, 8, 1, 6], pos: 1}
+    output: true
+    explanation: "The last node (6) points back to the node at index 1 (8): 4 → 8 → 1 → 6 → 8 → 1 → 6 → …"
+  - input: {head: [4, 8, 1, 6], pos: -1}
+    output: false
+    explanation: "6 points to None, so the list ends."
+constraints:
+  - "0 ≤ number of nodes ≤ 10^4"
+  - "-10^5 ≤ Node.val ≤ 10^5"
+  - "pos is −1 or a valid index."
+
+signature:
+  fn: hasCycle
+  params:
+    - {name: head, type: "Optional[ListNode]", cycle_to: pos}
+    - {name: pos, type: int, input_only: true}
+  returns: bool
+
+recognition: >
+  "Does following next ever repeat?" on a linked list: either remember every node (a set), or run **two pointers
+  at different speeds**. On a loop the fast one must eventually land on the slow one; on a straight list it falls off the end.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Fast and slow pointers (Floyd's cycle detection) is a core linked-list technique."}
+  - {pattern: arrays-hashing, why: "A set of visited nodes works in O(n) time, but uses O(n) memory. Fast/slow pointers need O(1)."}
+  - {pattern: two-pointers, why: "There are two pointers, but they move in the same direction at different speeds: that's the linked-list fast/slow pattern."}
+  - {pattern: graphs, why: "A general graph cycle search (DFS with colors) is overkill: each node has exactly one next."}
+
+approach_quiz:
+  - question: "Why does fast (2 steps) always land on slow (1 step) if there's a loop?"
+    options:
+      - {text: "Inside the loop the gap between them shrinks by exactly one node per step, so it reaches 0", correct: true, why: "Fast gains one node per step. It can't jump over slow because the gap goes k, k−1, …, 1, 0."}
+      - {text: "Because fast moves twice as fast, it meets slow after exactly n steps", why: "They meet within one lap of the loop after slow enters it, but the exact count depends on where the loop starts."}
+      - {text: "It doesn't always", why: "With speeds 1 and 2 it always does; the gap shrinks by one each step."}
+  - question: "Why compare nodes with `is` rather than their values?"
+    options:
+      - {text: "Different nodes can hold the same value", correct: true, why: "In [1, 1, 1] with no cycle, slow and fast can both see a 1 on different nodes."}
+      - {text: "`is` is faster", why: "Speed isn't the point; comparing values gives wrong answers with duplicates."}
+      - {text: "Values might be None", why: "Values are integers here. The issue is duplicates."}
+
+lesson:
+  intuition: |
+    Walk 4 → 8 → 1 → 6 → 8 → 1 → 6 … and you'll never reach None, but you can't wait forever to find that out.
+    One way: remember every node you've visited, and stop when you see one again. That's a set, so O(n) memory.
+    The other: picture two runners on a track. If the track is a loop, the faster runner eventually **laps** the slower
+    one. If it's a straight road, the faster one just reaches the end.
+  brute_force: |
+    Keep a list of visited nodes and check each new node against it.
+
+    {{brute}}
+  bottleneck: |
+    Checking membership in a list scans it: O(n) per node, **O(n²)** total, 50 million comparisons for 10,000
+    nodes. A `set` of nodes fixes the time (O(1) lookups) but still stores every node. Can we detect the loop
+    with no memory at all?
+  key_insight: |
+    Move `slow` one node and `fast` two nodes per step. **No cycle:** fast reaches None and we return False.
+    **Cycle:** once both are inside the loop, fast gains exactly one node on slow every step, so the gap shrinks
+    k, k − 1, …, 0: they must land on the same node. Compare nodes by identity (`is`), never by value.
+  optimal: |
+    {{solution}}
+
+    - `while fast and fast.next` guards both hops of `fast.next.next`.
+    - Move first, then compare: both start at the head, so comparing first would report a cycle immediately.
+  invariant: |
+    **If fast ever reaches None, there's no cycle** (a list with a loop never ends). **If there is a cycle**,
+    once slow enters it the distance from fast to slow (going forward) decreases by exactly 1 each step, so it hits 0
+    within one lap: the loop runs at most O(n) times.
+  complexity: |
+    - **Time O(n):** before slow enters the loop it takes at most n steps; inside, fast catches it within one lap.
+    - **Space O(1):** two pointers.
+  edge_cases: |
+    - **Empty list or a single node without a cycle:** the loop never runs; False.
+    - **A single node pointing to itself (pos = 0):** fast = slow = that node after one step; True.
+    - **Duplicate values:** must compare nodes, not values.
+    - **Even length without a cycle:** fast lands exactly on None; check `fast` before `fast.next`.
+
+hints:
+  - "One approach: remember the nodes you've visited. What's the memory cost? Can you avoid it?"
+  - "Two pointers moving at different speeds around a loop: what must eventually happen?"
+  - "slow = slow.next; fast = fast.next.next; if slow is fast: cycle. Stop when fast or fast.next is None."
+pseudocode: |
+  ```
+  slow = fast = head
+  while fast and fast.next:
+    slow = slow.next
+    fast = fast.next.next
+    if slow is fast: return True
+  return False
+  ```
+scaffold: |
+  class Solution:
+      def hasCycle(self, head: Optional[ListNode]) -> bool:
+          slow = fast = head
+          while ___:
+              slow = slow.next
+              fast = ___
+              if ___:
+                  return True
+          return False
+scaffold_answers: ["fast and fast.next", "fast.next.next", "slow is fast"]
+
+walkthrough:
+  - title: "Two runners, two speeds"
+    explain: "Both start at the head. The loop runs while fast can take two steps."
+    code: |
+      class Solution:
+          def hasCycle(self, head: Optional[ListNode]) -> bool:
+              slow = fast = head
+              while fast and fast.next:
+  - title: "Move, then compare nodes"
+    explain: "Move first (they start together), then compare identities. Reaching the end means no cycle."
+    code: |
+      class Solution:
+          def hasCycle(self, head: Optional[ListNode]) -> bool:
+              slow = fast = head
+              while fast and fast.next:
+                  slow = slow.next  # one step
+                  fast = fast.next.next  # two steps
+                  if slow is fast:
+                      return True  # fast lapped slow: the list loops
+              return False  # fast reached the end, so there is no loop
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Is a set of visited nodes acceptable?"
+    a: "It's correct and O(n) time, and fine to mention first. The follow-up is always 'O(1) memory?', which is fast/slow pointers."
+  - q: "Could fast skip over slow?"
+    a: "Not with speeds 2 and 1: the gap shrinks by exactly 1 per step, so it passes through 0. With speed 3 it could jump over."
+  - q: "Why can't I use the values to detect the loop?"
+    a: "Values can repeat without a cycle. Only node identity tells you you've come back."
+follow_ups:
+  - q: "Return the node where the cycle starts."
+    a: "After they meet, move one pointer back to the head and step both one node at a time; they meet at the cycle's start (Linked List Cycle II)."
+  - q: "Find the duplicate in an array of n + 1 numbers in 1..n with O(1) space."
+    a: "Treat i → nums[i] as a linked list; it must cycle, and the cycle's start is the duplicate (Find the Duplicate Number)."
+key_points:
+  - "Fast moves 2, slow moves 1; fast hits None if there's no cycle."
+  - "Inside a loop the gap shrinks by 1 per step, so they must meet."
+  - "Compare nodes with `is`, not values."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {head: [4, 8, 1, 6], pos: 1}, tags: [cycle], visible: true}
+  - {input: {head: [4, 8, 1, 6], pos: -1}, tags: [no-cycle, even], visible: true}
+  - {input: {head: [5], pos: 0}, tags: [cycle, single], visible: true}
+  - {input: {head: [], pos: -1}, tags: [no-cycle, empty]}
+  - {input: {head: [7], pos: -1}, tags: [no-cycle, single]}
+  - {input: {head: [1, 1, 1], pos: -1}, tags: [no-cycle, duplicates]}
+  - {input: {head: [2, 3, 2, 3, 2, 3], pos: -1}, tags: [no-cycle, duplicates, even]}
+  - {input: {head: [1, 2, 3, 4, 5, 6, 7], pos: 6}, tags: [cycle]}
+  - {input: {head: [9, 9], pos: 0}, tags: [cycle, duplicates]}
+  - {generated: {n: 10000, seed: 4, lo: -100000, hi: 100000, cycle: false}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [4, 8, 1, 6], pos: 1}}
+  - {label: "No cycle", input: {head: [4, 8, 1, 6, 2], pos: -1}}
+
+common_mistakes:
+  - id: compare-values
+    file: mutants/compare_values.py
+    tags: [duplicates]
+    message: "You compare `slow.val == fast.val`. **Different nodes can share a value**, so [1, 1, 1] without a cycle is reported as cyclic."
+    fix_hint: "Compare the nodes themselves: `slow is fast`."
+  - id: unchecked-fast
+    file: mutants/unchecked_fast.py
+    tags: [no-cycle]
+    message: "On a list without a cycle, `fast` can become **None**, and then `fast.next` raises AttributeError."
+    fix_hint: "Loop while `fast and fast.next`."
+  - id: check-before-move
+    file: mutants/check_before_move.py
+    tags: [no-cycle]
+    message: "You compare slow and fast **before moving them**. They both start at the head, so the very first check says 'cycle'."
+    fix_hint: "Move both pointers first, then compare."

@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional
 from . import compare as cmp
 from .errors import USER_FILENAME, describe
 from . import probe as probes
-from .structures import ListNode, TreeNode, deserialize, serialize
+from .structures import ListNode, TreeNode, build_args, deserialize, serialize
 
 STDOUT_LIMIT = 4_000
 
@@ -120,9 +120,9 @@ def call(func: Callable, spec: Dict, raw_input: Dict[str, Any], clock: Optional[
     """Run func on a fresh copy of the input. If `clock` is given, the time spent inside func alone
     (not copying or converting the input and output) is appended to it, in milliseconds. If `counter` is given,
     the inputs named in spec["probe"]["params"] are wrapped so element reads are counted."""
-    args = [deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in spec["params"]]
+    args = build_args(spec["params"], raw_input)
     if counter is not None and spec.get("probe"):
-        names = [p["name"] for p in spec["params"]]
+        names = [p["name"] for p in spec["params"] if not p.get("input_only")]
         for name in spec["probe"]["params"]:
             i = names.index(name)
             args[i] = probes.wrap(args[i], counter)
@@ -134,7 +134,7 @@ def call(func: Callable, spec: Dict, raw_input: Dict[str, Any], clock: Optional[
             clock.append((time.perf_counter() - t0) * 1000)
     mutated = spec.get("mutates")
     if mutated:
-        idx = [p["name"] for p in spec["params"]].index(mutated)
+        idx = [p["name"] for p in spec["params"] if not p.get("input_only")].index(mutated)
         out = args[idx]
     return serialize(out, spec.get("returns"))
 
