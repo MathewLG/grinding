@@ -1,0 +1,200 @@
+id: permutation-in-string
+title: Permutation in String
+difficulty: medium
+pattern: sliding-window
+subpattern: fixed-size window with counts
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/permutation-in-string/
+
+statement: |
+  Given two lowercase strings `s1` and `s2`, return `true` if some **rearrangement of s1** appears in `s2`
+  as a contiguous substring, and `false` otherwise.
+examples:
+  - input: {s1: "ab", s2: "eidbaooo"}
+    output: true
+    explanation: "'ba' (a rearrangement of 'ab') appears at index 3."
+  - input: {s1: "ab", s2: "eidboaoo"}
+    output: false
+    explanation: "The b and the a are separated by an o, so no two adjacent letters are exactly {a, b}."
+constraints:
+  - "1 ≤ s1.length, s2.length ≤ 10^4"
+  - "s1 and s2 contain only lowercase English letters."
+
+signature:
+  fn: checkInclusion
+  params: [{name: s1, type: str}, {name: s2, type: str}]
+  returns: bool
+
+recognition: >
+  "Some rearrangement of s1" means **same letter counts** (an anagram), and "contiguous substring of length
+  len(s1)" means a **fixed-size window**. Slide it across s2, updating the counts in O(1) per step.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "Every candidate is a window of length len(s1). Sliding it changes the counts by one letter in and one letter out."}
+  - {pattern: arrays-hashing, why: "Counting letters is a hashing idea, and you'll use it, but recounting every window from scratch is O(n·k). The sliding update is what makes it fast."}
+  - {pattern: backtracking, why: "Generating every permutation of s1 is k! strings. Counts make the order irrelevant."}
+  - {pattern: two-pointers, why: "The window's two ends move together at a fixed distance. That's the fixed-size sliding window."}
+
+approach_quiz:
+  - question: "When is a window of s2 a rearrangement of s1?"
+    options:
+      - {text: "When its letter counts equal s1's letter counts", correct: true, why: "Rearranging changes order, never counts. Equal counts means one is a rearrangement of the other."}
+      - {text: "When it contains the same set of letters", why: "Sets ignore counts: 'aab' and 'abb' have the same set but aren't rearrangements of each other."}
+      - {text: "When its sorted letters equal sorted(s1)", why: "Correct, but sorting every window costs O(k log k) per position. Counts update in O(1)."}
+  - question: "How do the counts change when the window slides one step right?"
+    options:
+      - {text: "+1 for the entering letter, −1 for the leaving letter", correct: true, why: "Everything else in the window is unchanged."}
+      - {text: "Recount the whole window", why: "That's O(k) per step. Only two letters actually changed."}
+      - {text: "Reset to zero", why: "You'd lose the counts of the k − 1 letters that are still inside."}
+
+lesson:
+  intuition: |
+    A rearrangement keeps the letters and changes only their order, so "is this a rearrangement of s1?" is the same as
+    "**does it have the same letter counts as s1?**". The candidates are the substrings of s2 with length `len(s1)`.
+    For `s1 = "ab"` and `s2 = "eidbaooo"`: check `ei`, `id`, `db`, `ba`. `ba` has one a and one b, so the answer is yes.
+  brute_force: |
+    Sort every length-k window and compare it with sorted(s1).
+
+    {{brute}}
+  bottleneck: |
+    There are about n windows, and each is sorted from scratch: O(n · k log k). But neighbouring windows **share k − 1
+    letters**. Going from `db` to `ba` only adds an `a` and drops a `d`. Recomputing the rest is wasted work.
+  key_insight: |
+    Keep a running count of the current window. Sliding right is **two updates**: count the letter entering on the right,
+    uncount the letter leaving on the left. Compare with s1's counts after each slide. Comparing two count tables costs
+    at most 26 steps, so each slide is O(1).
+  optimal: |
+    {{solution}}
+
+    - The first window `s2[:k]` is counted directly and checked before the loop.
+    - At step r the window is `s2[r-k+1..r]`: `s2[r]` enters and `s2[r-k]` leaves.
+    - `Counter` equality ignores letters whose count is 0, so letters that leave don't need deleting.
+  invariant: |
+    **At each check, `window` holds exactly the letter counts of the current length-k window of s2.** It's true for the
+    first window by construction, and each slide adds the one letter that entered and removes the one that left. So
+    every length-k window is checked once, and the answer is true exactly when one of them matches.
+  complexity: |
+    - **Time O(26 · n) = O(n)** for n = len(s2): one slide per position, each with O(1) updates and an O(26) comparison.
+    - **Space O(26):** two count tables.
+
+    Tracking how many letters currently have matching counts brings each step down to O(1) exactly, but O(26) is fine.
+  edge_cases: |
+    - **s1 longer than s2:** no window fits, so false.
+    - **The match is the very first window, or the very last:** make sure both are checked.
+    - **Repeated letters** (`s1 = "aab"`): counts must match exactly, not just the set of letters.
+
+hints:
+  - "What do a string and any rearrangement of it have in common?"
+  - "Only substrings of length len(s1) can work. How do the letter counts change when such a window moves one step right?"
+  - "Count s1. Count the first window of s2. Then slide: add s2[r], remove s2[r − k], and compare the counts after each step."
+pseudocode: |
+  ```
+  k = len(s1); need = counts(s1); window = counts(s2[:k])
+  if window == need: return true
+  for r in k .. len(s2)-1:
+      window[s2[r]] += 1; window[s2[r-k]] -= 1
+      if window == need: return true
+  return false
+  ```
+scaffold: |
+  class Solution:
+      def checkInclusion(self, s1: str, s2: str) -> bool:
+          k = len(s1)
+          need = Counter(s1)
+          window = Counter(s2[:k])
+          if window == need:
+              return True
+          for r in range(k, len(s2)):
+              ___
+              ___
+              if window == need:
+                  return True
+          return False
+scaffold_answers: ["window[s2[r]] += 1", "window[s2[r - k]] -= 1"]
+
+walkthrough:
+  - title: "Count s1 and the first window"
+    explain: "A rearrangement has the same letter counts. Check the first length-k window of s2 right away."
+    code: |
+      class Solution:
+          def checkInclusion(self, s1: str, s2: str) -> bool:
+              k = len(s1)
+              need = Counter(s1)
+              window = Counter(s2[:k])  # letter counts of the first window
+              if window == need:
+                  return True
+  - title: "Slide: one letter in, one letter out"
+    explain: "Moving the window one step right adds s2[r] and removes s2[r − k]. Compare after every slide."
+    code: |
+      class Solution:
+          def checkInclusion(self, s1: str, s2: str) -> bool:
+              k = len(s1)
+              need = Counter(s1)
+              window = Counter(s2[:k])  # letter counts of the first window
+              if window == need:
+                  return True
+              for r in range(k, len(s2)):
+                  window[s2[r]] += 1  # letter entering on the right
+                  window[s2[r - k]] -= 1  # letter leaving on the left
+                  if window == need:
+                      return True
+              return False
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n · k log k)", space: "O(k)"}
+
+faq:
+  - q: "Doesn't comparing two Counters cost O(26)?"
+    a: "Yes, which is a constant here. For a huge alphabet, keep a `matches` count of letters whose counts agree and update it as letters enter and leave. Each step is then O(1)."
+  - q: "What if s1 is longer than s2?"
+    a: "s2[:k] is just all of s2, which can't match a longer s1, and the loop doesn't run. The code returns False without a special case."
+  - q: "Why does Counter equality ignore zero counts?"
+    a: "Since Python 3.10, Counter treats missing keys as 0 when comparing. With a plain dict, delete a key when its count drops to 0, or the comparison fails."
+follow_ups:
+  - q: "Find All Anagrams in a String: return every start index."
+    a: "Same loop. Append r − k + 1 instead of returning, plus 0 for the first window."
+  - q: "Minimum Window Substring: the window needs to *contain* s1's letters, and its size isn't fixed."
+    a: "A variable window: grow until all counts are covered, then shrink while still covered, tracking the smallest."
+key_points:
+  - "Rearrangement ⇔ equal letter counts."
+  - "Candidates are windows of fixed length len(s1)."
+  - "Slide with two count updates instead of recounting."
+  - "Check the first window as well as every slide."
+
+tests:
+  - {input: {s1: "ab", s2: "eidbaooo"}, tags: [basic], visible: true}
+  - {input: {s1: "ab", s2: "eidboaoo"}, tags: [basic], visible: true}
+  - {input: {s1: "abc", s2: "ab"}, tags: [longer-s1], visible: true}
+  - {input: {s1: "adc", s2: "dcda"}, tags: [at-end]}
+  - {input: {s1: "ab", s2: "ba"}, tags: [at-start, whole]}
+  - {input: {s1: "aab", s2: "abbxab"}, tags: [counts]}
+  - {input: {s1: "aab", s2: "bbaxbaa"}, tags: [counts, at-end]}
+  - {input: {s1: "a", s2: "a"}, tags: [single, at-start]}
+  - {input: {s1: "hello", s2: "ooolleoooleh"}, tags: [basic]}
+  - {input: {s1: "xyz", s2: "zyxaaaa"}, tags: [at-start]}
+  - {generated: {n: 20000, m: 2000, seed: 17, alphabet: 26, plant: false}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {s1: "ab", s2: "eidbaooo"}}
+  - {label: "No match", input: {s1: "ab", s2: "eidboaoo"}}
+  - {label: "Counts matter", input: {s1: "aab", s2: "abbxbaa"}}
+
+common_mistakes:
+  - id: set-compare
+    file: mutants/set_compare.py
+    tags: [counts]
+    message: "You compare **sets of letters**, which ignores how many times each one appears. 'abb' and 'aab' have the same set, but neither is a rearrangement of the other."
+    fix_hint: "Compare letter counts (Counter or a 26-element list)."
+  - id: misses-last-window
+    file: mutants/misses_last_window.py
+    tags: [at-end, whole]
+    message: "The **last window** never gets checked: you compare before sliding, so the final slide isn't followed by a comparison."
+    fix_hint: "Check the first window before the loop, and check after every slide inside it."
+  - id: skips-first-window
+    file: mutants/skips_first_window.py
+    tags: [at-start]
+    message: "The **first window**, s2[0..k−1], is never compared, so a match at the very start is missed."
+    fix_hint: "Compare `window == need` once before the loop starts."

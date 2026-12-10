@@ -1,0 +1,209 @@
+id: longest-repeating-character-replacement
+title: Longest Repeating Character Replacement
+difficulty: medium
+pattern: sliding-window
+subpattern: variable window with counts
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/longest-repeating-character-replacement/
+
+statement: |
+  You're given a string `s` of uppercase letters and an integer `k`. You may change **at most k** characters of `s`
+  into any other uppercase letter.
+
+  Return the length of the longest substring that can be made of **one repeated letter** this way.
+examples:
+  - input: {s: "ABAB", k: 2}
+    output: 4
+    explanation: "Change both A's to B (or both B's to A): 'BBBB'."
+  - input: {s: "AABABBA", k: 1}
+    output: 4
+    explanation: "Change the B at index 3: 'AABA' becomes 'AAAA'. Several other windows of length 4 also work."
+constraints:
+  - "1 ≤ s.length ≤ 10^5"
+  - "s contains only uppercase English letters."
+  - "0 ≤ k ≤ s.length"
+
+signature:
+  fn: characterReplacement
+  params: [{name: s, type: str}, {name: k, type: int}]
+  returns: int
+
+recognition: >
+  **Longest contiguous substring** satisfying a rule that only gets harder as the window grows: sliding window. The
+  rule here is "length − (count of the most common letter) ≤ k", so keep letter counts for the window.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "A window is valid when the letters that aren't its most common one number at most k. Grow r, and shrink l while invalid."}
+  - {pattern: two-pointers, why: "There are two pointers, but both move right around a window: that's the sliding-window shape."}
+  - {pattern: greedy, why: "Choosing which letters to change is easy (all but the most common). The work is in finding the best window."}
+  - {pattern: dp-1d, why: "No overlapping subproblems are needed. A window with counts is enough."}
+
+approach_quiz:
+  - question: "How many replacements does a window need?"
+    options:
+      - {text: "window length − count of its most common letter", correct: true, why: "Keep the most common letter and change everything else."}
+      - {text: "The number of distinct letters minus 1", why: "Each distinct letter may appear many times, and every occurrence must change."}
+      - {text: "The number of letter changes between neighbours", why: "'ABAB' has three changes between neighbours but needs only two replacements."}
+  - question: "Why may we keep only one window and move l forward?"
+    options:
+      - {text: "If a window is invalid, every window that contains it is invalid too", correct: true, why: "Adding letters never reduces the number of replacements needed, so a start that fails for r also fails for every later r."}
+      - {text: "Because s only has uppercase letters", why: "The alphabet size affects the cost of max(count), not the window logic."}
+      - {text: "Because k is small", why: "k can be as large as n."}
+
+lesson:
+  intuition: |
+    For any window, the cheapest plan is obvious: **keep its most common letter and replace everything else**.
+    `"AABA"` has three A's, so one replacement. So a window is achievable when
+    `length − (count of its most common letter) ≤ k`. Now we just need the longest window that satisfies this.
+  brute_force: |
+    Try every start i, extend the end j one letter at a time while tracking counts, and record every valid window.
+
+    {{brute}}
+  bottleneck: |
+    O(n²) windows: 5 · 10⁹ for n = 10⁵. But validity is **monotonic**: if `s[i..j]` needs more than k replacements,
+    so does every longer window starting at i. The brute force keeps extending i's window anyway, and restarts from
+    scratch for i + 1.
+  key_insight: |
+    Use one window `[l, r]` with letter counts. Add `s[r]`. While the window needs more than k replacements,
+    remove `s[l]` and move l. Then `[l, r]` is the longest valid window ending at r. Because only adding letters can
+    break validity, l never has to move backwards, and each letter enters and leaves the window once.
+  optimal: |
+    {{solution}}
+
+    - `max(count.values())` looks at at most 26 letters, so it's O(1) for this alphabet.
+    - Decrement the count of the letter that leaves, or the counts no longer describe the window.
+  invariant: |
+    **After the while loop, s[l..r] needs at most k replacements, and no window ending at r that starts before l is valid.**
+    Each start we discarded was invalid for some r' ≤ r, so it stays invalid for r. Hence `r − l + 1` is the longest
+    valid window ending at r, and `best` is the overall maximum.
+  complexity: |
+    - **Time O(26 · n) = O(n):** each letter enters and leaves the window once, and every check scans at most 26 counts.
+    - **Space O(26) = O(1):** the counts.
+  edge_cases: |
+    - **k = 0:** the longest run of one letter.
+    - **k ≥ length of s:** the whole string.
+    - **One letter:** answer 1.
+    - **The best window's main letter isn't the most common in the whole string:** e.g. `"AAABBBBBCAAA"` with k = 1 gives `"BBBBBC"`.
+
+hints:
+  - "For a fixed window, which letters would you replace? How many replacements is that?"
+  - "A window is valid when length − (count of its most common letter) ≤ k. If a window is invalid, can a longer one with the same start be valid?"
+  - "Sliding window with a count map: add s[r]; while invalid, decrement count[s[l]] and move l; then update best."
+pseudocode: |
+  ```
+  count = {}; l = 0; best = 0
+  for r, ch in enumerate(s):
+      count[ch] += 1
+      while (r - l + 1) - max(count) > k:
+          count[s[l]] -= 1; l += 1
+      best = max(best, r - l + 1)
+  ```
+scaffold: |
+  class Solution:
+      def characterReplacement(self, s: str, k: int) -> int:
+          count = {}
+          l = 0
+          best = 0
+          for r, ch in enumerate(s):
+              count[ch] = count.get(ch, 0) + 1
+              while ___:
+                  ___
+                  l += 1
+              best = max(best, r - l + 1)
+          return best
+scaffold_answers: ["(r - l + 1) - max(count.values()) > k", "count[s[l]] -= 1"]
+
+walkthrough:
+  - title: "Letter counts for the window"
+    explain: "count tracks how many times each letter appears in s[l..r]."
+    code: |
+      class Solution:
+          def characterReplacement(self, s: str, k: int) -> int:
+              count = {}  # letter -> how many times it appears in the window
+              l = 0
+              best = 0
+  - title: "Grow the window, shrink while it needs too many changes"
+    explain: "Replacements needed = length − count of the most common letter. If that's above k, drop letters from the left, updating the counts."
+    code: |
+      class Solution:
+          def characterReplacement(self, s: str, k: int) -> int:
+              count = {}  # letter -> how many times it appears in the window
+              l = 0
+              best = 0
+              for r, ch in enumerate(s):
+                  count[ch] = count.get(ch, 0) + 1
+                  while (r - l + 1) - max(count.values()) > k:
+                      count[s[l]] -= 1  # too many letters to replace: shrink
+                      l += 1
+  - title: "Record the valid window"
+    explain: "After shrinking, s[l..r] is the longest valid window ending at r."
+    code: |
+      class Solution:
+          def characterReplacement(self, s: str, k: int) -> int:
+              count = {}  # letter -> how many times it appears in the window
+              l = 0
+              best = 0
+              for r, ch in enumerate(s):
+                  count[ch] = count.get(ch, 0) + 1
+                  while (r - l + 1) - max(count.values()) > k:
+                      count[s[l]] -= 1  # too many letters to replace: shrink
+                      l += 1
+                  best = max(best, r - l + 1)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "I've seen a version that never decreases the max count. Why does it work?"
+    a: "It keeps `top` = the highest count ever seen and never lowers it. The answer can only improve when a window has a *higher* top, so a stale top can only keep the window from shrinking. The window then slides at its best size instead of growing, which never affects the final answer. It saves the 26-letter max, but it's subtle. The version here is easier to justify in an interview."
+  - q: "Why `while` and not `if`?"
+    a: "Here both work, because the window grows by one per step, so one removal always restores validity. `while` is the general sliding-window habit and is never wrong."
+follow_ups:
+  - q: "Max Consecutive Ones III: a binary array where you can flip at most k zeros."
+    a: "The same window, where 'replacements needed' is the number of zeros in the window."
+  - q: "Arbitrary alphabet."
+    a: "max(count.values()) becomes O(alphabet). Use the never-decrease trick to keep O(n)."
+key_points:
+  - "Replacements for a window = length − count of its most common letter."
+  - "Validity is monotonic, so use a sliding window: grow r, shrink l while invalid."
+  - "Keep the counts in sync when letters leave."
+  - "O(26n) time, O(26) space."
+
+tests:
+  - {input: {s: "ABAB", k: 2}, tags: [basic], visible: true}
+  - {input: {s: "AABABBA", k: 1}, tags: [basic, shrink], visible: true}
+  - {input: {s: "AAAA", k: 0}, tags: [k-zero], visible: true}
+  - {input: {s: "A", k: 0}, tags: [single]}
+  - {input: {s: "ABBB", k: 0}, tags: [k-zero]}
+  - {input: {s: "ABCDE", k: 1}, tags: [basic]}
+  - {input: {s: "ABCDE", k: 5}, tags: [k-large]}
+  - {input: {s: "AAABBBBBCAAA", k: 1}, tags: [local-majority, shrink]}
+  - {input: {s: "BAAAB", k: 0}, tags: [k-zero]}
+  - {input: {s: "ABBBBCCCCCDD", k: 2}, tags: [local-majority, shrink]}
+  - {generated: {n: 3000, seed: 16, alphabet: 4, k: 20}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {s: "AABABBA", k: 1}}
+  - {label: "Example 1", input: {s: "ABAB", k: 2}}
+  - {label: "No replacements", input: {s: "BAAAB", k: 0}}
+
+common_mistakes:
+  - id: no-decrement
+    file: mutants/no_decrement.py
+    tags: [shrink]
+    message: "When a letter leaves the window you don't **decrement its count**, so the counts describe letters that are no longer there and the window looks valid when it isn't."
+    fix_hint: "Before `l += 1`, do `count[s[l]] -= 1`."
+  - id: global-majority
+    file: mutants/global_majority.py
+    tags: [local-majority]
+    message: "You only try converting to the letter that's most common **in the whole string**. The best window can be built around a different letter."
+    fix_hint: "Use each window's own most common letter: `max(count.values())` over the window's counts."
+  - id: off-by-one
+    file: mutants/off_by_one.py
+    tags: [basic, k-zero]
+    message: "A window needing exactly k replacements is **allowed**. Your shrink condition uses `>= k`, so it throws valid windows away, and with k = 0 it can even move l past r."
+    fix_hint: "Shrink while `(r - l + 1) - max(count.values()) > k`."
