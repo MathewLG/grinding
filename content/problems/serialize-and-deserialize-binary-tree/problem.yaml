@@ -1,0 +1,244 @@
+id: serialize-and-deserialize-binary-tree
+title: Serialize and Deserialize Binary Tree
+difficulty: hard
+pattern: trees
+subpattern: preorder with null markers
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/serialize-and-deserialize-binary-tree/
+
+statement: |
+  Design a class `Codec` with two methods:
+  - `serialize(root)` turns a binary tree into a **string**;
+  - `deserialize(data)` turns that string back into the **same tree** (same shape, same values).
+
+  Any format is allowed, as long as `deserialize(serialize(root))` rebuilds the original. Values can be negative or
+  have several digits. The tests call `serialize`, check that it returns a `str`, pass that to `deserialize`, and
+  compare the tree you rebuild with the original (shown in level order).
+examples:
+  - input: {root: [1, 2, 3, null, null, 4, 5]}
+    output: [1, 2, 3, null, null, 4, 5]
+    explanation: "One possible string is '1,2,#,#,3,4,#,#,5,#,#'; reading it back gives the same tree."
+  - input: {root: []}
+    output: []
+    explanation: "The empty tree must survive the round trip too."
+  - input: {root: [-10, null, 200]}
+    output: [-10, null, 200]
+    explanation: "Negative and multi-digit values need separators between them."
+constraints:
+  - "0 ≤ number of nodes ≤ 10⁴"
+  - "-1000 ≤ Node.val ≤ 1000"
+
+signature:
+  design: Codec
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "Optional[TreeNode]"
+  pipeline:
+    - {method: serialize, returns: str}
+    - {method: deserialize}
+  methods:
+    - {name: serialize, params: [{name: root, type: "Optional[TreeNode]"}], returns: str}
+    - {name: deserialize, params: [{name: data, type: str}], returns: "Optional[TreeNode]"}
+
+recognition: >
+  A traversal alone loses the shape, because different trees can list the same values. Writing a **marker for each
+  missing child** fixes that: a preorder walk with null markers can be read back by the same recursion, token by
+  token.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "A preorder DFS writes the tree, with '#' for missing children, and the same DFS reads it back."}
+  - {pattern: arrays-hashing, why: "The string is a sequence of tokens, but the structure comes from how a tree traversal writes and reads them."}
+  - {pattern: stack, why: "An iterative version can use a stack, but the idea is the preorder recursion."}
+  - {pattern: two-pointers, why: "Reading tokens one by one isn't a two-pointer sweep."}
+
+approach_quiz:
+  - question: "Why isn't the preorder '1,2,3' enough to rebuild a tree?"
+    options:
+      - {text: "Several shapes give that preorder: 2 and 3 could be children of 1, or 3 could be below 2", correct: true, why: "Without markers for missing children, the shape is lost."}
+      - {text: "Because the values aren't sorted", why: "The tree isn't a BST; sorting has nothing to do with it."}
+      - {text: "It is enough", why: "[1, 2, 3] and [1, 2, null, 3] both give preorder 1, 2, 3."}
+  - question: "When deserializing, after reading the token for a node, what do the next tokens describe?"
+    options:
+      - {text: "Its whole left subtree (ending with '#' markers), then its whole right subtree", correct: true, why: "That's the order serialize wrote them in: node, left, right."}
+      - {text: "Its two children, then the grandchildren", why: "That's level order; this format is preorder."}
+      - {text: "The next node at the same level", why: "Preorder finishes a subtree before moving across."}
+
+lesson:
+  intuition: |
+    Preorder of Example 1 is 1, 2, 3, 4, 5. But [1, 2, 3, 4, 5] in level order, a different tree, has preorder
+    1, 2, 4, 5, 3, and many other trees share preorders with each other. The missing information is **where the
+    subtrees end**. Write it down: every time the walk reaches a missing child, write '#'. Now
+    '1,2,#,#,3,4,#,#,5,#,#' says exactly that 2 has no children and 3 has two leaves.
+  brute_force: |
+    Level order with 'null' markers (the format the tests use) works too and is also O(n). The point of the
+    exercise is designing an unambiguous format, so there's no slow version to time; the common failures are
+    formats that lose information.
+  bottleneck: |
+    Two things go wrong in practice: dropping the markers (the shape is lost) and joining values without a
+    separator ('1' '23' and '12' '3' both become '123', and '-5' becomes two characters).
+  key_insight: |
+    - **serialize:** preorder DFS. At None, write '#'; otherwise write the value, then recurse left, then right.
+      Join with commas.
+    - **deserialize:** split on commas and read tokens in order with the same recursion: '#' means None;
+      otherwise make a node, then read its left subtree, then its right subtree.
+
+    The reader consumes tokens in exactly the order the writer produced them.
+  optimal: |
+    {{solution}}
+
+    - `iter(...)` with `next` hands out tokens one at a time across the recursive calls.
+    - Commas keep '-10' and '200' as whole tokens.
+  invariant: |
+    **Each call of `read()` consumes exactly the tokens that one call of `write()` produced for the same subtree.**
+    For None that's one '#'. For a node it's the value, then the left subtree's tokens, then the right's, which is
+    what the two recursive reads consume.
+  complexity: |
+    - **Time O(n):** each node and each missing child produces and consumes one token.
+    - **Space O(n):** the string has 2n + 1 tokens; the recursion uses O(h) stack.
+  edge_cases: |
+    - **Empty tree:** serialize gives '#', which reads back as None.
+    - **Negative and multi-digit values:** separate tokens with commas.
+    - **A chain:** many '#' tokens, still unambiguous.
+
+hints:
+  - "Why can't a plain preorder list rebuild the tree? What information is missing?"
+  - "Record missing children with a marker. How would you read such a string back?"
+  - "Serialize preorder with '#' for None, joined by commas. Deserialize with the same recursion over an iterator of tokens."
+pseudocode: |
+  ```
+  serialize(node): None -> "#"; else value, serialize(left), serialize(right), joined by commas
+  deserialize(tokens):
+    tok = next token
+    if tok == "#": return None
+    node = TreeNode(int(tok)); node.left = deserialize(); node.right = deserialize()
+    return node
+  ```
+scaffold: |
+  class Codec:
+      def serialize(self, root: Optional[TreeNode]) -> str:
+          out = []
+
+          def write(node):
+              if not node:
+                  out.append(___)
+                  return
+              out.append(str(node.val))
+              write(node.left)
+              write(node.right)
+
+          write(root)
+          return ",".join(out)
+
+      def deserialize(self, data: str) -> Optional[TreeNode]:
+          tokens = iter(data.split(___))
+
+          def read():
+              tok = next(tokens)
+              if tok == "#":
+                  return None
+              node = TreeNode(int(tok))
+              node.left = ___
+              node.right = read()
+              return node
+
+          return read()
+scaffold_answers: ['"#"', '","', "read()"]
+
+walkthrough:
+  - title: "Serialize: preorder with markers"
+    explain: "Write each value, then its left and right subtrees; write '#' for every missing child. Commas separate the tokens."
+    code: |
+      class Codec:
+          def serialize(self, root: Optional[TreeNode]) -> str:
+              out = []
+
+              def write(node):
+                  if not node:
+                      out.append("#")  # mark the missing child: this records the shape
+                      return
+                  out.append(str(node.val))
+                  write(node.left)
+                  write(node.right)
+
+              write(root)
+              return ",".join(out)
+  - title: "Deserialize: the same recursion, reading"
+    explain: "Take tokens one by one. '#' is None; a value becomes a node whose left subtree is read next, then its right subtree."
+    code: |
+      class Codec:
+          def serialize(self, root: Optional[TreeNode]) -> str:
+              out = []
+
+              def write(node):
+                  if not node:
+                      out.append("#")  # mark the missing child: this records the shape
+                      return
+                  out.append(str(node.val))
+                  write(node.left)
+                  write(node.right)
+
+              write(root)
+              return ",".join(out)
+
+          def deserialize(self, data: str) -> Optional[TreeNode]:
+              tokens = iter(data.split(","))
+
+              def read():
+                  tok = next(tokens)
+                  if tok == "#":
+                      return None  # a missing child
+                  node = TreeNode(int(tok))
+                  node.left = read()  # preorder: the left subtree's tokens come first
+                  node.right = read()
+                  return node
+
+              return read()
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Could I use level order instead?"
+    a: "Yes, with a queue on both sides and 'null' for missing children (the format the tests display). It's just as good; preorder is shorter to write recursively."
+  - q: "Can I make the string shorter?"
+    a: "For a BST, preorder alone is enough (the values fix the shape). For a general tree you need shape information; a bitmask per node or omitting trailing markers can save space."
+follow_ups:
+  - q: "Serialize an N-ary tree."
+    a: "Write each node's value followed by its number of children (or an end marker after its children), then the children recursively."
+key_points:
+  - "A traversal without markers loses the shape."
+  - "Preorder with '#' for missing children is unambiguous."
+  - "Separate tokens: negatives and multi-digit values."
+  - "Read back with the same recursion over an iterator of tokens."
+
+tests:
+  - {input: {root: [1, 2, 3, null, null, 4, 5]}, tags: [basic, shape], visible: true}
+  - {input: {root: []}, tags: [empty], visible: true}
+  - {input: {root: [-10, null, 200]}, tags: [multi-digit, negative], visible: true}
+  - {input: {root: [1]}, tags: [single]}
+  - {input: {root: [1, 2, null, 3]}, tags: [shape]}
+  - {input: {root: [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1]}, tags: [basic, multi-digit, shape]}
+  - {input: {root: [3, 3, 3, null, 3]}, tags: [shape]}
+  - {generated: {n: 20000, seed: 71, lo: -1000, hi: 1000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [1, 2, 3, null, null, 4, 5]}}
+  - {label: "Lopsided", input: {root: [1, 2, null, 3]}}
+
+common_mistakes:
+  - id: no-markers
+    file: mutants/no_markers.py
+    tags: [shape]
+    message: "Without markers for missing children, the string doesn't record the **shape**; rebuilding has to guess it (here, as a BST), which fails for most trees."
+    fix_hint: "Write '#' for every None child."
+  - id: char-tokens
+    file: mutants/char_tokens.py
+    tags: [multi-digit, negative]
+    message: "Reading one **character** per token breaks multi-digit and negative values: '-10' becomes '-', '1', '0'."
+    fix_hint: "Join tokens with commas and split on commas."
+  - id: empty-tree
+    file: mutants/empty_tree.py
+    tags: [empty]
+    message: "The empty tree becomes '', which `deserialize` can't read back (it tries `int('')`)."
+    fix_hint: "Let the recursion write '#' for an empty root; it reads back as None."

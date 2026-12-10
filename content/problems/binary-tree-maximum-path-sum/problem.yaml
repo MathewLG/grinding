@@ -1,0 +1,207 @@
+id: binary-tree-maximum-path-sum
+title: Binary Tree Maximum Path Sum
+difficulty: hard
+pattern: trees
+subpattern: recursive DFS (gain + best so far)
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/binary-tree-maximum-path-sum/
+
+statement: |
+  You get the `root` of a binary tree whose values can be negative. A **path** is a sequence of at least one node
+  where each pair of neighbours is connected by an edge, and no node is used twice. It doesn't have to pass through
+  the root. Return the largest possible **sum of values** on a path.
+
+  Tests write a tree in level order, with `None` for a missing child.
+examples:
+  - input: {root: [1, 2, 3]}
+    output: 6
+    explanation: "2 → 1 → 3 sums to 6."
+  - input: {root: [-10, 9, 20, null, null, 15, 7]}
+    output: 42
+    explanation: "15 → 20 → 7 sums to 42. Going up to -10 would only lower it."
+  - input: {root: [-3]}
+    output: -3
+    explanation: "A path needs at least one node, so the answer can be negative."
+constraints:
+  - "1 ≤ number of nodes ≤ 3 · 10⁴"
+  - "-1000 ≤ Node.val ≤ 1000"
+
+signature:
+  fn: maxPathSum
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "int"
+
+recognition: >
+  Same shape as Diameter of Binary Tree: the best path bends at some node, so each node returns its best
+  **one-sided** value to the parent and records the **two-sided** value as a candidate. The twist is negative
+  values: a side that sums below 0 is better dropped.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "One post-order DFS returns each node's best downward sum and records the best path bending there."}
+  - {pattern: dp-1d, why: "Kadane's algorithm (drop a negative prefix) is the same idea on an array, but here it runs over a tree's structure."}
+  - {pattern: arrays-hashing, why: "There's nothing to count or look up."}
+  - {pattern: two-pointers, why: "Paths live in the tree's shape, not in an array."}
+
+approach_quiz:
+  - question: "At node 20 in Example 2, the left child offers 15 and the right offers 7. What does 20 return to its parent?"
+    options:
+      - {text: "35: 20 + 15, the better single side", correct: true, why: "A path continuing up through the parent can use only one of 20's sides."}
+      - {text: "42: 20 + 15 + 7", why: "That's the best path bending at 20, which is recorded in best, but the parent can't extend a path that already uses both sides."}
+      - {text: "20", why: "Adding the better side (15) only helps."}
+  - question: "A child returns -4. What should its parent use for that side?"
+    options:
+      - {text: "0: leave the side out", correct: true, why: "A path doesn't have to go down that side, and adding -4 would only lower the sum."}
+      - {text: "-4", why: "Including it makes every path through the parent worse."}
+      - {text: "4", why: "Values can't be flipped."}
+
+lesson:
+  intuition: |
+    In Example 2, the best path is 15 → 20 → 7. Its highest node is 20, where it **bends**: it comes up from the
+    left and goes down to the right. Any path has exactly one such highest node. So if, for every node, you knew
+    the best sum going straight down its left side and its right side, you'd try each node as the bend and take
+    the best. And what's "the best sum going down from a node"? Its value plus the better of its children's own
+    downward sums, or nothing if both are negative.
+  brute_force: |
+    Try every node as the bend and compute each side's best downward sum from scratch with a fresh traversal.
+    Each computation walks a subtree, so the total is O(n²) on a tall tree.
+  bottleneck: |
+    The downward sums are recomputed for every ancestor. A post-order DFS can compute each node's downward sum
+    once, from its children's, and use the same two numbers to evaluate the bend at that node.
+  key_insight: |
+    `gain(node)` returns the best sum of a path that starts at node and goes down one side:
+    1. `left = max(gain(node.left), 0)`, `right = max(gain(node.right), 0)`: drop negative sides.
+    2. Record `node.val + left + right` in `best` (the path bending here).
+    3. Return `node.val + max(left, right)`.
+
+    Start `best` at `root.val`, not 0: if every value is negative, the answer is the largest single value.
+  optimal: |
+    {{solution}}
+
+    - `max(..., 0)` is the "leave it out" choice: a path may stop at node.
+    - The return value and the recorded value differ, just like height and diameter in Diameter of Binary Tree.
+  invariant: |
+    **`gain(node)` is the largest sum of a downward path starting at node, and after it returns, `best` is at
+    least the best path bending anywhere in node's subtree.** Every path bends at exactly one node, and every node
+    is tried as a bend once.
+  complexity: |
+    - **Time O(n):** each node is visited once with O(1) work.
+    - **Space O(h):** the call stack.
+  edge_cases: |
+    - **All values negative** (Example 3): the answer is the largest value, so `best` must not start at 0.
+    - **The best path skips the root** (Example 2).
+    - **A single node:** its own value.
+
+hints:
+  - "Look at the highest node of the best path. What does the path look like around it?"
+  - "It goes down the left and down the right. For each node, what's the best sum going straight down? What if it's negative?"
+  - "gain(node) = node.val + max(left, right) with negative sides replaced by 0; record node.val + left + right as a candidate."
+pseudocode: |
+  ```
+  best = root.val
+  gain(node):
+    if node is None: return 0
+    l = max(gain(node.left), 0); r = max(gain(node.right), 0)
+    best = max(best, node.val + l + r)
+    return node.val + max(l, r)
+  gain(root); return best
+  ```
+scaffold: |
+  class Solution:
+      def maxPathSum(self, root: Optional[TreeNode]) -> int:
+          best = root.val
+
+          def gain(node):
+              nonlocal best
+              if not node:
+                  return 0
+              left = max(gain(node.left), ___)
+              right = max(gain(node.right), 0)
+              best = max(best, ___)
+              return ___
+
+          gain(root)
+          return best
+scaffold_answers: ["0", "node.val + left + right", "node.val + max(left, right)"]
+
+walkthrough:
+  - title: "The best downward sum from each node"
+    explain: "Each node returns its value plus its better side. A side with a negative sum is replaced by 0: the path just stops."
+    code: |
+      class Solution:
+          def maxPathSum(self, root: Optional[TreeNode]) -> int:
+              def gain(node):  # the best sum of a path that starts at node and goes down
+                  if not node:
+                      return 0
+                  left = max(gain(node.left), 0)  # a negative side is better left out
+                  right = max(gain(node.right), 0)
+                  return node.val + max(left, right)  # a parent can use only one side
+  - title: "Try each node as the bend"
+    explain: "The best path bending at node uses both sides. Record it; start from root.val so all-negative trees work."
+    code: |
+      class Solution:
+          def maxPathSum(self, root: Optional[TreeNode]) -> int:
+              best = root.val
+
+              def gain(node):  # the best sum of a path that starts at node and goes down
+                  nonlocal best
+                  if not node:
+                      return 0
+                  left = max(gain(node.left), 0)  # a negative side is better left out
+                  right = max(gain(node.right), 0)
+                  best = max(best, node.val + left + right)  # the best path that bends at node
+                  return node.val + max(left, right)  # a parent can use only one side
+
+              gain(root)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Why is this 'hard' if it looks like Diameter?"
+    a: "Because of the negatives: knowing to drop a negative side with max(..., 0), and not to start best at 0, is where most attempts fail."
+  - q: "Can node.val itself be dropped?"
+    a: "No: a path through a node must include it. Only the children's contributions are optional."
+follow_ups:
+  - q: "Return the path itself, not just its sum."
+    a: "Also return, with each gain, which side was used; when best improves, remember the node, then walk down both chosen sides to list the nodes."
+key_points:
+  - "The best path bends at some node: left gain + node.val + right gain."
+  - "Return only one side to the parent."
+  - "Drop negative sides with max(gain, 0)."
+  - "Start best at root.val, not 0."
+
+tests:
+  - {input: {root: [1, 2, 3]}, tags: [basic], visible: true}
+  - {input: {root: [-10, 9, 20, null, null, 15, 7]}, tags: [skip-root, bend], visible: true}
+  - {input: {root: [-3]}, tags: [all-negative, single], visible: true}
+  - {input: {root: [-2, -1]}, tags: [all-negative]}
+  - {input: {root: [2, -1]}, tags: [negative-side]}
+  - {input: {root: [1, -2, 3]}, tags: [negative-side]}
+  - {input: {root: [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1]}, tags: [bend, basic]}
+  - {input: {root: [1, -2, 3, 4, null, null, -6, 10]}, tags: [negative-side, skip-root]}
+  - {input: {root: [10, 2, 10, 20, 1, null, -25, null, null, null, null, 3, 4]}, tags: [bend, negative-side]}
+  - {generated: {n: 30000, seed: 61, lo: -1000, hi: 1000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {root: [-10, 9, 20, null, null, 15, 7]}}
+  - {label: "A negative side", input: {root: [1, -2, 3, 4, null, null, -6, 10]}}
+
+common_mistakes:
+  - id: keeps-negatives
+    file: mutants/keeps_negatives.py
+    tags: [negative-side]
+    message: "You add a child's gain even when it's **negative**, which lowers every path through that node. A path can simply stop instead."
+    fix_hint: "Use max(gain(child), 0) for each side."
+  - id: no-bend
+    file: mutants/no_bend.py
+    tags: [bend]
+    message: "You only consider paths going **straight down** from a node, never a path that comes up one side and goes down the other."
+    fix_hint: "Record node.val + left + right in best; return node.val + max(left, right)."
+  - id: zero-start
+    file: mutants/zero_start.py
+    tags: [all-negative]
+    message: "Starting `best` at 0 claims an empty path with sum 0, but a path needs at least one node: on an all-negative tree the answer is negative."
+    fix_hint: "Start best at root.val (or -infinity)."

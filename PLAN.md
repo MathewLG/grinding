@@ -76,7 +76,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 
 ## Content after M1
 - ✅ Linked List: all 11, plus a pattern guide (45 problems in total)
-- 🚧 Trees: pattern guide + 6 of 15 (Invert, Maximum Depth, Same Tree, Diameter, Balanced, Subtree of Another Tree); 51 problems in total
+- ✅ Trees: all 15, plus a pattern guide (60 problems in total). Problems can take a node of another input by value (`node_in`)
 
 ## M2 — Retention ⬜
 - ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox

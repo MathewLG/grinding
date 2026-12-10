@@ -1,0 +1,195 @@
+id: validate-binary-search-tree
+title: Validate Binary Search Tree
+difficulty: medium
+pattern: trees
+subpattern: recursive DFS (carry bounds down)
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/validate-binary-search-tree/
+
+statement: |
+  You get the `root` of a binary tree. Return `True` if it is a valid **binary search tree** (BST):
+  - every value in a node's **left subtree** is strictly smaller than the node's value,
+  - every value in its **right subtree** is strictly larger,
+  - and both subtrees are BSTs themselves.
+
+  Tests write a tree in level order, with `None` for a missing child.
+examples:
+  - input: {root: [2, 1, 3]}
+    output: true
+    explanation: "1 < 2 < 3."
+  - input: {root: [5, 1, 4, null, null, 3, 6]}
+    output: false
+    explanation: "4 is in the right subtree of 5 but smaller than 5."
+  - input: {root: [5, 4, 6, null, null, 3, 7]}
+    output: false
+    explanation: "3 is a fine left child of 6, but it is in 5's right subtree, so it must be larger than 5."
+constraints:
+  - "1 ≤ number of nodes ≤ 10⁴"
+  - "-2³¹ ≤ Node.val ≤ 2³¹ - 1"
+
+signature:
+  fn: isValidBST
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "bool"
+
+recognition: >
+  The BST rule is about **whole subtrees**, not just children. Each ancestor adds a limit, so carry the allowed
+  range `(low, high)` down the recursion and check each node against it.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "A DFS that passes each node the (low, high) range its ancestors allow checks the whole rule in O(n)."}
+  - {pattern: binary-search, why: "BSTs are related to binary search, but here you must check every node, not search for one."}
+  - {pattern: stack, why: "An iterative inorder traversal with a stack is a valid alternative; the key idea is still the BST ordering."}
+  - {pattern: arrays-hashing, why: "No counting or lookups; the rule is about order."}
+
+approach_quiz:
+  - question: "In Example 3, node 3 is the left child of 6. Why isn't checking 3 < 6 enough?"
+    options:
+      - {text: "3 is also in 5's right subtree, so it must be larger than 5", correct: true, why: "Every ancestor imposes a bound, not only the parent."}
+      - {text: "Because 3 is a leaf", why: "Leaves must satisfy the rule like any other node."}
+      - {text: "It is enough", why: "That's the classic trap; the answer for Example 3 is False."}
+  - question: "Going into the right subtree of a node with value 5 and range (low, high), what is the right child's range?"
+    options:
+      - {text: "(5, high)", correct: true, why: "It must be larger than 5 and still respect the upper limit from higher up."}
+      - {text: "(5, +∞)", why: "That forgets an upper limit set by an ancestor further up."}
+      - {text: "(low, 5)", why: "That's the left child's range."}
+
+lesson:
+  intuition: |
+    In Example 3, look at 3. Its parent is 6 and 3 < 6, so locally it looks right. But 3 hangs in the **right**
+    subtree of the root 5, where everything must be larger than 5. So each node is constrained by every ancestor:
+    each time the path goes right, it sets a floor, and each time it goes left, it sets a ceiling. Together they
+    form an interval the node's value must lie in.
+  brute_force: |
+    For each node, scan its whole left subtree for a maximum and its whole right subtree for a minimum, and
+    compare. That's O(n) per node, O(n²) on a tall tree. The checks repeat: the same nodes are rescanned for
+    every ancestor.
+  bottleneck: |
+    The ancestors' limits are the same for a whole subtree, so pass them down once instead of having every node
+    scan below itself. Only the two tightest limits matter: the largest floor and the smallest ceiling.
+  key_insight: |
+    `valid(node, low, high)`:
+    - None is valid;
+    - the node must satisfy `low < node.val < high`;
+    - check `valid(node.left, low, node.val)` and `valid(node.right, node.val, high)`.
+
+    Start with `(-∞, +∞)`. Use infinities, not the integer limits, since values can equal ±2³¹.
+  optimal: |
+    {{solution}}
+
+    - Strict `<` rejects duplicates, which a BST doesn't allow.
+    - `and` stops at the first failure.
+  invariant: |
+    **`(low, high)` is exactly the open interval allowed by node's ancestors.** At the root nothing is excluded.
+    Going left, the parent's value becomes the new ceiling; going right, the new floor. The other bound is
+    inherited unchanged.
+  complexity: |
+    - **Time O(n):** each node is checked once.
+    - **Space O(h):** the call stack.
+  edge_cases: |
+    - **A violation two or more levels down** (Example 3): caught by the inherited bound.
+    - **Duplicates:** invalid, so the comparisons are strict.
+    - **Extreme values (±2³¹):** use infinities for the initial bounds.
+
+hints:
+  - "Is it enough to compare each node with its children? Try Example 3."
+  - "Every ancestor adds a limit. What's the allowed range for a node, given its ancestors?"
+  - "valid(node, low, high): check low < node.val < high; recurse left with (low, node.val) and right with (node.val, high)."
+pseudocode: |
+  ```
+  valid(node, low, high):
+    if node is None: return True
+    if not (low < node.val < high): return False
+    return valid(node.left, low, node.val) and valid(node.right, node.val, high)
+  return valid(root, -inf, +inf)
+  ```
+scaffold: |
+  class Solution:
+      def isValidBST(self, root: Optional[TreeNode]) -> bool:
+          def valid(node, low, high):
+              if not node:
+                  return True
+              if not (___):
+                  return False
+              return valid(node.left, ___) and valid(node.right, ___)
+
+          return valid(root, float("-inf"), float("inf"))
+scaffold_answers: ["low < node.val < high", "low, node.val", "node.val, high"]
+
+walkthrough:
+  - title: "A range for every node"
+    explain: "The helper takes the interval allowed by the ancestors. An empty subtree is always valid; a value outside the interval breaks the rule."
+    code: |
+      class Solution:
+          def isValidBST(self, root: Optional[TreeNode]) -> bool:
+              def valid(node, low, high):
+                  if not node:
+                      return True
+                  if not (low < node.val < high):
+                      return False  # outside the range its ancestors allow
+  - title: "Tighten the range on the way down"
+    explain: "Left children get node.val as their ceiling; right children get it as their floor. The root starts with no limits."
+    code: |
+      class Solution:
+          def isValidBST(self, root: Optional[TreeNode]) -> bool:
+              def valid(node, low, high):
+                  if not node:
+                      return True
+                  if not (low < node.val < high):
+                      return False  # outside the range its ancestors allow
+                  return valid(node.left, low, node.val) and valid(node.right, node.val, high)
+
+              return valid(root, float("-inf"), float("inf"))
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Is there another approach?"
+    a: "Yes: an inorder traversal of a BST visits values in strictly increasing order. Traverse inorder and check that each value is larger than the previous one."
+  - q: "Why not use -2³¹ - 1 as the initial floor?"
+    a: "It works in Python, but infinities state the intent directly and don't depend on the constraints."
+follow_ups:
+  - q: "Two nodes of a BST were swapped by mistake. Fix the tree."
+    a: "Do an inorder traversal: the increasing order is broken in one or two places, which identify the two nodes (Recover Binary Search Tree)."
+key_points:
+  - "The BST rule involves every ancestor, not just the parent."
+  - "Carry the allowed interval (low, high) down the recursion."
+  - "Strict comparisons: duplicates are invalid."
+  - "O(n) time, O(h) space."
+
+tests:
+  - {input: {root: [2, 1, 3]}, tags: [basic, valid], visible: true}
+  - {input: {root: [5, 1, 4, null, null, 3, 6]}, tags: [basic], visible: true}
+  - {input: {root: [5, 4, 6, null, null, 3, 7]}, tags: [deep], visible: true}
+  - {input: {root: [1]}, tags: [single, valid]}
+  - {input: {root: [2, 2, 2]}, tags: [duplicates]}
+  - {input: {root: [1, 1]}, tags: [duplicates]}
+  - {input: {root: [10, 5, 15, null, 12]}, tags: [deep]}
+  - {input: {root: [8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15]}, tags: [valid]}
+  - {input: {root: [2147483647]}, tags: [extreme, valid]}
+  - {input: {root: [-2147483648, null, 2147483647]}, tags: [extreme, valid]}
+  - {generated: {n: 20000, seed: 31, lo: -1000000, hi: 1000000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 3", input: {root: [5, 4, 6, null, null, 3, 7]}}
+  - {label: "Valid", input: {root: [8, 4, 12, 2, 6, 10, 14]}}
+
+common_mistakes:
+  - id: local-only
+    file: mutants/local_only.py
+    tags: [deep]
+    message: "You compare each node only with its **children**. A node can satisfy its parent and still break a rule set higher up, like 3 in Example 3."
+    fix_hint: "Pass the allowed interval down from the ancestors."
+  - id: allows-equal
+    file: mutants/allows_equal.py
+    tags: [duplicates]
+    message: "`<=` accepts **duplicates**, but a BST needs strictly smaller values on the left and strictly larger on the right."
+    fix_hint: "Use strict comparisons: low < node.val < high."
+  - id: drops-bound
+    file: mutants/drops_bound.py
+    tags: [deep]
+    message: "Each child gets only its parent's value as a limit; the **other bound** from higher up is reset to infinity and lost."
+    fix_hint: "Left child: (low, node.val). Right child: (node.val, high). Keep the inherited bound."

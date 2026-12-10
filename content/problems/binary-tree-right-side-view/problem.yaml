@@ -1,0 +1,194 @@
+id: binary-tree-right-side-view
+title: Binary Tree Right Side View
+difficulty: medium
+pattern: trees
+subpattern: BFS by levels
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/binary-tree-right-side-view/
+
+statement: |
+  You get the `root` of a binary tree. Imagine standing to its **right** and looking at it. Return the values you
+  can see, from top to bottom: on each level, the node furthest to the right hides the others.
+
+  Tests write a tree in level order, with `None` for a missing child.
+examples:
+  - input: {root: [1, 2, 3, null, 5, null, 4]}
+    output: [1, 3, 4]
+    explanation: "Level 0: 1. Level 1: 2 and 3, and 3 hides 2. Level 2: 5 and 4, and 4 hides 5."
+  - input: {root: [1, 2, 3, 4]}
+    output: [1, 3, 4]
+    explanation: "Level 2 has only 4, a **left** child of 2, but nothing is to its right, so you see it."
+  - input: {root: []}
+    output: []
+    explanation: "Nothing to see."
+constraints:
+  - "0 ≤ number of nodes ≤ 100 (the hidden performance test uses more)"
+  - "-100 ≤ Node.val ≤ 100"
+
+signature:
+  fn: rightSideView
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "List[int]"
+
+recognition: >
+  "One value **per level**" is BFS by levels. Here the value is the **last** node of each level. The tempting
+  shortcut, following right children down, fails as soon as a deeper level only exists on the left.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Level-order BFS: the last node of each level is the one seen from the right."}
+  - {pattern: stack, why: "A stack-driven DFS can work (visit right first, record the first node at each new depth), but it's still tree traversal."}
+  - {pattern: two-pointers, why: "There's no array to sweep."}
+  - {pattern: arrays-hashing, why: "A dict from depth to value can store answers, but the traversal is the real idea."}
+
+approach_quiz:
+  - question: "In Example 2, why is 4 visible even though it's a left child?"
+    options:
+      - {text: "It's the only node on its level, so nothing is to its right", correct: true, why: "Visibility depends on the level, not on which side of its parent a node hangs."}
+      - {text: "Because left children are always visible", why: "In Example 1, 2 is a left child and it's hidden by 3."}
+      - {text: "It isn't visible", why: "The answer [1, 3, 4] includes it."}
+  - question: "Which node of a BFS level should you record?"
+    options:
+      - {text: "The last one, when children are pushed left before right", correct: true, why: "Left-to-right order puts the rightmost node at the back of the level."}
+      - {text: "The first one", why: "That's the view from the left."}
+      - {text: "The largest value", why: "Visibility is about position, not value."}
+
+lesson:
+  intuition: |
+    Look at Example 2 from the right: you see 1, then 3, then 4. Notice 4 hangs on the **left** side of the tree.
+    You see it because it's the only node on its level. So "visible" means **the rightmost node of its level**,
+    and the problem turns into: list the levels, take the last node of each.
+  brute_force: |
+    Collect the full level-order traversal (lists of values per level), then take the last value of each list.
+    It's O(n) too, so there's no slow version to time; it just builds lists you then throw away.
+  bottleneck: |
+    The shortcut that looks faster, walking down `node.right` from the root, is wrong: it misses levels that exist
+    only on the left (Example 2). Any correct answer has to look at whole levels.
+  key_insight: |
+    Run BFS by levels. At the start of a round, the queue holds exactly one level, left to right, so
+    `queue[-1]` is the rightmost node of that level. Record it, then process the level as usual.
+  optimal: |
+    {{solution}}
+
+    - Reading `queue[-1]` before the loop gets the level's last node without any extra list.
+    - Children are pushed left before right, so the rightmost node stays at the back.
+  invariant: |
+    **At the start of each round, the queue holds one whole level in left-to-right order**, so its last element
+    is the node seen from the right on that level.
+  complexity: |
+    - **Time O(n):** each node is queued and dequeued once.
+    - **Space O(w):** the queue holds about one level (w = the widest level).
+  edge_cases: |
+    - **Empty tree:** `[]`.
+    - **A deeper level only on the left** (Example 2): BFS still sees it.
+    - **A chain:** every node is visible.
+
+hints:
+  - "Which node of each level do you see from the right?"
+  - "The rightmost one. How do you process a tree one level at a time?"
+  - "BFS by levels; at the start of each round, record queue[-1].val."
+pseudocode: |
+  ```
+  queue = [root] if root else []
+  while queue:
+    view.append(last node of queue)
+    replace the level with its children (left before right)
+  ```
+scaffold: |
+  class Solution:
+      def rightSideView(self, root: Optional[TreeNode]) -> List[int]:
+          view = []
+          queue = deque([root] if root else [])
+          while queue:
+              view.append(___)
+              for _ in range(len(queue)):
+                  node = queue.popleft()
+                  if node.left:
+                      queue.append(___)
+                  if node.right:
+                      queue.append(node.right)
+          return view
+scaffold_answers: ["queue[-1].val", "node.left"]
+
+walkthrough:
+  - title: "BFS by levels"
+    explain: "The usual level-by-level loop: take exactly len(queue) nodes per round and push their children."
+    code: |
+      class Solution:
+          def rightSideView(self, root: Optional[TreeNode]) -> List[int]:
+              view = []
+              queue = deque([root] if root else [])
+              while queue:
+                  for _ in range(len(queue)):
+                      node = queue.popleft()
+                      if node.left:
+                          queue.append(node.left)
+                      if node.right:
+                          queue.append(node.right)
+              return view
+  - title: "Record the last node of each level"
+    explain: "Before the round, the queue is exactly the level, so queue[-1] is the node you see."
+    code: |
+      class Solution:
+          def rightSideView(self, root: Optional[TreeNode]) -> List[int]:
+              view = []
+              queue = deque([root] if root else [])
+              while queue:
+                  view.append(queue[-1].val)  # the last node of this level is the one you see from the right
+                  for _ in range(len(queue)):
+                      node = queue.popleft()
+                      if node.left:
+                          queue.append(node.left)
+                      if node.right:
+                          queue.append(node.right)
+              return view
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Is there a DFS solution?"
+    a: "Yes: recurse right child first, passing the depth. The first node you reach at each new depth (when depth == len(view)) is the visible one."
+  - q: "What about the left side view?"
+    a: "Record queue[0] instead, or recurse left first in the DFS version."
+follow_ups:
+  - q: "Return the largest value on each level."
+    a: "Same BFS; take max over the level instead of the last element."
+key_points:
+  - "Visible from the right = the last node of each level."
+  - "Following right children alone misses levels that exist only on the left."
+  - "BFS by levels; record queue[-1] at the start of each round."
+  - "O(n) time, O(w) space."
+
+tests:
+  - {input: {root: [1, 2, 3, null, 5, null, 4]}, tags: [basic], visible: true}
+  - {input: {root: [1, 2, 3, 4]}, tags: [left-visible], visible: true}
+  - {input: {root: []}, tags: [empty], visible: true}
+  - {input: {root: [1, null, 3]}, tags: [basic, chain]}
+  - {input: {root: [1, 2]}, tags: [left-visible, chain]}
+  - {input: {root: [1, 2, 3, 4, 5, 6, 7]}, tags: [basic, full]}
+  - {input: {root: [1, 2, 3, null, 5, 6, null, 7]}, tags: [left-visible, deep]}
+  - {input: {root: [1, 2, 3, null, null, 4]}, tags: [left-visible]}
+  - {generated: {n: 30000, seed: 22, lo: -100, hi: 100}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [1, 2, 3, null, 5, null, 4]}}
+  - {label: "Left node visible", input: {root: [1, 2, 3, null, 5, 6, null, 7]}}
+
+common_mistakes:
+  - id: right-pointers-only
+    file: mutants/right_pointers_only.py
+    tags: [left-visible]
+    message: "Following `node.right` from the root misses levels that **only exist on the left**, like 4 in Example 2."
+    fix_hint: "Look at whole levels with BFS and take the last node of each."
+  - id: left-view
+    file: mutants/left_view.py
+    tags: [basic]
+    message: "`queue[0]` is the **leftmost** node of the level: that's the view from the left."
+    fix_hint: "Take queue[-1]."
+  - id: prefer-right-child
+    file: mutants/prefer_right_child.py
+    tags: [left-visible]
+    message: "Going right when possible and left otherwise follows one path, but the deepest visible node can be on a **different branch** (7 in the 'Left node visible' input)."
+    fix_hint: "Process every node of each level, not one path."

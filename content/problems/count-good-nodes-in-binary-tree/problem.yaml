@@ -1,0 +1,188 @@
+id: count-good-nodes-in-binary-tree
+title: Count Good Nodes in Binary Tree
+difficulty: medium
+pattern: trees
+subpattern: recursive DFS (carry state down)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/count-good-nodes-in-binary-tree/
+
+statement: |
+  You get the `root` of a binary tree. A node is **good** if, on the path from the root down to it, no node has a
+  **larger** value than it. (Equal values are fine, and the root is always good.) Return the number of good nodes.
+
+  Tests write a tree in level order, with `None` for a missing child.
+examples:
+  - input: {root: [3, 1, 4, 3, null, 1, 5]}
+    output: 4
+    explanation: "Good: 3 (root), 4 (path 3, 4), 5 (path 3, 4, 5) and the lower 3 (path 3, 1, 3; ties are fine). Not good: 1 and the lower 1."
+  - input: {root: [3, 3, null, 4, 2]}
+    output: 3
+    explanation: "3, 3 and 4 are good; 2 is below a 3."
+  - input: {root: [1]}
+    output: 1
+    explanation: "The root is always good."
+constraints:
+  - "1 ≤ number of nodes ≤ 10⁵"
+  - "-10⁴ ≤ Node.val ≤ 10⁴"
+
+signature:
+  fn: goodNodes
+  params: [{name: root, type: TreeNode}]
+  returns: "int"
+
+recognition: >
+  A condition about **the path from the root** to each node. Instead of looking back up the path, carry what the
+  path has seen (here, its maximum) down into the recursion as a parameter: pre-order DFS with state.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "DFS that passes the path's maximum down to the children decides each node in O(1)."}
+  - {pattern: stack, why: "A monotonic stack is for 'next greater' in arrays; here each node only depends on its own root path, which the recursion already carries."}
+  - {pattern: arrays-hashing, why: "No counting or lookups are needed; one number per path suffices."}
+  - {pattern: sliding-window, why: "There's no window over a sequence."}
+
+approach_quiz:
+  - question: "In Example 1, the lower 3 has the path 3 → 1 → 3. What value must it be compared with?"
+    options:
+      - {text: "3, the largest value on the path above it", correct: true, why: "Its parent is 1, but the root 3 is also above it. 3 ≥ 3, so it's good."}
+      - {text: "1, its parent", why: "Every node on the path matters, not just the parent."}
+      - {text: "5, the largest value in the tree", why: "5 is on a different branch, not on this node's path."}
+  - question: "Why pass `best` as a parameter instead of keeping one variable for the whole traversal?"
+    options:
+      - {text: "Each branch has its own path; a shared variable would leak a large value from one branch into another", correct: true, why: "In Example 1, 5 on the right would make the lower 3 on the left look bad."}
+      - {text: "Parameters are faster", why: "It's about correctness: each call must see its own path's maximum."}
+      - {text: "No reason", why: "A global max carries values from other branches, which aren't on this node's path."}
+
+lesson:
+  intuition: |
+    Walk Example 1 from the root. At 3 the path is just [3]: good. Going left to 1, the path is [3, 1] and 3 is
+    larger: not good. Further down to the lower 3, the path is [3, 1, 3]; its largest earlier value is 3, which
+    isn't larger: good. To decide a node you only need **one number: the largest value on the path above it**.
+  brute_force: |
+    For each node, walk back up to the root comparing values. Trees don't have parent pointers, so you'd keep the
+    whole current path in a list and scan it: O(h) per node, O(n · h) overall. Here a balanced tree makes h small,
+    so it isn't timed, but on a tall tree it's quadratic.
+  bottleneck: |
+    The scan recomputes the path's maximum at every node, though it only changes by one step from the parent: the
+    child's maximum is `max(parent's maximum, parent's value)`.
+  key_insight: |
+    `dfs(node, best)` where `best` is the largest value on the path **above** node:
+    - node is good if `node.val >= best`;
+    - pass `max(best, node.val)` to both children;
+    - return good (1 or 0) + the counts from both children.
+
+    Start with `best = root.val`, so the root counts as good.
+  optimal: |
+    {{solution}}
+
+    - `best` is a parameter, so each branch has its own value; returning from a call "forgets" it automatically.
+  invariant: |
+    **When `dfs(node, best)` is called, `best` is the maximum of the values on the path from the root down to
+    node's parent.** It holds at the root (where best = root.val). Each call passes `max(best, node.val)`, which is
+    exactly the maximum one step further down.
+  complexity: |
+    - **Time O(n):** each node is visited once with O(1) work.
+    - **Space O(h):** the call stack, where h is the height.
+  edge_cases: |
+    - **Ties:** `>=`, not `>`. A node equal to the path's maximum is good.
+    - **Negative values:** start from root.val, not from 0.
+    - **A large value on another branch** doesn't affect this branch.
+
+hints:
+  - "What's the minimum you need to know about the path above a node to decide whether it's good?"
+  - "Just the largest value on it. How can a recursive call receive that from its parent?"
+  - "dfs(node, best): good if node.val >= best; recurse with max(best, node.val); start with root.val."
+pseudocode: |
+  ```
+  dfs(node, best):
+    if node is None: return 0
+    good = 1 if node.val >= best else 0
+    best = max(best, node.val)
+    return good + dfs(node.left, best) + dfs(node.right, best)
+  return dfs(root, root.val)
+  ```
+scaffold: |
+  class Solution:
+      def goodNodes(self, root: TreeNode) -> int:
+          def dfs(node, best):
+              if not node:
+                  return 0
+              good = 1 if ___ else 0
+              best = ___
+              return good + dfs(node.left, best) + dfs(node.right, best)
+
+          return dfs(root, ___)
+scaffold_answers: ["node.val >= best", "max(best, node.val)", "root.val"]
+
+walkthrough:
+  - title: "Carry the path's maximum down"
+    explain: "A helper receives the largest value above the node. An empty subtree has no good nodes."
+    code: |
+      class Solution:
+          def goodNodes(self, root: TreeNode) -> int:
+              def dfs(node, best):
+                  if not node:
+                      return 0
+  - title: "Decide, update, recurse"
+    explain: "The node is good if it's at least best. Its children must beat the larger of best and node.val."
+    code: |
+      class Solution:
+          def goodNodes(self, root: TreeNode) -> int:
+              def dfs(node, best):
+                  if not node:
+                      return 0
+                  good = 1 if node.val >= best else 0  # nothing on the path above is larger
+                  best = max(best, node.val)  # what the children must beat
+                  return good + dfs(node.left, best) + dfs(node.right, best)
+
+              return dfs(root, root.val)
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Could I start with best = -infinity?"
+    a: "Yes, that also makes the root good. root.val is just as simple and avoids a special value."
+  - q: "Can it be done with BFS?"
+    a: "Yes: store (node, best) pairs in the queue. Any traversal works as long as each node carries its own path's maximum."
+follow_ups:
+  - q: "Count nodes whose value is the smallest on their root path."
+    a: "Same idea with min instead of max, and <= instead of >=."
+key_points:
+  - "A node only depends on the maximum of its root path."
+  - "Pass that maximum down as a parameter, never as a shared variable."
+  - "Ties count as good: use >=."
+  - "O(n) time, O(h) space."
+
+tests:
+  - {input: {root: [3, 1, 4, 3, null, 1, 5]}, tags: [basic, ties, deep-path], visible: true}
+  - {input: {root: [3, 3, null, 4, 2]}, tags: [basic, ties], visible: true}
+  - {input: {root: [1]}, tags: [single], visible: true}
+  - {input: {root: [2, 2, 2]}, tags: [ties]}
+  - {input: {root: [5, 1, 2, 3, 4, 6, 1]}, tags: [deep-path]}
+  - {input: {root: [-1, -5, -2, -3]}, tags: [negative, deep-path]}
+  - {input: {root: [1, 9, 2, null, null, 3, 4]}, tags: [other-branch]}
+  - {input: {root: [9, null, 3, 6]}, tags: [deep-path]}
+  - {generated: {n: 30000, seed: 23, lo: -10000, hi: 10000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [3, 1, 4, 3, null, 1, 5]}}
+  - {label: "Path maximum, not parent", input: {root: [5, 1, 2, 3, 4, 6, 1]}}
+
+common_mistakes:
+  - id: parent-only
+    file: mutants/parent_only.py
+    tags: [deep-path]
+    message: "You compare each node only with its **parent**, but a larger value can sit higher up the path."
+    fix_hint: "Pass down max(best, node.val), the maximum of the whole path."
+  - id: strict-greater
+    file: mutants/strict_greater.py
+    tags: [ties]
+    message: "With `>`, a node **equal** to the path's maximum isn't counted, but ties are good."
+    fix_hint: "Use node.val >= best."
+  - id: global-max
+    file: mutants/global_max.py
+    tags: [other-branch]
+    message: "One shared maximum leaks values from **other branches**: after visiting 9 on the left, the right side's nodes compare against 9."
+    fix_hint: "Make best a parameter so each path has its own."
