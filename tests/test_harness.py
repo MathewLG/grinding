@@ -1,0 +1,118 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from harness import compare, runner, structures  # noqa: E402
+from harness.viz import Viz, VizError, resolve_lines, run_viz  # noqa: E402
+
+SPEC = {
+    "fn": "add", "params": [{"name": "a", "type": "int"}, {"name": "b", "type": "int"}], "compare": "exact",
+    "reference": "class Solution:\n    def add(self, a, b):\n        return a + b\n",
+    "tests": [
+        {"id": "t1", "input": {"a": 1, "b": 2}, "expected": 3, "tags": ["basic"], "visible": True},
+        {"id": "t2", "input": {"a": -1, "b": 1}, "expected": 0, "tags": ["negatives"]},
+    ],
+}
+
+
+def test_linked_list_roundtrip():
+    assert structures.linked_to_list(structures.list_to_linked([1, 2, 3])) == [1, 2, 3]
+    assert structures.list_to_linked([]) is None
+
+
+def test_tree_roundtrip():
+    values = [3, 9, 20, None, None, 15, 7]
+    assert structures.tree_to_list(structures.list_to_tree(values)) == values
+    assert structures.tree_to_list(structures.list_to_tree([])) == []
+
+
+def test_compare_modes():
+    assert compare.equal([0, 1], [1, 0], "unordered")
+    assert not compare.equal([0, 1], [1, 0], "exact")
+    assert compare.equal(0.1 + 0.2, 0.3, "float")
+    assert not compare.equal(True, 1, "exact")
+    assert compare.equal([[1, 2], [3]], [[3], [2, 1]], "unordered_deep")
+
+
+def test_accepted_and_run_mode_only_visible():
+    res = runner.run_suite(SPEC, SPEC["reference"], "run")
+    assert res["status"] == "accepted" and res["total"] == 1
+
+
+def test_wrong_answer_reports_tags():
+    res = runner.run_suite(SPEC, "class Solution:\n    def add(self, a, b):\n        return abs(a) + b\n", "submit")
+    assert res["status"] == "wrong_answer"
+    assert res["failed_tags"] == ["negatives"]
+
+
+def test_runtime_error_maps_to_user_line():
+    code = "class Solution:\n    def add(self, a, b):\n        x = [1]\n        return x[5]\n"
+    res = runner.run_suite(SPEC, code, "run")
+    err = res["tests"][0]["error"]
+    assert res["status"] == "runtime_error"
+    assert err["type"] == "IndexError" and err["line"] == 4
+    assert "x[5]" in err["explain"]
+
+
+def test_compile_error():
+    res = runner.run_suite(SPEC, "class Solution:\n    def add(self, a, b)\n        return 1\n", "run")
+    assert res["status"] == "compile_error"
+    assert res["error"]["line"] == 2
+
+
+def test_stdout_is_captured():
+    code = "class Solution:\n    def add(self, a, b):\n        print('hi', a)\n        return a + b\n"
+    res = runner.run_suite(SPEC, code, "run")
+    assert res["tests"][0]["stdout"] == "hi 1\n"
+
+
+def test_custom_input_and_invalid_custom_input():
+    res = runner.run_suite(SPEC, SPEC["reference"], "run", [{"a": 5, "b": 6}, {"a": 1}])
+    custom = [t for t in res["tests"] if t["id"].startswith("custom")]
+    assert custom[0]["passed"] and custom[0]["expected"] == 11
+    assert custom[1].get("invalid_input")
+
+
+def test_viz_resolves_unique_lines_and_rejects_ambiguous():
+    frames = [{"at": "return a + b", "say": "x", "structs": [], "vars": {}}]
+    assert resolve_lines(frames, SPEC["reference"])[0]["line"] == 3
+    with pytest.raises(VizError):
+        resolve_lines([{"at": "a", "say": "", "structs": [], "vars": {}}], SPEC["reference"])
+
+
+def test_viz_snapshots_are_independent():
+    v = Viz()
+    arr = v.array("arr", [1])
+    v.step(at="x", say="one")
+    arr.append(2)
+    v.step(at="x", say="two")
+    assert v.frames[0]["structs"][0]["value"] == [1]
+    assert v.frames[1]["structs"][0]["value"] == [1, 2]
+    with pytest.raises(VizError):
+        v.step(at="x", say="bad", pointers={"nope": {"i": 0}})
+
+
+def test_run_json_roundtrip():
+    out = json.loads(runner.run_json(json.dumps(SPEC), SPEC["reference"], "submit"))
+    assert out["status"] == "accepted" and out["total"] == 2
+
+
+def test_verifier_catches_broken_content():
+    from content_lib import CONTENT, load_problem
+    from verify_content import check_problem
+
+    meta = load_problem(CONTENT / "problems" / "two-sum")
+    assert check_problem(meta) == []
+    meta["examples"][0]["output"] = [2, 3]
+    meta["_files"]["brute"] = meta["_files"]["solution"]  # "brute" that is fast -> must be flagged
+    meta["common_mistakes"][0]["code"] = meta["_files"]["solution"]  # mutant that passes -> flagged
+    errs = " | ".join(check_problem(meta))
+    assert "example 1" in errs
+    assert "brute force should exceed" in errs
+    assert "passes every test" in errs

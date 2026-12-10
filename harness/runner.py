@@ -1,0 +1,200 @@
+"""Run a solution against a problem's tests and report detailed, JSON-friendly results.
+
+The spec is a plain dict (see `build_spec` in scripts/build_content.py):
+  fn, params[{name,type}], returns, compare, mutates?, tests[{id,input?,generated?,expected?,tags,visible}],
+  reference (code), generator (code, optional), checker (code, optional), perf {ratio, floor_ms}
+"""
+from __future__ import annotations
+
+import collections
+import copy
+import heapq
+import io
+import itertools
+import json
+import math
+import bisect
+import functools
+import random
+import string
+import sys
+import time
+import typing
+from contextlib import redirect_stdout
+from typing import Any, Callable, Dict, List, Optional
+
+from . import compare as cmp
+from .errors import USER_FILENAME, describe
+from .structures import ListNode, TreeNode, deserialize, serialize
+
+STDOUT_LIMIT = 4_000
+
+
+def base_namespace() -> Dict[str, Any]:
+    """What LeetCode-style solutions expect to be importable without importing."""
+    ns: Dict[str, Any] = {"__name__": "solution"}
+    for name in ("List", "Optional", "Dict", "Set", "Tuple", "Deque", "DefaultDict"):
+        ns[name] = getattr(typing, name)
+    ns.update({
+        "collections": collections, "heapq": heapq, "math": math, "itertools": itertools,
+        "bisect": bisect, "functools": functools, "string": string, "random": random,
+        "deque": collections.deque, "defaultdict": collections.defaultdict,
+        "Counter": collections.Counter, "OrderedDict": collections.OrderedDict,
+        "heappush": heapq.heappush, "heappop": heapq.heappop, "heapify": heapq.heapify,
+        "inf": math.inf, "cache": functools.cache, "lru_cache": functools.lru_cache,
+        "ListNode": ListNode, "TreeNode": TreeNode,
+    })
+    return ns
+
+
+def load_solution(code: str, fn: str, filename: str = USER_FILENAME) -> Callable:
+    ns = base_namespace()
+    exec(compile(code, filename, "exec"), ns)
+    if "Solution" in ns:
+        method = getattr(ns["Solution"](), fn, None)
+        if method is None:
+            raise NameError(f"class Solution has no method `{fn}`")
+        return method
+    if fn in ns:
+        return ns[fn]
+    raise NameError(f"Define `class Solution` with a method `{fn}`")
+
+
+def generate_input(generator_code: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    ns: Dict[str, Any] = {"__name__": "generator"}
+    exec(compile(generator_code, "<generator>", "exec"), ns)
+    p = dict(params)
+    rng = random.Random(p.pop("seed", 0))
+    return ns["generate"](rng, **p)
+
+
+def call(func: Callable, spec: Dict, raw_input: Dict[str, Any]):
+    args = [deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in spec["params"]]
+    out = func(*args)
+    mutated = spec.get("mutates")
+    if mutated:
+        idx = [p["name"] for p in spec["params"]].index(mutated)
+        out = args[idx]
+    return serialize(out)
+
+
+def outputs_equal(spec: Dict, raw_input: Dict, expected: Any, actual: Any) -> bool:
+    if spec.get("checker"):
+        ns: Dict[str, Any] = {}
+        exec(compile(spec["checker"], "<checker>", "exec"), ns)
+        return bool(ns["check"](copy.deepcopy(raw_input), expected, actual))
+    return cmp.equal(expected, actual, spec.get("compare", "exact"))
+
+
+def summarize_input(raw: Dict[str, Any], limit: int = 300) -> str:
+    text = ", ".join(f"{k} = {json.dumps(v)}" for k, v in raw.items())
+    return text if len(text) <= limit else text[:limit] + " …"
+
+
+def run_suite(spec: Dict, code: str, mode: str = "run", custom_inputs: Optional[List[Dict]] = None,
+              progress: Optional[Callable[[Dict], None]] = None) -> Dict:
+    """mode: 'run' (visible + custom tests) or 'submit' (all tests, perf last)."""
+    result: Dict[str, Any] = {"status": "accepted", "tests": [], "mode": mode}
+    try:
+        user_fn = load_solution(code, spec["fn"])
+    except BaseException as exc:  # noqa: BLE001 - we report everything to the learner
+        result["status"] = "compile_error"
+        result["error"] = describe(exc, code)
+        return result
+    reference = load_solution(spec["reference"], spec["fn"], "<reference>")
+
+    tests = list(spec["tests"])
+    if mode == "run":
+        tests = [t for t in tests if t.get("visible")]
+    for i, raw in enumerate(custom_inputs or []):
+        tests.append({"id": f"custom-{i + 1}", "input": raw, "tags": ["custom"], "visible": True, "custom": True})
+    correctness = [t for t in tests if "perf" not in t.get("tags", [])]
+    perf = [t for t in tests if "perf" in t.get("tags", [])]
+
+    for test in correctness:
+        result["tests"].append(_run_one(spec, test, user_fn, reference, code, progress))
+    if all(t["passed"] for t in result["tests"]):
+        for test in perf:
+            r = _run_one(spec, test, user_fn, reference, code, progress, timed=True)
+            result["tests"].append(r)
+            if not r["passed"]:
+                break
+
+    failed = [t for t in result["tests"] if not t["passed"]]
+    if failed:
+        first = failed[0]
+        result["status"] = "tle" if first.get("tle") else ("runtime_error" if first.get("error") else "wrong_answer")
+    result["failed_tags"] = sorted({tag for t in failed for tag in t["tags"]})
+    result["passed"] = len(result["tests"]) - len(failed)
+    result["total"] = len(result["tests"])
+    return result
+
+
+def _run_one(spec, test, user_fn, reference, code, progress, timed=False) -> Dict:
+    if progress:
+        progress({"test": test["id"]})
+    raw = test.get("input")
+    if raw is None and test.get("generated"):
+        raw = generate_input(spec["generator"], test["generated"])
+    expected = test.get("expected")
+    ref_ms = None
+    if "expected" not in test or timed:
+        t0 = time.perf_counter()
+        try:
+            expected = call(reference, spec, raw)
+        except BaseException as exc:  # noqa: BLE001 - custom input outside the constraints
+            return {
+                "id": test["id"], "tags": test.get("tags", []), "visible": True, "input": raw,
+                "passed": False, "stdout": "", "invalid_input": True,
+                "error": {"type": "InvalidInput", "message": f"{type(exc).__name__}: {exc}", "line": None,
+                          "explain": "The reference solution can't run on this input. "
+                                     "Check that it matches the problem's constraints and parameter types."},
+            }
+        ref_ms = (time.perf_counter() - t0) * 1000
+
+    out: Dict[str, Any] = {
+        "id": test["id"], "tags": test.get("tags", []), "visible": bool(test.get("visible")),
+        "input": summarize_input(raw) if timed else raw, "expected": None if timed else expected,
+        "passed": False, "stdout": "",
+    }
+    buf = io.StringIO()
+    t0 = time.perf_counter()
+    try:
+        with redirect_stdout(buf):
+            actual = call(user_fn, spec, raw)
+    except BaseException as exc:  # noqa: BLE001
+        out["error"] = describe(exc, code)
+        out["ms"] = round((time.perf_counter() - t0) * 1000, 2)
+        out["stdout"] = buf.getvalue()[:STDOUT_LIMIT]
+        return out
+    elapsed = (time.perf_counter() - t0) * 1000
+    out["ms"] = round(elapsed, 2)
+    out["stdout"] = buf.getvalue()[:STDOUT_LIMIT]
+    correct = outputs_equal(spec, raw, expected, actual)
+    if timed:
+        perf = spec.get("perf", {})
+        budget = max(perf.get("ratio", 8) * (ref_ms or 0), perf.get("floor_ms", 150))
+        out["ref_ms"] = round(ref_ms or 0, 2)
+        out["budget_ms"] = round(budget, 2)
+        out["actual"] = "(large output hidden)" if correct else _short(actual)
+        if not correct:
+            out["expected"] = _short(expected)
+        if correct and elapsed > budget:
+            out["tle"] = True
+            return out
+    else:
+        out["actual"] = actual
+    out["passed"] = correct
+    return out
+
+
+def _short(v: Any, limit: int = 300) -> str:
+    s = json.dumps(v)
+    return s if len(s) <= limit else s[:limit] + " …"
+
+
+def run_json(spec_json: str, code: str, mode: str, custom_json: str = "[]", progress=None) -> str:
+    """Entry point used from JavaScript (Pyodide)."""
+    sys.setrecursionlimit(3_000)
+    res = run_suite(json.loads(spec_json), code, mode, json.loads(custom_json), progress)
+    return json.dumps(res, default=str)

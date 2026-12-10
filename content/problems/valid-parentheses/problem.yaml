@@ -1,0 +1,225 @@
+id: valid-parentheses
+title: Valid Parentheses
+difficulty: easy
+pattern: stack
+subpattern: matching brackets
+lists: [blind75, neet150, neet250, top150]
+leetcode_url: https://leetcode.com/problems/valid-parentheses/
+
+statement: |
+  Given a string `s` containing only the characters `()[]{}`, return `True` if the brackets are **valid**:
+
+  - every opening bracket is closed by the **same type** of bracket,
+  - brackets are closed in the **correct order** (an inner group closes before the outer one),
+  - every closing bracket has a matching opening bracket before it.
+examples:
+  - input: {s: "()[]{}"}
+    output: true
+  - input: {s: "([{}])"}
+    output: true
+  - input: {s: "([)]"}
+    output: false
+    explanation: "The brackets cross: ')' arrives while '[' is still the innermost open group."
+  - input: {s: "(("}
+    output: false
+constraints:
+  - "1 ≤ s.length ≤ 10^4"
+  - "s consists only of the characters ()[]{}."
+
+signature:
+  fn: isValid
+  params: [{name: s, type: str}]
+  returns: bool
+
+recognition: >
+  "The most recently opened thing must be closed first" is **last in, first out**: a **stack**. Any nesting or
+  matching structure (brackets, tags, function calls) points to a stack.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "The innermost (most recent) open bracket must close first: last in, first out."}
+  - {pattern: arrays-hashing, why: "Counting brackets per type misses the order. '([)]' has balanced counts but is invalid."}
+  - {pattern: two-pointers, why: "Matching from both ends fails for '()[]', where the pairs sit next to each other, not mirrored."}
+  - {pattern: greedy, why: "There's no choice to make. The rule fully determines what must match."}
+
+approach_quiz:
+  - question: "When you meet a closing bracket, which opener must it match?"
+    options:
+      - {text: "The most recent unmatched opener", correct: true, why: "Groups must nest: the innermost open group closes first. That's the top of a stack."}
+      - {text: "Any unmatched opener of the same type", why: "That allows crossings like '([)]', which are invalid."}
+      - {text: "The first opener in the string", why: "The outer group closes last, not first."}
+  - question: "What's left to check after the loop?"
+    options:
+      - {text: "That the stack is empty", correct: true, why: "Leftover openers were never closed, as in '(('."}
+      - {text: "Nothing", why: "'((' would pass: no closer ever failed, but nothing was closed."}
+      - {text: "That the string length is even", why: "Necessary but not sufficient: '((' has even length."}
+
+lesson:
+  intuition: |
+    **Brackets nest like boxes inside boxes: you must close the inner box before the outer one.** At any moment, the
+    only bracket allowed to close is the **most recently opened one** that's still open.
+  brute_force: |
+    Repeatedly delete adjacent matching pairs `()`, `[]`, `{}` until nothing changes. The string is valid if it ends empty:
+
+    {{brute}}
+  bottleneck: |
+    Each round scans the whole string but may remove only one pair, for example in deeply nested input like `((((...))))`.
+    That's up to n/2 rounds of O(n) work: **O(n²)**. We keep rediscovering "what's the innermost open bracket?" from scratch.
+  key_insight: |
+    Remember the open brackets **in order** as you go. A **stack** keeps them that way: push each opener, and when a closer
+    arrives, the opener it must match is exactly the **top**. One pass, with an O(1) decision per character.
+  optimal: |
+    {{solution}}
+
+    - `pairs` maps each closer to its opener, so a closer can be checked against the top in one line.
+    - A closer fails if the stack is **empty** (nothing to close) or the top is the **wrong type**.
+    - At the end, a **non-empty** stack means some openers were never closed.
+  invariant: |
+    **After processing `s[0..i]`, the stack holds exactly the unmatched openers, innermost on top, and everything else
+    matched correctly.** A closer is valid if and only if it matches the top. When the string ends, it's valid exactly when no
+    opener is left unmatched.
+  complexity: |
+    - **Time O(n):** each character is pushed or popped at most once.
+    - **Space O(n):** for all openers, e.g. `((((`.
+  edge_cases: |
+    - **Starting with a closer** (`")("`): the stack is empty, so it fails. Check `not stack` before reading `stack[-1]`.
+    - **Crossing brackets** (`"([)]"`): balanced counts but the wrong order, which a stack catches.
+    - **Leftover openers** (`"(("`): caught by `return not stack`.
+    - **Odd length:** always invalid. That's a valid early exit, but not required.
+
+hints:
+  - "When a closing bracket appears, which earlier bracket has to be its partner?"
+  - "You need quick access to the most recently opened bracket that hasn't been closed. Which structure gives you 'most recent first'?"
+  - "Push openers onto a stack. For a closer, the top must be its matching opener; pop it. At the end the stack must be empty."
+pseudocode: |
+  ```
+  pairs = {')': '(', ']': '[', '}': '{'}
+  stack = []
+  for ch in s:
+      if ch is a closer:
+          if stack empty or top != pairs[ch]: return False
+          pop
+      else: push ch
+  return stack is empty
+  ```
+scaffold: |
+  class Solution:
+      def isValid(self, s: str) -> bool:
+          pairs = {")": "(", "]": "[", "}": "{"}
+          stack = []
+          for ch in s:
+              if ch in pairs:
+                  if ___:
+                      return False
+                  ___
+              else:
+                  stack.append(ch)
+          return ___
+scaffold_answers: ["not stack or stack[-1] != pairs[ch]", "stack.pop()", "not stack"]
+
+walkthrough:
+  - title: "Map closers to openers, and start a stack"
+    explain: "The map lets us ask 'which opener does this closer need?' in one lookup."
+    code: |
+      class Solution:
+          def isValid(self, s: str) -> bool:
+              pairs = {")": "(", "]": "[", "}": "{"}
+              stack = []
+  - title: "Push openers"
+    explain: "An opener starts a group that must be closed later, after everything opened inside it."
+    code: |
+      class Solution:
+          def isValid(self, s: str) -> bool:
+              pairs = {")": "(", "]": "[", "}": "{"}
+              stack = []
+              for ch in s:
+                  if ch in pairs:
+                      pass
+                  else:
+                      stack.append(ch)
+  - title: "Match closers against the top"
+    explain: "A closer must match the innermost open group, the top. An empty stack or a wrong type means invalid."
+    code: |
+      class Solution:
+          def isValid(self, s: str) -> bool:
+              pairs = {")": "(", "]": "[", "}": "{"}
+              stack = []
+              for ch in s:
+                  if ch in pairs:
+                      if not stack or stack[-1] != pairs[ch]:
+                          return False
+                      stack.pop()
+                  else:
+                      stack.append(ch)
+  - title: "Nothing may be left open"
+    explain: "Leftover openers were never closed."
+    code: |
+      class Solution:
+          def isValid(self, s: str) -> bool:
+              pairs = {")": "(", "]": "[", "}": "{"}
+              stack = []
+              for ch in s:
+                  if ch in pairs:
+                      if not stack or stack[-1] != pairs[ch]:
+                          return False
+                      stack.pop()
+                  else:
+                      stack.append(ch)
+              return not stack
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why not just count each bracket type?"
+    a: "Counts can't see order. In '([)]' every type is balanced, but the ')' closes while '[' is the innermost open group, which is invalid."
+  - q: "Why map closers to openers rather than the other way round?"
+    a: "When a closer arrives we need to know which opener it requires, so closer → opener makes that one lookup. Either direction works with a small change."
+follow_ups:
+  - q: "Only '(' and ')' appear. Can you use O(1) space?"
+    a: "Yes: keep a counter; +1 for '(' and −1 for ')'. It must never go negative and must end at 0."
+  - q: "Return the minimum number of insertions to make it valid."
+    a: "Track unmatched openers and unmatched closers in one pass; the answer is their sum (for a single bracket type)."
+key_points:
+  - "Nesting means last in, first out: use a stack."
+  - "A closer must match the top; an empty stack or a mismatch means invalid."
+  - "The stack must be empty at the end."
+  - "O(n) time, O(n) space."
+
+tests:
+  - {input: {s: "()[]{}"}, tags: [basic], visible: true}
+  - {input: {s: "([)]"}, tags: [wrong-order], visible: true}
+  - {input: {s: "(("}, tags: [unclosed], visible: true}
+  - {input: {s: ")("}, tags: [starts-with-close]}
+  - {input: {s: "]"}, tags: [starts-with-close]}
+  - {input: {s: "([{}])"}, tags: [nested]}
+  - {input: {s: "{[]}()"}, tags: [nested]}
+  - {input: {s: "(]"}, tags: [wrong-type]}
+  - {input: {s: "([]"}, tags: [unclosed]}
+  - {input: {s: "{(})"}, tags: [wrong-order]}
+  - {generated: {n: 10000, seed: 11, nested: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Nested", input: {s: "([{}])"}}
+  - {label: "Crossing", input: {s: "([)]"}}
+  - {label: "Unclosed", input: {s: "(("}}
+  - {label: "Side by side", input: {s: "()[]{}"}}
+
+common_mistakes:
+  - id: count-only
+    file: mutants/count_only.py
+    tags: [wrong-order]
+    message: "Balanced counts aren't enough: **order matters**. In '([)]' every bracket type is balanced, but the groups cross."
+    fix_hint: "Use a stack, and require each closer to match the most recent unmatched opener."
+  - id: forget-leftovers
+    file: mutants/forget_leftovers.py
+    tags: [unclosed]
+    message: "Openers that are **never closed** must make the string invalid. Check what's left on your stack at the end."
+    fix_hint: "End with `return not stack`."
+  - id: no-empty-check
+    file: mutants/no_empty_check.py
+    tags: [starts-with-close]
+    message: "A closer can arrive when **nothing is open** (e.g. ')('). Reading `stack[-1]` on an empty stack crashes."
+    fix_hint: "Check `if not stack or stack[-1] != pairs[ch]` before popping."

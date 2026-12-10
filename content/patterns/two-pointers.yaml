@@ -1,0 +1,31 @@
+summary: "Two indices that move through the data in a coordinated way, replacing a nested loop with one linear pass."
+idea: |
+  Instead of checking every pair `(i, j)` with nested loops, keep **two indices** and move one of them on each step, based
+  on what you see. Each move rules out many pairs at once, so the total work is O(n).
+
+  The common shapes:
+  - **Opposite ends:** `l = 0`, `r = n − 1`, moving inward. Used for palindromes, pair sums in sorted arrays, and container problems.
+  - **Same direction (fast/slow):** a writer index and a reader index (removing duplicates in place), or two speeds (cycle detection).
+  - **Partition:** two indices that split an array into regions (Dutch national flag).
+signals:
+  - "The input is sorted, or symmetric (palindromes)."
+  - "Pairs or triplets with a target sum in a sorted array."
+  - "In-place rearrangement with O(1) extra space."
+  - "Compare the start and end of something."
+template: |
+  l, r = 0, len(a) - 1
+  while l < r:
+      if condition_met(a[l], a[r]):
+          ...                      # record / return
+      if should_move_left(a[l], a[r]):
+          l += 1
+      else:
+          r -= 1
+complexity: "O(n) time with O(1) extra space; add O(n log n) if you have to sort first."
+pitfalls:
+  - "Inner skip loops that don't re-check `l < r` and run past each other."
+  - "Sorting when the answer needs original indices."
+  - "Off-by-one: `while l < r` vs `while l <= r`. Ask whether the middle element must be compared with itself."
+related:
+  - "Sliding Window is two pointers that both move rightwards, keeping a window between them."
+  - "Binary Search also narrows a range [l, r], but halves it each step."

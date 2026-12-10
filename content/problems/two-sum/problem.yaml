@@ -1,0 +1,211 @@
+id: two-sum
+title: Two Sum
+difficulty: easy
+pattern: arrays-hashing
+subpattern: complement lookup
+lists: [blind75, neet150, neet250, top150]
+leetcode_url: https://leetcode.com/problems/two-sum/
+
+statement: |
+  You're given a list of integers `nums` and an integer `target`.
+  Return the **indices** of the two different positions whose values add up to `target`.
+
+  Exactly one valid pair exists, and you can't use the same position twice.
+  You may return the two indices in either order.
+examples:
+  - input: {nums: [2, 7, 11, 15], target: 9}
+    output: [0, 1]
+    explanation: "nums[0] + nums[1] = 2 + 7 = 9."
+  - input: {nums: [3, 2, 4], target: 6}
+    output: [1, 2]
+    explanation: "3 + 3 would be 6, but index 0 can't be used twice. 2 + 4 works."
+  - input: {nums: [3, 3], target: 6}
+    output: [0, 1]
+constraints:
+  - "2 ≤ nums.length ≤ 10^4"
+  - "-10^9 ≤ nums[i], target ≤ 10^9"
+  - "Exactly one answer exists."
+
+signature:
+  fn: twoSum
+  params: [{name: nums, type: "List[int]"}, {name: target, type: int}]
+  returns: "List[int]"
+  compare: unordered
+
+recognition: >
+  You need a **pair** with a property ("adds up to target"). For each number, the partner you need is
+  fully determined: `target - x`. "Have I already seen this exact value?" is a hash-map lookup.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Each element's partner is a known value (target − x), and a hash map answers 'have I seen it?' in O(1)."}
+  - {pattern: two-pointers, why: "Two pointers needs a sorted array. Sorting would scramble the original indices, which are the answer here."}
+  - {pattern: sliding-window, why: "The two numbers don't have to be next to each other or form a contiguous range."}
+  - {pattern: binary-search, why: "Binary search also needs sorted data, and costs O(n log n) at best. A hash map gives O(n)."}
+
+approach_quiz:
+  - question: "Which data structure makes 'have I seen target − x?' fast?"
+    options:
+      - {text: "A hash map from value to index", correct: true, why: "O(1) average lookup, and it stores the index we must return."}
+      - {text: "A set of values", why: "A set answers 'seen?' but forgets *where*. We need the index for the answer."}
+      - {text: "A sorted copy of the array", why: "Sorting costs O(n log n) and loses the original positions unless you carry them along."}
+  - question: "What's the best achievable time complexity?"
+    options:
+      - {text: "O(n)", correct: true, why: "One pass, with an O(1) lookup per element."}
+      - {text: "O(n log n)", why: "That's the sort-based approach. Hashing avoids sorting entirely."}
+      - {text: "O(n²)", why: "That's checking every pair, which is the brute force."}
+
+lesson:
+  intuition: |
+    **Every number already tells you its partner.** If `target = 9` and you're looking at `7`, the only
+    number that can complete the pair is `9 − 7 = 2`. So the question for each element isn't "which of the other
+    numbers works?", it's "**have I seen a 2 yet?**"
+  brute_force: |
+    Try every pair `(i, j)` with `i < j` and check whether `nums[i] + nums[j] == target`.
+    It's obviously correct, because it checks everything.
+
+    {{brute}}
+  bottleneck: |
+    For each `i`, the inner loop **re-scans** the rest of the array looking for one specific value, `target − nums[i]`.
+    Searching for a known value by scanning is O(n), and we do it n times: **O(n²)**. With n = 10⁴ that's 50 million pair checks.
+  key_insight: |
+    Searching for a *known value* is exactly what a **hash map** is for: O(1) on average.
+    Walk the array once. For each `x`, ask the map whether `target − x` was seen before. If not, store `x → i` so that
+    later numbers can find it. This is the **complement lookup** pattern: turn "find a pair" into "look up one value".
+  optimal: |
+    {{solution}}
+
+    - `need = target - x` is the only value that can pair with `x`.
+    - We **check before inserting**. That's how `[3, 3]` with target 6 works: when we reach the second 3, the first one
+      is already in the map, and we never match an element with itself.
+  invariant: |
+    **Before processing index `i`, `seen` holds exactly the values `nums[0..i-1]`, each mapped to its index.**
+    If the answer is the pair `(j, i)` with `j < i`, then when the loop reaches `i`, `nums[j]` is already in `seen`,
+    so we find it. We can't return a wrong pair, because we only return when the two values really sum to `target`.
+  complexity: |
+    - **Time O(n):** one pass, with an O(1) average map lookup and insert per element.
+    - **Space O(n):** in the worst case the map holds every element before the pair is found.
+
+    That's the classic trade: spend O(n) memory to save a factor of n in time.
+  edge_cases: |
+    - **Duplicates that form the answer** (`[3, 3]`, target 6): works because we check before inserting.
+    - **A value equal to half the target that appears only once** (`[3, 2, 4]`, target 6): when we reach 3, the map is
+      empty, so it can't pair with itself.
+    - **Negative numbers and zero:** nothing special. The complement is just a number.
+
+hints:
+  - "For a number x, exactly one value can complete the pair. Which one?"
+  - "You need to answer 'have I already seen value v, and where?' quickly. Which structure does O(1) lookups and can store the position?"
+  - "One pass: for each x, look up target − x first, and only then store x → its index."
+pseudocode: |
+  ```
+  seen = empty map (value -> index)
+  for i, x in nums:
+      need = target - x
+      if need in seen: return [seen[need], i]
+      seen[x] = i
+  ```
+scaffold: |
+  class Solution:
+      def twoSum(self, nums: List[int], target: int) -> List[int]:
+          seen = {}
+          for i, x in enumerate(nums):
+              need = ___
+              if ___:
+                  return [seen[need], i]
+              ___
+          return []
+scaffold_answers: ["target - x", "need in seen", "seen[x] = i"]
+
+walkthrough:
+  - title: "A map for what we've seen"
+    explain: "We'll remember every value we've passed, mapped to its index, because the answer needs indices."
+    code: |
+      class Solution:
+          def twoSum(self, nums: List[int], target: int) -> List[int]:
+              seen = {}  # value -> index where we saw it
+  - title: "Visit each number once"
+    explain: "`enumerate` gives both the index and the value. For each x, the partner we need is fixed: target − x."
+    code: |
+      class Solution:
+          def twoSum(self, nums: List[int], target: int) -> List[int]:
+              seen = {}  # value -> index where we saw it
+              for i, x in enumerate(nums):
+                  need = target - x
+  - title: "Look up before storing"
+    explain: "If the partner was seen earlier, we're done. Checking *before* storing x stops x from pairing with itself."
+    code: |
+      class Solution:
+          def twoSum(self, nums: List[int], target: int) -> List[int]:
+              seen = {}  # value -> index where we saw it
+              for i, x in enumerate(nums):
+                  need = target - x
+                  if need in seen:
+                      return [seen[need], i]
+  - title: "Remember x for later numbers"
+    explain: "Store x → i so a later element that needs x finds it in O(1). The final `return []` is never reached when an answer is guaranteed."
+    code: |
+      class Solution:
+          def twoSum(self, nums: List[int], target: int) -> List[int]:
+              seen = {}  # value -> index where we saw it
+              for i, x in enumerate(nums):
+                  need = target - x
+                  if need in seen:
+                      return [seen[need], i]
+                  seen[x] = i
+              return []
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why a dict and not a set?"
+    a: "A set tells you *whether* you've seen a value, but the problem asks for *indices*. The dict stores value → index."
+  - q: "What if a value appears many times? Doesn't the dict overwrite the index?"
+    a: "It does, and that's fine. If an earlier copy could have completed a pair, we'd have returned at that moment. Overwriting only affects copies that haven't paired with anything yet."
+  - q: "Why not sort and use two pointers?"
+    a: "That works in O(n log n), but sorting loses the original indices unless you sort (value, index) pairs. The hash map is simpler and O(n). Two pointers is the right tool when the input is *already* sorted (see Two Sum II)."
+follow_ups:
+  - q: "The array is already sorted. Can you use O(1) extra space?"
+    a: "Yes: two pointers at both ends. If the sum is too small move the left pointer right, if it's too big move the right pointer left. O(n) time, O(1) space."
+  - q: "Return *all* unique pairs that sum to target."
+    a: "Sort, then use two pointers and skip duplicates after each match. Or use a Counter and handle x == target − x specially."
+  - q: "What about three numbers (3Sum)?"
+    a: "Fix one number, then run two-pointer Two Sum on the sorted remainder: O(n²)."
+key_points:
+  - "The partner of x is exactly target − x."
+  - "A hash map from value to index gives O(1) 'seen before?' lookups and keeps the index."
+  - "Check before inserting, so an element never pairs with itself."
+  - "One pass: O(n) time, O(n) space."
+
+tests:
+  - {input: {nums: [2, 7, 11, 15], target: 9}, tags: [basic], visible: true}
+  - {input: {nums: [3, 2, 4], target: 6}, tags: [no-self-pair], visible: true}
+  - {input: {nums: [3, 3], target: 6}, tags: [duplicates], visible: true}
+  - {input: {nums: [1, 5, 1, 5], target: 10}, tags: [duplicates]}
+  - {input: {nums: [-3, 4, 3, 90], target: 0}, tags: [negatives]}
+  - {input: {nums: [0, 4, 3, 0], target: 0}, tags: [zeros, duplicates]}
+  - {input: {nums: [5, 75, 25], target: 100}, tags: [basic]}
+  - {input: {nums: [4, 1, 9, 2], target: 8}, tags: [no-self-pair]}
+  - {input: {nums: [1000000000, -1000000000, 7], target: 0}, tags: [large-values]}
+  - {generated: {n: 10000, seed: 1}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [2, 7, 11, 15], target: 9}}
+  - {label: "No self-pair", input: {nums: [3, 2, 4], target: 6}}
+  - {label: "Duplicates", input: {nums: [3, 3], target: 6}}
+  - {label: "Longer", input: {nums: [8, -2, 11, 5, 4, 7], target: 12}}
+
+common_mistakes:
+  - id: insert-before-check
+    file: mutants/insert_before_check.py
+    tags: [no-self-pair]
+    message: "Your solution may be pairing an element **with itself**. If you store `x` before looking up `target − x`, then when `x == target − x` you find your own entry."
+    fix_hint: "Look up `target - x` first, and only then store `seen[x] = i`."
+  - id: returns-values
+    file: mutants/returns_values.py
+    tags: [basic]
+    message: "The answer is the two **indices**, not the two values. Check what you return."
+    fix_hint: "Store `value → index` in a dict, so you can return positions."

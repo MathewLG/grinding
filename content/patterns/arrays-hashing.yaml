@@ -1,0 +1,36 @@
+summary: "Trade memory for speed: a hash map or set turns 'search for a value' from O(n) into O(1)."
+idea: |
+  Many brute-force solutions are slow because an inner loop **searches for a specific value**: a duplicate, a
+  complement, a matching count. A **hash set** answers "is x here?" and a **hash map** answers "what do I know about x?"
+  in O(1) on average. Walk the input once, keeping the right summary of what you've seen, and the inner loop disappears.
+
+  Three shapes cover most problems:
+  - **Seen-set:** "have I seen x before?" (duplicates).
+  - **Complement map:** "have I seen the value that completes x?" (pair sums).
+  - **Frequency map:** "how many of each?" (anagrams, top-k, grouping by a signature key).
+signals:
+  - "An inner loop searches for one specific value."
+  - "'Seen before?', 'how many times?', 'group items that are equivalent'."
+  - "Order of elements doesn't matter, only membership or counts."
+  - "A pair/complement whose partner value is fully determined (target − x)."
+template: |
+  # complement / seen pattern
+  seen = {}                      # value -> whatever you need later (index, count, ...)
+  for i, x in enumerate(nums):
+      if key_for(x) in seen:     # O(1) average lookup
+          ...                    # found what we needed
+      seen[x] = i                # record x AFTER checking (avoids pairing x with itself)
+
+  # frequency pattern
+  count = {}
+  for x in items:
+      count[x] = count.get(x, 0) + 1
+complexity: "Usually O(n) time and O(n) extra space, compared with O(n²) time and O(1) space for brute force."
+pitfalls:
+  - "Inserting before checking, which lets an element match itself."
+  - "Using a set when you need positions or counts (use a dict)."
+  - "Mutable keys: lists can't be dict keys; convert to a tuple or a string."
+  - "Forgetting that a dict lookup of a missing key raises KeyError: use .get(key, 0) or defaultdict."
+related:
+  - "Sliding Window often combines two pointers with a frequency map."
+  - "Two Pointers solves pair problems in O(1) space when the input is sorted."

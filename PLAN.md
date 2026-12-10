@@ -1,0 +1,77 @@
+# Implementation plan
+
+The plan follows the roadmap in [SPEC.md §15](SPEC.md). Every milestone ends with a working, deployable app.
+Status: ✅ done · 🚧 in progress · ⬜ not started
+
+---
+
+## Stack (decided)
+
+| Concern | Choice | Why |
+|---|---|---|
+| App | Vite + React + TypeScript, Tailwind v4 | Fast builds, static output, little configuration |
+| Editor | CodeMirror 6 (`@codemirror/lang-python`) | Light, good on mobile |
+| Python runtime | Pyodide, self-hosted under `/pyodide/`, run in a Web Worker | Offline, no CDN, CSP-friendly |
+| Storage | IndexedDB via Dexie | Local-first, survives reloads |
+| Markdown | `marked` (the content is our own and trusted) | Small |
+| Harness | Plain Python package `harness/`, the same code in CI (CPython) and the browser (Pyodide) | One source of truth |
+| Content build | `scripts/build_content.py` → `app/src/generated/content.json` (committed) | Cloudflare Pages only needs `npm run build`; CI checks the generated file is up to date |
+| Tests | pytest (harness), `verify_content.py` (content), Playwright (end-to-end smoke) | Each layer is checked |
+| CI | GitHub Actions | |
+| Hosting | Cloudflare Pages, root `app/`, build `npm run build`, output `dist` | Free and static |
+
+## Key technical designs
+
+**Problem files** (`content/problems/<id>/`): `problem.yaml` (metadata, statement, lesson, hints, tests, mistakes), `solution.py` (reference, `class Solution`), `brute.py`, `viz.py`, `gen.py`, `mutants/*.py`.
+
+**Execution protocol** (main thread ↔ worker):
+- `init`: load Pyodide and write the harness files into the virtual filesystem.
+- `run {spec, code, mode}`: the worker posts a `progress {test}` message before each test, so a hang can be blamed on the right test. At the end it posts `result`.
+- **Timeouts:** the main thread terminates and respawns the worker when a hang exceeds its budget.
+- `viz {problem, input}`: returns frames for a custom input.
+
+**Visualization frames:** each `viz.py` uses `v.array / v.map / v.set / v.stack` to register live objects. Each `v.step(at="code snippet", say=..., pointers=..., marks=..., vars=...)` call snapshots them. `at` is matched to a **unique line of `solution.py`** at build time, and the build fails otherwise, so line highlights can't drift from the code.
+
+**Tests:**
+- Expected outputs are computed by the reference solution at build time.
+- Generated tests (`perf`) are produced at run time from `gen.py` with a fixed seed, so the bundle stays small.
+- The perf budget is measured on the device: allowed time = max(ratio × the reference's time, floor).
+
+---
+
+## M0 — Skeleton (5 problems end to end) 🚧
+- ⬜ Repo scaffolding: `.gitignore`, README, root scripts
+- ⬜ Harness: types (ListNode/TreeNode + (de)serialization), comparators, runner with per-test results, error → user line mapping, plain-English error templates, Viz API
+- ⬜ Content build: YAML + .py → JSON, expected outputs, prebuilt viz frames, line anchoring
+- ⬜ Content verification: reference passes, mutants caught by their tagged tests, brute slower than reference on perf input, viz answers == reference on examples + random inputs
+- ⬜ 5 problems: Contains Duplicate, Valid Anagram, Two Sum, Valid Palindrome, Valid Parentheses (+ 3 pattern pages)
+- ⬜ App shell: hash router, home (patterns → problems with status), problem page, desktop panes / mobile tabs, dark theme
+- ⬜ Pyodide worker + client with timeout/respawn and progress events
+- ⬜ Editor, run/submit, results panel (diff, errors, stdout, tags, matched common mistakes)
+- ⬜ Visualizer player: frames, Array/Map/Set/Stack primitives, code panel, variables, narration, controls, keyboard + swipe, input picker incl. custom input
+- ⬜ Local progress (Dexie): code autosave, status, attempts
+- ⬜ CI workflow: pytest, verify, generated-file check, build, Playwright smoke
+- ⬜ Deploy instructions for Cloudflare Pages
+
+## M1 — Core loop ⬜
+- Support ladder (rungs 0–6) with gating of the lesson and visualizer; Learn vs Solve mode
+- Pattern-guess prompt + approach quiz
+- Lesson view (derivation structure), debrief (complexity, side by side, explain-it-back rubric)
+- Smallest failing input (random small-input search + shrinking), growth-curve complexity check
+- More primitives: two pointers/window bracket, linked list, tree
+- Content: the first 30 problems (Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search)
+
+## M2 — Retention ⬜
+- ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox
+
+## M3 — Visual depth ⬜
+- Remaining primitives, Predict and Compare modes, visualizing the user's own code (tracer + AST pointer inference), divergence finder
+
+## M4 — Full core content ⬜
+- All NeetCode 150 (Blind 75 first), in batches per pattern
+
+## M5 / M6 — System design ⬜
+- Diagram renderer, flow animation, staged evolution, estimation calculator, simulations, SD drills, concept pages and case studies
+
+## M7 — Extended tier & polish ⬜
+- Extended problems, PWA/offline service worker, Gist sync, mock interviews, stats, accessibility pass

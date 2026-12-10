@@ -1,0 +1,27 @@
+summary: "Last in, first out: the most recent unfinished item is the first one you resolve."
+idea: |
+  A stack is the right tool whenever the **most recent unresolved item is the next one to resolve**: matching brackets,
+  undo, evaluating expressions, or "the nearest earlier element that is larger or smaller" (**monotonic stack**).
+
+  You push items that are still waiting for something, and pop them when what they're waiting for arrives.
+signals:
+  - "Nesting or matching: brackets, tags, function calls."
+  - "'The most recent ...', 'undo', 'backtrack to the previous ...'."
+  - "Next greater/smaller element, or how far to the next warmer day: a monotonic stack."
+  - "Evaluating expressions (Reverse Polish Notation, calculators)."
+template: |
+  stack = []
+  for x in items:
+      while stack and resolves(stack[-1], x):   # x finishes the waiting items
+          top = stack.pop()
+          ...                                    # handle the pair (top, x)
+      stack.append(x)                            # x now waits for its own resolver
+  # anything left on the stack never got resolved
+complexity: "O(n) time: each item is pushed and popped at most once. O(n) space in the worst case."
+pitfalls:
+  - "Reading stack[-1] on an empty stack (IndexError). Check `stack` first."
+  - "Forgetting to deal with items left on the stack at the end."
+  - "Pushing values when you'll later need positions (push indices instead)."
+related:
+  - "Recursion uses the call stack implicitly. Iterative DFS uses an explicit stack."
+  - "Monotonic deque extends the idea to sliding-window maximum."

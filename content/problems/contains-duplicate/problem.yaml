@@ -1,0 +1,177 @@
+id: contains-duplicate
+title: Contains Duplicate
+difficulty: easy
+pattern: arrays-hashing
+subpattern: seen-set
+lists: [blind75, neet150, neet250, top150]
+leetcode_url: https://leetcode.com/problems/contains-duplicate/
+
+statement: |
+  Given a list of integers `nums`, return `True` if **any value appears at least twice**, and `False` if every
+  value is distinct.
+examples:
+  - input: {nums: [1, 2, 3, 1]}
+    output: true
+    explanation: "1 appears at index 0 and index 3."
+  - input: {nums: [1, 2, 3, 4]}
+    output: false
+  - input: {nums: [5, 6, 7, 6, 8]}
+    output: true
+constraints:
+  - "1 ≤ nums.length ≤ 10^5"
+  - "-10^9 ≤ nums[i] ≤ 10^9"
+
+signature:
+  fn: containsDuplicate
+  params: [{name: nums, type: "List[int]"}]
+  returns: bool
+
+recognition: >
+  "Have I seen this before?" for every element is the signal for a **hash set**: O(1) membership tests
+  turn a pairwise comparison into a single pass.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "A set answers 'seen this value before?' in O(1), so one pass is enough."}
+  - {pattern: two-pointers, why: "Two pointers could work after sorting, but sorting costs O(n log n) and a set does it in O(n)."}
+  - {pattern: sliding-window, why: "Duplicates can be any distance apart. There's no window condition to maintain."}
+  - {pattern: greedy, why: "There's no choice to make: we just need to detect a repeat."}
+
+approach_quiz:
+  - question: "What is the fastest general approach?"
+    options:
+      - {text: "One pass with a hash set", correct: true, why: "Each value is checked and inserted in O(1) on average: O(n) total."}
+      - {text: "Sort, then compare neighbours", why: "Correct, with O(1) extra space if sorting in place, but O(n log n) time. A good answer if memory is tight."}
+      - {text: "Compare every pair", why: "Correct but O(n²): about 5 billion comparisons for n = 10⁵."}
+
+lesson:
+  intuition: |
+    **A duplicate means "I've seen this value before".** If you walk the list and keep a record of everything you've
+    passed, the first value that's already in the record is a duplicate.
+  brute_force: |
+    Compare every pair `(i, j)` with `i < j`:
+
+    {{brute}}
+  bottleneck: |
+    For each element, the inner loop **re-scans** the remaining elements looking for an equal value: O(n) per element, so
+    **O(n²)** overall. The real question, "is `x` among the values I've seen?", is a membership test, and scanning is
+    the slowest way to answer it.
+  key_insight: |
+    A **hash set** answers membership in O(1) on average. Keep a set of values seen so far: check before adding,
+    and stop as soon as a check succeeds. This is the **seen-set** pattern, the simplest member of the Arrays & Hashing
+    family.
+  optimal: |
+    {{solution}}
+
+    We return `True` **as soon as** a repeat appears. There's no need to finish the scan.
+  invariant: |
+    **Before processing element `k`, `seen` contains exactly the distinct values of `nums[0..k-1]`.**
+    So `x in seen` is true precisely when `x` appeared earlier, which is the definition of a duplicate.
+  complexity: |
+    - **Time O(n):** n iterations, each with an O(1) average set lookup and insert.
+    - **Space O(n):** the set can hold every element (when there are no duplicates).
+
+    **The alternative:** sort and compare neighbours, for O(n log n) time and O(1) extra space. Mention the trade-off in an interview.
+  edge_cases: |
+    - **A single element:** the loop runs once, never finds a repeat, and returns `False`.
+    - **Duplicates far apart** (`[5, 6, 7, 6, 8]`): a set catches these; comparing only neighbours misses them.
+    - **Negative numbers:** a set handles any hashable value.
+
+hints:
+  - "For each element, what question do you need to answer about the elements before it?"
+  - "Which data structure answers 'is x in here?' in O(1)?"
+  - "Keep a set. For each x: if x is in it, return True; otherwise add x. Return False at the end."
+pseudocode: |
+  ```
+  seen = empty set
+  for x in nums:
+      if x in seen: return True
+      add x to seen
+  return False
+  ```
+scaffold: |
+  class Solution:
+      def containsDuplicate(self, nums: List[int]) -> bool:
+          seen = ___
+          for x in nums:
+              if ___:
+                  return True
+              ___
+          return False
+scaffold_answers: ["set()", "x in seen", "seen.add(x)"]
+
+walkthrough:
+  - title: "A set of values seen so far"
+    explain: "We only need to know *whether* a value appeared, not where, so a set is enough."
+    code: |
+      class Solution:
+          def containsDuplicate(self, nums: List[int]) -> bool:
+              seen = set()
+  - title: "Check each value against the set"
+    explain: "If x is already in the set, x appeared earlier: that's a duplicate, so stop."
+    code: |
+      class Solution:
+          def containsDuplicate(self, nums: List[int]) -> bool:
+              seen = set()
+              for x in nums:
+                  if x in seen:
+                      return True
+  - title: "Record x, and handle the all-distinct case"
+    explain: "Add x after checking. If the loop finishes, nothing repeated."
+    code: |
+      class Solution:
+          def containsDuplicate(self, nums: List[int]) -> bool:
+              seen = set()
+              for x in nums:
+                  if x in seen:
+                      return True
+                  seen.add(x)
+              return False
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Isn't `return len(set(nums)) < len(nums)` shorter?"
+    a: "Yes, it's correct and also O(n). It always builds the full set, though, while the loop can stop early at the first repeat. Both are fine in interviews; explain the difference."
+  - q: "Why is a set lookup O(1)?"
+    a: "A set hashes the value to find its bucket directly instead of scanning. It's O(1) on average; the worst case with many collisions is O(n), which is rare with Python's hashing."
+follow_ups:
+  - q: "Return True only if the two equal values are at most k indices apart."
+    a: "That's Contains Duplicate II: keep a map value → last index, or a sliding-window set of size k."
+  - q: "You can't use extra memory."
+    a: "Sort in place and compare neighbours: O(n log n) time, O(1) extra space."
+key_points:
+  - "'Seen before?' is a set membership test."
+  - "Check before adding; return as soon as a check succeeds."
+  - "O(n) time and O(n) space; sorting trades this for O(n log n) time and O(1) space."
+
+tests:
+  - {input: {nums: [1, 2, 3, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [1, 2, 3, 4]}, tags: [distinct], visible: true}
+  - {input: {nums: [5, 6, 7, 6, 8]}, tags: [non-adjacent], visible: true}
+  - {input: {nums: [7]}, tags: [single]}
+  - {input: {nums: [2, 2]}, tags: [basic]}
+  - {input: {nums: [-1, 0, 1, -1]}, tags: [negatives, non-adjacent]}
+  - {input: {nums: [1, 1, 1, 3, 3, 4, 3, 2, 4, 2]}, tags: [basic]}
+  - {input: {nums: [9, 3, 8, 1, 3]}, tags: [non-adjacent]}
+  - {generated: {n: 10000, seed: 3, dup: false}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 3, 1]}}
+  - {label: "All distinct", input: {nums: [1, 2, 3, 4]}}
+  - {label: "Far apart", input: {nums: [5, 6, 7, 6, 8]}}
+
+common_mistakes:
+  - id: adjacent-only
+    file: mutants/adjacent_only.py
+    tags: [non-adjacent]
+    message: "You may be comparing only **neighbouring** elements. Duplicates can be anywhere in an unsorted list."
+    fix_hint: "Either sort first, or track every value you've seen in a set."
+  - id: inverted
+    file: mutants/inverted.py
+    tags: [basic, distinct]
+    message: "Your result looks **inverted**: True when all values are distinct. Re-read what should return True."
+    fix_hint: "Return True when a duplicate exists, e.g. `len(set(nums)) < len(nums)`."

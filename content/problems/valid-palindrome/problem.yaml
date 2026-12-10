@@ -1,0 +1,214 @@
+id: valid-palindrome
+title: Valid Palindrome
+difficulty: easy
+pattern: two-pointers
+subpattern: opposite ends
+lists: [blind75, neet150, neet250, top150]
+leetcode_url: https://leetcode.com/problems/valid-palindrome/
+
+statement: |
+  A phrase is a **palindrome** if, after converting every uppercase letter to lowercase and **removing every character
+  that isn't a letter or a digit**, it reads the same forwards and backwards.
+
+  Given a string `s`, return `True` if it's a palindrome by this definition.
+examples:
+  - input: {s: "A man, a plan, a canal: Panama"}
+    output: true
+    explanation: "Cleaned, it's \"amanaplanacanalpanama\"."
+  - input: {s: "race a car"}
+    output: false
+    explanation: "\"raceacar\" reversed is \"racaecar\"."
+  - input: {s: " "}
+    output: true
+    explanation: "Nothing is left after cleaning, and the empty string is a palindrome."
+constraints:
+  - "1 ≤ s.length ≤ 2 · 10^5"
+  - "s consists of printable ASCII characters."
+
+signature:
+  fn: isPalindrome
+  params: [{name: s, type: str}]
+  returns: bool
+
+recognition: >
+  Comparing a sequence with **its own mirror image** means comparing the first with the last, the second with the
+  second-to-last, and so on. That's **two pointers moving inward from opposite ends**.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "Mirror positions are compared pairwise, with one pointer at each end moving inward."}
+  - {pattern: arrays-hashing, why: "Counting characters can't tell you the order. 'ab' and 'ba' have the same counts."}
+  - {pattern: sliding-window, why: "We aren't looking for a best subarray; we compare symmetric positions."}
+  - {pattern: stack, why: "A stack can reverse a sequence, but that costs O(n) space for what two pointers do in O(1)."}
+
+approach_quiz:
+  - question: "How do you check the mirror property without extra memory?"
+    options:
+      - {text: "Two pointers from both ends, skipping non-alphanumeric characters", correct: true, why: "O(n) time and O(1) space. Each character is visited at most once."}
+      - {text: "Build the cleaned string and compare it with its reverse", why: "Correct and readable, but it uses O(n) extra space. Mention it, then optimise."}
+      - {text: "Count each character", why: "Counts ignore order, so they can't detect a palindrome."}
+  - question: "Which characters must be compared?"
+    options:
+      - {text: "Only letters and digits, case-insensitively", correct: true, why: "That's exactly the cleaning rule: `isalnum()` and `lower()`."}
+      - {text: "Only letters", why: "Digits count too. '0P' is not a palindrome."}
+      - {text: "All characters", why: "Spaces and punctuation must be ignored."}
+
+lesson:
+  intuition: |
+    **A palindrome is symmetric: position `i` from the left must equal position `i` from the right.**
+    The extra rules only say *which* characters take part: letters and digits, compared without case.
+  brute_force: |
+    Build the cleaned string and compare it with its reverse:
+
+    ```python
+    cleaned = [c.lower() for c in s if c.isalnum()]
+    return cleaned == cleaned[::-1]
+    ```
+
+    This is O(n) time already, and completely acceptable. It's the obvious first answer.
+  bottleneck: |
+    The cost isn't time but **memory**: it copies the string (O(n)) and then copies it again reversed. Interviewers often
+    follow up with "**can you do it in O(1) extra space?**"
+  key_insight: |
+    The reversed copy is only there to line up position `i` with position `n−1−i`. **Two pointers do that directly**:
+    `l` starts at the left, `r` at the right, and they move inward. Skipping characters that aren't letters or digits
+    happens on the fly, so there's no need to build the cleaned string.
+  optimal: |
+    {{solution}}
+
+    - The inner `while` loops skip characters that don't count, and **re-check `l < r`** so they can't run past each other.
+    - `.lower()` makes the comparison case-insensitive.
+  invariant: |
+    **Everything left of `l` and right of `r` has already been matched (or skipped).** Each iteration either skips a
+    non-alphanumeric character or confirms one more mirror pair, so when `l >= r` the whole string is verified.
+  complexity: |
+    - **Time O(n):** each pointer only moves inward, so each character is examined at most once or twice.
+    - **Space O(1):** two integer indices.
+  edge_cases: |
+    - **Only punctuation or spaces** (`" "`): the pointers meet without comparing anything, so the answer is `True`.
+    - **Mixed case** (`"Aa"`): compare with `.lower()`.
+    - **Digits count** (`"0P"`): `isalnum()` keeps digits; `isalpha()` would wrongly drop them.
+    - **Length 1:** the loop doesn't run, and the answer is `True`.
+
+hints:
+  - "A palindrome compares the first character with the last, the second with the second-to-last, and so on. What does that suggest?"
+  - "Use two indices, one at each end. What do you do when one of them points at a space or a comma?"
+  - "Skip characters that aren't letters or digits (`isalnum`), compare the rest with `.lower()`, and move both pointers inward."
+pseudocode: |
+  ```
+  l, r = 0, len(s) - 1
+  while l < r:
+      advance l while s[l] isn't a letter or digit
+      move r back while s[r] isn't a letter or digit
+      if lower(s[l]) != lower(s[r]): return False
+      l += 1; r -= 1
+  return True
+  ```
+scaffold: |
+  class Solution:
+      def isPalindrome(self, s: str) -> bool:
+          l, r = 0, len(s) - 1
+          while l < r:
+              while l < r and ___:
+                  l += 1
+              while l < r and not s[r].isalnum():
+                  r -= 1
+              if ___:
+                  return False
+              l += 1
+              ___
+          return True
+scaffold_answers: ["not s[l].isalnum()", "s[l].lower() != s[r].lower()", "r -= 1"]
+
+walkthrough:
+  - title: "One pointer at each end"
+    explain: "We compare mirror positions, so start with the outermost pair."
+    code: |
+      class Solution:
+          def isPalindrome(self, s: str) -> bool:
+              l, r = 0, len(s) - 1
+              while l < r:
+  - title: "Skip characters that don't count"
+    explain: "Move each pointer past spaces and punctuation. The `l < r` guard keeps them from crossing."
+    code: |
+      class Solution:
+          def isPalindrome(self, s: str) -> bool:
+              l, r = 0, len(s) - 1
+              while l < r:
+                  while l < r and not s[l].isalnum():
+                      l += 1
+                  while l < r and not s[r].isalnum():
+                      r -= 1
+  - title: "Compare, then move inward"
+    explain: "A mismatch ends it. Otherwise this pair is confirmed, so both pointers step inward. When they meet, every pair matched."
+    code: |
+      class Solution:
+          def isPalindrome(self, s: str) -> bool:
+              l, r = 0, len(s) - 1
+              while l < r:
+                  while l < r and not s[l].isalnum():
+                      l += 1
+                  while l < r and not s[r].isalnum():
+                      r -= 1
+                  if s[l].lower() != s[r].lower():
+                      return False
+                  l += 1
+                  r -= 1
+              return True
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Is the cleaned-string version wrong?"
+    a: "No. It's correct and O(n) time. It just uses O(n) extra space. Lead with it if you like, then offer the two-pointer version."
+  - q: "Why `l < r` inside the inner loops too?"
+    a: "Without it, a string of only punctuation pushes `l` past the end and raises an IndexError, or the pointers cross and compare characters twice."
+follow_ups:
+  - q: "You may delete at most one character. Can it become a palindrome?"
+    a: "Valid Palindrome II: on the first mismatch, try skipping s[l] or s[r] and check whether the rest is a palindrome. O(n)."
+  - q: "Find the longest palindromic substring."
+    a: "That's a different technique: expand around each centre (O(n²)) or use dynamic programming."
+key_points:
+  - "Palindrome = mirror symmetry, so use two pointers from both ends."
+  - "Skip non-alphanumeric characters on the fly, guarding with l < r."
+  - "Compare case-insensitively."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {s: "A man, a plan, a canal: Panama"}, tags: [basic, mixed-case, punctuation], visible: true}
+  - {input: {s: "race a car"}, tags: [basic], visible: true}
+  - {input: {s: " "}, tags: [only-punctuation], visible: true}
+  - {input: {s: "0P"}, tags: [digits]}
+  - {input: {s: "Aa"}, tags: [mixed-case]}
+  - {input: {s: "a."}, tags: [punctuation]}
+  - {input: {s: ".,"}, tags: [only-punctuation]}
+  - {input: {s: "ab_a"}, tags: [punctuation]}
+  - {input: {s: "No 'x' in Nixon"}, tags: [mixed-case, punctuation]}
+  - {input: {s: "1b1"}, tags: [digits]}
+  - {input: {s: "abca"}, tags: [basic]}
+  - {generated: {n: 200000, seed: 7, palindrome: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 150}
+
+viz_inputs:
+  - {label: "Classic", input: {s: "A man, a plan, a canal: Panama"}}
+  - {label: "Not a palindrome", input: {s: "race a car"}}
+  - {label: "Digits count", input: {s: "0P"}}
+  - {label: "Punctuation", input: {s: "ab_a"}}
+
+common_mistakes:
+  - id: no-lower
+    file: mutants/no_lower.py
+    tags: [mixed-case]
+    message: "Uppercase and lowercase versions of a letter must be treated as **equal**. Your comparison seems to be case-sensitive."
+    fix_hint: "Compare `s[l].lower()` with `s[r].lower()`."
+  - id: no-skip
+    file: mutants/no_skip.py
+    tags: [punctuation]
+    message: "Spaces and punctuation must be **ignored**. Your solution seems to compare them."
+    fix_hint: "Skip characters where `not ch.isalnum()`."
+  - id: isalpha
+    file: mutants/isalpha.py
+    tags: [digits]
+    message: "**Digits count** as part of the phrase. Using `isalpha()` drops them; '0P' is not a palindrome."
+    fix_hint: "Use `isalnum()` (letters or digits), not `isalpha()`."

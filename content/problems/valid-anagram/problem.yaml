@@ -1,0 +1,199 @@
+id: valid-anagram
+title: Valid Anagram
+difficulty: easy
+pattern: arrays-hashing
+subpattern: frequency map
+lists: [blind75, neet150, neet250, top150]
+leetcode_url: https://leetcode.com/problems/valid-anagram/
+
+statement: |
+  Given two strings `s` and `t`, return `True` if `t` is an **anagram** of `s`: it uses exactly the same letters,
+  each the same number of times, in any order.
+examples:
+  - input: {s: "anagram", t: "nagaram"}
+    output: true
+  - input: {s: "rat", t: "car"}
+    output: false
+    explanation: "t has a 'c' that s doesn't have, and s has a 't' that t doesn't."
+  - input: {s: "aab", t: "abb"}
+    output: false
+    explanation: "Same set of letters, but different counts."
+constraints:
+  - "1 ≤ s.length, t.length ≤ 5 · 10^4"
+  - "s and t consist of lowercase English letters."
+
+signature:
+  fn: isAnagram
+  params: [{name: s, type: str}, {name: t, type: str}]
+  returns: bool
+
+recognition: >
+  "Same items, any order, same multiplicities" means compare **counts**. Counting occurrences is the
+  **frequency map** pattern: a dict (or Counter) from item to count.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Order doesn't matter, only how many times each letter appears: a frequency map."}
+  - {pattern: sliding-window, why: "There's no contiguous range to slide. (Sliding window + counts is for 'find an anagram inside a longer string'.)"}
+  - {pattern: two-pointers, why: "The strings aren't sorted, and positions don't correspond."}
+  - {pattern: greedy, why: "There's no sequence of choices: it's a pure counting check."}
+
+approach_quiz:
+  - question: "How do you compare the two strings?"
+    options:
+      - {text: "Count letters in s, then 'spend' them with t", correct: true, why: "O(n) time; the counts capture exactly 'same letters, same multiplicity'."}
+      - {text: "Compare set(s) and set(t)", why: "Sets drop multiplicities: 'aab' and 'abb' have the same set but aren't anagrams."}
+      - {text: "Sort both and compare", why: "Correct and short, but O(n log n). A fine alternative to mention."}
+  - question: "What should you check first?"
+    options:
+      - {text: "That the lengths are equal", correct: true, why: "Different lengths can never be anagrams, and the 'spend' loop relies on this check."}
+      - {text: "That the first letters match", why: "Order doesn't matter in an anagram."}
+      - {text: "Nothing, just count", why: "Without the length check, a t that is a sub-multiset of s ('ab' vs 'a') wrongly passes the spend loop."}
+
+lesson:
+  intuition: |
+    **Two strings are anagrams exactly when every letter appears the same number of times in both.** Order is
+    irrelevant, so throw it away and compare counts.
+  brute_force: |
+    For each letter of `s`, find and remove a matching letter from `t`:
+
+    {{brute}}
+  bottleneck: |
+    `ch in remaining` and `remaining.remove(ch)` each **scan a list**: O(n) per letter, **O(n²)** total. We keep
+    searching for "one more copy of `ch`", but all we really need is *how many* copies are left.
+  key_insight: |
+    Replace the list of leftover letters with a **frequency map**: letter → count. "Is there a copy left?"
+    becomes `count[ch] > 0`, and "use it" becomes `count[ch] -= 1`. Both are O(1).
+  optimal: |
+    {{solution}}
+
+    1. Different lengths → impossible.
+    2. Count the letters of `s`.
+    3. Each letter of `t` spends one count. Spending a count that's already 0 means `t` has an extra letter.
+  invariant: |
+    **After spending `t[0..j-1]`, `count[c]` = (occurrences of c in s) − (occurrences of c in t[0..j-1]), and every count is ≥ 0.**
+    If we reach the end, each count is ≥ 0 *and* the totals are equal (equal lengths), so every count is exactly 0:
+    the multisets are equal.
+  complexity: |
+    - **Time O(n):** one pass over each string with O(1) map operations.
+    - **Space O(1):** at most 26 keys for lowercase letters. For general Unicode it's O(k) for k distinct characters.
+
+    `sorted(s) == sorted(t)` is a valid one-line alternative: O(n log n) time.
+  edge_cases: |
+    - **Same letters, different counts** (`"aab"`, `"abb"`): counts catch it, sets don't.
+    - **Different lengths:** rejected immediately.
+    - **Repeated letters:** handled naturally by counts.
+
+hints:
+  - "Order doesn't matter. What information about each string *does* matter?"
+  - "Count how many times each letter appears. What has to be true about the two counts?"
+  - "Check the lengths, count s's letters in a dict, then decrement for each letter of t, failing if a count would go below zero."
+pseudocode: |
+  ```
+  if len(s) != len(t): return False
+  count = map letter -> occurrences in s
+  for ch in t:
+      if count[ch] == 0: return False
+      count[ch] -= 1
+  return True
+  ```
+scaffold: |
+  class Solution:
+      def isAnagram(self, s: str, t: str) -> bool:
+          if ___:
+              return False
+          count = {}
+          for ch in s:
+              count[ch] = ___
+          for ch in t:
+              if ___:
+                  return False
+              count[ch] -= 1
+          return True
+scaffold_answers: ["len(s) != len(t)", "count.get(ch, 0) + 1", "count.get(ch, 0) == 0"]
+
+walkthrough:
+  - title: "Rule out different lengths"
+    explain: "Anagrams have equal lengths. This early exit also makes the final step valid."
+    code: |
+      class Solution:
+          def isAnagram(self, s: str, t: str) -> bool:
+              if len(s) != len(t):
+                  return False
+  - title: "Count the letters of s"
+    explain: "`count.get(ch, 0)` returns 0 for letters we haven't seen yet, so there's no KeyError."
+    code: |
+      class Solution:
+          def isAnagram(self, s: str, t: str) -> bool:
+              if len(s) != len(t):
+                  return False
+              count = {}
+              for ch in s:
+                  count[ch] = count.get(ch, 0) + 1
+  - title: "Spend the counts with t"
+    explain: "Each letter of t uses one available copy. With no copies left, t has a letter s doesn't have (or too many of it)."
+    code: |
+      class Solution:
+          def isAnagram(self, s: str, t: str) -> bool:
+              if len(s) != len(t):
+                  return False
+              count = {}
+              for ch in s:
+                  count[ch] = count.get(ch, 0) + 1
+              for ch in t:
+                  if count.get(ch, 0) == 0:
+                      return False
+                  count[ch] -= 1
+              return True
+
+complexity:
+  solution: {time: "O(n)", space: "O(1) (26 letters)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Can I just use `Counter(s) == Counter(t)`?"
+    a: "Yes. It's the same frequency-map idea in one line, and a great answer once you can explain what it does underneath."
+  - q: "Why do we need the length check if we fail on a zero count?"
+    a: "The spend loop only catches letters t has *too many* of. If t is shorter ('ab' vs 'a'), every letter of t finds a count and the loop finishes, so you'd wrongly return True. Equal lengths close that gap."
+  - q: "Why not compare sets?"
+    a: "Sets keep *which* letters appear but not *how many times*. 'aab' and 'abb' have equal sets."
+follow_ups:
+  - q: "The inputs contain Unicode characters."
+    a: "The dict approach works unchanged. A fixed 26-slot array wouldn't."
+  - q: "Group a list of words into anagram groups."
+    a: "That's Group Anagrams: use the sorted word, or a 26-count tuple, as a dict key."
+key_points:
+  - "Anagram means the letter counts are equal."
+  - "Different lengths can be rejected immediately."
+  - "Count with a dict, then spend counts; a zero count means failure."
+  - "O(n) time, O(1) space for a fixed alphabet."
+
+tests:
+  - {input: {s: "anagram", t: "nagaram"}, tags: [basic], visible: true}
+  - {input: {s: "rat", t: "car"}, tags: [basic], visible: true}
+  - {input: {s: "aab", t: "abb"}, tags: [counts], visible: true}
+  - {input: {s: "ab", t: "a"}, tags: [different-length]}
+  - {input: {s: "a", t: "ab"}, tags: [different-length]}
+  - {input: {s: "aacc", t: "ccac"}, tags: [counts]}
+  - {input: {s: "x", t: "x"}, tags: [single]}
+  - {input: {s: "abcdefghijklmnopqrstuvwxyz", t: "zyxwvutsrqponmlkjihgfedcba"}, tags: [basic]}
+  - {generated: {n: 50000, seed: 5, anagram: true, alphabet: 26}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 80}
+
+viz_inputs:
+  - {label: "Example 1", input: {s: "anagram", t: "nagaram"}}
+  - {label: "Not an anagram", input: {s: "rat", t: "car"}}
+  - {label: "Same letters, different counts", input: {s: "aab", t: "abb"}}
+  - {label: "Different lengths", input: {s: "ab", t: "a"}}
+
+common_mistakes:
+  - id: set-compare
+    file: mutants/set_compare.py
+    tags: [counts]
+    message: "You may be comparing **which letters** appear but not **how many times**. 'aab' and 'abb' have the same letters but aren't anagrams."
+    fix_hint: "Compare letter counts (a dict or Counter), not sets."
+  - id: no-length-check
+    file: mutants/no_length_check.py
+    tags: [different-length]
+    message: "Strings of **different lengths** are slipping through. If t is shorter than s, every letter of t can find a count."
+    fix_hint: "Start with `if len(s) != len(t): return False`."
