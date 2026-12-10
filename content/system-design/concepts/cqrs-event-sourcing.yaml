@@ -1,0 +1,65 @@
+id: cqrs-event-sourcing
+title: CQRS and event sourcing
+area: architecture
+order: 3
+summary: Separate the model you write from the models you read, and optionally store the history of changes instead of the current state.
+why: >-
+  One table design rarely suits both writes (validate rules, keep invariants) and every read (search, dashboards,
+  feeds). And for some domains, like ledgers or audits, the history of what happened matters more than the latest
+  value. CQRS and event sourcing address each.
+how: |
+  **CQRS** (command query responsibility segregation): commands go to a write model that enforces rules; changes are
+  published and projected into one or more **read models** shaped for their queries (a search index, a denormalized
+  table for a page, a cache). Reads scale and evolve independently. Read models lag the write model slightly.
+
+  **Event sourcing**: instead of storing "balance = 70", store the events "deposited 100", "withdrew 30". The current
+  state is a fold over the events. You get a full audit trail, can answer "what was the state last Tuesday?", and can
+  build new read models by replaying history.
+
+  **Snapshots.** Replaying 10 million events to load an account is slow, so store a snapshot every N events and replay
+  only what came after.
+
+  **Costs.** Schema changes to events are forever (old events must still be readable), "delete this user's data" needs
+  a plan (encrypt per user and drop the key), and most developers find it unfamiliar. Use it where history is the
+  product, not everywhere.
+
+  The two are independent: CQRS works with a normal database, and event sourcing is usually paired with CQRS because
+  querying an event log directly is awkward.
+tradeoffs:
+  use_when:
+    - Read patterns very different from the write model, or many of them.
+    - Domains where history and audit are first-class (ledgers, orders, compliance).
+  avoid_when:
+    - Simple CRUD with one read pattern.
+  alternatives:
+    - {name: "Single model with indexes", note: "Fine for most applications."}
+    - {name: "Change data capture", note: "Build read models from database changes without event-sourcing the domain."}
+anchors:
+  - Ledgers that store immutable entries and derive balances.
+  - Order systems that project events into a search index and a customer dashboard.
+questions:
+  - q: "A user updates their profile and immediately doesn't see the change. Why, with CQRS?"
+    a: "The read model hasn't processed the event yet. Show the user's own write from the command response, or read your own writes from the write side for a short while."
+  - q: "How do you add a new report over two years of data in an event-sourced system?"
+    a: "Write a new projection and replay the event log from the start into it; then keep it updated with new events."
+pitfalls:
+  - Event-sourcing every entity by default.
+  - Changing the meaning of old events.
+  - Forgetting that read models are eventually consistent.
+quiz:
+  - question: What does CQRS separate?
+    options:
+      - {text: "The model that handles writes from the models that serve reads", correct: true, why: "Each is shaped for its job."}
+      - {text: "Reads by region", correct: false, why: "That's geo-replication."}
+      - {text: "Code from configuration", correct: false, why: "Unrelated."}
+  - question: In event sourcing, how do you get an account's current balance?
+    options:
+      - {text: "Replay its events (from the latest snapshot) and fold them", correct: true, why: "State is derived from history."}
+      - {text: "Read the balance column", correct: false, why: "There's no mutable column; it may be a read model."}
+      - {text: "Ask the client", correct: false, why: "No."}
+  - question: Why take snapshots?
+    options:
+      - {text: "To avoid replaying a very long history on every load", correct: true, why: "Replay starts from the snapshot."}
+      - {text: "To delete old events", correct: false, why: "Events stay."}
+      - {text: "For encryption", correct: false, why: "Unrelated."}
+related: [event-streams, event-driven, transactions]

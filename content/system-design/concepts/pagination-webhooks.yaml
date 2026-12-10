@@ -1,0 +1,64 @@
+id: pagination-webhooks
+title: Pagination and webhooks
+area: communication
+order: 3
+summary: Returning large lists in pages that stay correct while data changes, and telling other systems about events by calling them.
+why: >-
+  APIs rarely return everything at once: a feed has millions of items. How you page through them decides whether
+  deep pages are fast and whether items get skipped or repeated as new ones arrive. And when a partner needs to know
+  that something happened, calling them (a webhook) beats having them poll you.
+how: |
+  **Offset pagination** ("?offset=200&limit=50") is simple and lets users jump to page 5, but the database still
+  walks past the first 200 rows, so deep pages get slow, and inserts shift items between pages.
+
+  **Cursor (keyset) pagination** returns an opaque cursor encoding the last item's sort key ("after created_at =
+  12:03:41, id = 981"). The next query is "WHERE (created_at, id) < cursor ORDER BY ... LIMIT 50", which uses the
+  index directly: every page costs the same, and new inserts don't cause duplicates. You lose random page jumps.
+
+  **Stable sort keys.** Sort by a unique combination (timestamp plus id) so ties don't reorder between requests.
+
+  **Webhooks.** When an event happens (payment succeeded), you POST a JSON payload to a URL the customer registered.
+  Make them reliable and safe:
+  - Retry with backoff for hours, and let receivers fetch missed events from an events API.
+  - Include an event id so receivers can deduplicate; delivery is at least once.
+  - Sign each payload (an HMAC over the body with a shared secret, plus a timestamp) so receivers can verify it's
+    really from you and reject replays.
+  - Keep payloads small or let receivers fetch the current state, since events may arrive out of order.
+tradeoffs:
+  use_when:
+    - Cursor pagination for feeds, logs and any large or fast-changing list.
+    - Webhooks for notifying external systems about events.
+  avoid_when:
+    - Offset pagination over huge tables, beyond the first few pages.
+  alternatives:
+    - {name: "Polling an events endpoint", note: "Receivers pull changes since a cursor; simpler for them to make reliable."}
+    - {name: "Streaming (SSE/WebSockets)", note: "For live updates to connected clients."}
+anchors:
+  - Payment providers that sign and retry webhooks for days.
+  - Infinite-scroll feeds that page with cursors.
+questions:
+  - q: "Why is page 10,000 of a list slow with offsets, and how do you fix it?"
+    a: "The database must read and skip 500,000 rows before returning 50. Use a cursor on an indexed sort key so each page is an index range scan."
+  - q: "How does a webhook receiver know a request is genuine?"
+    a: "Verify an HMAC signature of the body and timestamp with the shared secret, reject old timestamps, and deduplicate by event id."
+pitfalls:
+  - Sorting by a non-unique column, so pages repeat or skip items.
+  - Webhooks without signatures or retries.
+  - Assuming webhooks arrive in order or exactly once.
+quiz:
+  - question: Why do cursor-based pages stay fast at any depth?
+    options:
+      - {text: "The query seeks straight to the cursor's position in the index", correct: true, why: "No rows are skipped."}
+      - {text: "Cursors cache the results", correct: false, why: "They're just positions."}
+      - {text: "They return fewer columns", correct: false, why: "Unrelated."}
+  - question: What does a webhook signature protect against?
+    options:
+      - {text: "Forged or tampered requests pretending to come from you", correct: true, why: "Only the secret holder can sign."}
+      - {text: "Lost deliveries", correct: false, why: "Retries handle that."}
+      - {text: "Slow receivers", correct: false, why: "Timeouts handle that."}
+  - question: Webhooks are delivered at least once. What must receivers do?
+    options:
+      - {text: "Deduplicate by event id", correct: true, why: "Retries can repeat events."}
+      - {text: "Nothing", correct: false, why: "Duplicates would double-process."}
+      - {text: "Reject retries", correct: false, why: "They'd lose events whose first try failed."}
+related: [api-design, idempotency, indexing]

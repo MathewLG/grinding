@@ -1,0 +1,60 @@
+id: dns
+title: DNS
+area: basics
+order: 3
+summary: How a name like shop.example.com becomes an IP address, and how DNS doubles as a simple traffic router.
+why: >-
+  Clients know names, networks route addresses. DNS translates one to the other through a hierarchy of servers and a
+  lot of caching, and because you control the answers for your domain, it is also the first lever for sending users
+  to the right region or away from a broken one.
+how: |
+  **Resolution.** The device asks a recursive resolver (from the ISP or a public service). On a cache miss, the
+  resolver asks a root server which servers handle ".com", asks those which servers handle "example.com", and asks
+  those (the **authoritative** servers) for "shop.example.com". It gets back records and caches them.
+
+  **Records.** A maps a name to an IPv4 address, AAAA to IPv6, CNAME aliases one name to another, MX points to mail
+  servers, TXT carries text such as ownership proofs.
+
+  **TTL.** Each answer has a time to live, in seconds. Resolvers and devices cache it that long. A long TTL means
+  fewer lookups and faster page loads; a short TTL means changes (such as failover) take effect sooner.
+
+  **DNS as a router.** Authoritative servers can answer differently per client: the nearest region (geo DNS), a
+  weighted split for gradual rollouts, or only healthy endpoints (health-checked records). It's coarse: caching means
+  some clients keep the old answer until the TTL runs out, and some resolvers ignore short TTLs.
+tradeoffs:
+  use_when:
+    - Directing users to the nearest region or failing over between regions.
+  avoid_when:
+    - You need instant, per-request routing decisions; use a load balancer or anycast instead.
+  alternatives:
+    - {name: "Anycast", note: "The same IP is announced from many places; the network routes to the nearest one."}
+    - {name: "Global load balancer", note: "Routes per request with health checks, at the cost of an extra hop."}
+anchors:
+  - Lowering TTLs a day before migrating a service to new addresses.
+  - Geo DNS that sends European users to a European region.
+questions:
+  - q: "Walk through what happens when you type a URL into a browser, up to the first byte."
+    a: "DNS lookup (browser, OS, resolver caches, then root, TLD and authoritative servers), TCP connection, TLS handshake, HTTP request, server processing, response. DNS and handshakes can dominate for a first visit."
+  - q: "You failed over to a new region by changing DNS, but some users still hit the old one. Why?"
+    a: "Their resolvers or devices cached the old answer until its TTL expires, and some ignore TTLs. Keep TTLs short for records you may fail over, and keep the old endpoint able to redirect or proxy."
+pitfalls:
+  - Expecting DNS changes to take effect instantly.
+  - Very short TTLs everywhere, adding a lookup to many requests.
+  - A single DNS provider as a hidden single point of failure.
+quiz:
+  - question: What does a record's TTL control?
+    options:
+      - {text: "How long resolvers and clients may cache the answer", correct: true, why: "It trades lookup cost for agility."}
+      - {text: "How long the server stays alive", correct: false, why: "Unrelated."}
+      - {text: "The number of hops to the server", correct: false, why: "That's an IP-level TTL, a different thing."}
+  - question: Which server holds the real answer for shop.example.com?
+    options:
+      - {text: "The authoritative server for example.com", correct: true, why: "Resolvers only cache and forward."}
+      - {text: "The root server", correct: false, why: "Roots only point to TLD servers."}
+      - {text: "The user's browser", correct: false, why: "It only caches."}
+  - question: Why is DNS-based failover slow for some users?
+    options:
+      - {text: "Cached answers live until their TTL expires, and some resolvers hold them longer", correct: true, why: "Caching is the price of speed."}
+      - {text: "DNS servers are slow to update", correct: false, why: "Authoritative updates are quick; caches lag."}
+      - {text: "Browsers never re-resolve", correct: false, why: "They do, after the TTL."}
+related: [cdn, load-balancing, client-server]

@@ -1,0 +1,61 @@
+id: latency-numbers
+title: Latency numbers to know
+area: basics
+order: 5
+summary: The orders of magnitude for memory, disk and network, so you can tell at a glance whether a design can meet its budget.
+why: >-
+  "Can we answer in 100 ms?" depends on what happens inside: a memory read is a hundred nanoseconds, a cross-ocean
+  round trip a hundred milliseconds, six orders of magnitude apart. Knowing the rough numbers lets you spot an
+  impossible design before building it.
+how: |
+  Round numbers, good enough for estimates (exact values vary by hardware):
+
+  - **Memory reference:** ~100 ns. Reading 1 MB sequentially from memory: ~10–50 µs.
+  - **SSD random read:** ~100 µs. Reading 1 MB sequentially from SSD: ~0.5–1 ms.
+  - **Spinning disk seek:** ~10 ms. That's why random access on HDDs is avoided.
+  - **Round trip in the same datacenter:** ~0.5 ms. Same region, different zone: ~1–2 ms.
+  - **Round trip across a continent:** ~40–80 ms; across an ocean: ~100–150 ms.
+  - **Network throughput:** a 10 Gbit/s link moves ~1 GB in about a second.
+
+  **How to use them.** Add up the serial steps on the critical path. A request that makes 5 sequential database calls
+  at 1 ms each spends 5 ms there; a page that needs 3 sequential cross-ocean calls can't load in under 300 ms, however
+  fast the servers are. Parallelize independent calls, cache close to the user, and batch small calls.
+
+  **Tail latency.** Percentiles matter more than averages: if each of 50 backend calls has a 1% chance of being slow,
+  most user requests that fan out to all 50 hit at least one slow call.
+tradeoffs:
+  use_when:
+    - Sanity-checking a latency budget or picking memory vs disk vs network for a hot path.
+  avoid_when:
+    - Precise capacity planning; measure real hardware instead.
+  alternatives:
+    - {name: "Load tests and profiling", note: "Ground truth once something exists."}
+anchors:
+  - Keeping hot data in memory caches because a network hop to a cache still beats a disk read.
+  - Serving users from a nearby region because the speed of light won't negotiate.
+questions:
+  - q: "A page makes 20 sequential calls to a service in another region, 60 ms away. What do you do?"
+    a: "That's 1.2 s of round trips alone. Batch the calls into one, run them in parallel, or move or replicate the service and data into the user's region."
+  - q: "Why do fan-out requests have worse tail latency than single calls?"
+    a: "The request waits for the slowest of many calls, so even rare slow calls become common. Use hedged requests, timeouts and fewer, larger calls."
+pitfalls:
+  - Forgetting network round trips in a 'fast' design.
+  - Budgeting with averages instead of p99s.
+  - Chatty APIs that need many sequential calls.
+quiz:
+  - question: Which is fastest?
+    options:
+      - {text: "Reading from memory on the same machine", correct: true, why: "~100 ns, far below any disk or network."}
+      - {text: "A round trip within the datacenter", correct: false, why: "~0.5 ms."}
+      - {text: "An SSD random read", correct: false, why: "~100 µs."}
+  - question: A design needs 3 sequential round trips between Europe and the US (~100 ms each). What's its minimum latency?
+    options:
+      - {text: "About 300 ms, whatever the servers do", correct: true, why: "Physics sets the floor."}
+      - {text: "About 30 ms", correct: false, why: "Off by 10×."}
+      - {text: "It depends only on server CPU", correct: false, why: "Network dominates."}
+  - question: Why care about p99 more than the average?
+    options:
+      - {text: "Requests that fan out to many calls usually hit the slow tail", correct: true, why: "The slowest call sets the pace."}
+      - {text: "Averages are hard to compute", correct: false, why: "They're easy, just misleading."}
+      - {text: "p99 is always lower", correct: false, why: "It's higher by definition."}
+related: [estimation, caching, cdn]

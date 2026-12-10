@@ -1,0 +1,66 @@
+id: availability
+title: Availability, failover and multi-region
+area: operations
+order: 3
+summary: Counting nines, combining components in series and in parallel, and surviving the loss of a machine, a zone or a region.
+why: >-
+  Every component fails eventually. Availability math tells you which failures your design survives and what it costs:
+  each extra nine means about ten times less downtime and usually much more money and complexity.
+how: |
+  **Nines.** 99% allows about 3.65 days of downtime a year; 99.9% about 8.8 hours; 99.99% about 53 minutes; 99.999%
+  about 5 minutes.
+
+  **In series** (a request needs A and B): multiply. Two 99.9% services in a chain give 99.9% × 99.9% ≈ 99.8%. Long
+  chains of dependencies erode availability.
+
+  **In parallel** (either replica can serve): the system fails only if all fail. Two independent 99% replicas give
+  1 − 0.01 × 0.01 = 99.99%. "Independent" is the catch: replicas in the same rack or region fail together.
+
+  **Failover.** Active–passive: a standby takes over when the primary fails (seconds to minutes; data since the last
+  sync may be lost unless replication is synchronous). Active–active: all replicas serve traffic, so losing one just
+  shifts load, but writes to the same data in two places need conflict handling.
+
+  **Zones and regions.** Spread replicas across availability zones (separate buildings, low-latency links) for
+  hardware and power failures. Multi-region protects against a whole region going down and serves users nearby, at the
+  cost of cross-region replication lag and complexity.
+
+  **RPO and RTO.** Recovery point objective: how much data you can lose (seconds of writes). Recovery time objective:
+  how long recovery may take. They drive the choice between synchronous replication, async replicas and backups.
+tradeoffs:
+  use_when:
+    - Multi-zone for almost every production service.
+    - Multi-region when regional outages or global latency justify the complexity.
+  avoid_when:
+    - Chasing nines the business doesn't need.
+  alternatives:
+    - {name: "Backups and restore", note: "Cheapest; recovery takes hours."}
+    - {name: "Graceful degradation", note: "Turn off non-essential features instead of failing entirely."}
+anchors:
+  - Databases with a synchronous standby in another zone and async replicas in another region.
+  - Read-only mode during a primary failover.
+questions:
+  - q: "A request passes through 5 services at 99.9% each. What's the best-case availability?"
+    a: "0.999^5 ≈ 99.5%, about 44 hours of downtime a year; reduce the chain, add redundancy, or let non-critical calls fail gracefully."
+  - q: "What RPO and RTO would you choose for a payments ledger vs a recommendations service?"
+    a: "Ledger: RPO zero (synchronous replication), RTO minutes. Recommendations: RPO hours is fine (rebuildable), and the page can fall back to popular items while it recovers."
+pitfalls:
+  - Replicas that share a failure domain.
+  - Untested failover that fails when needed.
+  - Hard dependencies on non-critical services.
+quiz:
+  - question: Two services in series, each 99.9% available. What's the combined availability?
+    options:
+      - {text: "About 99.8%", correct: true, why: "Multiply: 0.999 × 0.999."}
+      - {text: "99.9%", correct: false, why: "Each dependency adds risk."}
+      - {text: "99.99%", correct: false, why: "That's parallel thinking."}
+  - question: Two independent replicas, each 99% available, either can serve. Combined?
+    options:
+      - {text: "99.99%", correct: true, why: "Both down: 0.01 × 0.01."}
+      - {text: "98%", correct: false, why: "That's series."}
+      - {text: "99%", correct: false, why: "Redundancy helps."}
+  - question: What does RPO measure?
+    options:
+      - {text: "How much recent data you can afford to lose in a failure", correct: true, why: "Recovery point."}
+      - {text: "How long recovery takes", correct: false, why: "That's RTO."}
+      - {text: "Requests per operation", correct: false, why: "No."}
+related: [replication, slos, load-balancing]

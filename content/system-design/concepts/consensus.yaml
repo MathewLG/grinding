@@ -1,0 +1,63 @@
+id: consensus
+title: Leader election and consensus
+area: distributed
+order: 6
+summary: How a group of machines agrees on one leader and one ordered log, even when some of them crash.
+why: >-
+  Many systems need exactly one leader (a database primary, a lock holder, a scheduler) and one agreed history of
+  changes. Two nodes both believing they lead ("split brain") corrupts data. Consensus algorithms make the group agree
+  safely as long as a majority is alive and can talk.
+how: |
+  **Majorities.** With 5 nodes, any two majorities of 3 share at least one node. Decisions that need a majority can
+  never be contradicted by another majority, which is the whole trick. 5 nodes tolerate 2 failures; 3 tolerate 1.
+
+  **Raft, in outline.** Nodes are followers, candidates or the leader. If a follower hears nothing from a leader for a
+  random timeout, it becomes a candidate for a new **term** and asks for votes; a majority makes it leader. The leader
+  appends client commands to its log, sends them to followers, and a command is **committed** once a majority has it.
+  A node with an outdated log can't win an election, so committed entries are never lost.
+
+  **Leases and fencing.** A leader may be paused (garbage collection, network) and not know it's been replaced. Give
+  every leadership term a number (a **fencing token**) and have storage reject writes carrying an older number.
+
+  **In practice** you rarely implement this yourself: use a coordination service or a database built on consensus for
+  leader election, locks, configuration and membership.
+
+  **Costs.** Every write waits for a majority, so latency is at least one round trip to the nearest majority; running
+  across regions makes that tens of milliseconds. Throughput is limited by one leader.
+tradeoffs:
+  use_when:
+    - Electing a single leader, distributed locks, configuration and metadata that must never diverge.
+  avoid_when:
+    - High-volume data paths; keep consensus for the small control plane.
+  alternatives:
+    - {name: "Leaderless quorums", note: "No election, higher availability, weaker guarantees."}
+    - {name: "Manual failover", note: "A human promotes the replica; slow but simple."}
+anchors:
+  - Coordination services storing who the current primary is.
+  - Databases that replicate each shard's log with Raft.
+questions:
+  - q: "Why do consensus clusters have an odd number of nodes?"
+    a: "A majority of 4 is 3, same fault tolerance as 3 nodes (one failure) but more machines; 5 tolerates two failures."
+  - q: "How do you stop an old leader that was paused from writing after a new one was elected?"
+    a: "Fencing tokens: each term has an increasing number, and the storage rejects writes with a number lower than the highest it has seen."
+pitfalls:
+  - Rolling your own leader election with timeouts and no fencing.
+  - Putting high-volume data through the consensus log.
+  - Even-sized clusters that add cost but no fault tolerance.
+quiz:
+  - question: How many node failures can a 5-node Raft cluster tolerate?
+    options:
+      - {text: "2, because 3 nodes remain a majority", correct: true, why: "Majority of 5 is 3."}
+      - {text: "4", correct: false, why: "One node isn't a majority."}
+      - {text: "0", correct: false, why: "That's the point of the majority."}
+  - question: When is a log entry committed in Raft?
+    options:
+      - {text: "When a majority of nodes have stored it", correct: true, why: "Then no future leader can lack it."}
+      - {text: "When the leader writes it", correct: false, why: "The leader might crash alone with it."}
+      - {text: "When every node has it", correct: false, why: "That would block on any failure."}
+  - question: What problem do fencing tokens solve?
+    options:
+      - {text: "A paused old leader writing after being replaced", correct: true, why: "Storage rejects stale terms."}
+      - {text: "Slow elections", correct: false, why: "Timeouts handle that."}
+      - {text: "Disk corruption", correct: false, why: "Unrelated."}
+related: [replication, consistency, quorums]

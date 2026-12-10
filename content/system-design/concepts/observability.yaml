@@ -1,0 +1,59 @@
+id: observability
+title: Observability
+area: operations
+order: 1
+summary: Metrics, logs and traces, and how together they answer "is it broken, where, and why?"
+why: >-
+  In a system of dozens of services, a slow checkout could be any of them. Without telemetry you guess. Observability
+  is the data that lets you go from a symptom on a dashboard to the exact request and line of code, ideally before
+  users complain.
+how: |
+  **Metrics** are numbers over time: request rate, error rate, latency percentiles, queue lag, CPU. Cheap to store and
+  query, ideal for dashboards and alerts. Watch for each service the **RED** signals (rate, errors, duration), and
+  for each resource the **USE** signals (utilization, saturation, errors).
+
+  **Logs** are timestamped records of events. Structured logs (JSON with fields like request_id, user_id, status) can
+  be searched and aggregated. They're detailed but expensive at volume, so sample debug logs and keep levels sensible.
+
+  **Traces** follow one request across services. Each hop creates a span with its timing, and all spans share a trace
+  id passed in headers. A trace shows that checkout took 2 s because the pricing service waited 1.8 s on a database.
+  Sample traces (say 1%), but keep all slow and failed ones.
+
+  **Tie them together.** Put the trace id in every log line, and link from a metric spike to example traces. Alert on
+  symptoms users feel (errors, latency) rather than causes (CPU), and make every alert actionable.
+tradeoffs:
+  use_when:
+    - Always; budget for it from the start.
+  avoid_when:
+    - Logging every request body at debug level in production.
+  alternatives:
+    - {name: "Profiling", note: "Continuous CPU and memory profiles find hot code that metrics can't."}
+anchors:
+  - Dashboards per service showing rate, errors and p99 latency.
+  - Distributed tracing to find which service in a chain is slow.
+questions:
+  - q: "Checkout p99 doubled after a deploy. How do you find the cause?"
+    a: "Check the RED dashboard to confirm and scope it, open slow traces from that window to see which span grew, then read that service's logs filtered by trace id."
+  - q: "What should page an on-call engineer at 3 a.m.?"
+    a: "Only user-facing symptoms that need action now, such as error-rate or latency SLO burn, not high CPU on one host."
+pitfalls:
+  - Alerting on causes instead of symptoms, producing noisy pages.
+  - Logs without request or trace ids.
+  - High-cardinality labels (user ids) on metrics.
+quiz:
+  - question: Which tool shows where time went inside a single slow request across services?
+    options:
+      - {text: "A distributed trace", correct: true, why: "Spans per hop with timings."}
+      - {text: "A CPU metric", correct: false, why: "Aggregated, not per request."}
+      - {text: "A DNS record", correct: false, why: "Unrelated."}
+  - question: What are the RED signals?
+    options:
+      - {text: "Rate, errors, duration", correct: true, why: "Per-service health."}
+      - {text: "Read, execute, delete", correct: false, why: "Not monitoring terms."}
+      - {text: "Replicas, endpoints, disks", correct: false, why: "No."}
+  - question: Why put the trace id in log lines?
+    options:
+      - {text: "To jump from a slow trace to exactly the logs of that request", correct: true, why: "Joins the signals."}
+      - {text: "To make logs smaller", correct: false, why: "It adds a field."}
+      - {text: "For security", correct: false, why: "Unrelated."}
+related: [time-series, slos]

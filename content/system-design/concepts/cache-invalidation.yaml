@@ -1,0 +1,62 @@
+id: cache-invalidation
+title: Cache invalidation, stampedes and hot keys
+area: caching
+order: 2
+summary: Keeping cached data fresh enough, and keeping the cache from becoming the thing that takes the database down.
+why: >-
+  A cache is a copy, and copies go stale. Decide how stale is acceptable and how updates reach the cache. Then
+  handle the two ways caches hurt you: many requests missing at once (a stampede) and one key so popular that a single
+  cache node can't serve it.
+how: |
+  **Ways to invalidate.**
+  - **TTL only:** entries expire after N seconds. Simple; data can be up to N seconds stale.
+  - **Delete on write:** after updating the database, delete the cache key so the next read reloads it. Delete rather than overwrite, since two concurrent writers can leave an old value in the cache otherwise.
+  - **Change events:** a stream of database changes (change data capture) invalidates or updates caches everywhere.
+  - **Versioned keys:** put a version in the key ("user:7:v12"); a write bumps the version and old entries age out.
+
+  **Race to watch.** Reader misses and reads the old row; a writer updates the row and deletes the key; the reader
+  then writes the old value into the cache. A short TTL bounds the damage; leases or delayed second deletes prevent it.
+
+  **Stampede (thundering herd).** A popular key expires and thousands of requests miss at once, all hitting the
+  database. Fixes: let one request rebuild while others wait or get the stale value (request coalescing / locks),
+  refresh early before expiry, and add random jitter to TTLs so keys don't expire together.
+
+  **Hot keys.** One key (a celebrity's profile) gets more traffic than one cache node can serve. Replicate it to
+  several nodes with suffixed keys ("profile:1#3"), or keep a tiny in-process cache on the app servers.
+tradeoffs:
+  use_when:
+    - Read-heavy data where a bounded staleness is acceptable.
+  avoid_when:
+    - Data that must be exactly current on every read (balances at the moment of payment).
+  alternatives:
+    - {name: "Read replicas", note: "Fresher than a cache, but slower and costlier per read."}
+    - {name: "Materialized views", note: "Precomputed results kept up to date by the database or a stream."}
+anchors:
+  - Product pages cached for 60 seconds with jittered TTLs.
+  - Local in-memory caches on app servers for the few hottest keys.
+questions:
+  - q: "A cached homepage expires and the database spikes to 100% CPU. What happened and how do you fix it?"
+    a: "A stampede: every request missed at once. Let one request rebuild while others serve the stale value, refresh before expiry, and jitter TTLs."
+  - q: "Why delete the cache key on write instead of writing the new value?"
+    a: "Two concurrent writes can set the cache in the wrong order and leave a stale value indefinitely; deleting forces a fresh read."
+pitfalls:
+  - Same TTL for millions of keys set at the same moment.
+  - Updating the cache before the database commit succeeds.
+  - No TTL at all, relying on perfect invalidation.
+quiz:
+  - question: What's a cache stampede?
+    options:
+      - {text: "Many requests miss the same expired key at once and overload the database", correct: true, why: "The herd rebuilds the same value."}
+      - {text: "The cache runs out of memory", correct: false, why: "That's eviction pressure."}
+      - {text: "Writes arrive faster than reads", correct: false, why: "Unrelated."}
+  - question: Which fix spreads expirations out over time?
+    options:
+      - {text: "Adding random jitter to TTLs", correct: true, why: "Keys set together expire at different moments."}
+      - {text: "Longer TTLs for everything", correct: false, why: "They still expire together."}
+      - {text: "More database replicas", correct: false, why: "Treats the symptom."}
+  - question: How do you handle one key with more traffic than a cache node can serve?
+    options:
+      - {text: "Replicate it under several keys or cache it locally on app servers", correct: true, why: "Spreads the load."}
+      - {text: "Make its TTL shorter", correct: false, why: "That adds misses."}
+      - {text: "Shard the database", correct: false, why: "The cache node is the bottleneck."}
+related: [caching, consistency]

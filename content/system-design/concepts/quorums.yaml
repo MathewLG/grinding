@@ -1,0 +1,60 @@
+id: quorums
+title: Quorums and leaderless replication
+area: distributed
+order: 5
+summary: How N replicas, W write acknowledgements and R read replies let you dial between speed, availability and freshness.
+why: >-
+  Without a leader, any replica can take writes, so how do readers find the latest value? Require enough replicas to
+  answer each write and each read that the two groups must overlap. The numbers N, W and R are the knobs.
+how: |
+  **The rule.** Each key is stored on N replicas. A write succeeds after W replicas acknowledge it; a read asks R
+  replicas and takes the newest version among the answers. If **W + R > N**, every read group overlaps every write
+  group in at least one replica, so the read sees the latest acknowledged write.
+
+  **Common settings.** N = 3, W = 2, R = 2 tolerates one replica down for both reads and writes. W = 1, R = 1 is fast
+  but may read stale data. W = N makes writes fragile (any replica down blocks them) but reads can use R = 1.
+
+  **Repairing replicas.** A replica that missed writes catches up through **read repair** (a read that sees an old
+  version writes back the new one), **hinted handoff** (a neighbor holds writes for a down replica and replays them),
+  and background **anti-entropy** that compares data using hash trees.
+
+  **Sloppy quorums.** During partitions some systems accept writes on any reachable nodes, not the key's home
+  replicas. Availability goes up, but W + R > N no longer guarantees fresh reads.
+
+  **Concurrent writes** to the same key on different replicas still conflict; quorums need version vectors or
+  last-write-wins to decide (see clocks).
+tradeoffs:
+  use_when:
+    - High write availability across zones, with tunable consistency per request.
+  avoid_when:
+    - You need transactions or strict ordering across keys; use a leader-based or consensus system.
+  alternatives:
+    - {name: "Single leader", note: "One replica orders writes; simpler reasoning, failover needed."}
+    - {name: "Consensus (Raft/Paxos)", note: "Majority-agreed log; linearizable, at the cost of a leader round trip."}
+anchors:
+  - Wide-column and key-value stores that let each query choose ONE, QUORUM or ALL.
+questions:
+  - q: "With N = 3, which W and R give fresh reads while tolerating one replica failure?"
+    a: "W = 2 and R = 2: 2 + 2 > 3 so groups overlap, and each needs only two of three replicas."
+  - q: "Why might a quorum read still return stale data?"
+    a: "Sloppy quorums during partitions, a write that failed partway (applied on fewer than W replicas but not rolled back), or concurrent writes resolved by clocks."
+pitfalls:
+  - Assuming W + R > N gives full linearizability in every failure case.
+  - Choosing W = N and losing write availability on any single failure.
+quiz:
+  - question: Why does W + R > N give fresh reads?
+    options:
+      - {text: "Every read group overlaps every write group in at least one replica", correct: true, why: "Pigeonhole."}
+      - {text: "It makes writes faster", correct: false, why: "It's about overlap, not speed."}
+      - {text: "All replicas are always updated", correct: false, why: "Only W are guaranteed."}
+  - question: With N = 3, W = 1, R = 1, what do you get?
+    options:
+      - {text: "Fast reads and writes, but reads may be stale", correct: true, why: "1 + 1 isn't > 3."}
+      - {text: "Strong consistency", correct: false, why: "Groups may not overlap."}
+      - {text: "Writes fail if any replica is down", correct: false, why: "Only one ack is needed."}
+  - question: What is read repair?
+    options:
+      - {text: "A read that finds an outdated replica writes the newer value back to it", correct: true, why: "Replicas heal as they're read."}
+      - {text: "Retrying a failed read", correct: false, why: "That's a retry."}
+      - {text: "Rebuilding the index", correct: false, why: "Unrelated."}
+related: [replication, consistency, clocks]
