@@ -1,0 +1,177 @@
+id: merge-sorted-array
+title: Merge Sorted Array
+difficulty: easy
+pattern: two-pointers
+subpattern: fill from the back
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/merge-sorted-array/
+
+statement: |
+  `nums1` has length `m + n`: its first `m` values are sorted, and the last `n` slots are zeros you can overwrite.
+  `nums2` holds `n` sorted values.
+
+  Merge `nums2` into `nums1` **in place** so that `nums1` ends up sorted. Return nothing.
+examples:
+  - input: {nums1: [1, 2, 3, 0, 0, 0], m: 3, nums2: [2, 5, 6], n: 3}
+    output: [1, 2, 2, 3, 5, 6]
+  - input: {nums1: [1], m: 1, nums2: [], n: 0}
+    output: [1]
+  - input: {nums1: [0], m: 0, nums2: [1], n: 1}
+    output: [1]
+constraints:
+  - "nums1.length == m + n, nums2.length == n"
+  - "0 ≤ m, n ≤ 200 (larger in our perf test)"
+  - "-10^9 ≤ nums1[i], nums2[j] ≤ 10^9"
+
+signature:
+  fn: merge
+  params: [{name: nums1, type: "List[int]"}, {name: m, type: int}, {name: nums2, type: "List[int]"}, {name: n, type: int}]
+  returns: None
+  mutates: nums1
+
+recognition: >
+  Two sorted lists, merged with one pointer each. The twist is **in place**: the free space is at the **back** of
+  `nums1`, so fill it from the back with the largest values first, and nothing gets overwritten too early.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "One pointer at the end of each sorted list, plus a write pointer."}
+  - {pattern: arrays-hashing, why: "No lookups are needed; the order of two sorted lists does all the work."}
+  - {pattern: heap, why: "A heap merges many lists; with two, pointers are enough."}
+  - {pattern: binary-search, why: "Inserting each value at a searched position still shifts elements, O(m · n)."}
+
+approach_quiz:
+  - question: "Why fill nums1 from the back?"
+    options:
+      - {text: "The free slots are at the back, so writing there never overwrites an unread value", correct: true, why: "The write pointer k always stays at or after i."}
+      - {text: "It's faster than the front", why: "Both directions are linear; the back is about safety."}
+      - {text: "nums2 is reversed", why: "It's sorted ascending."}
+  - question: "When can the loop stop?"
+    options:
+      - {text: "When nums2 is used up", correct: true, why: "The rest of nums1 is already sorted and in place."}
+      - {text: "When either list is used up", why: "If nums1 runs out first, nums2's remaining values still need copying."}
+      - {text: "After m steps", why: "The number of steps depends on both lists."}
+
+lesson:
+  intuition: |
+    Merging two sorted lists is easy with a second array: repeatedly take the smaller front value. Here there's no
+    second array, but there **is** empty space, at the back. So merge **backwards**: repeatedly take the larger of the
+    two last values and drop it into the last free slot.
+  brute_force: |
+    Insert each value of `nums2` into `nums1` like insertion sort, shifting larger values right.
+
+    {{brute}}
+  bottleneck: |
+    Each insertion can shift all m values: **O(m · n)**. When every value of `nums2` is smaller than all of `nums1`,
+    every insertion shifts the whole list.
+  key_insight: |
+    Writing from the back is safe: slot `k = i + j + 1` is always at or beyond `i`, so we never overwrite a value of
+    `nums1` we haven't placed yet. Each step places one value: **O(m + n)**.
+  optimal: |
+    {{solution}}
+
+    - The loop runs while `nums2` has values. If `nums1` runs out first (`i < 0`), the `else` branch copies the rest
+      of `nums2`. If `nums2` runs out first, the remaining front of `nums1` is already in place.
+  invariant: |
+    **`nums1[k+1:]` holds the largest `m + n − k − 1` values, sorted.** Each step moves the largest remaining value to
+    slot `k`, and `k = i + j + 1 > i` means that slot is free or already consumed.
+  complexity: |
+    - **Time O(m + n):** each step places one value.
+    - **Space O(1):** three indexes.
+  edge_cases: |
+    - **m = 0:** copy all of nums2.
+    - **n = 0:** nothing to do.
+    - **nums2 values smaller than everything in nums1:** nums1's values all move right, then nums2 fills the front.
+
+hints:
+  - "Where is the free space in nums1? What happens if you merge into the front?"
+  - "Compare the last unplaced values of both lists. Which belongs in the last slot?"
+  - "Keep going while nums2 has values; when nums1 runs out, copy the rest of nums2."
+pseudocode: |
+  ```
+  i, j, k = m-1, n-1, m+n-1
+  while j >= 0:
+      if i >= 0 and nums1[i] > nums2[j]: nums1[k] = nums1[i]; i -= 1
+      else: nums1[k] = nums2[j]; j -= 1
+      k -= 1
+  ```
+scaffold: |
+  class Solution:
+      def merge(self, nums1: List[int], m: int, nums2: List[int], n: int) -> None:
+          i, j, k = m - 1, n - 1, m + n - 1
+          while ___:
+              if ___:
+                  nums1[k] = nums1[i]
+                  i -= 1
+              else:
+                  nums1[k] = nums2[j]
+                  j -= 1
+              k -= 1
+scaffold_answers: ["j >= 0", "i >= 0 and nums1[i] > nums2[j]"]
+
+walkthrough:
+  - title: "Three pointers, all at the back"
+    explain: "i and j point at the largest unplaced value of each list; k is the last free slot."
+    code: |
+      class Solution:
+          def merge(self, nums1: List[int], m: int, nums2: List[int], n: int) -> None:
+              i, j, k = m - 1, n - 1, m + n - 1
+  - title: "Place the larger value, move left"
+    explain: "Take from nums1 only while it has values and its value is larger; otherwise take from nums2. Stop when nums2 is empty."
+    code: |
+      class Solution:
+          def merge(self, nums1: List[int], m: int, nums2: List[int], n: int) -> None:
+              i, j, k = m - 1, n - 1, m + n - 1
+              while j >= 0:
+                  if i >= 0 and nums1[i] > nums2[j]:
+                      nums1[k] = nums1[i]
+                      i -= 1
+                  else:
+                      nums1[k] = nums2[j]
+                      j -= 1
+                  k -= 1
+
+complexity:
+  solution: {time: "O(m + n)", space: "O(1)"}
+  brute: {time: "O(m · n)", space: "O(1)"}
+
+faq:
+  - q: "Why not `nums1[m:] = nums2; nums1.sort()`?"
+    a: "It's correct and short, but O((m + n) log(m + n)) and ignores that both lists are already sorted. Interviewers want the linear merge."
+  - q: "Why `>` and not `>=`?"
+    a: "Either works for correctness. With `>`, ties take nums2's value first at the back, which keeps nums1's equal values before nums2's (a stable merge)."
+follow_ups:
+  - q: "Merge k sorted lists."
+    a: "Use a min-heap of the current heads: O(N log k)."
+key_points:
+  - "The free space is at the back, so merge from the back."
+  - "Place the larger of the two last values in the last free slot."
+  - "Loop while nums2 has values; leftover nums1 values are already in place."
+  - "O(m + n) time, O(1) space."
+
+tests:
+  - {input: {nums1: [1, 2, 3, 0, 0, 0], m: 3, nums2: [2, 5, 6], n: 3}, tags: [basic], visible: true}
+  - {input: {nums1: [1], m: 1, nums2: [], n: 0}, tags: [empty], visible: true}
+  - {input: {nums1: [0], m: 0, nums2: [1], n: 1}, tags: [empty, nums1-runs-out], visible: true}
+  - {input: {nums1: [4, 5, 6, 0, 0, 0], m: 3, nums2: [1, 2, 3], n: 3}, tags: [nums1-runs-out]}
+  - {input: {nums1: [1, 2, 3, 0, 0], m: 3, nums2: [4, 5], n: 2}, tags: [basic]}
+  - {input: {nums1: [2, 2, 0, 0], m: 2, nums2: [2, 2], n: 2}, tags: [duplicates]}
+  - {input: {nums1: [-5, 0, 0, 0], m: 1, nums2: [-6, -5, 7], n: 3}, tags: [negatives, nums1-runs-out]}
+  - {generated: {n_total: 20000, seed: 2, worst: true, lo: -1000000000, hi: 1000000000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums1: [1, 2, 3, 0, 0, 0], m: 3, nums2: [2, 5, 6], n: 3}}
+  - {label: "nums2 all smaller", input: {nums1: [4, 5, 6, 0, 0, 0], m: 3, nums2: [1, 2, 3], n: 3}}
+
+common_mistakes:
+  - id: front-to-back
+    file: mutants/front_to_back.py
+    tags: [basic]
+    message: "Your merge reads nums1 values that you've already overwritten. Merging from the front clobbers nums1 unless you copy it first."
+    fix_hint: "Merge from the back, into the free slots."
+  - id: stops-when-nums1-done
+    file: mutants/stops_when_nums1_done.py
+    tags: [nums1-runs-out]
+    message: "You stop as soon as **nums1** runs out, leaving nums2's smallest values uncopied (zeros remain at the front)."
+    fix_hint: "Loop while `j >= 0`; leftovers of nums1 are already in place, leftovers of nums2 are not."

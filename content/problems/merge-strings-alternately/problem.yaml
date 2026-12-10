@@ -1,0 +1,165 @@
+id: merge-strings-alternately
+title: Merge Strings Alternately
+difficulty: easy
+pattern: two-pointers
+subpattern: one pointer per sequence
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/merge-strings-alternately/
+
+statement: |
+  Build a new string by taking letters from `word1` and `word2` in turns, starting with `word1`. When one word runs
+  out, append whatever is left of the other one.
+examples:
+  - input: {word1: "abc", word2: "pqr"}
+    output: "apbqcr"
+  - input: {word1: "ab", word2: "pqrs"}
+    output: "apbqrs"
+constraints:
+  - "1 ≤ word1.length, word2.length ≤ 100"
+  - "Both contain lowercase English letters."
+
+signature:
+  fn: mergeAlternately
+  params: [{name: word1, type: str}, {name: word2, type: str}]
+  returns: str
+
+recognition: >
+  Two sequences consumed **side by side, in order**: one index (or one pointer per word) that walks both, plus care
+  for the longer tail.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "You walk both words in step, one letter from each per round."}
+  - {pattern: arrays-hashing, why: "No lookups or counting are needed, only order."}
+  - {pattern: stack, why: "Letters come out in the order they went in, so there's nothing to reverse."}
+  - {pattern: sliding-window, why: "There's no window to grow or shrink."}
+
+approach_quiz:
+  - question: "Your loop runs while both words still have letters. What's missing?"
+    options:
+      - {text: "The leftover tail of the longer word", correct: true, why: "The statement says to append it, and a min-length loop drops it."}
+      - {text: "Nothing, the words always have equal length", why: "Example 2 has lengths 2 and 4."}
+      - {text: "A sort of the result", why: "Order is fixed by the turns, never sorted."}
+  - question: "Why collect letters in a list and join at the end?"
+    options:
+      - {text: "Strings are immutable, so repeated `+` may copy the string each time", correct: true, why: "Joining once is O(total length)."}
+      - {text: "Lists are sorted automatically", why: "They aren't."}
+      - {text: "It's required by Python", why: "`+` works; it's just potentially quadratic."}
+
+lesson:
+  intuition: |
+    Think of shuffling two decks by alternating cards: one from the left deck, one from the right. When one deck is
+    empty, the rest of the other goes on top as is.
+  brute_force: |
+    Pop letters from the front of each list in turns and grow a string with `+`.
+
+    {{brute}}
+  bottleneck: |
+    `pop(0)` shifts the whole list, and `out + letter` may copy the string built so far. Both make the brute
+    O(n²) in the total length. With at most 200 letters it still runs instantly, but it's a habit worth dropping.
+  key_insight: |
+    **One index i reads position i of both words.** Round i takes `word1[i]` (if it exists) and then `word2[i]`
+    (if it exists). Running until *both* words are exhausted handles the leftover tail for free.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Before round i, `out` holds the alternating merge of `word1[0..i-1]` and `word2[0..i-1]`**, so after the last
+    round it holds everything, in the right order.
+  complexity: |
+    - **Time O(n + m):** each letter is appended once and joined once.
+    - **Space O(n + m):** the output.
+  edge_cases: |
+    - **Equal lengths** (`"abc"`, `"pqr"`): pure alternation, no tail.
+    - **word2 longer** (`"ab"`, `"pqrs"`): `"rs"` is appended at the end.
+    - **word1 longer**: the tail comes from word1.
+
+hints:
+  - "Use one index i for both words. What does round i add?"
+  - "Keep looping while either word still has a letter at i."
+  - "Inside the loop, append word1[i] if it exists, then word2[i] if it exists."
+pseudocode: |
+  ```
+  out = []
+  for i from 0 while i < len(word1) or i < len(word2):
+      if i < len(word1): out.append(word1[i])
+      if i < len(word2): out.append(word2[i])
+  return join(out)
+  ```
+scaffold: |
+  class Solution:
+      def mergeAlternately(self, word1: str, word2: str) -> str:
+          out = []
+          i = 0
+          while ___:
+              if i < len(word1):
+                  out.append(word1[i])
+              if i < len(word2):
+                  out.append(word2[i])
+              i += 1
+          return "".join(out)
+scaffold_answers: ["i < len(word1) or i < len(word2)"]
+
+walkthrough:
+  - title: "An output list and one index"
+    explain: "i is the round number, and also the position read from both words."
+    code: |
+      class Solution:
+          def mergeAlternately(self, word1: str, word2: str) -> str:
+              out = []
+              i = 0
+  - title: "Alternate until both run out"
+    explain: "Each round takes word1's letter first, then word2's, skipping a word that's already finished. Join once at the end."
+    code: |
+      class Solution:
+          def mergeAlternately(self, word1: str, word2: str) -> str:
+              out = []
+              i = 0
+              while i < len(word1) or i < len(word2):
+                  if i < len(word1):
+                      out.append(word1[i])
+                  if i < len(word2):
+                      out.append(word2[i])
+                  i += 1
+              return "".join(out)
+
+complexity:
+  solution: {time: "O(n + m)", space: "O(n + m)"}
+  brute: {time: "O((n + m)²)", space: "O(n + m)"}
+
+faq:
+  - q: "Can I use `zip`?"
+    a: "`zip` stops at the shorter word, so you'd still need to append the tail: `word1[k:] + word2[k:]` with k = min length. `itertools.zip_longest` with `fillvalue=''` does it in one go."
+  - q: "Why `or` in the loop condition?"
+    a: "With `and`, the loop stops when the shorter word ends and the tail is lost."
+follow_ups:
+  - q: "Merge k strings in round-robin order?"
+    a: "Same idea: loop i up to the longest length and, inside, loop over the k words appending word[i] when it exists. O(total length + k · max length)."
+key_points:
+  - "One index walks both words in step."
+  - "Loop while either word has letters, so the tail is kept."
+  - "word1's letter goes first in every round."
+  - "Build a list and join once: O(n + m)."
+
+tests:
+  - {input: {word1: "abc", word2: "pqr"}, tags: [basic], visible: true}
+  - {input: {word1: "ab", word2: "pqrs"}, tags: [tail], visible: true}
+  - {input: {word1: "abcd", word2: "pq"}, tags: [tail], visible: true}
+  - {input: {word1: "a", word2: "b"}, tags: [basic]}
+  - {input: {word1: "x", word2: "yz"}, tags: [tail]}
+  - {input: {word1: "hello", word2: "w"}, tags: [tail]}
+  # No perf test: with at most 200 letters in total, even the quadratic version finishes instantly.
+
+viz_inputs:
+  - {label: "Example 2", input: {word1: "ab", word2: "pqrs"}}
+  - {label: "Equal lengths", input: {word1: "abc", word2: "pqr"}}
+
+common_mistakes:
+  - id: stops-at-shorter
+    file: mutants/stops_at_shorter.py
+    tags: [tail]
+    message: "Your loop stops when the shorter word ends, so the leftover letters of the longer word are dropped."
+    fix_hint: "Loop while **either** word has a letter at i, or append both tails after the loop."
+  - id: word2-first
+    file: mutants/word2_first.py
+    tags: [basic]
+    message: "You start each round with word2. The merge must start with word1."
+    fix_hint: "Append word1[i] before word2[i]."

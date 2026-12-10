@@ -1,0 +1,174 @@
+id: boats-to-save-people
+title: Boats to Save People
+difficulty: medium
+pattern: two-pointers
+subpattern: pair extremes after sorting
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/boats-to-save-people/
+
+statement: |
+  `people[i]` is the weight of person i. Every boat carries **at most two people** whose total weight is at most
+  `limit`. Nobody weighs more than `limit`. Return the fewest boats that carry everyone.
+examples:
+  - input: {people: [1, 2], limit: 3}
+    output: 1
+  - input: {people: [3, 2, 2, 1], limit: 3}
+    output: 3
+  - input: {people: [3, 5, 3, 4], limit: 5}
+    output: 4
+constraints:
+  - "1 ≤ people.length ≤ 5·10^4"
+  - "1 ≤ people[i] ≤ limit ≤ 3·10^4"
+
+signature:
+  fn: numRescueBoats
+  params: [{name: people, type: "List[int]"}, {name: limit, type: int}]
+  returns: int
+
+recognition: >
+  **Pairs** with a sum limit and "minimize the number of groups": sort, then match the heaviest remaining item
+  with the lightest remaining one, moving inward from both ends.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "After sorting, one pointer at the lightest and one at the heaviest decide each boat."}
+  - {pattern: dp-1d, why: "No subproblem table is needed: a greedy choice is provably optimal."}
+  - {pattern: heap, why: "Sorting once is enough; nothing changes priority while you work."}
+  - {pattern: binary-search, why: "You could binary-search a partner for each person, but the two-pointer scan does it in one pass."}
+
+approach_quiz:
+  - question: "The heaviest person can't share a boat with the lightest. What do you know?"
+    options:
+      - {text: "They can't share with anyone, so they go alone", correct: true, why: "Everyone else is at least as heavy as the lightest."}
+      - {text: "The lightest must go alone", why: "The lightest may still fit with someone lighter than the heaviest."}
+      - {text: "Nothing: try every other partner", why: "No partner can be lighter than the lightest."}
+  - question: "Why is pairing the heaviest with the lightest safe?"
+    options:
+      - {text: "If anyone fits with the heaviest, the lightest does too, and using the lightest leaves heavier people more options", correct: true, why: "Exchange argument: swapping partners never makes things worse."}
+      - {text: "Because the result is always n / 2", why: "Example 3 needs 4 boats for 4 people."}
+      - {text: "Because sorting changes the answer", why: "Sorting only makes the choice visible."}
+
+lesson:
+  intuition: |
+    The heaviest person is the hardest to place: they leave the least room. Give them the best possible partner,
+    the lightest person. If even that doesn't fit, they go alone. Either way, one boat leaves and the problem shrinks.
+  brute_force: |
+    Sort heaviest first, and for each unplaced person scan for the heaviest unplaced partner that still fits.
+
+    {{brute}}
+  bottleneck: |
+    The inner scan makes it **O(n²)**: with many people too heavy to share, each one scans the whole rest of the list.
+  key_insight: |
+    **Each boat takes the heaviest remaining person, plus the lightest if they fit.** After sorting, the heaviest is
+    at `r` and the lightest at `l`. Checking `people[l] + people[r] <= limit` decides each boat in O(1), and every
+    step moves at least one pointer.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Everyone outside `people[l..r]` is already on a boat, and `boats` is the fewest boats for them** consistent with
+    an optimal plan. Pairing the heaviest with the lightest (when possible) never blocks a better plan.
+  complexity: |
+    - **Time O(n log n):** the sort. The scan is O(n), since `r` moves every iteration.
+    - **Space O(1)** extra besides the sort.
+  edge_cases: |
+    - **One person:** one boat.
+    - **Nobody can share** (`[3, 5, 3, 4]`, limit 5): one boat each.
+    - **The two people exactly at the limit** (`[1, 2]`, limit 3): `≤`, not `<`.
+
+hints:
+  - "Who's the hardest person to place? Who's the best partner for them?"
+  - "Sort. Put l on the lightest and r on the heaviest."
+  - "Each loop iteration is one boat: r always leaves; l leaves too when people[l] + people[r] <= limit."
+pseudocode: |
+  ```
+  sort people
+  l, r = 0, n - 1; boats = 0
+  while l <= r:
+      if people[l] + people[r] <= limit: l += 1
+      r -= 1; boats += 1
+  return boats
+  ```
+scaffold: |
+  class Solution:
+      def numRescueBoats(self, people: List[int], limit: int) -> int:
+          people.sort()
+          l, r = 0, len(people) - 1
+          boats = 0
+          while l <= r:
+              if ___:
+                  l += 1  # the lightest rides along
+              r -= 1  # the heaviest always leaves
+              boats += 1
+          return boats
+scaffold_answers: ["people[l] + people[r] <= limit"]
+
+walkthrough:
+  - title: "Sort and point at both ends"
+    explain: "The lightest is at l, the heaviest at r."
+    code: |
+      class Solution:
+          def numRescueBoats(self, people: List[int], limit: int) -> int:
+              people.sort()
+              l, r = 0, len(people) - 1
+              boats = 0
+  - title: "One boat per iteration"
+    explain: "The heaviest always leaves. The lightest joins when the pair fits. When l == r, the last person goes alone."
+    code: |
+      class Solution:
+          def numRescueBoats(self, people: List[int], limit: int) -> int:
+              people.sort()
+              l, r = 0, len(people) - 1
+              boats = 0
+              while l <= r:
+                  if people[l] + people[r] <= limit:
+                      l += 1  # the lightest rides along
+                  r -= 1  # the heaviest always leaves
+                  boats += 1
+              return boats
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "When l == r, the check compares a person with themselves. Is that a bug?"
+    a: "It may move l past r, but the boat is counted once and the loop ends. The answer is still right; the person is just alone."
+  - q: "Why not pair the two lightest people?"
+    a: "That wastes a light partner that a heavy person may need. With [1, 2, 3, 4] and limit 5, pairing 1+2 leaves 3 and 4 alone (3 boats); 1+4 and 2+3 need only 2."
+follow_ups:
+  - q: "Boats carry up to k people?"
+    a: "The simple greedy no longer works in general; it becomes a bin-packing variant, which is NP-hard. Heuristics like first-fit decreasing give good (not always optimal) answers."
+  - q: "Weights are small integers (≤ 3·10^4)?"
+    a: "Replace the sort with counting sort: O(n + limit)."
+key_points:
+  - "Sort, then pair the heaviest remaining with the lightest remaining."
+  - "If the lightest doesn't fit with the heaviest, nobody does: heaviest goes alone."
+  - "Each iteration is one boat; r always moves."
+  - "O(n log n) time for the sort, O(n) for the scan."
+
+tests:
+  - {input: {people: [1, 2], limit: 3}, tags: [basic], visible: true}
+  - {input: {people: [3, 2, 2, 1], limit: 3}, tags: [unsorted], visible: true}
+  - {input: {people: [3, 5, 3, 4], limit: 5}, tags: [alone], visible: true}
+  - {input: {people: [1, 2, 3, 4], limit: 5}, tags: [pairing]}
+  - {input: {people: [5], limit: 5}, tags: [single]}
+  - {input: {people: [4, 1, 3, 2], limit: 5}, tags: [unsorted, pairing]}
+  - {input: {people: [2, 2, 2, 2, 2], limit: 4}, tags: [basic]}
+  - {generated: {n: 6000, limit: 30000, heavy: true, seed: 4}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 2", input: {people: [3, 2, 2, 1], limit: 3}}
+  - {label: "Heavy with light", input: {people: [1, 2, 3, 4], limit: 5}}
+
+common_mistakes:
+  - id: unsorted
+    file: mutants/unsorted.py
+    tags: [unsorted]
+    message: "You walk the pointers over the unsorted list, so l and r aren't the lightest and heaviest people."
+    fix_hint: "Sort first."
+  - id: adjacent-pairs
+    file: mutants/adjacent_pairs.py
+    tags: [pairing]
+    message: "You pair neighbours in sorted order (lightest with second lightest). That wastes light people that heavy ones need."
+    fix_hint: "Pair the heaviest remaining with the lightest remaining, using two pointers from both ends."

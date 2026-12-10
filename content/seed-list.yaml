@@ -36,7 +36,7 @@ patterns:
       - {id: trapping-rain-water, title: "Trapping Rain Water", difficulty: hard, lists: [neet150]}
     extended:
       - {id: is-subsequence, title: "Is Subsequence", difficulty: easy, lists: [top150, neet250]}
-      - {id: remove-duplicates-from-sorted-array, title: "Remove Duplicates from Sorted Array", difficulty: easy, lists: [top150, neet250]}
+      - {id: valid-palindrome-ii, title: "Valid Palindrome II", difficulty: easy, lists: [neet250]}
       - {id: merge-sorted-array, title: "Merge Sorted Array", difficulty: easy, lists: [top150, neet250]}
       - {id: merge-strings-alternately, title: "Merge Strings Alternately", difficulty: easy, lists: [neet250]}
       - {id: boats-to-save-people, title: "Boats to Save People", difficulty: medium, lists: [neet250]}

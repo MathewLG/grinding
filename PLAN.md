@@ -201,4 +201,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   and the daily session offers them when the core path has nothing new. Authored in batches:
   - ✅ Batch 1 (Arrays & Hashing): majority element, isomorphic strings, word pattern, ransom note, longest common
     prefix, summary ranges
+  - ✅ Batch 2 (Two Pointers, complete): is subsequence, valid palindrome II, merge sorted array, merge strings
+    alternately, boats to save people, 4Sum
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

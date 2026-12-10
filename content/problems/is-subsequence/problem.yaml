@@ -1,0 +1,160 @@
+id: is-subsequence
+title: Is Subsequence
+difficulty: easy
+pattern: two-pointers
+subpattern: one pointer per sequence
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/is-subsequence/
+
+statement: |
+  Return `True` if `s` is a **subsequence** of `t`: you can get `s` by deleting some (maybe zero) letters of `t`
+  without changing the order of the rest.
+examples:
+  - input: {s: "abc", t: "ahbgdc"}
+    output: true
+  - input: {s: "axc", t: "ahbgdc"}
+    output: false
+constraints:
+  - "0 ≤ s.length ≤ 100"
+  - "0 ≤ t.length ≤ 10^4"
+  - "Both contain lowercase English letters."
+
+signature:
+  fn: isSubsequence
+  params: [{name: s, type: str}, {name: t, type: str}]
+  returns: bool
+
+recognition: >
+  Two sequences, both read **left to right, in order**: one pointer into each. Advance through `t` always, and
+  through `s` only when the letters match.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "One pointer per string, both moving forward."}
+  - {pattern: arrays-hashing, why: "Counting letters ignores order, which is the whole point here."}
+  - {pattern: dp-2d, why: "DP solves the general LCS problem, but matching greedily is enough for this one."}
+  - {pattern: sliding-window, why: "The matched letters don't need to be contiguous."}
+
+approach_quiz:
+  - question: "When t[j] equals s[i], should you always take it?"
+    options:
+      - {text: "Yes: using the earliest match never hurts", correct: true, why: "It leaves the most of t available for the rest of s."}
+      - {text: "No: sometimes a later match is better", why: "A later match only leaves less room."}
+      - {text: "Only if it's the last letter", why: "Every match should be taken greedily."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(|t|)", correct: true, why: "One pass over t."}
+      - {text: "O(|s| · |t|)", why: "That's re-scanning t for every letter of s."}
+      - {text: "O(2^|t|)", why: "That's trying every deletion."}
+
+lesson:
+  intuition: |
+    Read `t` with your finger and keep a bookmark in `s`. Each time the letter under your finger is the one the
+    bookmark wants, move the bookmark. If the bookmark reaches the end of `s`, every letter was found in order.
+  brute_force: |
+    Try both options at every letter of `t`: use it (if it matches) or skip it.
+
+    {{brute}}
+  bottleneck: |
+    The branching makes the search **exponential** in the worst case: when matches keep failing late, the same
+    `(i, j)` states are explored over and over.
+  key_insight: |
+    **Taking the earliest match is always safe.** If `s[i]` can be matched at `t[j]` or at a later `t[k]`, matching at
+    `j` leaves strictly more of `t` for the rest of `s`. So there's no choice to make: one greedy pass decides it.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After reading t[0..j], `s[0..i-1]` is the longest prefix of s that is a subsequence of t[0..j].** Greedy
+    matching keeps it maximal, so at the end, `i == len(s)` exactly when s is a subsequence.
+  complexity: |
+    - **Time O(|t|):** one pass.
+    - **Space O(1).**
+  edge_cases: |
+    - **Empty s:** always a subsequence.
+    - **Same letters, wrong order** (`"ba"` in `"ab"`): order matters, so false.
+    - **Repeated letters** (`"aa"` in `"a"`): each letter of t can be used once.
+
+hints:
+  - "Read t from left to right. When does it help to move forward in s?"
+  - "Is it ever worse to match s[i] at the earliest possible position in t?"
+  - "One pointer i into s; for each letter of t, advance i on a match. Check i == len(s) at the end."
+pseudocode: |
+  ```
+  i = 0
+  for ch in t:
+      if i < len(s) and s[i] == ch: i += 1
+  return i == len(s)
+  ```
+scaffold: |
+  class Solution:
+      def isSubsequence(self, s: str, t: str) -> bool:
+          i = 0
+          for ch in t:
+              if ___:
+                  i += 1
+          return ___
+scaffold_answers: ["i < len(s) and s[i] == ch", "i == len(s)"]
+
+walkthrough:
+  - title: "A bookmark in s"
+    explain: "i is the next letter of s we still need."
+    code: |
+      class Solution:
+          def isSubsequence(self, s: str, t: str) -> bool:
+              i = 0
+  - title: "Match greedily while reading t"
+    explain: "Every letter of t is read once; it advances i when it's the one we need. At the end, all of s must be matched."
+    code: |
+      class Solution:
+          def isSubsequence(self, s: str, t: str) -> bool:
+              i = 0
+              for ch in t:
+                  if i < len(s) and s[i] == ch:
+                      i += 1
+              return i == len(s)
+
+complexity:
+  solution: {time: "O(|t|)", space: "O(1)"}
+  brute: {time: "O(2^|t|)", space: "O(|t|)"}
+
+faq:
+  - q: "Why check `i < len(s)` first?"
+    a: "Once s is fully matched, `s[i]` would be out of range. The check also stops further matching."
+  - q: "Is this the same as Longest Common Subsequence?"
+    a: "No: LCS asks how much two strings share, which needs DP. Here all of s must appear in t, and greedy suffices."
+follow_ups:
+  - q: "Many different s strings against the same huge t?"
+    a: "Precompute, for each letter, the sorted list of its positions in t. Then match each letter of s by binary-searching the next position after the current one: O(|s| log |t|) per query."
+key_points:
+  - "One pointer into each string, both moving forward."
+  - "Matching each letter at its earliest position is always safe."
+  - "Subsequence when the pointer into s reaches the end."
+  - "O(|t|) time, O(1) space."
+
+tests:
+  - {input: {s: "abc", t: "ahbgdc"}, tags: [basic], visible: true}
+  - {input: {s: "axc", t: "ahbgdc"}, tags: [missing], visible: true}
+  - {input: {s: "", t: "abc"}, tags: [empty], visible: true}
+  - {input: {s: "ba", t: "ab"}, tags: [order]}
+  - {input: {s: "aa", t: "a"}, tags: [repeats]}
+  - {input: {s: "aaa", t: "baaab"}, tags: [repeats]}
+  - {input: {s: "b", t: ""}, tags: [empty]}
+  - {input: {s: "acb", t: "ahbgdc"}, tags: [order]}
+  - {input: {s: "aaaaaaaaaab", t: "aaaaaaaaaaaaaaaaaaaaaa"}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {s: "abc", t: "ahbgdc"}}
+  - {label: "Wrong order", input: {s: "acb", t: "ahbgdc"}}
+
+common_mistakes:
+  - id: any-order
+    file: mutants/any_order.py
+    tags: [order]
+    message: "You check that t **contains** the letters of s, but not that they appear **in the same order**."
+    fix_hint: "Walk both strings left to right; only move forward in s when the current letter matches."
+  - id: reuses-letter
+    file: mutants/reuses_letter.py
+    tags: [repeats]
+    message: "After a match you don't step past that letter of t, so one letter of t is reused for several letters of s."
+    fix_hint: "Advance in t after every comparison, including matches."
