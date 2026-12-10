@@ -15,10 +15,23 @@ interesting moments. Each step snapshots every registered structure plus highlig
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any, Dict, List, Optional
 
 MAX_FRAMES = 400
 
+
+
+def _mark_order(entry: Any) -> Any:
+    k = entry[0]
+    if isinstance(k, (int, float)) and not isinstance(k, bool):
+        return (0, k, "")
+    return (1, 0, json.dumps(k, sort_keys=True, default=str))
+
+
+def _sorted_marks(entries: Any) -> List[Any]:
+    """Marks in a stable order: viz scripts often build them from sets, whose order changes between runs."""
+    return sorted(entries, key=_mark_order)
 
 class VizError(Exception):
     pass
@@ -114,7 +127,7 @@ class Viz:
         if pointers:
             entry["pointers"] = {k: at(x) for k, x in pointers.items()}
         if marks:
-            entry["marks"] = [[at(k), m] for k, m in marks.items()]
+            entry["marks"] = _sorted_marks([at(k), m] for k, m in marks.items())
         return entry
 
     def _linked_snapshot(self, s: Dict[str, Any], pointers: Optional[Dict[str, Any]],
@@ -147,7 +160,7 @@ class Viz:
         if pointers:
             entry["pointers"] = {k: at(x) for k, x in pointers.items()}
         if marks:
-            entry["marks"] = [[at(k), m] for k, m in marks.items()]
+            entry["marks"] = _sorted_marks([at(k), m] for k, m in marks.items())
         return entry
 
     # -- frames -------------------------------------------------------------------------------
@@ -178,7 +191,7 @@ class Viz:
             if pointers and name in pointers:
                 entry["pointers"] = dict(pointers[name])
             if marks and name in marks:
-                entry["marks"] = [[_jsonable(k), v] for k, v in marks[name].items()]
+                entry["marks"] = _sorted_marks([_jsonable(k), v] for k, v in marks[name].items())
             if ranges and name in ranges:
                 entry["range"] = list(ranges[name])
             structs.append(entry)
