@@ -33,11 +33,12 @@ export interface Mistake { id: string; tags: string[]; message: string; fix_hint
 
 export interface VizStruct {
   name: string;
-  kind: "array" | "map" | "set" | "stack";
+  kind: "array" | "map" | "set" | "stack" | "grid";
   value: unknown;
   pointers?: Record<string, number>;
   marks?: [unknown, string][];
   range?: [number, number];
+  blocks?: number;
 }
 export interface VizFrame { line: number; say: string; structs: VizStruct[]; vars: Record<string, unknown> }
 export interface VizRun { label: string; input: Record<string, unknown>; frames: VizFrame[]; result: unknown }

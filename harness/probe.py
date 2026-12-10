@@ -56,6 +56,18 @@ class CountingList(list):
         self._c.reads += len(self)
         return list(super().__iter__())
 
+    def __add__(self, other: Any) -> List[Any]:  # type: ignore[override]
+        if not isinstance(other, list):
+            return NotImplemented
+        self._c.reads += len(self) + len(other)
+        return list.__add__(list(list.__iter__(self)), list(list.__iter__(other)))
+
+    def __radd__(self, other: Any) -> List[Any]:
+        if not isinstance(other, list):
+            return NotImplemented
+        self._c.reads += len(self)
+        return list.__add__(list(other), list(list.__iter__(self)))
+
     def __eq__(self, other: Any) -> bool:
         self._c.reads += len(self)
         return list.__eq__(self, other)

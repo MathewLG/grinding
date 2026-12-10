@@ -1,0 +1,225 @@
+id: time-based-key-value-store
+title: Time Based Key-Value Store
+difficulty: medium
+pattern: binary-search
+subpattern: last value ≤ target
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/time-based-key-value-store/
+
+statement: |
+  Design a class `TimeMap` that stores several versions of each key, one per timestamp, and can answer
+  "what was this key's value at time t?".
+
+  - `TimeMap()` creates an empty store.
+  - `set(key, value, timestamp)` records that `key` had `value` from `timestamp` on.
+  - `get(key, timestamp)` returns the value from the **latest** `set` of `key` whose timestamp is **≤ `timestamp`**.
+    If there is none (the key was never set, or only set later), return the empty string `""`.
+
+  Timestamps passed to `set` are **strictly increasing** across all calls.
+
+  **How tests are written:** `ops` lists the calls in order and `args` lists each call's arguments.
+  The expected output lists each call's return value, with `null` for the constructor and for `set`.
+examples:
+  - input: {ops: [TimeMap, set, get, get, set, get, get], args: [[], [color, red, 1], [color, 1], [color, 3], [color, blue, 4], [color, 4], [color, 5]]}
+    output: [null, null, red, red, null, blue, blue]
+    explanation: "At time 3 the latest version at or before 3 is the one set at 1 (\"red\"). After the set at 4, times 4 and 5 both see \"blue\"."
+  - input: {ops: [TimeMap, set, get, get], args: [[], [x, one, 10], [x, 5], [y, 20]]}
+    output: [null, null, "", ""]
+    explanation: "Nothing existed for x before time 10, and y was never set, so both gets return the empty string."
+constraints:
+  - "1 ≤ key.length, value.length ≤ 100"
+  - "1 ≤ timestamp ≤ 10^7"
+  - "Timestamps of set calls are strictly increasing."
+  - "At most 2 · 10^5 calls in total."
+
+signature:
+  design: TimeMap
+  methods:
+    - {name: __init__, params: []}
+    - {name: set, params: [{name: key, type: str}, {name: value, type: str}, {name: timestamp, type: int}], returns: None}
+    - {name: get, params: [{name: key, type: str}, {name: timestamp, type: int}], returns: str}
+
+recognition: >
+  Each key's versions arrive in **increasing timestamp order**, so its list is already sorted for free.
+  "The latest version at or before t" is the classic binary search for **the last element ≤ target**.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Each key's list of timestamps is sorted, and get asks for the last timestamp ≤ t: binary search answers that in O(log n)."}
+  - {pattern: arrays-hashing, why: "A hash map is half the answer (key → versions), but a map alone can't find 'the latest version ≤ t' without scanning."}
+  - {pattern: heap, why: "A heap gives the max, but get needs the largest timestamp *not exceeding* t, which a heap can't search for."}
+  - {pattern: sliding-window, why: "There's no contiguous window that moves forward; each get can ask about any time."}
+
+approach_quiz:
+  - question: "Why is each key's list already sorted?"
+    options:
+      - {text: "set timestamps strictly increase, so appending keeps the order", correct: true, why: "Every new version has a later timestamp than everything stored before it, so it belongs at the end."}
+      - {text: "Python lists sort themselves", why: "They don't. The order comes from the problem's guarantee on timestamps."}
+      - {text: "It isn't; we must sort in get", why: "Sorting in get would be O(n log n) per call. The guarantee makes it unnecessary."}
+  - question: "When pairs[mid] has timestamp ≤ t, what should the search do?"
+    options:
+      - {text: "Record it as the answer so far, then search right for a later one", correct: true, why: "It's valid, but a later version might also be ≤ t, and we want the latest."}
+      - {text: "Return it immediately", why: "There may be a later valid version to its right. Returning now gives a stale value."}
+      - {text: "Search left", why: "Everything to the left is older. The answer is this one or something to the right."}
+
+lesson:
+  intuition: |
+    Picture the versions of `color` as a timeline: red at 1, blue at 4, green at 9. Asking "what was it at time 6?"
+    means: walk back from 6 until you hit a version. That's blue (set at 4). So `get` is **"the last version with
+    timestamp ≤ t"**. Storing is easy: a dict from key to a list of `(timestamp, value)` pairs. The only question is how
+    fast we can find that last version.
+  brute_force: |
+    Scan the key's whole list and remember the last pair that's still ≤ t.
+
+    {{brute}}
+  bottleneck: |
+    Each `get` is **O(k)** for a key with k versions. With 100,000 versions of one key and 100,000 gets, that's
+    10¹⁰ steps. Yet the list is **sorted by timestamp**, and we're ignoring that.
+  key_insight: |
+    Because `set` timestamps strictly increase, appending keeps every key's list sorted. On a sorted list, "the last
+    element ≤ t" is a binary search: look at the middle; if its timestamp is ≤ t it's a **candidate** and the answer is
+    it or something later (go right); if it's > t the answer is strictly earlier (go left). Keep the latest candidate seen.
+  optimal: |
+    {{solution}}
+
+    - `defaultdict(list)` makes an unknown key look like an empty list, so `get` on it returns `""` without a special case.
+    - `answer` starts as `""`: if every timestamp is > t, no candidate is ever recorded.
+    - `<=` (not `<`): a version set exactly at time t counts.
+  invariant: |
+    **`answer` is the value of the latest pair left of `l` with timestamp ≤ t (or "" if none), and every pair right of
+    `r` has timestamp > t.** Moving `l` past a valid mid records it; moving `r` before an invalid mid only discards
+    pairs that are too late. When `l > r`, nothing is left undecided, so `answer` is the latest valid pair.
+  complexity: |
+    - **set: O(1)** amortized, an append.
+    - **get: O(log k)** for a key with k versions: the search range halves each loop.
+    - **Space O(N)** for N total set calls.
+  edge_cases: |
+    - **Key never set:** the list is empty, the loop never runs, return `""`.
+    - **t before the first version:** every timestamp is > t, so `answer` stays `""`.
+    - **t exactly equal to a version's timestamp:** that version counts (`<=`).
+    - **t after the last version:** the last version is the answer.
+
+hints:
+  - "Store, for each key, all its (timestamp, value) pairs. What order are they in?"
+  - "The timestamps for set strictly increase, so each list is sorted. get wants the last timestamp ≤ t."
+  - "Binary search: if pairs[mid][0] <= t, remember pairs[mid][1] and go right (l = mid + 1); otherwise go left."
+pseudocode: |
+  ```
+  init:            store = defaultdict(list)
+  set(k, v, t):    store[k].append((t, v))
+  get(k, t):
+    pairs = store[k]; l, r = 0, len(pairs) - 1; answer = ""
+    while l <= r:
+      mid = (l + r) // 2
+      if pairs[mid].time <= t: answer = pairs[mid].value; l = mid + 1
+      else: r = mid - 1
+    return answer
+  ```
+scaffold: |
+  class TimeMap:
+      def __init__(self):
+          self.store = defaultdict(list)
+
+      def set(self, key: str, value: str, timestamp: int) -> None:
+          self.store[key].append((timestamp, value))
+
+      def get(self, key: str, timestamp: int) -> str:
+          pairs = self.store[key]
+          l, r = 0, len(pairs) - 1
+          answer = ""
+          while l <= r:
+              mid = (l + r) // 2
+              if ___:
+                  answer = pairs[mid][1]
+                  l = ___
+              else:
+                  r = ___
+          return answer
+scaffold_answers: ["pairs[mid][0] <= timestamp", "mid + 1", "mid - 1"]
+
+walkthrough:
+  - title: "A list of versions per key"
+    explain: "`set` appends. Because timestamps strictly increase, each list stays sorted by timestamp."
+    code: |
+      class TimeMap:
+          def __init__(self):
+              self.store = defaultdict(list)  # key -> [(timestamp, value), ...] in increasing timestamp order
+
+          def set(self, key: str, value: str, timestamp: int) -> None:
+              self.store[key].append((timestamp, value))  # timestamps arrive in increasing order: stays sorted
+  - title: "Binary search for the last timestamp ≤ t"
+    explain: "A valid mid is a candidate: record it and look right for a later one. An invalid mid sends the search left."
+    code: |
+      class TimeMap:
+          def __init__(self):
+              self.store = defaultdict(list)  # key -> [(timestamp, value), ...] in increasing timestamp order
+
+          def set(self, key: str, value: str, timestamp: int) -> None:
+              self.store[key].append((timestamp, value))  # timestamps arrive in increasing order: stays sorted
+
+          def get(self, key: str, timestamp: int) -> str:
+              pairs = self.store[key]
+              l, r = 0, len(pairs) - 1
+              answer = ""
+              while l <= r:
+                  mid = (l + r) // 2
+                  if pairs[mid][0] <= timestamp:
+                      answer = pairs[mid][1]  # valid; a later one may also be valid
+                      l = mid + 1
+                  else:
+                      r = mid - 1
+              return answer
+
+complexity:
+  solution: {time: "O(1) set, O(log k) get", space: "O(N)"}
+  brute: {time: "O(k) per get", space: "O(N)"}
+
+faq:
+  - q: "Can I use the bisect module?"
+    a: "Yes: keep a parallel list of timestamps per key and use `i = bisect_right(times, t)`; the answer is `values[i - 1]` if `i > 0`. Writing the loop yourself shows the interviewer you understand it."
+  - q: "What if set timestamps weren't increasing?"
+    a: "Appending would no longer keep the list sorted. You'd need `insort` (O(k) per set) or a balanced tree / sorted container."
+  - q: "Why defaultdict and not dict.get?"
+    a: "Either works. With `defaultdict`, reading a missing key quietly creates an empty list. `self.store.get(key, [])` avoids that if memory matters."
+follow_ups:
+  - q: "Support delete(key, timestamp)."
+    a: "Mark a tombstone version (value None) at that time; get treats a tombstone answer as \"\"."
+  - q: "Return all versions between t1 and t2."
+    a: "Two binary searches give the slice boundaries: O(log k + output)."
+key_points:
+  - "Increasing timestamps make each key's version list sorted for free."
+  - "get = binary search for the last element ≤ t."
+  - "On a valid mid, record it and go right; otherwise go left."
+  - "Start with answer = \"\" to cover a missing key or a too-early time."
+
+tests:
+  - {input: {ops: [TimeMap, set, get, get, set, get, get], args: [[], [color, red, 1], [color, 1], [color, 3], [color, blue, 4], [color, 4], [color, 5]]}, tags: [basic, exact-time], visible: true}
+  - {input: {ops: [TimeMap, set, get, get], args: [[], [x, one, 10], [x, 5], [y, 20]]}, tags: [too-early, missing-key], visible: true}
+  - {input: {ops: [TimeMap, set, set, set, get], args: [[], [k, a, 1], [k, b, 2], [k, c, 3], [k, 9]]}, tags: [multiple-versions], visible: true}
+  - {input: {ops: [TimeMap, set, set, set, get, get, get], args: [[], [k, a, 2], [k, b, 5], [k, c, 8], [k, 5], [k, 7], [k, 8]]}, tags: [exact-time, multiple-versions]}
+  - {input: {ops: [TimeMap, get], args: [[], [nothing, 1]]}, tags: [missing-key]}
+  - {input: {ops: [TimeMap, set, set, get, get], args: [[], [a, x, 1], [b, y, 2], [a, 2], [b, 1]]}, tags: [two-keys, too-early]}
+  - {input: {ops: [TimeMap, set, set, get, get], args: [[], [a, v1, 3], [a, v2, 6], [a, 6], [a, 4]]}, tags: [exact-time, multiple-versions]}
+  - {generated: {n: 12000, seed: 13, heavy: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [TimeMap, set, get, get, set, get, get], args: [[], [color, red, 1], [color, 1], [color, 3], [color, blue, 4], [color, 4], [color, 5]]}}
+  - {label: "Several versions", input: {ops: [TimeMap, set, set, set, set, get, get], args: [[], [k, a, 2], [k, b, 5], [k, c, 8], [k, d, 11], [k, 9], [k, 1]]}}
+
+common_mistakes:
+  - id: first-match
+    file: mutants/first_match.py
+    tags: [multiple-versions]
+    message: "`get` returns the **first** version whose timestamp is ≤ t, but the question asks for the **latest** one. With versions at 1, 2, 3 and t = 9 you return the value from time 1."
+    fix_hint: "When a version is valid, record it and keep looking for a later one (search right)."
+  - id: strict-time
+    file: mutants/strict_time.py
+    tags: [exact-time]
+    message: "A version set **exactly** at time t is ignored: you compare with `<` instead of `<=`."
+    fix_hint: "Use `pairs[mid][0] <= timestamp`."
+  - id: missing-key-crash
+    file: mutants/missing_key_crash.py
+    tags: [missing-key]
+    message: "`get` on a key that was **never set** raises KeyError. It should return \"\"."
+    fix_hint: "Use `defaultdict(list)` or `self.store.get(key, [])`."

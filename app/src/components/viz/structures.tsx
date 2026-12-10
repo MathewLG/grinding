@@ -197,12 +197,52 @@ export function StackView({ s }: { s: VizStruct }) {
   );
 }
 
+const GCELL = 30;
+
+export function GridView({ s }: { s: VizStruct }) {
+  const rows = (s.value as unknown[][]) ?? [];
+  const marks = marksMap(s);
+  const b = s.blocks ?? 0;
+  const cols = Math.max(0, ...rows.map((r) => r.length));
+  const edge = (i: number, n: number) => (b && i % b === 0 && i > 0 && i < n ? "2px solid var(--color-muted)" : undefined);
+  return (
+    <div>
+      <Title s={s} extra={`grid ${rows.length}×${cols}`} />
+      <div className="overflow-x-auto scrollbar-thin pb-1">
+        <div className="inline-grid rounded-md border-2 border-muted" style={{ gridTemplateColumns: `repeat(${cols}, ${GCELL}px)` }}>
+          {rows.flatMap((row, r) =>
+            row.map((v, c) => {
+              const m = marks.get(key([r, c]));
+              const empty = v === "." || v === null;
+              return (
+                <div
+                  key={`${r}-${c}`}
+                  title={m ? `(${r}, ${c}) ${MARK_LABEL[m] ?? m}` : `(${r}, ${c})`}
+                  className={cx(
+                    "viz-anim flex items-center justify-center border border-line font-mono text-xs",
+                    m ? MARK_CELL[m] : "bg-raised",
+                    empty && !m && "text-faint",
+                  )}
+                  style={{ height: GCELL, borderTop: edge(r, rows.length), borderLeft: edge(c, cols) }}
+                >
+                  {empty ? "·" : fmt(v, false)}
+                </div>
+              );
+            }),
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function StructView({ s }: { s: VizStruct }) {
   switch (s.kind) {
     case "array": return <ArrayView s={s} />;
     case "map": return <MapView s={s} />;
     case "set": return <SetView s={s} />;
     case "stack": return <StackView s={s} />;
+    case "grid": return <GridView s={s} />;
     default: return null;
   }
 }

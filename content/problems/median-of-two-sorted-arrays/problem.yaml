@@ -1,0 +1,266 @@
+id: median-of-two-sorted-arrays
+title: Median of Two Sorted Arrays
+difficulty: hard
+pattern: binary-search
+subpattern: binary search on a partition
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/median-of-two-sorted-arrays/
+
+statement: |
+  You get two lists `nums1` and `nums2`, each sorted in non-decreasing order. Return the **median** of all their values
+  taken together, as a float.
+
+  The median of a sorted list of odd length is its middle value; for even length it's the average of the two middle values.
+
+  **Your solution must run in O(log(m + n)) time**, where m and n are the two lengths. Merging the lists is too slow:
+  the tests count how many elements you read.
+examples:
+  - input: {nums1: [1, 4], nums2: [2]}
+    output: 2.0
+    explanation: "Together the values are [1, 2, 4]. The middle one is 2."
+  - input: {nums1: [1, 3], nums2: [2, 7]}
+    output: 2.5
+    explanation: "Together: [1, 2, 3, 7]. The two middle values are 2 and 3, so the median is 2.5."
+constraints:
+  - "0 ≤ m, n ≤ 1000, and m + n ≥ 1"
+  - "-10^6 ≤ values ≤ 10^6"
+  - "Both lists are sorted in non-decreasing order."
+
+signature:
+  fn: findMedianSortedArrays
+  params: [{name: nums1, type: "list[int]"}, {name: nums2, type: "list[int]"}]
+  returns: float
+
+recognition: >
+  "Two sorted arrays" plus a required **O(log)** time means you can't merge. The median is defined by a **cut**: the
+  smaller half of all values on the left. Choosing how many of those come from the shorter array is a yes/too-many/too-few
+  decision, which is exactly what binary search needs.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Binary search over how many elements the left half takes from the shorter array: each guess tells you whether to take more or fewer."}
+  - {pattern: two-pointers, why: "Two pointers merging from the front finds the median in O(m + n). Correct, but the problem demands O(log(m + n))."}
+  - {pattern: heap, why: "Two heaps track a running median of a stream, at O(log n) per insert: O((m + n) log) overall. It ignores that the inputs are already sorted."}
+  - {pattern: arrays-hashing, why: "Concatenating and sorting is O((m + n) log(m + n)), the slowest of all."}
+
+approach_quiz:
+  - question: "If the left half takes i elements from A, how many does it take from B?"
+    options:
+      - {text: "half − i, where half = (m + n + 1) // 2", correct: true, why: "The left half always has `half` elements in total, so B supplies the rest."}
+      - {text: "i", why: "Then the left half's size would depend on i. It must always be exactly half."}
+      - {text: "len(B) − i", why: "That's how many are left in B after taking i, which isn't related to the cut."}
+  - question: "How do you know a cut (i, j) is the right one?"
+    options:
+      - {text: "A[i−1] ≤ B[j] and B[j−1] ≤ A[i]", correct: true, why: "Each list is sorted, so these two cross-checks are all it takes for every left value to be ≤ every right value."}
+      - {text: "A[i−1] ≤ A[i]", why: "That's always true: A is sorted. The checks that matter cross between the arrays."}
+      - {text: "i == j", why: "The cut can take very different counts from each array."}
+  - question: "Why binary search the shorter array?"
+    options:
+      - {text: "So j = half − i stays inside B for every i", correct: true, why: "With A shorter, 0 ≤ i ≤ len(A) guarantees 0 ≤ j ≤ len(B). It also makes the search O(log(min(m, n)))."}
+      - {text: "It doesn't matter", why: "Searching the longer one can make j negative or larger than the shorter array."}
+      - {text: "Because the median is always in the shorter array", why: "It can come from either array."}
+
+lesson:
+  intuition: |
+    Take A = [1, 3] and B = [2, 7]. Merged, that's [1, 2, 3, 7], and the median sits between the left half {1, 2}
+    and the right half {3, 7}. Notice what the left half is: **some prefix of A plus some prefix of B**: here 1 from A
+    and 1 from B. If we knew those two counts we'd be done: the median comes from the four values right around the cut.
+    So the real question is "how many from A?". The left half has a fixed size, so once you pick that, B's count follows.
+  brute_force: |
+    Merge both lists (or concatenate and sort) and read the middle.
+
+    {{brute}}
+  bottleneck: |
+    Merging reads **every element**: O(m + n). We don't need most of them: only the few values next to the cut
+    decide the median. The question is how to find the cut without walking to it.
+  key_insight: |
+    Let `half = (m + n + 1) // 2` be the size of the left half. If it takes `i` elements from A, it takes `j = half − i`
+    from B. The cut is correct when nothing on the left is bigger than anything on the right. Since each list is sorted,
+    only two comparisons cross the arrays: **A[i−1] ≤ B[j]** and **B[j−1] ≤ A[i]**.
+
+    When it's wrong, it tells you which way to go: if **A[i−1] > B[j]**, A gave too many (decrease i); if
+    **B[j−1] > A[i]**, A gave too few (increase i). That's a binary search over i in [0, len(A)].
+    Missing neighbours at the edges (i = 0, i = len(A), …) are treated as −∞ / +∞ so the checks always work.
+  optimal: |
+    {{solution}}
+
+    - Swap first so A is the shorter list; then every i in [0, len(A)] gives a valid j in [0, len(B)].
+    - Odd total: the left half has one extra, so the median is the largest left value.
+    - Even total: average the largest left value and the smallest right value.
+  invariant: |
+    **The correct i always lies in [l, r].** If A[i−1] > B[j], every i' ≥ i takes at least as large a value from A and
+    at least as small one from B, so they all fail the same way: the answer is < i. Symmetrically for B[j−1] > A[i].
+    Each step removes half the range, and a correct cut always exists, so the loop finds it.
+  complexity: |
+    - **Time O(log(min(m, n))):** a binary search over the shorter list, with O(1) work (four reads) per step.
+    - **Space O(1).**
+  edge_cases: |
+    - **One list empty:** A = [] after swapping, so i = 0 and the answer comes from B alone. Sentinels handle A[−1].
+    - **All of A smaller than all of B** (or the reverse): the cut lands at i = len(A) or i = 0; the ±∞ sentinels make the checks pass.
+    - **Duplicates across the lists:** the checks use ≤, so equal values on both sides of the cut are fine.
+    - **Even total:** don't forget to average; returning one middle value is wrong.
+
+hints:
+  - "Merging is O(m + n). Think about the left half of the merged order: what is it made of?"
+  - "The left half is a prefix of nums1 plus a prefix of nums2. If you pick how many come from the shorter list, how many come from the other?"
+  - "Binary search i in [0, len(A)] with j = half − i. Valid when A[i−1] ≤ B[j] and B[j−1] ≤ A[i]; use ±∞ past the ends."
+pseudocode: |
+  ```
+  make A the shorter list; half = (m + n + 1) // 2
+  l, r = 0, len(A)
+  while l <= r:
+    i = (l + r) // 2; j = half - i
+    aL, aR = A[i-1] or -inf, A[i] or +inf
+    bL, bR = B[j-1] or -inf, B[j] or +inf
+    if aL <= bR and bL <= aR:
+      return max(aL, bL) if total is odd else (max(aL, bL) + min(aR, bR)) / 2
+    if aL > bR: r = i - 1
+    else: l = i + 1
+  ```
+scaffold: |
+  class Solution:
+      def findMedianSortedArrays(self, nums1: list[int], nums2: list[int]) -> float:
+          A, B = nums1, nums2
+          if len(A) > len(B):
+              A, B = B, A
+          total = len(A) + len(B)
+          half = (total + 1) // 2
+          l, r = 0, len(A)
+          while l <= r:
+              i = (l + r) // 2
+              j = ___
+              a_left = A[i - 1] if i > 0 else float("-inf")
+              a_right = A[i] if i < len(A) else float("inf")
+              b_left = B[j - 1] if j > 0 else float("-inf")
+              b_right = B[j] if j < len(B) else float("inf")
+              if ___:
+                  if total % 2:
+                      return float(max(a_left, b_left))
+                  return ___
+              if a_left > b_right:
+                  r = i - 1
+              else:
+                  l = i + 1
+          return 0.0
+scaffold_answers: ["half - i", "a_left <= b_right and b_left <= a_right", "(max(a_left, b_left) + min(a_right, b_right)) / 2"]
+
+walkthrough:
+  - title: "Search the shorter list"
+    explain: "The left half has `half` elements. We'll binary search i, the number taken from the shorter list A."
+    code: |
+      class Solution:
+          def findMedianSortedArrays(self, nums1: list[int], nums2: list[int]) -> float:
+              A, B = nums1, nums2
+              if len(A) > len(B):
+                  A, B = B, A  # binary search the shorter array
+              total = len(A) + len(B)
+              half = (total + 1) // 2  # size of the left half
+              l, r = 0, len(A)
+  - title: "The four values around the cut"
+    explain: "j follows from i. Past an end, use −∞ on the left and +∞ on the right so the comparisons still work."
+    code: |
+      class Solution:
+          def findMedianSortedArrays(self, nums1: list[int], nums2: list[int]) -> float:
+              A, B = nums1, nums2
+              if len(A) > len(B):
+                  A, B = B, A  # binary search the shorter array
+              total = len(A) + len(B)
+              half = (total + 1) // 2  # size of the left half
+              l, r = 0, len(A)
+              while l <= r:
+                  i = (l + r) // 2  # take i elements from A
+                  j = half - i  # and the rest of the left half from B
+                  a_left = A[i - 1] if i > 0 else float("-inf")
+                  a_right = A[i] if i < len(A) else float("inf")
+                  b_left = B[j - 1] if j > 0 else float("-inf")
+                  b_right = B[j] if j < len(B) else float("inf")
+  - title: "Check the cut, or move it"
+    explain: "A valid cut gives the median directly. Otherwise the failing comparison says whether A gave too many or too few."
+    code: |
+      class Solution:
+          def findMedianSortedArrays(self, nums1: list[int], nums2: list[int]) -> float:
+              A, B = nums1, nums2
+              if len(A) > len(B):
+                  A, B = B, A  # binary search the shorter array
+              total = len(A) + len(B)
+              half = (total + 1) // 2  # size of the left half
+              l, r = 0, len(A)
+              while l <= r:
+                  i = (l + r) // 2  # take i elements from A
+                  j = half - i  # and the rest of the left half from B
+                  a_left = A[i - 1] if i > 0 else float("-inf")
+                  a_right = A[i] if i < len(A) else float("inf")
+                  b_left = B[j - 1] if j > 0 else float("-inf")
+                  b_right = B[j] if j < len(B) else float("inf")
+                  if a_left <= b_right and b_left <= a_right:
+                      if total % 2:
+                          return float(max(a_left, b_left))
+                      return (max(a_left, b_left) + min(a_right, b_right)) / 2
+                  if a_left > b_right:
+                      r = i - 1  # took too many from A
+                  else:
+                      l = i + 1  # took too few from A
+              return 0.0
+
+complexity:
+  solution: {time: "O(log(min(m, n)))", space: "O(1)"}
+  brute: {time: "O((m + n) log(m + n))", space: "O(m + n)"}
+
+faq:
+  - q: "Why (total + 1) // 2 and not total // 2?"
+    a: "With an odd total, the +1 puts the extra element on the left, so the median is simply the largest left value. Either convention works if you're consistent."
+  - q: "Can the loop end without returning?"
+    a: "No: a valid cut always exists, and the invariant keeps it inside [l, r]. The final `return 0.0` is only there so every path returns a float."
+  - q: "Is there a 'k-th smallest' approach?"
+    a: "Yes: find the k-th smallest of two sorted lists by discarding k/2 elements from one list per step. It's also O(log(m + n)), but the partition version has fewer off-by-one traps."
+follow_ups:
+  - q: "Find the k-th smallest element of the two lists."
+    a: "Same partition idea with the left half of size k instead of half: binary search i, j = k − i, answer max(A[i−1], B[j−1])."
+  - q: "What if the data streams in?"
+    a: "Keep a max-heap for the lower half and a min-heap for the upper half (Find Median from Data Stream)."
+key_points:
+  - "The left half of the merged order is a prefix of A plus a prefix of B."
+  - "Binary search i over the shorter list; j = half − i."
+  - "Valid cut: A[i−1] ≤ B[j] and B[j−1] ≤ A[i]; use ±∞ past the ends."
+  - "Odd total: max of the left; even: average max-left and min-right."
+
+tests:
+  - {input: {nums1: [1, 4], nums2: [2]}, tags: [basic, odd], visible: true}
+  - {input: {nums1: [1, 3], nums2: [2, 7]}, tags: [basic, even], visible: true}
+  - {input: {nums1: [], nums2: [5]}, tags: [empty, odd], visible: true}
+  - {input: {nums1: [1, 2, 3, 4, 5, 6], nums2: [7]}, tags: [longer-first, odd]}
+  - {input: {nums1: [1, 2, 3, 4], nums2: []}, tags: [empty, even, longer-first]}
+  - {input: {nums1: [10, 20], nums2: [1, 2, 3, 4]}, tags: [disjoint, even]}
+  - {input: {nums1: [2, 2, 2], nums2: [2, 2]}, tags: [duplicates, odd, longer-first]}
+  - {input: {nums1: [-5, 3, 6, 12, 15], nums2: [-12, -10, -6, -3, 4, 10]}, tags: [basic, odd]}
+  - {input: {nums1: [1, 5, 8, 10], nums2: [2, 3, 9, 12]}, tags: [even]}
+  - {input: {nums1: [3], nums2: [1, 2, 4, 5]}, tags: [odd]}
+  - {generated: {n: 4000, seed: 31, lo: -1000000, hi: 1000000, empty: false}, tags: [perf]}
+
+perf: {ratio: 50, floor_ms: 200}
+
+probe:
+  params: [nums1, nums2]
+  limit: "4 * log2(n) + 16"
+  target: "a binary search reads about 4·log₂(min(m, n)) values"
+
+viz_inputs:
+  - {label: "Example 2", input: {nums1: [1, 3], nums2: [2, 7]}}
+  - {label: "Longer search", input: {nums1: [-5, 3, 6, 12, 15], nums2: [-12, -10, -6, -3, 4, 10]}}
+  - {label: "One list empty", input: {nums1: [], nums2: [1, 4, 9]}}
+
+common_mistakes:
+  - id: no-swap
+    file: mutants/no_swap.py
+    tags: [longer-first]
+    message: "You binary search `nums1` even when it's the **longer** list. Then j = half − i can go negative or past the end of nums2, and the cut checks read the wrong values."
+    fix_hint: "Swap first so A is the shorter list: `if len(A) > len(B): A, B = B, A`."
+  - id: even-takes-left
+    file: mutants/even_takes_left.py
+    tags: [even]
+    message: "For an **even** total you return only the largest left value. The median of [1, 2, 3, 7] is 2.5, not 2."
+    fix_hint: "If the total is even, return (max(a_left, b_left) + min(a_right, b_right)) / 2."
+  - id: no-sentinels
+    file: mutants/no_sentinels.py
+    tags: [empty]
+    message: "When the cut takes nothing from a list (i = 0 or j = 0) you read `A[i − 1]` = `A[−1]`, which in Python is the **last** element (or an IndexError on an empty list), not 'nothing'."
+    fix_hint: "Use −∞ when i == 0 (or j == 0) and +∞ when i == len(A) (or j == len(B))."

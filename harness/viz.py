@@ -65,6 +65,11 @@ class Viz:
         """A list used as a stack, drawn vertically with the top highlighted."""
         return self._register("stack", name, obj, **opts)
 
+    def grid(self, name: str, obj: Any, blocks: int = 0, **opts: Any) -> Any:
+        """A list of lists (rows), drawn as a table. Mark cells with (row, col) keys. blocks=3 draws a thicker line
+        every 3 rows/columns (e.g. Sudoku boxes)."""
+        return self._register("grid", name, obj, blocks=blocks, **opts)
+
     # -- frames -------------------------------------------------------------------------------
     def step(self, at: str, say: str, pointers: Optional[Dict[str, Dict[str, int]]] = None,
              marks: Optional[Dict[str, Dict[Any, str]]] = None,
@@ -78,6 +83,10 @@ class Viz:
             value = s["obj"]
             entry: Dict[str, Any] = {"name": name, "kind": s["kind"], "value": _jsonable(
                 list(value) if isinstance(value, str) else copy.copy(value))}
+            if s["kind"] == "grid":
+                entry["value"] = [list(row) if isinstance(row, str) else _jsonable(copy.copy(row)) for row in value]
+                if s["opts"].get("blocks"):
+                    entry["blocks"] = s["opts"]["blocks"]
             if pointers and name in pointers:
                 entry["pointers"] = dict(pointers[name])
             if marks and name in marks:

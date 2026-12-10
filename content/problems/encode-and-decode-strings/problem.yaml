@@ -1,0 +1,211 @@
+id: encode-and-decode-strings
+title: Encode and Decode Strings
+difficulty: medium
+pattern: arrays-hashing
+subpattern: length-prefix encoding
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/encode-and-decode-strings/
+
+statement: |
+  Design a class `Codec` with two methods:
+
+  - `encode(strs)` turns a list of strings into **one string**.
+  - `decode(s)` turns that string back into the **original list**, exactly.
+
+  The strings may contain **any characters**, including digits, commas, spaces and `#`. Some may be empty, and the
+  list itself may be empty.
+
+  **How tests are written:** each test gives `strs`. The checker calls `decode(encode(strs))` on one `Codec` object and
+  expects `strs` back. `encode` must return a `str` (returning the list itself doesn't count).
+examples:
+  - input: {strs: [code, "is", fun]}
+    output: [code, "is", fun]
+    explanation: "One valid encoding is \"4#code2#is3#fun\": each string is preceded by its length and a '#'."
+  - input: {strs: ["a#b", "", "1,2"]}
+    output: ["a#b", "", "1,2"]
+    explanation: "The strings contain '#' and ',', and one is empty. A length prefix still splits them correctly: \"3#a#b0#3#1,2\"."
+constraints:
+  - "0 ≤ strs.length ≤ 200"
+  - "0 ≤ strs[i].length ≤ 200"
+  - "strs[i] can contain any printable ASCII character."
+
+signature:
+  design: Codec
+  params: [{name: strs, type: "list[str]"}]
+  pipeline:
+    - {method: encode, returns: str}
+    - {method: decode}
+  methods:
+    - {name: encode, params: [{name: strs, type: "list[str]"}], returns: str}
+    - {name: decode, params: [{name: s, type: str}], returns: "list[str]"}
+
+recognition: >
+  Any separator character you pick might appear inside a string. The fix is to **say how long each piece is
+  before it**: a length prefix tells the decoder exactly where a string ends, without ever looking at its contents.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "It's about serializing an array: a length-prefixed format lets you walk the encoded string once."}
+  - {pattern: two-pointers, why: "Decoding does move an index forward, but there's no pair of pointers converging on anything."}
+  - {pattern: stack, why: "Nothing nests, so there's nothing to match up with a stack."}
+  - {pattern: sliding-window, why: "There's no window to grow or shrink: each piece's length is known up front."}
+
+approach_quiz:
+  - question: "Why does joining with ',' (or any single character) fail?"
+    options:
+      - {text: "A string can contain that character, and then the decoder splits in the wrong place", correct: true, why: "[\"1,2\"] and [\"1\", \"2\"] would both encode to \"1,2\"."}
+      - {text: "Commas are slow to search for", why: "Speed isn't the issue; two different lists produce the same encoding."}
+      - {text: "It doesn't fail", why: "Try [\"a,b\"]: it decodes as [\"a\", \"b\"]."}
+  - question: "Why is a '#' needed after the length?"
+    options:
+      - {text: "Lengths can have several digits, and the string itself may start with a digit", correct: true, why: "Without a marker, \"21a\" could be length 2 + \"1a\" or length 21. The first '#' after i always ends the length, because digits never contain '#'."}
+      - {text: "It marks the end of the string", why: "The length marks the end. The '#' only ends the length."}
+      - {text: "It isn't needed", why: "Encode [\"1a\"] as \"21a\": the decoder can't tell the length is 2."}
+
+lesson:
+  intuition: |
+    The obvious idea is `",".join(strs)` and `s.split(",")`. Then ["1,2"] and ["1", "2"] both become "1,2":
+    **two different inputs, one encoding**, so no decoder can get both right. Whatever separator you choose, a
+    string might contain it. We need a format where the decoder never has to *guess* where a string ends.
+  brute_force: |
+    The format below is right; the slow part is how this decoder walks it: after reading each string it
+    **re-slices the rest** of the encoded text.
+
+    {{brute}}
+  bottleneck: |
+    `s = s[j + 1 + length:]` copies everything that's left. With 100,000 short strings that's 40,000 copies averaging
+    half the text: **O(total²)** character copies. The fix is to keep the text and move an index `i` instead.
+  key_insight: |
+    Put each string's **length** in front of it: "code" becomes "4#code". The decoder reads digits up to the first
+    '#', which can't be part of the length, so the number is unambiguous. Then it takes exactly that many
+    characters **without inspecting them**: a '#' or a digit inside the string is just data. Moving an index forward
+    (instead of slicing off the front) keeps decoding linear.
+  optimal: |
+    {{solution}}
+
+    - `s.index("#", i)` searches from `i`, the start of the current length: the first '#' there ends the number.
+    - The slice `s[j + 1:j + 1 + length]` takes the string's characters, even if they include '#'.
+    - An empty list encodes to "", and the loop never runs on decode.
+  invariant: |
+    **At the top of the loop, `i` is the start of a length prefix (or the end of `s`), and `out` holds every string
+    encoded before `i`.** Reading the length and skipping exactly `length` characters lands on the next prefix,
+    because that's precisely how `encode` laid them out.
+  complexity: |
+    - **Time O(L)** for both methods, where L is the total number of characters: each character is written once and
+      read once (`index` only scans the few digits of a length).
+    - **Space O(L)** for the encoded string and the output.
+  edge_cases: |
+    - **Empty list:** encode gives "", decode returns [].
+    - **Empty strings:** "0#" encodes "", and the slice of length 0 is "".
+    - **Strings with '#', digits or commas:** taken by length, never inspected.
+    - **Strings of 10+ characters:** the length has two digits, which is why we read up to the '#', not one digit.
+
+hints:
+  - "Joining with a separator fails when a string contains the separator. What could the decoder know in advance instead?"
+  - "Write each string's length before it. How does the decoder know where the length's digits stop?"
+  - "Encode as f\"{len(s)}#{s}\". Decode: find the '#' from i, read the length, take that many chars, jump i forward."
+pseudocode: |
+  ```
+  encode(strs): return concat of len(s) + "#" + s for each s
+  decode(s):
+    out, i = [], 0
+    while i < len(s):
+      j = index of "#" starting at i
+      length = int(s[i:j])
+      out.append(s[j+1 : j+1+length])
+      i = j + 1 + length
+    return out
+  ```
+scaffold: |
+  class Codec:
+      def encode(self, strs: list[str]) -> str:
+          return "".join(___ for s in strs)
+
+      def decode(self, s: str) -> list[str]:
+          out, i = [], 0
+          while i < len(s):
+              j = s.index("#", i)
+              length = int(s[i:j])
+              out.append(___)
+              i = ___
+          return out
+scaffold_answers: ['f"{len(s)}#{s}"', "s[j + 1:j + 1 + length]", "j + 1 + length"]
+
+walkthrough:
+  - title: "Encode: length, marker, text"
+    explain: "The length says where the string ends. The '#' says where the length ends."
+    code: |
+      class Codec:
+          def encode(self, strs: list[str]) -> str:
+              return "".join(f"{len(s)}#{s}" for s in strs)  # length, a marker, then the raw text
+  - title: "Decode by walking an index"
+    explain: "Read digits up to the next '#', take exactly that many characters, and jump past them."
+    code: |
+      class Codec:
+          def encode(self, strs: list[str]) -> str:
+              return "".join(f"{len(s)}#{s}" for s in strs)  # length, a marker, then the raw text
+
+          def decode(self, s: str) -> list[str]:
+              out, i = [], 0
+              while i < len(s):
+                  j = s.index("#", i)  # the first '#' after i ends the length
+                  length = int(s[i:j])
+                  out.append(s[j + 1:j + 1 + length])  # take exactly length chars, whatever they are
+                  i = j + 1 + length
+              return out
+
+complexity:
+  solution: {time: "O(L)", space: "O(L)"}
+  brute: {time: "O(L²)", space: "O(L)"}
+
+faq:
+  - q: "Couldn't I escape the separator instead?"
+    a: "Yes: double every '#' inside strings and use a lone '#' as the separator, like CSV quoting. It works but the decoder is fiddlier. Length prefixes are simpler."
+  - q: "Why not use a character that 'never appears', like a non-printable one?"
+    a: "The problem says strings can contain anything. Relying on a character never appearing is a bet, not a guarantee."
+  - q: "Is a fixed-width length (e.g. always 4 digits) OK?"
+    a: "Yes, if you know the maximum length. Then you don't need the '#'. Variable-length numbers need the marker."
+follow_ups:
+  - q: "Make the encoding binary-safe and compact."
+    a: "Write each length as a fixed 4-byte integer (that's how many network protocols frame messages)."
+  - q: "Encode a nested list of strings."
+    a: "Prefix each item with a type tag and length; a nested list encodes its own items recursively."
+key_points:
+  - "Any separator can appear inside a string, so splitting on one is ambiguous."
+  - "Length-prefix each string; a '#' ends the (multi-digit) length."
+  - "Take exactly `length` chars without inspecting them."
+  - "Advance an index instead of re-slicing: O(L) total."
+
+tests:
+  - {input: {strs: [code, "is", fun]}, tags: [basic], visible: true}
+  - {input: {strs: ["a#b", "", "1,2"]}, tags: [comma-inside, empty-string], visible: true}
+  - {input: {strs: []}, tags: [empty-list], visible: true}
+  - {input: {strs: [""]}, tags: [empty-string]}
+  - {input: {strs: ["hello, world", "x"]}, tags: [comma-inside]}
+  - {input: {strs: ["12abc", "3#", "#"]}, tags: [digit-start]}
+  - {input: {strs: [abcdefghijkl, mn]}, tags: [long-string]}
+  - {input: {strs: ["9", "99", "999"]}, tags: [digit-start]}
+  - {input: {strs: ["a very long string that is clearly over ten characters", "", ","]}, tags: [long-string, comma-inside]}
+  - {generated: {n: 100000, seed: 5, maxlen: 8}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {strs: [code, "is", fun]}}
+  - {label: "Tricky characters", input: {strs: ["a#b", "", "1,2"]}}
+
+common_mistakes:
+  - id: join-comma
+    file: mutants/join_comma.py
+    tags: [comma-inside, empty-list]
+    message: "Joining with ',' breaks when a string **contains a comma**: [\"1,2\"] decodes as [\"1\", \"2\"]. An empty list also comes back as [\"\"]."
+    fix_hint: "Don't rely on a separator. Prefix each string with its length."
+  - id: one-digit-length
+    file: mutants/one_digit_length.py
+    tags: [long-string]
+    message: "Your decoder reads **one digit** of length, so a string of 10 or more characters (length \"12\") is cut wrong."
+    fix_hint: "Lengths can have several digits: end them with a marker like '#' and read up to it."
+  - id: no-marker
+    file: mutants/no_marker.py
+    tags: [digit-start]
+    message: "Without a marker after the length, a string that **starts with a digit** merges into the length: \"12abc\" becomes \"512abc\" and the decoder reads length 512."
+    fix_hint: "Write f\"{len(s)}#{s}\" and read the length up to the '#'."

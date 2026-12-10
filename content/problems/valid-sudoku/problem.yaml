@@ -1,0 +1,210 @@
+id: valid-sudoku
+title: Valid Sudoku
+difficulty: medium
+pattern: arrays-hashing
+subpattern: one set per row, column and box
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/valid-sudoku/
+
+statement: |
+  You get a 9×9 Sudoku board, partly filled. Each cell holds a digit `"1"`–`"9"` or `"."` for empty.
+  Return `True` if the filled cells break **no rule**, and `False` otherwise. The rules:
+
+  - No digit appears twice in the same **row**.
+  - No digit appears twice in the same **column**.
+  - No digit appears twice in the same **3×3 box** (the nine boxes that tile the board).
+
+  You only check the cells that are filled. The board doesn't have to be solvable.
+examples:
+  - input: {board: [["1", "6", ".", "9", "5", ".", ".", ".", "8"], [".", "9", ".", ".", "8", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", "4", ".", "."], [".", ".", "9", ".", ".", "7", ".", ".", "2"], ["2", "5", ".", ".", "4", "9", ".", "1", "."], [".", ".", ".", ".", ".", ".", "9", "8", "."], ["7", ".", "1", ".", "6", ".", ".", ".", "."], ["9", "3", "8", "2", ".", "1", ".", "4", "."], [".", ".", ".", ".", ".", ".", ".", "2", "7"]]}
+    output: true
+    explanation: "Every row, column and 3×3 box has each digit at most once."
+  - input: {board: [[".", "1", ".", ".", ".", "5", "3", ".", "."], [".", "5", ".", "6", "9", "3", ".", ".", "4"], [".", ".", "9", "2", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", "5", "."], [".", ".", ".", ".", "2", "4", ".", ".", "."], [".", "8", ".", ".", "4", "9", ".", ".", "2"], ["8", ".", "5", "9", ".", ".", "7", "4", "."], [".", "7", ".", ".", ".", ".", "2", ".", "3"], [".", ".", "3", ".", ".", ".", ".", ".", "."]]}
+    output: false
+    explanation: "The 4s at (4, 5) and (5, 4) are in different rows and columns, but both sit in the middle box."
+constraints:
+  - "board is 9×9."
+  - "Each cell is a digit 1–9 or '.'."
+
+signature:
+  fn: isValidSudoku
+  params: [{name: board, type: "List[List[str]]"}]
+  returns: bool
+
+recognition: >
+  "Has this value been seen **in this group** before?" is a hash-set question. Here every cell belongs to three
+  groups (its row, its column, its box), so keep a set per group and check all three for each digit.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Each row, column and box gets a set of the digits seen in it; a repeat is a set lookup."}
+  - {pattern: backtracking, why: "Backtracking *solves* Sudoku. Here we only check the cells that are already filled."}
+  - {pattern: dp-2d, why: "Nothing is built from smaller answers; it's pure duplicate detection."}
+  - {pattern: graphs, why: "You could model cells as nodes, but sets per group are all you need."}
+
+approach_quiz:
+  - question: "Which 3×3 box does cell (r, c) belong to?"
+    options:
+      - {text: "(r // 3, c // 3)", correct: true, why: "Integer division groups rows 0–2, 3–5, 6–8 (and the same for columns): nine distinct pairs for nine boxes."}
+      - {text: "r // 3 + c // 3", why: "Different boxes collide: (0, 1) and (1, 0) both give 1."}
+      - {text: "(r % 3, c % 3)", why: "That's the position *inside* a box, the same for all nine boxes."}
+  - question: "How many passes over the board do you need?"
+    options:
+      - {text: "One: check and record each digit in its row, column and box sets at the same time", correct: true, why: "A repeat is found the moment its second copy is reached."}
+      - {text: "Three: one for rows, one for columns, one for boxes", why: "That works too, but a single pass with three sets is simpler and just as correct."}
+      - {text: "81, one per cell", why: "Scanning the whole row, column and box from every cell is far more work than needed."}
+
+lesson:
+  intuition: |
+    Forget Sudoku for a moment: "does any row contain a repeat?" is the Contains Duplicate problem nine times. Columns
+    are nine more, and boxes nine more. So this is **27 duplicate checks**, and each cell takes part in exactly three of
+    them. A set per group answers "have I seen this digit here before?" in O(1).
+  brute_force: |
+    For every filled cell, scan its whole row, column and box looking for the same digit. On a 9×9 board that's at
+    most 81 × 27 checks: fine in practice, but it repeats the same comparisons over and over, and it's easy to get
+    the box loops wrong. Since the board is always 9×9, there's no separate brute-force file to time here.
+  bottleneck: |
+    The scanning version compares the same pairs of cells many times: two cells in one row are compared once from
+    each side, and again from every other cell in the row. Remembering what we've already seen avoids all of that.
+  key_insight: |
+    Walk the board once. For each digit `d` at (r, c), look it up in three sets: `rows[r]`, `cols[c]` and
+    `boxes[(r // 3, c // 3)]`. If it's in any of them, that's a repeat: return `False`. Otherwise add it to all three.
+    The box key is the pair (r // 3, c // 3): rows 0–2 map to 0, 3–5 to 1, 6–8 to 2, and the same for columns.
+  optimal: |
+    {{solution}}
+
+    - Empty cells are skipped: they never conflict.
+    - The box key is a **tuple** of two numbers, so all nine boxes get distinct keys.
+    - We return at the first repeat; reaching the end means every check passed.
+  invariant: |
+    **Before cell (r, c) is processed, `rows`, `cols` and `boxes` hold exactly the digits of the filled cells visited
+    so far, by group, and none of those cells repeated a digit.** If `d` is already in one of its three sets, an
+    earlier cell in the same group holds `d`: a real violation. If not, adding it keeps the invariant.
+  complexity: |
+    - **Time O(1)** for a fixed 9×9 board: 81 cells, each with 3 set lookups and up to 3 inserts. For an n×n board it's O(n²).
+    - **Space O(1)**: at most 81 digits per kind of group, 243 entries in total (O(n²) in general).
+  edge_cases: |
+    - **Empty board:** nothing to check, valid.
+    - **Repeat only inside a box** (different row and column): only the box sets catch it.
+    - **Same digit in two different boxes** that a wrong box formula merges, like (0, 3) and (3, 0): must stay valid.
+    - **A complete, correct board:** every check passes.
+
+hints:
+  - "Think of each row, column and box as its own Contains Duplicate check."
+  - "Keep one set per row, one per column and one per box. Each filled cell is checked against three sets."
+  - "The box for (r, c) is (r // 3, c // 3). If d is in rows[r], cols[c] or boxes[box], return False; else add it to all three."
+pseudocode: |
+  ```
+  rows, cols, boxes = map of sets
+  for r in 0..8, c in 0..8:
+    d = board[r][c]; if d == ".": continue
+    box = (r // 3, c // 3)
+    if d in rows[r] or d in cols[c] or d in boxes[box]: return False
+    add d to rows[r], cols[c], boxes[box]
+  return True
+  ```
+scaffold: |
+  class Solution:
+      def isValidSudoku(self, board: list[list[str]]) -> bool:
+          rows = defaultdict(set)
+          cols = defaultdict(set)
+          boxes = defaultdict(set)
+          for r in range(9):
+              for c in range(9):
+                  d = board[r][c]
+                  if d == ".":
+                      continue
+                  box = ___
+                  if ___:
+                      return False
+                  rows[r].add(d)
+                  cols[c].add(d)
+                  ___
+          return True
+scaffold_answers: ["(r // 3, c // 3)", "d in rows[r] or d in cols[c] or d in boxes[box]", "boxes[box].add(d)"]
+
+walkthrough:
+  - title: "Three groups of sets"
+    explain: "Each row, column and box gets its own set of digits seen so far. defaultdict creates them on first use."
+    code: |
+      class Solution:
+          def isValidSudoku(self, board: list[list[str]]) -> bool:
+              rows = defaultdict(set)  # row index -> digits seen in that row
+              cols = defaultdict(set)  # column index -> digits seen in that column
+              boxes = defaultdict(set)  # (r // 3, c // 3) -> digits seen in that 3x3 box
+  - title: "Check three sets per digit"
+    explain: "Skip empty cells. A digit already in its row, column or box set is a repeat; otherwise record it in all three."
+    code: |
+      class Solution:
+          def isValidSudoku(self, board: list[list[str]]) -> bool:
+              rows = defaultdict(set)  # row index -> digits seen in that row
+              cols = defaultdict(set)  # column index -> digits seen in that column
+              boxes = defaultdict(set)  # (r // 3, c // 3) -> digits seen in that 3x3 box
+              for r in range(9):
+                  for c in range(9):
+                      d = board[r][c]
+                      if d == ".":
+                          continue  # empty cells never conflict
+                      box = (r // 3, c // 3)
+                      if d in rows[r] or d in cols[c] or d in boxes[box]:
+                          return False  # d already appeared in this row, column or box
+                      rows[r].add(d)
+                      cols[c].add(d)
+                      boxes[box].add(d)
+              return True
+
+complexity:
+  solution: {time: "O(1) (O(n²) for an n×n board)", space: "O(1) (O(n²))"}
+
+faq:
+  - q: "Can I number the boxes 0–8 instead of using a tuple?"
+    a: "`(r // 3) * 3 + c // 3` works: it numbers the boxes 0–8. The tuple `(r // 3, c // 3)` is the same idea and harder to get wrong."
+  - q: "Could I use a 9-bit integer instead of a set?"
+    a: "Yes: bit d−1 marks digit d. `mask & (1 << k)` tests it and `mask |= 1 << k` sets it. It's faster but less readable."
+  - q: "Does valid mean solvable?"
+    a: "No. A board can follow all three rules and still have no solution. This problem only checks the rules."
+follow_ups:
+  - q: "Solve the Sudoku."
+    a: "Backtracking: try each digit in an empty cell, using these same three sets to reject conflicts instantly, and undo on failure (Sudoku Solver)."
+  - q: "Return every conflicting cell, not just True/False."
+    a: "Map (group, digit) to a list of cells; any list with two or more cells is a conflict."
+key_points:
+  - "27 duplicate checks: 9 rows, 9 columns, 9 boxes."
+  - "One set per group; each cell is checked against three sets."
+  - "Box key: (r // 3, c // 3)."
+  - "Skip '.' cells."
+
+tests:
+  - {input: {board: [["1", "6", ".", "9", "5", ".", ".", ".", "8"], [".", "9", ".", ".", "8", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", "4", ".", "."], [".", ".", "9", ".", ".", "7", ".", ".", "2"], ["2", "5", ".", ".", "4", "9", ".", "1", "."], [".", ".", ".", ".", ".", ".", "9", "8", "."], ["7", ".", "1", ".", "6", ".", ".", ".", "."], ["9", "3", "8", "2", ".", "1", ".", "4", "."], [".", ".", ".", ".", ".", ".", ".", "2", "7"]]}, tags: [basic, valid], visible: true}
+  - {input: {board: [[".", "1", ".", ".", ".", "5", "3", ".", "."], [".", "5", ".", "6", "9", "3", ".", ".", "4"], [".", ".", "9", "2", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", "5", "."], [".", ".", ".", ".", "2", "4", ".", ".", "."], [".", "8", ".", ".", "4", "9", ".", ".", "2"], ["8", ".", "5", "9", ".", ".", "7", "4", "."], [".", "7", ".", ".", ".", ".", "2", ".", "3"], [".", ".", "3", ".", ".", ".", ".", ".", "."]]}, tags: [box-conflict], visible: true}
+  - {input: {board: [[".", ".", ".", ".", ".", ".", ".", ".", "8"], [".", ".", ".", ".", "7", ".", ".", ".", "4"], [".", "7", ".", ".", "3", ".", ".", "5", "."], [".", ".", ".", ".", ".", "5", "6", ".", "7"], ["6", "9", "7", ".", ".", ".", ".", ".", "."], ["4", ".", "5", ".", ".", "7", ".", ".", "."], [".", ".", "9", "7", "6", ".", ".", ".", "."], [".", "2", ".", "5", ".", "9", ".", "6", "2"], [".", "6", ".", "3", "8", ".", ".", ".", "9"]]}, tags: [row-conflict], visible: true}
+  - {input: {board: [[".", ".", ".", ".", "3", ".", "7", "5", "."], [".", ".", ".", "2", ".", "9", ".", ".", "."], [".", ".", ".", ".", ".", "5", "1", ".", "."], ["3", ".", ".", ".", ".", "8", ".", "2", "."], ["9", ".", ".", ".", "3", ".", ".", ".", "."], [".", "8", ".", ".", ".", ".", ".", "6", "."], ["2", ".", "3", "5", ".", ".", ".", ".", "9"], [".", ".", "9", ".", ".", ".", ".", ".", "5"], [".", ".", "5", ".", ".", "1", "2", ".", "3"]]}, tags: [col-conflict]}
+  - {input: {board: [["3", "9", "7", "4", "1", "5", ".", "8", "2"], ["1", "5", "4", "6", "8", "2", "7", "3", "9"], ["8", "2", "6", "7", "3", "9", "4", "1", "5"], ["5", "6", "1", "8", "2", "7", "3", "9", "4"], ["9", "4", "3", "1", "5", "6", "8", ".", "7"], ["2", "7", "8", "3", "9", "4", "1", "5", "6"], ["6", "8", "5", "2", "7", "3", "9", "4", "1"], ["4", "1", "9", "5", "6", "8", "2", "7", "3"], ["7", "3", "2", "9", "4", "1", "5", "6", "."]]}, tags: [valid, nearly-full]}
+  - {input: {board: [[".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."]]}, tags: [valid, empty]}
+  - {input: {board: [[".", ".", ".", "5", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], ["5", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", "2", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."]]}, tags: [valid, box-formula]}
+  - {input: {board: [["7", ".", ".", ".", ".", ".", ".", ".", "."], [".", "7", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", "3", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."]]}, tags: [box-conflict]}
+  - {input: {board: [["4", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", "9", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", "4", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."]]}, tags: [valid]}
+  - {input: {board: [["8", ".", "6", ".", "4", "7", ".", "5", "."], [".", "6", "5", ".", ".", ".", ".", ".", "."], [".", "4", ".", ".", "2", ".", ".", ".", "."], [".", "8", "4", "2", "7", "5", ".", ".", "."], ["6", "1", "9", "4", "8", ".", ".", ".", "7"], ["5", "7", "2", ".", ".", ".", ".", "4", "."], ["4", ".", ".", "7", "3", ".", ".", "1", "5"], [".", ".", "1", "8", "6", "4", ".", ".", "3"], ["2", ".", "7", "1", ".", "9", ".", "8", "6"]]}, tags: [box-conflict]}
+  - {input: {board: [["6", ".", ".", "2", ".", ".", "9", "7", "8"], [".", "8", ".", "6", ".", "5", ".", "2", "4"], [".", "4", "1", "7", "9", ".", ".", ".", "."], ["4", ".", ".", "8", "7", ".", ".", "5", "1"], ["8", "3", "7", ".", ".", ".", "2", ".", "."], ["5", "1", "6", ".", ".", "9", "7", ".", "3"], [".", ".", "5", ".", ".", ".", ".", "3", "."], ["9", "7", ".", "3", "8", ".", ".", ".", "."], [".", "6", "8", "1", "5", "2", ".", "9", "7"]]}, tags: [valid, box-formula]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "A box conflict", input: {board: [[".", ".", ".", ".", ".", ".", ".", "5", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", "8", ".", ".", ".", ".", "5", "9", "."], [".", ".", ".", ".", ".", ".", ".", ".", "9"], [".", ".", ".", "5", ".", ".", "8", ".", "."], [".", ".", ".", ".", ".", ".", ".", ".", "."], [".", ".", ".", ".", "7", "5", ".", ".", "."], [".", "1", ".", "4", "9", ".", ".", ".", "."]]}}
+  - {label: "Example 2", input: {board: [[".", "1", ".", ".", ".", "5", "3", ".", "."], [".", "5", ".", "6", "9", "3", ".", ".", "4"], [".", ".", "9", "2", ".", ".", ".", ".", "."], [".", ".", ".", ".", ".", ".", ".", "5", "."], [".", ".", ".", ".", "2", "4", ".", ".", "."], [".", "8", ".", ".", "4", "9", ".", ".", "2"], ["8", ".", "5", "9", ".", ".", "7", "4", "."], [".", "7", ".", ".", ".", ".", "2", ".", "3"], [".", ".", "3", ".", ".", ".", ".", ".", "."]]}}
+
+common_mistakes:
+  - id: no-boxes
+    file: mutants/no_boxes.py
+    tags: [box-conflict]
+    message: "You check rows and columns but **not the 3×3 boxes**. Two equal digits in the same box, on different rows and columns, slip through."
+    fix_hint: "Add a set per box, keyed by (r // 3, c // 3)."
+  - id: box-index-sum
+    file: mutants/box_index_sum.py
+    tags: [box-formula]
+    message: "Your box key `r // 3 + c // 3` gives **different boxes the same key**: (0, 3) and (3, 0) both map to 1, so a valid board is reported invalid."
+    fix_hint: "Use the pair (r // 3, c // 3), or (r // 3) * 3 + c // 3."
+  - id: counts-empty
+    file: mutants/counts_empty.py
+    tags: [valid]
+    message: "Empty cells `'.'` are being checked like digits, so any row with two empty cells looks like a repeat."
+    fix_hint: "Skip a cell when it's '.' before checking the sets."

@@ -198,3 +198,12 @@ class Solution:
         res = runner.run_suite(spec, code, "submit")
         assert res["status"] == "tle" and res["tests"][0]["too_many_reads"], res
         assert res["tests"][0]["reads"] >= 100000
+
+
+def test_read_counter_charges_concatenation():
+    from harness.probe import CountingList, Counter_
+    c = Counter_()
+    a, b = CountingList([1, 2], c), CountingList([3], c)
+    assert a + b == [1, 2, 3] and c.reads == 3
+    c.reads = 0
+    assert [0] + a == [0, 1, 2] and c.reads == 2

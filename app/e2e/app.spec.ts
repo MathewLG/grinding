@@ -110,3 +110,14 @@ test("a linear scan on a binary-search problem is caught by the read counter", a
   await expect(page.getByRole("heading", { name: "Time limit exceeded" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/reads too much of the input/)).toBeVisible();
 });
+
+test("pipeline problems check that encode returns a string and round-trip the input", async ({ page }) => {
+  await page.goto("/#/problem/encode-and-decode-strings");
+  await expect(page.locator(".cm-content").first()).toContainText("class Codec");
+  await setCode(page, "class Codec:\n    def encode(self, strs):\n        return strs\n\n    def decode(self, s):\n        return s\n");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.getByText(/must return a str/).first()).toBeVisible({ timeout: 60_000 });
+  await setCode(page, solution("encode-and-decode-strings"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Accepted" })).toBeVisible({ timeout: 60_000 });
+});
