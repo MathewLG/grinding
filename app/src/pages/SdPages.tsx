@@ -10,9 +10,9 @@ import { Estimator } from "../sd/Estimator";
 import { Simulation } from "../sd/sims/Sims";
 import { failureFrames, flowFrames, stageFrames } from "../sd/frames";
 import type { Case, Concept, SdContent } from "../sd/types";
-import { recordReview, useProgress } from "../lib/db";
+import { recordReview, useAllProgress, useAttempts, useProgress } from "../lib/db";
 import { GRADES, describeDue, type Grade } from "../lib/srs";
-import { sdId, type SdKind } from "../sd/session";
+import { sdId, sdMastery, type SdKind } from "../sd/session";
 
 const LEVEL_TONE = { starter: "ok", core: "accent", advanced: "warn" } as const;
 
@@ -21,12 +21,55 @@ function Loading() {
 }
 
 /** The "System design" tab of the home page: concepts by area, then case studies. */
+/** System design heatmap (SPEC §12.6): concept mastery by area and case-study mastery with the best rubric score. */
+function SdHeatmap({ sd }: { sd: SdContent }) {
+  const progress = useAllProgress();
+  const attempts = useAttempts((a) => a.problemId.startsWith("sd:case:") && (a.format === "worksheet" || a.format === "mock"));
+  const best: Record<string, number> = {};
+  for (const a of attempts) { const v = a.passed / Math.max(1, a.total); best[a.problemId] = Math.max(best[a.problemId] ?? 0, v); }
+  const tone = (lvl: number) => ({ backgroundColor: `color-mix(in srgb, var(--color-ok) ${Math.round((lvl / 5) * 70)}%, var(--color-surface))` });
+  const areas = sd.areas.map((a) => ({ a, ids: sd.concept_order.filter((k) => sd.concepts[k].area === a) })).filter((x) => x.ids.length);
+  return (
+    <section className="flex flex-col gap-2" aria-label="System design mastery">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-lg font-semibold">Mastery</h2>
+        <span className="text-xs text-faint">0 not studied · 5 remembered for weeks · rubric = best worksheet or mock</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+        {areas.map(({ a, ids }) => {
+          const avg = ids.reduce((s, k) => s + sdMastery(progress[sdId("concept", k)]), 0) / ids.length;
+          return (
+            <div key={a} style={tone(avg)} className="rounded-md border border-line p-2" title={`${AREA_TITLES[a] ?? a}: ${avg.toFixed(1)} of 5 over ${ids.length} concepts`}>
+              <div className="truncate text-[11px] font-medium">{AREA_TITLES[a] ?? a}</div>
+              <div className="font-mono text-[10px] text-muted">{avg.toFixed(1)} · {ids.length} concept{ids.length > 1 ? "s" : ""}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+        {sd.case_order.map((k) => {
+          const lvl = sdMastery(progress[sdId("case", k)]);
+          const r = best[sdId("case", k)];
+          return (
+            <a key={k} href={href.caseStudy(k)} style={tone(lvl)} className="rounded-md border border-line p-2 hover:border-line-strong"
+              aria-label={`${sd.cases[k].title}: mastery ${lvl} of 5${r !== undefined ? `, best rubric ${Math.round(r * 100)}%` : ""}`}>
+              <div className="truncate text-[11px] font-medium">{sd.cases[k].title}</div>
+              <div className="font-mono text-[10px] text-muted">{lvl}{r !== undefined ? ` · rubric ${Math.round(r * 100)}%` : ""}</div>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function SdOverview() {
   const sd = useSd();
   if (!sd) return <Loading />;
   const byArea = sd.areas.map((a) => ({ a, list: sd.concept_order.filter((id) => sd.concepts[id].area === a) })).filter((x) => x.list.length);
   return (
     <div className="flex flex-col gap-8">
+      <SdHeatmap sd={sd} />
       <a href={href.sdPractice()} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 hover:border-line-strong">
         <span><span className="font-semibold">Practice drills</span><span className="block text-sm text-muted">Decisions, estimates, request flows and interview questions, mixed. Doesn't touch your schedule.</span></span>
         <span aria-hidden="true">→</span>
@@ -217,6 +260,10 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
         <Chip tone={LEVEL_TONE[c.level]}>{c.level}</Chip>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{c.title}</h1>
         <p className="mt-2 text-lg text-muted">{c.summary}</p>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <a href={href.worksheet(c.id)} className="rounded-md border border-line px-3 py-1.5 hover:border-line-strong">Design it yourself (worksheet, desktop) →</a>
+          <a href={href.mock(c.id)} className="rounded-md border border-line px-3 py-1.5 hover:border-line-strong">Mock interview →</a>
+        </div>
         <nav className="mt-3 flex flex-wrap gap-1.5" aria-label="Sections">
           {SECTIONS.map((s, i) => <a key={s} href={`#/design/case/${c.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(anchor(s))?.scrollIntoView({ behavior: "smooth" }); }}
             className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted hover:text-ink">{i + 1}. {s}</a>)}

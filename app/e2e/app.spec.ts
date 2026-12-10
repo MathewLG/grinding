@@ -267,7 +267,7 @@ test("visual recall: predict the second half of a run, then grade it", async ({ 
 test("system design: a case study with estimates, staged diagram, flows and failures", async ({ page }) => {
   await page.goto("/#/");
   await page.getByRole("tab", { name: "System design" }).click();
-  await page.getByRole("link", { name: /^URL shortener/ }).click();
+  await page.getByRole("link", { name: /^URL shortener starter/ }).click();
   await expect(page.getByRole("heading", { name: "URL shortener" })).toBeVisible();
   // Estimation: outputs follow the inputs.
   const est = page.getByRole("table", { name: "Estimates" });
@@ -356,4 +356,54 @@ test("system design practice mixes drills, including estimates checked against t
   await expect(page.getByRole("heading", { name: "System design practice" })).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByText("0 / 0 good")).toBeVisible();
+});
+
+test("system design worksheet: answer, sketch, compare with the reference and grade with the rubric", async ({ page }) => {
+  await page.goto("/#/design/case/url-shortener");
+  await page.getByRole("link", { name: /Design it yourself/ }).click();
+  await expect(page.getByRole("heading", { name: "Design worksheet: URL shortener" })).toBeVisible();
+  await page.getByRole("textbox", { name: "1. Requirements" }).fill("Shorten links, redirect fast, reads >> writes");
+  const palette = page.getByRole("group", { name: "Components to add" });
+  await palette.getByRole("button", { name: "Load balancer" }).click();
+  await page.getByRole("button", { name: "Empty cell, column 1, row 1" }).click();
+  await palette.getByRole("button", { name: "Service", exact: true }).click();
+  await page.getByRole("button", { name: "Empty cell, column 2, row 1" }).click();
+  await page.getByRole("group", { name: "Your diagram" }).getByRole("button", { name: /Load balancer/ }).click();
+  await page.getByRole("group", { name: "Your diagram" }).getByRole("button", { name: /Service/ }).click();
+  await expect(page.getByRole("group", { name: "Your diagram" }).locator("line")).toHaveCount(1);
+  // Saved as you type: survives a reload.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "1. Requirements" })).toHaveValue(/reads >> writes/);
+  await page.getByRole("button", { name: "Compare with the reference" }).click();
+  await expect(page.getByRole("region", { name: "Reference: 2. Estimates" })).toContainText("Redirect servers at peak");
+  await expect(page.getByRole("region", { name: "Reference: 5. High-level design" })).toContainText(/Only in the reference:.*Cache/);
+  const rubric = page.getByRole("region", { name: "Rubric" });
+  await rubric.getByRole("checkbox").first().check();
+  await rubric.getByRole("group", { name: "Grade this attempt" }).getByRole("button", { name: "Hard" }).click();
+  await expect(rubric).toContainText("Saved as Hard");
+  await page.goto("/#/design");
+  await expect(page.getByRole("link", { name: /URL shortener: mastery \d of 5, best rubric 14%/ })).toBeVisible();
+});
+
+test("system design mock interview reveals questions over time and model answers at the end", async ({ page }) => {
+  await page.goto("/#/design/mock/rate-limiter");
+  await page.getByRole("button", { name: "Start the interview" }).click();
+  await page.getByRole("textbox", { name: "Your answer to question 1" }).fill("Token bucket per API key in a shared store.");
+  while (await page.getByRole("button", { name: "Next question now" }).isVisible()) await page.getByRole("button", { name: "Next question now" }).click();
+  await expect(page.getByText("failure").first()).toBeVisible();
+  await page.getByRole("button", { name: "Finish and compare" }).click();
+  await expect(page.getByText("Model answer").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Rubric" })).toBeVisible();
+});
+
+test("system design drills: what happens if, and match the concept", async ({ page }) => {
+  await page.goto("/#/design/review/case/url-shortener/what-if");
+  await expect(page.getByText(/What happens if… .*\?/)).toBeVisible();
+  await page.locator("main button.w-full").first().click();
+  await expect(page.getByRole("button", { name: "Save and continue" })).toBeVisible();
+  await page.goto("/#/design/review/concept/caching/match");
+  for (let i = 1; i <= 4; i++) await page.getByRole("combobox", { name: `Concept for description ${i}` }).selectOption({ index: i });
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByText(/wrong \(red\)|All matched/)).toBeVisible();
 });

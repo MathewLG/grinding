@@ -5,9 +5,10 @@ import { isDue, dueAt } from "../lib/srs";
 import type { SdContent } from "./types";
 
 export type SdKind = "concept" | "case";
-export type SdFormat = "decision" | "flashcard" | "estimate" | "order-flow";
+export type SdFormat = "decision" | "flashcard" | "estimate" | "order-flow" | "what-if" | "match";
 export const SD_FORMAT_LABEL: Record<SdFormat | "study", string> = {
-  decision: "Decision quiz", flashcard: "Flashcard", estimate: "Estimation drill", "order-flow": "Order the flow", study: "Studied",
+  decision: "Decision quiz", flashcard: "Flashcard", estimate: "Estimation drill", "order-flow": "Order the flow",
+  "what-if": "What happens if…", match: "Match the concept", study: "Studied",
 };
 export const sdId = (kind: SdKind, id: string) => `sd:${kind}:${id}`;
 export function parseSdId(key: string): { kind: SdKind; id: string } | null {
@@ -16,10 +17,12 @@ export function parseSdId(key: string): { kind: SdKind; id: string } | null {
 }
 
 export function sdFormatsFor(sd: SdContent, kind: SdKind, id: string): SdFormat[] {
-  if (kind === "concept") return ["decision", "flashcard"];
+  if (kind === "concept") return Object.keys(sd.concepts).length >= 4 ? ["decision", "flashcard", "match"] : ["decision", "flashcard"];
   const c = sd.cases[id];
-  const out: SdFormat[] = ["estimate", "decision"];
-  if (c?.flows.some((f) => f.steps.length >= 3)) out.splice(1, 0, "order-flow");
+  const out: SdFormat[] = ["estimate"];
+  if (c?.flows.some((f) => f.steps.length >= 3)) out.push("order-flow");
+  if ((c?.failures.length ?? 0) >= 2) out.push("what-if");
+  out.push("decision");
   return out;
 }
 
@@ -60,4 +63,13 @@ export function buildSdSession(sd: SdContent, progress: Record<string, ProblemPr
     ? { kind: fresh.kind, id: fresh.id, why: fresh.kind === "concept" ? "Next concept: read it, try the simulation, pass the check" : "Next case study: work through it, then grade yourself with the rubric" }
     : due[0] ? { kind: due[0].kind, id: due[0].id, why: "Everything is studied; revisit the one due soonest" } : undefined;
   return { warmup, main };
+}
+
+/** 0–5 for the system design heatmap: 0 not studied, 1 last review failed, then by how long the memory lasts
+ * (stability under 3 days 2, under a week 3, under three weeks 4, longer 5). */
+export function sdMastery(p?: ProblemProgress): number {
+  const c = p?.card;
+  if (!c) return 0;
+  if (p?.lastGrade === 1) return 1;
+  return c.stability < 3 ? 2 : c.stability < 7 ? 3 : c.stability < 21 ? 4 : 5;
 }

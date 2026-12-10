@@ -14,12 +14,15 @@ export interface DiagramState {
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** An architecture diagram laid out on a grid (`at: [col, row]`). Tap a component to see its role. */
-export function Diagram({ components, edges, catalog, state, selected, onSelect, label }: {
+export function Diagram({ components, edges, catalog, state, selected, onSelect, label, grid, onCell }: {
   components: Component[]; edges: [string, string][]; catalog: Record<string, CatalogEntry>; state: DiagramState;
   selected?: string | null; onSelect?: (id: string) => void; label: string;
+  /** The diagram builder: a fixed grid whose empty cells are buttons. */
+  grid?: { cols: number; rows: number }; onCell?: (col: number, row: number) => void;
 }) {
-  const cols = Math.max(...components.map((c) => c.at[0])) + 1;
-  const rows = Math.max(...components.map((c) => c.at[1])) + 1;
+  const cols = Math.max(grid?.cols ?? 0, ...components.map((c) => c.at[0] + 1));
+  const rows = Math.max(grid?.rows ?? 0, ...components.map((c) => c.at[1] + 1));
+  const taken = new Set(components.map((c) => `${c.at[0]},${c.at[1]}`));
   const center = new Map(components.map((c) => [c.id, { x: PAD + c.at[0] * CW + BW / 2, y: PAD + c.at[1] * RH + BH / 2 }]));
   const width = PAD * 2 + (cols - 1) * CW + BW;
   const height = PAD * 2 + (rows - 1) * RH + BH;
@@ -32,7 +35,13 @@ export function Diagram({ components, edges, catalog, state, selected, onSelect,
 
   return (
     <div className="overflow-x-auto scrollbar-thin">
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} className="mx-auto block">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role={onCell ? "group" : "img"} aria-label={label} className="mx-auto block">
+        {onCell && Array.from({ length: cols * rows }, (_, i) => [i % cols, Math.floor(i / cols)]).filter(([c, r]) => !taken.has(`${c},${r}`)).map(([c, r]) => (
+          <rect key={`cell-${c}-${r}`} x={PAD + c * CW} y={PAD + r * RH} width={BW} height={BH} rx={8} role="button" tabIndex={0}
+            aria-label={`Empty cell, column ${c + 1}, row ${r + 1}`} onClick={() => onCell(c, r)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onCell(c, r); } }}
+            strokeDasharray="4 4" className="cursor-pointer fill-transparent stroke-line outline-none hover:stroke-accent focus-visible:stroke-accent" />
+        ))}
         {edges.filter(([a, b]) => state.visible.has(a) && state.visible.has(b)).map(([a, b]) => {
           const p = center.get(a)!, q = center.get(b)!;
           const dead = killed.has(a) || killed.has(b);
