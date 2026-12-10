@@ -181,5 +181,12 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ "Spot the bottleneck" drill: every case has a traffic scenario with demand and capacity per component; verify
   checks that exactly one component clearly saturates first. Joins the case drill rotation.
 
-## M7 — Extended tier & polish ⬜
-- Extended problems, PWA/offline service worker, mock interviews, stats, accessibility pass
+## M7 — Extended tier & polish 🚧
+- ✅ Installable PWA, offline: web manifest + icons; a service worker (emitted by the build with the list of built
+  files) precaches the app and fetches Pyodide in the background, so coding works offline; /api/* always goes to the
+  network; "Update ready: reload" in the top bar when a new deploy is waiting. Playwright checks offline loading.
+- ⬜ Coding mock interview: timed, no ladder, authored follow-ups, model answer and rubric at the end
+- ⬜ Stats: progress per list (Blind 75, NeetCode 150), accuracy and time trends, mistake journal from failing tags
+- ⬜ Accessibility pass (keyboard, focus, contrast, screen-reader labels) across pages
+- ⬜ Extended tier problems, unlocked per pattern after core mastery
+- (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
