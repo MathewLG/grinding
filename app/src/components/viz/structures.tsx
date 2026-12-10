@@ -360,7 +360,7 @@ export function LinkedView({ s }: { s: VizStruct }) {
 
 interface TreeValue { root: number | null; nodes: [number, unknown, number | null, number | null][] }
 
-export function TreeView({ s }: { s: VizStruct }) {
+export function TreeView({ s, extra = "binary tree" }: { s: VizStruct; extra?: string }) {
   const tv = (s.value as TreeValue) ?? { root: null, nodes: [] };
   const byId = new Map(tv.nodes.map((n) => [n[0], n]));
   const marks = marksMap(s);
@@ -392,13 +392,13 @@ export function TreeView({ s }: { s: VizStruct }) {
   const height = top + 2 * R + maxDepth * DY + 6;
   return (
     <div>
-      <Title s={s} extra="binary tree" />
+      <Title s={s} extra={extra} />
       {nullLabels.length > 0 && (
         <div className="mb-1 font-mono text-[11px] text-faint">{nullLabels.join(", ")} = None</div>
       )}
       <div className="overflow-x-auto scrollbar-thin pb-1">
         {tv.root === null ? (
-          <div className="flex h-11 items-center px-2 text-xs italic text-faint">empty tree (None)</div>
+          <div className="flex h-11 items-center px-2 text-xs italic text-faint">{s.kind === "heap" ? "empty heap" : "empty tree (None)"}</div>
         ) : (
           <svg width={width} height={height} className="mx-auto block" role="img" aria-label={`${s.name}: binary tree`}>
             {tv.nodes.flatMap(([id, , l, r]) =>
@@ -507,6 +507,11 @@ export function TrieView({ s }: { s: VizStruct }) {
   );
 }
 
+function heapLabel(s: VizStruct): string {
+  const n = (s.value as TreeValue)?.nodes.length ?? 0;
+  return `heap · ${n} ${n === 1 ? "item" : "items"}`;
+}
+
 export function StructView({ s }: { s: VizStruct }) {
   switch (s.kind) {
     case "array": return <ArrayView s={s} />;
@@ -517,6 +522,7 @@ export function StructView({ s }: { s: VizStruct }) {
     case "linked": return <LinkedView s={s} />;
     case "tree": return <TreeView s={s} />;
     case "trie": return <TrieView s={s} />;
+    case "heap": return <TreeView s={s} extra={heapLabel(s)} />;
     default: return null;
   }
 }

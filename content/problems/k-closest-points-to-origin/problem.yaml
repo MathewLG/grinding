@@ -1,0 +1,189 @@
+id: k-closest-points-to-origin
+title: K Closest Points to Origin
+difficulty: medium
+pattern: heap
+subpattern: top k with a max-heap
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/k-closest-points-to-origin/
+
+statement: |
+  Given a list of points `points[i] = [x, y]` on a plane and an integer `k`, return the `k` points closest to the
+  origin `(0, 0)` by straight-line (Euclidean) distance. Return them in any order. The tests guarantee the answer
+  is unique (no tie at the k-th place).
+examples:
+  - input: {points: [[1, 3], [-2, 2]], k: 1}
+    output: [[-2, 2]]
+    explanation: "(1, 3) is at distance √10, (−2, 2) at √8. The closer one is (−2, 2)."
+  - input: {points: [[3, 3], [5, -1], [-2, 4]], k: 2}
+    output: [[3, 3], [-2, 4]]
+    explanation: "Squared distances are 18, 26 and 20: the two smallest are 18 and 20."
+  - input: {points: [[0, 1], [1, 0]], k: 2}
+    output: [[0, 1], [1, 0]]
+    explanation: "k equals the number of points: return them all."
+constraints:
+  - "1 ≤ k ≤ points.length ≤ 10⁴"
+  - "-10⁴ ≤ x, y ≤ 10⁴"
+
+signature:
+  fn: kClosest
+  params: [{name: points, type: "List[List[int]]"}, {name: k, type: int}]
+  returns: "List[List[int]]"
+  compare: unordered
+
+recognition: >
+  "The **k** smallest by some key" over many items. Sorting all n works in O(n log n), but you only need k of them:
+  a **max-heap of size k** keeps the k best so far and evicts the worst of them in O(log k).
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "A max-heap of size k keyed by distance: its top is the farthest of the k closest, the one to evict when a closer point arrives."}
+  - {pattern: math-geometry, why: "Distance is geometry, but computing it is one line; choosing the k smallest efficiently is the actual problem."}
+  - {pattern: binary-search, why: "You could binary search on a distance threshold, but counting points under it is O(n) per guess and ties make it fiddly."}
+  - {pattern: two-pointers, why: "The points aren't sorted by distance, so there's nothing to walk inward from both ends."}
+
+approach_quiz:
+  - question: "Why a MAX-heap for the k CLOSEST points?"
+    options:
+      - {text: "Its top is the farthest of the kept points, the one to evict when a closer one arrives", correct: true, why: "Mirror image of 'k largest with a min-heap': the root is the worst of the kept items."}
+      - {text: "Because the closest point must be on top", why: "The closest point is never in danger of eviction; we need quick access to the farthest kept one."}
+      - {text: "Max-heaps are faster", why: "Both have the same costs; the reason is which item sits on top."}
+  - question: "Why compare x² + y² instead of √(x² + y²)?"
+    options:
+      - {text: "Squaring keeps the order of non-negative numbers, and avoids floating point", correct: true, why: "If a < b then a² < b² for a, b ≥ 0."}
+      - {text: "The square root would be wrong", why: "It would give the same order, just slower and with floats."}
+      - {text: "Because coordinates can be negative", why: "x² + y² is already non-negative; that's not why we skip the root."}
+
+lesson:
+  intuition: |
+    Example 2 with k = 2: squared distances are 18 for (3, 3), 26 for (5, −1) and 20 for (−2, 4). Walking the
+    list, keep at most 2 candidates. After two points we hold 18 and 26. When 20 arrives, the worst kept point
+    (26) loses its place. The only thing we ever ask of the kept set is "which one is farthest?".
+  brute_force: |
+    Sort all points by squared distance and take the first k. That's O(n log n): fine for one query, but it
+    orders all n points when only k matter.
+  bottleneck: |
+    Sorting puts all n points in order, including the n − k we throw away. Keeping only k candidates, with the
+    farthest one on top, costs O(log k) per point.
+  key_insight: |
+    Keep a **max-heap of size k** keyed by squared distance (push `(-d, x, y)` into heapq). For each point, push it;
+    if the heap has k + 1 points, pop the top: the farthest of them can't be among the k closest, because k points
+    are closer.
+  optimal: |
+    {{solution}}
+
+    - Tuples compare by their first field: `-d`, so the largest distance is the smallest key and sits on top.
+    - Ties on `-d` fall back to comparing x and y, which are ints, so nothing breaks.
+  invariant: |
+    **After processing a prefix of the points, the heap holds the k closest points of that prefix** (or all of
+    them, if fewer than k). An evicted point had k points closer than it, and only more points can arrive.
+  complexity: |
+    - **Time O(n log k):** n pushes and at most n pops on a heap of at most k + 1 items.
+    - **Space O(k).**
+    - Sorting is O(n log n); Quickselect is O(n) on average but O(n²) in the worst case.
+  edge_cases: |
+    - **k = n:** nothing is ever evicted; return every point.
+    - **Points at the origin:** distance 0, always kept.
+    - **Negative coordinates:** squaring makes them positive.
+
+hints:
+  - "You only need k points. What do you need to know about the k you've kept so far, when a new point arrives?"
+  - "Keep the k closest so far with the farthest of them on top. Which heap is that, and how do you build it with heapq?"
+  - "Push (-(x² + y²), x, y); if len(heap) > k, pop. Return the points left in the heap."
+pseudocode: |
+  ```
+  heap = []
+  for x, y in points:
+    push (-(x*x + y*y), x, y)
+    if len(heap) > k: pop
+  return the points in heap
+  ```
+scaffold: |
+  import heapq
+
+
+  class Solution:
+      def kClosest(self, points: list[list[int]], k: int) -> list[list[int]]:
+          heap = []
+          for x, y in points:
+              d = x * x + y * y
+              heapq.heappush(heap, ___)
+              if len(heap) > k:
+                  ___
+          return [[x, y] for _, x, y in heap]
+scaffold_answers: ["(-d, x, y)", "heapq.heappop(heap)"]
+
+walkthrough:
+  - title: "Squared distance as the key"
+    explain: "Comparing x² + y² gives the same order as the real distance without a square root."
+    code: |
+      class Solution:
+          def kClosest(self, points: list[list[int]], k: int) -> list[list[int]]:
+              for x, y in points:
+                  d = x * x + y * y  # squared distance: same order as the real distance, no sqrt needed
+  - title: "Keep k candidates, farthest on top"
+    explain: "Push every point with a negated key; whenever there are k + 1, evict the top, the farthest one."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def kClosest(self, points: list[list[int]], k: int) -> list[list[int]]:
+              heap = []  # a max-heap (negated distances) of the k closest points so far
+              for x, y in points:
+                  d = x * x + y * y  # squared distance: same order as the real distance, no sqrt needed
+                  heapq.heappush(heap, (-d, x, y))
+                  if len(heap) > k:
+                      heapq.heappop(heap)  # evict the farthest of the k + 1
+              return [[x, y] for _, x, y in heap]
+
+complexity:
+  solution: {time: "O(n log k)", space: "O(k)"}
+
+faq:
+  - q: "Isn't heapq.nsmallest(k, points, key=...) the same thing?"
+    a: "Essentially yes; it uses a size-k heap internally. Writing it yourself shows the idea and works for streams."
+  - q: "Why not a min-heap of all points and k pops?"
+    a: "That's O(n + k log n): also fine. The size-k max-heap uses O(k) memory and works when points arrive one at a time."
+follow_ups:
+  - q: "Points arrive in a stream and you answer after each one."
+    a: "The size-k max-heap already works incrementally: each point costs O(log k)."
+  - q: "Find the answer in O(n) average time."
+    a: "Quickselect on squared distances: partition around a pivot until the pivot lands at position k."
+key_points:
+  - "k smallest → max-heap of size k (k largest → min-heap of size k)."
+  - "Compare squared distances; no sqrt."
+  - "Push, then pop if size > k."
+  - "O(n log k) time, O(k) space."
+
+tests:
+  - {input: {points: [[1, 3], [-2, 2]], k: 1}, tags: [basic], visible: true}
+  - {input: {points: [[3, 3], [5, -1], [-2, 4]], k: 2}, tags: [basic], visible: true}
+  - {input: {points: [[0, 1], [1, 0]], k: 2}, tags: [k-all], visible: true}
+  - {input: {points: [[3, 0], [2, 2]], k: 1}, tags: [manhattan]}
+  - {input: {points: [[0, 0], [5, 5], [-1, 1]], k: 1}, tags: [origin, basic]}
+  - {input: {points: [[7, 7], [1, 1], [-6, 0], [2, -3]], k: 3}, tags: [basic, manhattan]}
+  - {input: {points: [[4, 1]], k: 1}, tags: [k-all, single]}
+  - {input: {points: [[5, 0], [0, 4], [-3, -3], [10, 10], [1, 6]], k: 2}, tags: [basic]}
+  - {generated: {n: 20000, k: 100, seed: 4}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {points: [[3, 3], [5, -1], [-2, 4]], k: 2}}
+  - {label: "Five points, k = 2", input: {points: [[5, 0], [0, 4], [-3, -3], [10, 10], [1, 6]], k: 2}}
+
+common_mistakes:
+  - id: evicts-closest
+    file: mutants/evicts_closest.py
+    tags: [basic]
+    message: "The distance isn't negated, so heapq keeps a **min**-heap and each eviction throws away the **closest** point."
+    fix_hint: "Push (-d, x, y) so the farthest point is on top."
+  - id: manhattan
+    file: mutants/manhattan.py
+    tags: [manhattan]
+    message: "Using |x| + |y| ranks points by Manhattan distance; (3, 0) is then 'closer' than (2, 2), although √9 > √8."
+    fix_hint: "Use x * x + y * y."
+  - id: keeps-k-minus-one
+    file: mutants/keeps_k_minus_one.py
+    tags: [basic, k-all]
+    message: "Evicting when the size is ≥ k keeps only k − 1 points."
+    fix_hint: "Pop only when len(heap) > k."

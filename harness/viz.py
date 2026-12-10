@@ -97,6 +97,26 @@ class Viz:
         getter = root if callable(root) else (lambda r=root: r)
         return self._register("tree", name, getter, ids={}, **opts)
 
+    def heap(self, name: str, obj: Any, show: Any = None, **opts: Any) -> Any:
+        """A list kept as a binary heap (heapq), drawn as the tree it encodes: index i has children 2i+1 and 2i+2.
+        Pointers and marks name list indices. `show` maps an item to what is drawn (e.g. lambda x: -x for a
+        max-heap stored as negatives)."""
+        return self._register("heap", name, obj, show=show, **opts)
+
+    def _heap_snapshot(self, s: Dict[str, Any], pointers: Optional[Dict[str, Any]],
+                       marks: Optional[Dict[Any, str]]) -> Dict[str, Any]:
+        items = list(s["obj"])
+        show = s["opts"].get("show") or (lambda x: x)
+        n = len(items)
+        nodes = [[i, _jsonable(show(x)), 2 * i + 1 if 2 * i + 1 < n else None, 2 * i + 2 if 2 * i + 2 < n else None]
+                 for i, x in enumerate(items)]
+        entry: Dict[str, Any] = {"value": {"root": 0 if n else None, "nodes": nodes}}
+        if pointers:
+            entry["pointers"] = {k: (-1 if i is None else i) for k, i in pointers.items()}
+        if marks:
+            entry["marks"] = _sorted_marks([k, m] for k, m in marks.items())
+        return entry
+
     def trie(self, name: str, root: Any, children: str = "children", end: str = "end", **opts: Any) -> Any:
         """A trie: nodes with a dict of children (char -> node) and an end-of-word flag (attribute names are
         configurable). Drawn top-down with the character on each node. Pointers and marks name nodes directly."""
@@ -218,6 +238,10 @@ class Viz:
             if s["kind"] == "tree":
                 structs.append({"name": name, "kind": "tree",
                                 **self._tree_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
+                continue
+            if s["kind"] == "heap":
+                structs.append({"name": name, "kind": "heap",
+                                **self._heap_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
                 continue
             if s["kind"] == "trie":
                 structs.append({"name": name, "kind": "trie",

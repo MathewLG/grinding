@@ -327,3 +327,19 @@ def test_trie_viz_snapshots_children_and_word_ends():
     assert labels[0][0] == "" and len(labels[0][2]) == 2
     assert ("t", True, []) in labels.values()
     assert v.frames[0]["structs"][0]["pointers"]["node"] == [k for k, x in labels.items() if x[0] == "t"][0]
+
+
+def test_heap_viz_draws_the_list_as_its_implicit_tree():
+    from harness.viz import Viz
+
+    h = [-9, -5, -7, -1]
+    v = Viz()
+    v.heap("h", h, show=lambda x: -x)
+    v.step(at="x", say="s", pointers={"h": {"top": 0}}, marks={"h": {3: "insert"}})
+    s = v.frames[0]["structs"][0]
+    assert s["kind"] == "heap"
+    assert s["value"] == {"root": 0, "nodes": [[0, 9, 1, 2], [1, 5, 3, None], [2, 7, None, None], [3, 1, None, None]]}
+    assert s["pointers"] == {"top": 0} and s["marks"] == [[3, "insert"]]
+    h.clear()
+    v.step(at="x", say="s")
+    assert v.frames[1]["structs"][0]["value"] == {"root": None, "nodes": []}

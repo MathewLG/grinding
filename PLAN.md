@@ -71,6 +71,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Linked-list primitive (`v.linked`): next arrows, back-links, cycles, several rows
 - ✅ Tree primitive (`v.tree`)
 - ✅ Trie primitive (`v.trie`): characters on nodes, word ends highlighted
+- ✅ Heap primitive (`v.heap`): a heapq list drawn as its implicit tree, with an optional display mapping (e.g. negated max-heaps)
 - ⬜ More primitives: window bracket (range rendering exists)
 - ✅ Class-design problems (`signature.design`): operation sequences (`ops`/`args`) or method pipelines (encode → decode)
 - ✅ Content: the first 34 problems: every NeetCode 150 problem in Arrays & Hashing, Two Pointers, Sliding Window, Stack and Binary Search
@@ -79,6 +80,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Linked List: all 11, plus a pattern guide (45 problems in total)
 - ✅ Trees: all 15, plus a pattern guide (60 problems in total). Problems can take a node of another input by value (`node_in`)
 - ✅ Tries: all 3, plus a pattern guide (63 problems in total)
+- ✅ Heap / Priority Queue: all 7, plus a pattern guide (70 problems in total)
 
 ## M2 — Retention ✅
 - ✅ FSRS scheduling per problem (ts-fsrs, whole days, fuzzed); the grade is suggested from rung, failed submits and time, and the debrief's self-rating replaces it
