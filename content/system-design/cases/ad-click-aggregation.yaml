@@ -1,0 +1,176 @@
+id: ad-click-aggregation
+title: Ad click aggregation
+level: advanced
+order: 24
+summary: >-
+  Count clicks per ad per minute so advertisers see results quickly and are billed correctly. Every click is money,
+  so counts must be exact, deduplicated and reproducible, even when events arrive late or twice.
+concepts: [event-streams, idempotency, time-series, sharding, estimation]
+
+requirements:
+  functional:
+    - Record every ad click and redirect the user to the advertiser's page.
+    - Report clicks per ad per minute, filterable by country and device, within a few minutes.
+    - Produce exact daily totals used for billing.
+  non_functional:
+    - About 10,000 clicks per second on average, 5× at peak.
+    - No click counted twice and none lost; results reproducible after a bug fix.
+    - The redirect itself must stay fast.
+  out_of_scope:
+    - Fraud detection models (assume a filter step exists).
+  why: >-
+    Billing turns counting into an accounting problem. Keep the raw clicks as an immutable log you can recount from,
+    aggregate them in event-time windows, and make every write idempotent so retries never double-count.
+
+estimation:
+  inputs:
+    clicks_s: {value: 10000, label: "Clicks per second (average)", min: 10, max: 1000000}
+    peak_factor: {value: 5, label: "Peak / average", min: 1, max: 20}
+    bytes_per_click: {value: 200, label: "Bytes per raw click", min: 50, max: 2000}
+    ads: {value: 2000000, label: "Active ads", min: 1000, max: 100000000}
+    filters: {value: 20, label: "Country × device combinations per ad (average)", min: 1, max: 1000}
+  outputs:
+    - {id: peak, label: "Peak clicks per second", formula: "clicks_s * peak_factor", unit: qps, stated: 50000}
+    - {id: raw_day, label: "Raw clicks per day", formula: "clicks_s * bytes_per_click * 86400", unit: bytes, stated: 170000000000,
+       note: "About 170 GB a day of raw log, kept for recounts and audits."}
+    - {id: rows_minute, label: "Aggregate rows per minute (upper bound)", formula: "ads * filters", unit: count, stated: 40000000,
+       note: "Most ads get no clicks in a given minute, so real rows are far fewer."}
+
+api:
+  - method: GET
+    path: '/c/{impression_id}'
+    response: '302 Location: advertiser URL'
+    notes: Logs the click asynchronously; the redirect never waits for counting.
+  - method: GET
+    path: '/v1/ads/{ad_id}/clicks?from=...&to=...&group_by=country'
+    response: '200 {"buckets": [{"minute": "...", "country": "BR", "clicks": 412}, ...]}'
+
+data_model:
+  entities:
+    - name: raw clicks
+      key: "click_id"
+      fields:
+        - [impression_id, string, "unique per ad shown; used to deduplicate"]
+        - [ad_id, string, ""]
+        - [event_time, timestamp, "when the user clicked, not when we received it"]
+        - [country, string, ""]
+        - [device, string, ""]
+    - name: click counts
+      key: "(ad_id, minute, country, device)"
+      fields:
+        - [clicks, int, "written with upsert by key, so replays overwrite instead of adding"]
+  why: >-
+    Raw clicks are the immutable truth; aggregates are a derived table you can delete and rebuild. Keying aggregates
+    by window and writing them with upserts makes replays safe.
+
+components:
+  - {id: users, type: client, at: [0, 1], label: "Users"}
+  - {id: redirect, type: service, at: [1, 1], label: "Click redirector"}
+  - {id: log, type: queue, at: [2, 1], label: "Click log"}
+  - {id: agg, type: worker, at: [3, 1], label: "Window aggregators"}
+  - {id: counts, type: database, at: [4, 1], label: "Click counts"}
+  - {id: query, type: service, at: [4, 0], label: "Reporting API"}
+  - {id: advertisers, type: client, at: [3, 0], label: "Advertisers"}
+  - {id: archive, type: blob_store, at: [2, 2], label: "Raw click archive"}
+  - {id: recon, type: analytics, at: [3, 2], label: "Daily reconciliation"}
+
+edges:
+  - [users, redirect]
+  - [redirect, log]
+  - [log, agg]
+  - [agg, counts]
+  - [query, counts]
+  - [advertisers, query]
+  - [log, archive]
+  - [archive, recon]
+  - [recon, counts]
+
+stages:
+  - add: [users, redirect, log, agg, counts, query, advertisers]
+    title: Log clicks, aggregate in a stream
+    say: >-
+      The redirector appends each click to a log partitioned by ad and returns the redirect immediately. Stream
+      aggregators sum clicks per ad per minute and write the totals; advertisers query the counts table.
+  - add: [archive, recon]
+    title: Archive and reconcile
+    trigger: "A bug in the aggregator undercounted one region for six hours; finance asked for corrected invoices and we had nothing to recount from."
+    say: >-
+      The log is copied to cheap object storage and kept for months. A daily batch job recounts every click exactly,
+      compares with the streaming totals, and its numbers are the ones used for billing.
+
+flows:
+  - id: click
+    title: A user clicks an ad
+    steps:
+      - {from: users, to: redirect, ms: 30, say: "The click hits /c/imp_9f2; the redirector looks up the ad's URL."}
+      - {from: redirect, to: log, ms: 3, say: "Append {impression imp_9f2, ad 77, 12:03:41, BR, mobile} to the log, then return 302."}
+      - {from: redirect, to: users, ms: 5, say: "The user lands on the advertiser's page; counting happens later."}
+      - {from: log, to: agg, ms: 200, async: true, say: "The aggregator drops imp_9f2 if it has seen it, else adds 1 to the 12:03 window."}
+      - {from: agg, to: counts, ms: 10, async: true, say: "When the watermark passes 12:04 plus slack, upsert (77, 12:03, BR, mobile) = 412."}
+  - id: report
+    title: An advertiser checks results
+    steps:
+      - {from: advertisers, to: query, ms: 30, say: "Clicks for ad 77 in the last hour, by country."}
+      - {from: query, to: counts, ms: 20, say: "Read 60 minute buckets for ad 77 and group by country."}
+
+deep_dives:
+  - title: Event time, watermarks and late clicks
+    body: >-
+      A phone offline in a tunnel may send a 12:03 click at 12:09. Windows use event time, and a watermark ("we've
+      probably seen everything before 12:05") decides when to emit. Late clicks update the window again (upsert), and
+      anything later than the allowed lateness goes to the daily reconciliation.
+  - title: Exactly-once, in practice
+    body: >-
+      The log delivers at least once. Deduplicate by impression id inside the aggregator (a window of recent ids), and
+      make the output idempotent: the counts row for a window is overwritten with the full total, not incremented, so
+      reprocessing produces the same result.
+  - title: Hot ads
+    body: >-
+      A Super Bowl ad can take 20% of all clicks. Partition by (ad, random salt) and add a second aggregation step that
+      sums the salted partial counts.
+
+failures:
+  - kill: [agg]
+    title: An aggregator crashes mid-window
+    say: >-
+      Its state is checkpointed with the log offsets. A replacement restores the checkpoint and replays from there;
+      dedup and upserts keep the totals correct.
+  - kill: [counts]
+    title: The counts database is down
+    say: >-
+      Aggregators stop committing offsets and wait; the log keeps clicks safe. Redirects never depended on it, so users
+      notice nothing and reports are just delayed.
+
+follow_ups:
+  - q: Why not increment a counter in the database on every click?
+    a: >-
+      At 50,000 clicks per second the hottest rows become a bottleneck, and a retried increment double-counts. Summing
+      in the stream and writing one idempotent row per window fixes both.
+  - q: The streaming count and the daily recount differ by 0.2%. Which wins?
+    a: >-
+      The recount from the raw log, for billing. Investigate the gap (late clicks beyond the allowed lateness, a dedup
+      bug), and show advertisers that near-real-time numbers are provisional.
+
+rubric:
+  - Keeps the redirect fast and logs clicks asynchronously.
+  - Aggregates in event-time windows with watermarks and allowed lateness.
+  - Deduplicates by impression id and writes aggregates idempotently.
+  - Keeps the raw log for replays and an exact daily reconciliation used for billing.
+  - Handles hot ads and estimates rates and storage.
+
+quiz:
+  - question: Why write each window's total with an upsert instead of incrementing?
+    options:
+      - {text: "Replays after a crash overwrite the same row instead of double-counting", correct: true, why: "Idempotent output."}
+      - {text: "Upserts are faster than increments", correct: false, why: "Speed isn't the point."}
+      - {text: "The database doesn't support increments", correct: false, why: "It does; they aren't safe under retries."}
+  - question: A click made at 12:03 arrives at 12:09. Which window counts it?
+    options:
+      - {text: "12:03, because windows use event time", correct: true, why: "Billing follows when the click happened."}
+      - {text: "12:09, when it arrived", correct: false, why: "That's processing time; reports would shift."}
+      - {text: "It's dropped", correct: false, why: "Only clicks beyond the allowed lateness go to reconciliation."}
+  - question: Why keep the raw clicks after aggregating?
+    options:
+      - {text: "To recount exactly after bugs and to audit invoices", correct: true, why: "Aggregates are derived and can be rebuilt."}
+      - {text: "To serve the reporting API", correct: false, why: "That reads aggregates."}
+      - {text: "Regulations require deleting them", correct: false, why: "The opposite reason to keep them."}

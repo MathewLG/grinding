@@ -1,0 +1,176 @@
+id: search-engine
+title: Search engine
+level: advanced
+order: 21
+summary: >-
+  Answer keyword searches over billions of web pages in a fraction of a second, ranked by relevance. Crawled pages
+  are turned into a sharded inverted index offline; queries fan out to every shard and merge the best results.
+concepts: [inverted-index, sharding, replication, caching, estimation, event-streams]
+
+requirements:
+  functional:
+    - Search by keywords and phrases; return 10 ranked results with snippets.
+    - New and changed pages become searchable within hours (news within minutes).
+  non_functional:
+    - Results in under 300 ms at the 99th percentile.
+    - Tens of thousands of queries per second; highly available.
+  out_of_scope:
+    - The crawler (see the web crawler case), ads, personalization, images.
+  why: >-
+    The index is far too big for one machine, and every query must look at all of it within a fraction of a second.
+    That means partitioning by document, querying all partitions in parallel, and replicating each partition for load
+    and failures.
+
+estimation:
+  inputs:
+    docs: {value: 10000000000, label: "Pages indexed", min: 1000000, max: 100000000000}
+    index_bytes_per_doc: {value: 2000, label: "Index bytes per page", min: 200, max: 20000}
+    shard_bytes: {value: 200000000000, label: "Index bytes per shard (fits in memory and fast disk)", min: 10000000000, max: 2000000000000}
+    qps: {value: 50000, label: "Queries per second", min: 100, max: 1000000}
+    replica_qps: {value: 1000, label: "Queries per second one shard replica serves", min: 50, max: 10000}
+  outputs:
+    - {id: index_size, label: "Index size", formula: "docs * index_bytes_per_doc", unit: bytes, stated: 20000000000000}
+    - {id: shards, label: "Document shards", formula: "ceil(index_size / shard_bytes)", unit: count, stated: 100}
+    - {id: replicas, label: "Replicas per shard for the query load", formula: "ceil(qps / replica_qps)", unit: count, stated: 50,
+       note: "Every query hits every shard, so each shard needs the full QPS: 100 shards × 50 replicas = 5,000 servers."}
+
+api:
+  - method: GET
+    path: /search?q=consistent+hashing&page=1
+    response: '200 {"results": [{"url": "...", "title": "...", "snippet": "..."}], "total": 1240000}'
+
+data_model:
+  entities:
+    - name: index shard
+      key: term
+      fields:
+        - [posting_list, "doc ids with positions", "sorted, compressed"]
+    - name: doc store (per shard)
+      key: doc_id
+      fields:
+        - [url, string, ""]
+        - [title, text, ""]
+        - [text, "compressed", "for snippets"]
+        - [static_rank, float, "a precomputed quality score"]
+  why: >-
+    Each shard is a complete index of its documents, plus the documents themselves for snippets. A static quality
+    score lets shards stop early: posting lists sorted by quality reach good results without reading everything.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: frontend, type: service, at: [2, 1], label: "Query frontend"}
+  - {id: cache, type: cache, at: [2, 0], label: "Results cache"}
+  - {id: s1, type: search_index, at: [3, 0], label: "Index shard 1"}
+  - {id: s2, type: search_index, at: [3, 1], label: "Index shard 2"}
+  - {id: s3, type: search_index, at: [3, 2], label: "Index shard N"}
+  - {id: pages, type: queue, at: [5, 1], label: "Crawled pages"}
+  - {id: indexer, type: worker, at: [4, 1], label: "Indexers"}
+
+edges:
+  - [client, lb]
+  - [lb, frontend]
+  - [frontend, cache]
+  - [frontend, s1]
+  - [frontend, s2]
+  - [frontend, s3]
+  - [pages, indexer]
+  - [indexer, s1]
+  - [indexer, s2]
+  - [indexer, s3]
+
+stages:
+  - add: [client, lb, frontend, s1, pages, indexer]
+    title: One index
+    say: >-
+      Indexers consume crawled pages and build an inverted index; the frontend queries it. Fine for millions of pages;
+      the web is thousands of times larger.
+  - add: [s2, s3]
+    title: Shard by document, scatter and gather
+    trigger: "The index reached 20 TB; one machine can't hold it, and a query scanning it took seconds."
+    say: >-
+      Split documents across 100 shards. The frontend sends each query to all shards in parallel; each returns its top
+      results with scores, and the frontend merges them and fetches snippets. Each shard is replicated many times to
+      serve the query rate.
+  - add: [cache]
+    title: Cache popular queries
+    trigger: "A fifth of all queries are the same few thousand searches, each costing 100 shard lookups."
+    say: >-
+      Cache final result pages for popular queries for a few minutes. Every hit saves a fan-out to 100 shards.
+
+flows:
+  - id: query
+    title: Run a query
+    steps:
+      - {from: client, to: lb, ms: 40, say: "Search for 'consistent hashing'."}
+      - {from: lb, to: frontend, ms: 1, say: "A frontend parses and normalizes the query."}
+      - {from: frontend, to: cache, ms: 1, say: "Not a popular query right now: a cache miss."}
+      - {from: frontend, to: s1, ms: 30, say: "Send it to a replica of every shard at once; each intersects two posting lists and scores its top 10."}
+      - {from: frontend, to: s2, ms: 30, say: "All shards answer in parallel; the slowest replica sets the latency, so slow ones are retried on another replica (hedged requests)."}
+      - {from: frontend, to: s3, ms: 30, say: "The frontend merges 100 top-10 lists into the global top 10."}
+      - {from: frontend, to: lb, ms: 10, say: "Fetch snippets from the shards that own the winners, cache the page, and respond."}
+      - {from: lb, to: client, ms: 40, say: "Results."}
+  - id: index
+    title: Index a new page
+    steps:
+      - {from: pages, to: indexer, ms: 100, say: "A newly crawled page arrives on the stream."}
+      - {from: indexer, to: s2, ms: 500, say: "The document's shard is chosen by hashing its id; the indexer adds it to a small new segment there, searchable within minutes and merged into larger segments later."}
+
+deep_dives:
+  - title: Tail latency with fan-out
+    body: >-
+      With 100 shards, a query is as slow as the slowest of 100 replicas. If 1% of requests are slow, most queries hit
+      at least one. Mitigations: send a backup request to another replica if the first hasn't answered within the 95th
+      percentile time, return partial results when a shard is late, and keep shards small enough to answer quickly.
+  - title: Ranking in two phases
+    body: >-
+      Shards compute a cheap score (term relevance plus static quality) to pick a few hundred candidates; the frontend
+      or a ranking service reorders the merged candidates with a more expensive model. Expensive scoring never runs on
+      millions of matches.
+
+failures:
+  - kill: [s2]
+    title: A shard's replica dies
+    say: >-
+      The frontend sends that shard's requests to other replicas. If every replica of a shard were down, results would
+      be missing 1% of the web; returning partial results is better than failing the query.
+  - kill: [indexer]
+    title: Indexers stop
+    say: >-
+      Search keeps serving the existing index; new pages wait in the stream and become searchable later. Freshness
+      suffers, availability doesn't.
+
+follow_ups:
+  - q: How do you make breaking news searchable in minutes?
+    a: >-
+      Keep a small, separate real-time index for very recent pages, queried alongside the main one, and merge results.
+      The main index is rebuilt or merged on a slower cycle.
+  - q: Why shard by document rather than by term?
+    a: >-
+      Term sharding sends each query only to shards owning its terms, but common terms' posting lists are enormous and
+      intersections cross machines. Document shards are balanced, independent and simple to replicate.
+
+rubric:
+  - Estimates index size and derives shard and replica counts.
+  - Uses inverted indexes sharded by document with scatter-gather.
+  - Replicates shards for load and failures.
+  - Addresses tail latency (hedged requests, partial results).
+  - Separates indexing from serving and explains freshness.
+  - Caches popular queries; ranks in two phases.
+
+quiz:
+  - question: Every query hits all 100 shards. What does that mean for each shard?
+    options:
+      - {text: "Each shard must handle the full query rate, so it's replicated many times", correct: true, why: "Scatter-gather multiplies load per shard."}
+      - {text: "Each shard handles 1% of queries", correct: false, why: "That's term sharding or key routing, not this."}
+      - {text: "Shards don't need replicas", correct: false, why: "They need many."}
+  - question: Why do hedged requests help?
+    options:
+      - {text: "A query waits for the slowest shard; a backup request to another replica cuts the tail", correct: true, why: "The first answer wins."}
+      - {text: "They reduce the total load", correct: false, why: "They add a little load."}
+      - {text: "They improve ranking", correct: false, why: "They're about latency."}
+  - question: Indexers stop for an hour. What do users notice?
+    options:
+      - {text: "Only that very new pages don't show up yet", correct: true, why: "Serving uses the existing index."}
+      - {text: "Search is down", correct: false, why: "Serving is separate."}
+      - {text: "Results are random", correct: false, why: "No."}

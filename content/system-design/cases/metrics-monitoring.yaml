@@ -1,0 +1,180 @@
+id: metrics-monitoring
+title: Metrics and monitoring
+level: advanced
+order: 20
+summary: >-
+  Collect metrics from every server and service, store them for dashboards and alerts, and keep working during the
+  incidents it exists to detect. Write volume is huge, queries are time ranges, and alerts must be reliable.
+concepts: [time-series, event-streams, inverted-index, sharding, replication, estimation]
+
+requirements:
+  functional:
+    - Services and hosts emit metrics (counters, gauges, histograms) with labels.
+    - Dashboards query series over time ranges and aggregate across labels.
+    - Alert rules evaluate every minute and notify on-call engineers.
+  non_functional:
+    - Ingest tens of millions of points per second.
+    - Dashboards load in about a second for the last hours; long ranges use rollups.
+    - Alerting keeps working when parts of the infrastructure are down.
+  out_of_scope:
+    - Logs and distributed tracing (separate systems).
+  why: >-
+    Points are tiny, numerous and append-only, and almost every query is "these series over this window". That calls
+    for a time-series store with compression and rollups, fed through a buffer that absorbs bursts.
+
+estimation:
+  inputs:
+    hosts: {value: 100000, label: "Hosts and containers reporting", min: 100, max: 10000000}
+    series_per_host: {value: 2000, label: "Series per host", min: 10, max: 100000}
+    interval_s: {value: 10, label: "Seconds between samples", min: 1, max: 300}
+    bytes_per_point: {value: 2, label: "Compressed bytes per point", min: 1, max: 16}
+    raw_days: {value: 15, label: "Days of raw data kept", min: 1, max: 365}
+  outputs:
+    - {id: series, label: "Active series", formula: "hosts * series_per_host", unit: count, stated: 200000000}
+    - {id: points_s, label: "Points per second", formula: "series / interval_s", unit: qps, stated: 20000000}
+    - {id: raw_storage, label: "Raw storage", formula: "points_s * bytes_per_point * 86400 * raw_days", unit: bytes, stated: 52000000000000,
+       note: "About 50 TB after compression; rollups for older data are far smaller."}
+
+api:
+  - method: POST
+    path: /v1/write
+    request: 'batch of (series labels, timestamp, value) from an agent, compressed'
+    response: '204'
+    notes: Agents on each host batch every few seconds and retry with backoff.
+  - method: GET
+    path: '/v1/query?q=sum by (service) (rate(http_requests_total{status="500"}[5m]))&start=...&end=...&step=60'
+    response: '200 {"series": [...]}'
+
+data_model:
+  entities:
+    - name: series index
+      key: "label=value"
+      fields:
+        - [series_ids, "sorted list", "an inverted index from label values to series"]
+    - name: chunks
+      key: "(series_id, time window)"
+      fields:
+        - [points, "compressed timestamps and values", "2 hours per chunk, immutable once closed"]
+    - name: rollups
+      key: "(series_id, resolution, window)"
+      fields:
+        - [min, float, ""]
+        - [max, float, ""]
+        - [sum, float, ""]
+        - [count, int, ""]
+  why: >-
+    Label lookups use an inverted index; data lives in compressed, immutable chunks per series. Rollups keep sums and
+    counts (not averages) so they combine correctly across hosts and windows.
+
+components:
+  - {id: agents, type: client, at: [0, 1], label: "Host agents"}
+  - {id: ingest, type: service, at: [1, 1], label: "Ingest"}
+  - {id: buffer, type: queue, at: [2, 1], label: "Write buffer"}
+  - {id: tsdb, type: shard, at: [3, 1], label: "TSDB shards"}
+  - {id: rollup, type: worker, at: [3, 2], label: "Rollup jobs"}
+  - {id: cold, type: blob_store, at: [4, 2], label: "Old chunks"}
+  - {id: query, type: service, at: [3, 0], label: "Query service"}
+  - {id: alerts, type: worker, at: [4, 0], label: "Alert evaluator"}
+  - {id: dash, type: client, at: [2, 0], label: "Dashboards"}
+
+edges:
+  - [agents, ingest]
+  - [ingest, buffer]
+  - [buffer, tsdb]
+  - [tsdb, rollup]
+  - [rollup, cold]
+  - [query, tsdb]
+  - [dash, query]
+  - [alerts, query]
+
+stages:
+  - add: [agents, ingest, tsdb, query, dash]
+    title: Write straight into a time-series store
+    say: >-
+      Agents push batches to an ingest tier that writes into a time-series database sharded by series. Dashboards query
+      it. Works until a deploy makes every host restart and resend at once.
+  - add: [buffer]
+    title: Buffer writes
+    trigger: "A fleet-wide restart sent 10× the usual points for five minutes; the database fell over and we lost metrics during the incident."
+    say: >-
+      Ingest appends batches to a partitioned log first; database writers consume at their own pace. Bursts become lag
+      instead of errors, and a database restart doesn't lose data.
+  - add: [rollup, cold, alerts]
+    title: Rollups, cold storage and alerting
+    trigger: "A 90-day dashboard read 4 billion raw points and timed out; alerts ran inside the dashboard service and died with it."
+    say: >-
+      Background jobs compute 1-minute and 1-hour rollups and move old chunks to object storage. A separate, replicated
+      alert evaluator runs rules every minute against the query service, independent of dashboards.
+
+flows:
+  - id: write
+    title: Ingest a batch
+    steps:
+      - {from: agents, to: ingest, ms: 20, say: "Every 10 seconds an agent sends 2,000 points, compressed."}
+      - {from: ingest, to: buffer, ms: 3, say: "Validate, check cardinality limits, append to the partition for this series range."}
+      - {from: buffer, to: tsdb, ms: 50, async: true, say: "A writer consumes the batch and appends points to in-memory chunks, flushed to disk every two hours."}
+  - id: alert
+    title: Evaluate an alert
+    steps:
+      - {from: alerts, to: query, ms: 2, say: "Every minute: is the 5xx rate for 'cart' above 1% for 5 minutes?"}
+      - {from: query, to: tsdb, ms: 30, say: "Find the matching series by labels, read the last 5 minutes, compute the rate."}
+      - {from: query, to: alerts, ms: 2, say: "1.8%: the rule fires and the evaluator pages on-call (deduplicated across evaluator replicas)."}
+
+deep_dives:
+  - title: Cardinality limits
+    body: >-
+      One bad label (a request id, a user id) can create millions of series and exhaust memory for everyone. Enforce
+      per-metric and per-tenant series limits at ingest, reject or drop offending labels, and show teams their
+      cardinality so they fix it at the source.
+  - title: Monitoring the monitor
+    body: >-
+      The system must work during outages. Run alert evaluation in more than one region, alert on missing data ("no
+      points from cart for 5 minutes"), and keep a tiny independent "dead man's switch" check that pages if the
+      monitoring itself goes quiet.
+
+failures:
+  - kill: [tsdb]
+    title: A TSDB shard is down
+    say: >-
+      Writes for its series wait in the buffer, so nothing is lost; queries over those series show a gap and say the
+      data is incomplete. Replicated shards serve reads from a replica.
+  - kill: [alerts]
+    title: An alert evaluator instance dies
+    say: >-
+      A second replica evaluates the same rules; notifications are deduplicated by rule and time. A watchdog alerts if
+      no evaluator has reported recently.
+
+follow_ups:
+  - q: Push or pull for collecting metrics?
+    a: >-
+      Pull (a scraper polls each target) makes it obvious when a target is down and keeps control central; push suits
+      short-lived jobs and targets behind firewalls. Many setups use pull inside a cluster and push at the edges.
+  - q: How do you compute a p99 latency across 500 servers?
+    a: >-
+      Not by averaging per-server p99s. Each server records a histogram (counts per latency bucket); add the buckets
+      across servers and read the 99th percentile from the combined histogram.
+
+rubric:
+  - Estimates points per second and storage, with compression.
+  - Uses a time-series store with an inverted index on labels.
+  - Buffers ingest through a log to absorb bursts.
+  - Downsamples into rollups with sums and counts, and tiers old data.
+  - Separates alerting from dashboards and makes it redundant.
+  - Guards against high cardinality.
+
+quiz:
+  - question: Why buffer writes in a log before the database?
+    options:
+      - {text: "Bursts become lag instead of errors, and database restarts don't lose points", correct: true, why: "The log absorbs and retains."}
+      - {text: "It compresses better", correct: false, why: "Compression happens in the database."}
+      - {text: "Dashboards read from it", correct: false, why: "They read the database."}
+  - question: How do you get a correct p99 across servers?
+    options:
+      - {text: "Merge per-server histograms and read the percentile from the sum", correct: true, why: "Percentiles of averages are meaningless."}
+      - {text: "Average the per-server p99s", correct: false, why: "That's not a percentile of the combined data."}
+      - {text: "Take the maximum p99", correct: false, why: "That overstates it."}
+  - question: Someone adds a request_id label to a metric. What happens?
+    options:
+      - {text: "Every request creates a new series and memory explodes", correct: true, why: "High cardinality; ingest limits should reject it."}
+      - {text: "Nothing; labels are free", correct: false, why: "Each combination is a series."}
+      - {text: "Queries get more precise", correct: false, why: "They get slower and the system degrades."}

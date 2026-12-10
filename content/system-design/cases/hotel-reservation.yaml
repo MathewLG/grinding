@@ -1,0 +1,184 @@
+id: hotel-reservation
+title: Hotel reservations
+level: advanced
+order: 25
+summary: >-
+  Let guests search hotels, see prices and book a room type for a range of nights, without ever selling more rooms
+  than exist (unless the hotel allows a little overbooking on purpose). Reads dwarf writes, but writes must be exact.
+concepts: [transactions, idempotency, caching, replication, sql-vs-nosql, estimation]
+
+requirements:
+  functional:
+    - Search hotels by city and dates and show available room types with prices.
+    - Reserve a room type for a range of nights, pay, and receive a confirmation.
+    - Cancel a reservation and release the nights.
+  non_functional:
+    - About 5,000 hotels and 1 million rooms; bookings are modest, browsing is heavy.
+    - Never sell more nights than the inventory (plus a configured overbooking margin).
+    - A double click or retry must not create two reservations.
+  out_of_scope:
+    - Dynamic pricing algorithms and loyalty programs.
+  why: >-
+    The hard part is a small amount of contended inventory: one row per (hotel, room type, night). A relational
+    database with transactions fits that perfectly, and browsing can be served from caches and replicas.
+
+estimation:
+  inputs:
+    rooms: {value: 1000000, label: "Rooms across all hotels", min: 1000, max: 100000000}
+    occupancy: {value: 0.7, label: "Average occupancy", min: 0.1, max: 1}
+    nights_per_stay: {value: 3, label: "Nights per reservation", min: 1, max: 30}
+    views_per_booking: {value: 100, label: "Page views per booking", min: 1, max: 10000}
+    room_types: {value: 100000, label: "(hotel, room type) pairs", min: 100, max: 10000000}
+  outputs:
+    - {id: bookings_day, label: "Reservations per day", formula: "rooms * occupancy / nights_per_stay", unit: count, stated: 230000}
+    - {id: booking_qps, label: "Reservations per second", formula: "bookings_day / 86400", unit: qps, stated: 3,
+       note: "Tiny: one database primary handles it easily."}
+    - {id: view_qps, label: "Page views per second", formula: "booking_qps * views_per_booking", unit: qps, stated: 270}
+    - {id: inventory_rows, label: "Inventory rows for 2 years", formula: "room_types * 730", unit: count, stated: 73000000}
+
+api:
+  - method: GET
+    path: '/v1/hotels?city=lisbon&checkin=2027-03-10&checkout=2027-03-13'
+    response: '200 {"hotels": [{"id": 12, "room_types": [{"id": "dbl", "price": 140, "available": true}]}]}'
+  - method: POST
+    path: /v1/reservations
+    request: '{"hotel_id": 12, "room_type": "dbl", "checkin": "2027-03-10", "checkout": "2027-03-13"} with an Idempotency-Key header'
+    response: '201 {"reservation_id": "r_81", "status": "pending_payment"}'
+    notes: The key is generated when the booking page loads, so a double submit reuses it.
+  - method: DELETE
+    path: '/v1/reservations/{id}'
+    response: '200 {"status": "cancelled"}'
+
+data_model:
+  entities:
+    - name: room_inventory
+      key: "(hotel_id, room_type, night)"
+      fields:
+        - [total, int, "rooms of this type"]
+        - [reserved, int, "nights sold so far"]
+    - name: reservations
+      key: reservation_id
+      fields:
+        - [idempotency_key, string, "unique"]
+        - [hotel_id, int, ""]
+        - [room_type, string, ""]
+        - [checkin, date, ""]
+        - [checkout, date, ""]
+        - [status, string, "pending_payment, confirmed, cancelled"]
+  why: >-
+    Counting per night instead of assigning room numbers keeps the check simple: a stay is allowed if every night
+    has reserved < total × 1.1. A unique index on the idempotency key turns double submits into a lookup.
+
+components:
+  - {id: guests, type: client, at: [0, 1], label: "Guests"}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: search, type: service, at: [2, 0], label: "Hotel search"}
+  - {id: cache, type: cache, at: [3, 0], label: "Hotel & price cache"}
+  - {id: replica, type: replica, at: [4, 0], label: "Read replicas"}
+  - {id: booking, type: service, at: [2, 1], label: "Reservation service"}
+  - {id: db, type: database, at: [3, 1], label: "Inventory DB"}
+  - {id: payments, type: service, at: [2, 2], label: "Payment service"}
+
+edges:
+  - [guests, lb]
+  - [lb, search]
+  - [lb, booking]
+  - [search, cache]
+  - [cache, replica]
+  - [replica, db]
+  - [booking, db]
+  - [booking, payments]
+
+stages:
+  - add: [guests, lb, booking, db]
+    title: One database with transactions
+    say: >-
+      A reservation runs one transaction: check every night of the stay, increment reserved, insert the reservation.
+      At 3 bookings per second a single relational primary is plenty.
+  - add: [search, cache, replica]
+    title: Serve browsing from caches and replicas
+    trigger: "Browsing traffic is 100× bookings; search queries started slowing down the reservation transactions."
+    say: >-
+      Search reads hotel details and prices from a cache and availability from read replicas. Results may be a few
+      seconds stale, which is fine because the booking transaction checks the primary.
+  - add: [payments]
+    title: Pay after holding the room
+    trigger: "Guests paid and then found the room was gone, leading to refunds and angry emails."
+    say: >-
+      Reserve first (status pending_payment, held for 10 minutes), then charge through the payment service with the
+      reservation id as the idempotency key, then confirm. Holds that expire are released by a cleanup job.
+
+flows:
+  - id: book
+    title: Book 3 nights
+    steps:
+      - {from: guests, to: lb, ms: 30, say: "POST /v1/reservations for a double room, March 10–13, key k_7c1."}
+      - {from: lb, to: booking, ms: 2, say: "Route to any reservation server."}
+      - {from: booking, to: db, ms: 15, say: "BEGIN; lock 3 inventory rows; all have reserved < total × 1.1; increment each; insert r_81; COMMIT."}
+      - {from: booking, to: payments, ms: 400, say: "Charge 420 € with idempotency key r_81."}
+      - {from: booking, to: db, ms: 5, say: "Payment succeeded: mark r_81 confirmed."}
+  - id: search
+    title: Search Lisbon
+    steps:
+      - {from: guests, to: lb, ms: 30, say: "Hotels in Lisbon for March 10–13."}
+      - {from: lb, to: search, ms: 2, say: "Route to the search service."}
+      - {from: search, to: cache, ms: 2, say: "Hotel details and prices are cached; availability for these nights is a miss."}
+      - {from: cache, to: replica, ms: 10, say: "Read availability from a replica; maybe a few seconds behind, which is fine for browsing."}
+
+deep_dives:
+  - title: Locking the right rows
+    body: >-
+      Two guests booking the last room for overlapping stays both touch the shared night. Either lock the inventory
+      rows (SELECT ... FOR UPDATE, always in date order to avoid deadlocks) or use a conditional update ("set reserved
+      = reserved + 1 where reserved < limit") and check that every night was updated.
+  - title: Scaling beyond one database
+    body: >-
+      If inventory ever outgrows one primary, shard by hotel_id. A reservation touches only one hotel, so every
+      transaction stays on one shard and no distributed transaction is needed.
+
+failures:
+  - kill: [db]
+    title: The primary database fails
+    say: >-
+      A synchronous replica is promoted; bookings fail for under a minute and clients retry with the same idempotency
+      key. Committed reservations survive because the replica had them.
+  - kill: [payments]
+    title: Payments are down
+    say: >-
+      Reservations stay pending and holds expire after 10 minutes, releasing the nights. The page tells guests to try
+      again; nobody is charged for a room they didn't get.
+
+follow_ups:
+  - q: Why count nights per room type instead of assigning room 304?
+    a: >-
+      Guests book a type, not a room; assigning specific rooms at check-in is simpler and lets the hotel shuffle. The
+      count per night is the only invariant that matters for selling.
+  - q: How does overbooking fit in?
+    a: >-
+      Hotels expect some no-shows, so the limit becomes total × (1 + margin), configured per hotel. The check is the
+      same; only the limit changes.
+
+rubric:
+  - Estimates bookings per second and sees that writes are small.
+  - Models inventory per (hotel, room type, night).
+  - Uses a transaction or conditional update to prevent overselling.
+  - Makes reservation creation idempotent.
+  - Serves browsing from caches and replicas while booking checks the primary.
+  - Holds inventory before payment and releases expired holds.
+
+quiz:
+  - question: Why is a single relational database enough here?
+    options:
+      - {text: "Bookings are a few per second; browsing goes to caches and replicas", correct: true, why: "The write rate is tiny."}
+      - {text: "Hotels have few rooms", correct: false, why: "A million rooms; the write rate is what matters."}
+      - {text: "Relational databases scale writes infinitely", correct: false, why: "They don't; we just don't need it."}
+  - question: How do you stop two guests from getting the last room?
+    options:
+      - {text: "A transaction that locks or conditionally updates every night of the stay", correct: true, why: "The check and the increment are atomic."}
+      - {text: "Check availability on the search page", correct: false, why: "That read can be stale."}
+      - {text: "Add more replicas", correct: false, why: "Replicas don't serialize writes."}
+  - question: A guest double-clicks Book. What prevents two reservations?
+    options:
+      - {text: "The same idempotency key hits a unique index and returns the first reservation", correct: true, why: "Retries become lookups."}
+      - {text: "Disabling the button", correct: false, why: "Helps, but retries also come from networks."}
+      - {text: "The payment provider", correct: false, why: "The reservation would already exist."}

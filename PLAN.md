@@ -168,8 +168,9 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Advanced case studies, batch 1: video streaming, file sync, ride sharing, proximity search, ticket booking,
   payment system, distributed message queue (19 cases). New concepts: geospatial indexing, transactions and
   isolation, idempotency and delivery guarantees, logs and event streams (21).
-- ⬜ Advanced case studies, batch 2: metrics & monitoring, search engine, collaborative editing, top-K, ad-click
-  aggregation, hotel reservation, stock exchange
+- ✅ Advanced case studies, batch 2: metrics & monitoring, search engine, collaborative editing, top-K, ad-click
+  aggregation, hotel reservation, stock exchange (26 cases). New concepts: inverted indexes, probabilistic
+  structures, time-series storage, clocks and ordering (25).
 - ⬜ Remaining concept pages from SPEC §12.1
 - ⬜ Remaining simulations: quorum, load balancing, CAP, fan-out, geospatial, probabilistic structures, clocks
 - ⬜ "Spot the bottleneck" drill (needs authored traffic numbers per case)
