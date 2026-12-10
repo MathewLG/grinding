@@ -1,0 +1,166 @@
+id: remove-covered-intervals
+title: Remove Covered Intervals
+difficulty: medium
+pattern: intervals
+subpattern: sort by start, track the furthest end
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/remove-covered-intervals/
+
+statement: |
+  You are given distinct intervals `[a, b]` with `a < b`. Interval `[a, b]` is **covered** by
+  `[c, d]` when `c ≤ a` and `b ≤ d`. Remove every interval that is covered by another one and return how many
+  remain.
+examples:
+  - input: {intervals: [[1, 6], [1, 3], [4, 6], [7, 9]]}
+    output: 2
+    explanation: "[1, 3] and [4, 6] lie inside [1, 6]; [1, 6] and [7, 9] remain."
+  - input: {intervals: [[0, 10], [5, 12]]}
+    output: 2
+    explanation: "They overlap, but neither contains the other."
+  - input: {intervals: [[2, 5]]}
+    output: 1
+constraints:
+  - "1 ≤ intervals.length ≤ 1000"
+  - "0 ≤ a < b ≤ 10^5, all intervals distinct"
+
+signature:
+  fn: removeCoveredIntervals
+  params: [{name: intervals, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  Containment between intervals: after sorting by start, "is this interval inside an earlier one?" only depends on
+  the furthest end seen so far. Ties on start need the longer interval first.
+
+pattern_quiz:
+  - {pattern: intervals, correct: true, why: "Sort by (start, −end), sweep with the furthest end so far; covered ones don't extend it."}
+  - {pattern: stack, why: "A stack isn't needed: a single 'furthest end' summarizes all earlier intervals."}
+  - {pattern: two-pointers, why: "Comparing pairs is the O(n²) brute force; the sort makes one pass enough."}
+  - {pattern: greedy, why: "The sweep makes no choices; it's an interval sort-and-scan."}
+
+approach_quiz:
+  - question: "Why sort equal starts with the longest interval first?"
+    options:
+      - {text: "So that [1, 3] comes after [1, 6] and is seen as covered; in the other order [1, 3] would be counted first", correct: true, why: "With the longer first, the shorter one's end is ≤ the furthest end."}
+      - {text: "It doesn't matter", why: "[[1, 3], [1, 6]] in that order would count both."}
+      - {text: "To make the sort stable", why: "It's about which of the two is recognized as covered."}
+  - question: "After sorting, when is the current interval covered?"
+    options:
+      - {text: "When its end is ≤ the furthest end of the earlier intervals", correct: true, why: "Every earlier interval starts no later, so the one reaching furthest contains it."}
+      - {text: "When it overlaps the previous interval", why: "Overlapping isn't containing ([0, 10] and [5, 12])."}
+      - {text: "When its start equals an earlier start", why: "That's neither necessary nor sufficient."}
+
+lesson:
+  intuition: |
+    Line the intervals up by start. For [[1, 6], [1, 3], [4, 6], [7, 9]] that's [1, 6], [1, 3], [4, 6], [7, 9]
+    (longest first on the tie). Every earlier interval starts no later than the current one, so the current one is
+    covered exactly when some earlier interval reaches at least as far right. Remember only the furthest end.
+  brute_force: |
+    Check every interval against every other: O(n²) pairs, four million for 2000 intervals.
+  bottleneck: |
+    Of all earlier intervals, only the one reaching furthest right matters, because they all start early enough.
+  key_insight: |
+    Sort by `(start, −end)`. Sweep with `max_end`: if `end > max_end`, the interval isn't covered (count it, update
+    `max_end`); otherwise it's covered.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **max_end is the furthest end among the intervals processed so far**, and remaining counts those not covered by
+    any of them.
+  complexity: |
+    - **Time O(n log n)** for the sort.
+    - **Space O(n)** for the sorted copy.
+  edge_cases: |
+    - **One interval:** 1.
+    - **Same start, different ends:** the shorter one is covered.
+    - **Same end, different starts:** the later-starting one is covered (≤ max_end).
+
+hints:
+  - "If intervals are sorted by start, which earlier intervals could contain the current one?"
+  - "Of those, which single number tells you whether one of them contains it?"
+  - "Sort by (start, −end); covered iff end ≤ the furthest end so far."
+pseudocode: |
+  ```
+  sort by (start, -end)
+  remaining = 0; max_end = -inf
+  for start, end:
+    if end > max_end: remaining += 1; max_end = end
+  return remaining
+  ```
+scaffold: |
+  class Solution:
+      def removeCoveredIntervals(self, intervals: list[list[int]]) -> int:
+          intervals = sorted(intervals, key=lambda iv: ___)
+          remaining = 0
+          max_end = float("-inf")
+          for start, end in intervals:
+              if ___:
+                  remaining += 1
+                  max_end = end
+          return remaining
+scaffold_answers: ["(iv[0], -iv[1])", "end > max_end"]
+
+walkthrough:
+  - title: "Sort, then compare with the furthest end"
+    explain: "With starts in order (longest first on ties), an interval is covered exactly when it doesn't reach past the furthest end so far."
+    code: |
+      class Solution:
+          def removeCoveredIntervals(self, intervals: list[list[int]]) -> int:
+              intervals = sorted(intervals, key=lambda iv: (iv[0], -iv[1]))  # by start; same start: longest first
+              remaining = 0
+              max_end = float("-inf")  # furthest end among the intervals seen so far
+              for start, end in intervals:
+                  if end > max_end:  # not inside any earlier interval (they all start no later)
+                      remaining += 1
+                      max_end = end
+              return remaining
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+
+faq:
+  - q: "Why don't I need the start in the comparison?"
+    a: "The sort already guarantees every earlier interval starts no later. Only the end decides."
+  - q: "What if intervals could repeat?"
+    a: "Two identical intervals cover each other; you'd keep one of them, which this sweep already does (the second has end ≤ max_end)."
+follow_ups:
+  - q: "Return the remaining intervals."
+    a: "Append [start, end] where the count is incremented."
+  - q: "Count, for each interval, how many intervals cover it."
+    a: "Sort by start and use a Fenwick tree over ends to count earlier intervals with end ≥ this end."
+key_points:
+  - "Sort by start, longest first on ties."
+  - "Covered ⇔ end ≤ furthest end so far."
+  - "O(n log n)."
+
+tests:
+  - {input: {intervals: [[1, 6], [1, 3], [4, 6], [7, 9]]}, tags: [basic, same-start, same-end], visible: true}
+  - {input: {intervals: [[0, 10], [5, 12]]}, tags: [overlap, count], visible: true}
+  - {input: {intervals: [[2, 5]]}, tags: [single, count], visible: true}
+  - {input: {intervals: [[1, 2], [1, 4], [3, 4]]}, tags: [same-start, same-end]}
+  - {input: {intervals: [[3, 9], [1, 2], [4, 8], [2, 10]]}, tags: [basic, count]}
+  - {input: {intervals: [[1, 3], [1, 5]]}, tags: [same-start]}
+  - {generated: {n: 2000, disjoint: true, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {intervals: [[1, 6], [1, 3], [4, 6], [7, 9]]}}
+  - {label: "Nested and overlapping", input: {intervals: [[3, 9], [1, 2], [4, 8], [2, 10]]}}
+
+common_mistakes:
+  - id: start-only-sort
+    file: mutants/start_only_sort.py
+    tags: [same-start]
+    message: "Sorting equal starts by increasing end puts [1, 3] before [1, 6], so the shorter one looks uncovered."
+    fix_hint: "Sort by (start, −end)."
+  - id: equal-end-kept
+    file: mutants/equal_end_kept.py
+    tags: [same-end]
+    message: "An interval ending exactly at the furthest end is still covered (b ≤ d); >= counts it as remaining."
+    fix_hint: "Count it only when end > max_end."
+  - id: counts-covered
+    file: mutants/counts_covered.py
+    tags: [count]
+    message: "This counts the removed intervals; the question asks how many remain."
+    fix_hint: "Count the intervals that extend max_end."

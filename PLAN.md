@@ -230,4 +230,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     last stone weight II
   - ✅ Batch 15 (Greedy, complete): lemonade change, assign cookies, best time to buy and sell stock II, H-index,
     candy
+  - ✅ Batch 16 (Intervals + Bit Manipulation, complete): minimum arrows to burst balloons, remove covered
+    intervals, add binary, single number II, bitwise AND of numbers range
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
