@@ -1,0 +1,172 @@
+id: swap-nodes-in-pairs
+title: Swap Nodes in Pairs
+difficulty: medium
+pattern: linked-list
+subpattern: rewire with a dummy node
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/swap-nodes-in-pairs/
+
+statement: |
+  Swap every two adjacent nodes of a linked list and return its new head: the 1st and 2nd swap, the 3rd and 4th
+  swap, and so on. If the length is odd, the last node stays put. **Change the links, not the values.**
+examples:
+  - input: {head: [1, 2, 3, 4]}
+    output: [2, 1, 4, 3]
+  - input: {head: [1, 2, 3]}
+    output: [2, 1, 3]
+  - input: {head: []}
+    output: []
+constraints:
+  - "0 ≤ number of nodes ≤ 100"
+  - "0 ≤ Node.val ≤ 100"
+
+signature:
+  fn: swapPairs
+  params: [{name: head, type: "Optional[ListNode]"}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  Rearranging **links in small groups**, where the head itself changes: use a dummy node and a `prev` pointer to the
+  node before each group.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "It's pure pointer rewiring with a dummy head."}
+  - {pattern: two-pointers, why: "a and b are two pointers, but the core skill is relinking."}
+  - {pattern: stack, why: "A stack of size 2 works but adds nothing."}
+  - {pattern: arrays-hashing, why: "Copying values into an array breaks the 'change links' rule."}
+
+approach_quiz:
+  - question: "How many links change when swapping one pair a → b?"
+    options:
+      - {text: "Three: prev → b, b → a, a → (what followed b)", correct: true, why: "Forgetting prev's link loses the pair from the list."}
+      - {text: "One: a and b swap places", why: "Both of their next pointers and the incoming link change."}
+      - {text: "Two", why: "The link into the pair also has to change."}
+  - question: "Why a dummy node?"
+    options:
+      - {text: "The first pair has no node before it; the dummy plays that role", correct: true, why: "Then every pair is handled the same way, and dummy.next is the new head."}
+      - {text: "To avoid recursion", why: "It's about the head changing."}
+      - {text: "It's required for odd lengths", why: "Odd lengths are handled by the loop condition."}
+
+lesson:
+  intuition: |
+    Look at the list as pairs. For each pair, the node before it should point to the second node, the second should
+    point to the first, and the first should point to whatever came after the pair. Then move to the next pair.
+  brute_force: |
+    Copy the values out, swap them in the array, and build a new list.
+
+    {{brute}}
+  bottleneck: |
+    It's still O(n), but it breaks the rule (values move, links don't) and allocates n new nodes.
+  key_insight: |
+    **Keep a pointer to the node before each pair.** With `prev`, `a = prev.next` and `b = a.next`, three assignments
+    swap the pair. Then `a` (now second) is the `prev` of the next pair. A dummy node gives the first pair a `prev`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Everything from dummy to prev is already swapped**, and prev.next is the first node of the next unswapped pair.
+  complexity: |
+    - **Time O(n):** each node is visited once.
+    - **Space O(1):** a few pointers.
+  edge_cases: |
+    - **Empty or single node:** no full pair; return as is.
+    - **Odd length:** the last node keeps its place.
+
+hints:
+  - "Which node points to the first node of a pair, and what should it point to after the swap?"
+  - "Use a dummy node so the head has a 'node before' too."
+  - "a = prev.next, b = a.next; a.next = b.next; b.next = a; prev.next = b; prev = a."
+pseudocode: |
+  ```
+  dummy → head; prev = dummy
+  while prev.next and prev.next.next:
+      a, b = prev.next, prev.next.next
+      a.next = b.next; b.next = a; prev.next = b
+      prev = a
+  return dummy.next
+  ```
+scaffold: |
+  class Solution:
+      def swapPairs(self, head: Optional[ListNode]) -> Optional[ListNode]:
+          dummy = ListNode(0, head)
+          prev = dummy
+          while prev.next and prev.next.next:
+              a = prev.next
+              b = a.next
+              a.next = ___  # a now points past the pair
+              b.next = a  # b comes first
+              prev.next = ___  # the node before the pair points to b
+              prev = ___  # a is the last node of the swapped pair
+          return dummy.next
+scaffold_answers: ["b.next", "b", "a"]
+
+walkthrough:
+  - title: "A dummy before the head"
+    explain: "prev is the node right before the next pair."
+    code: |
+      class Solution:
+          def swapPairs(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              prev = dummy
+  - title: "Swap one pair per iteration"
+    explain: "Three link changes, then the old first node becomes prev."
+    code: |
+      class Solution:
+          def swapPairs(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              prev = dummy
+              while prev.next and prev.next.next:
+                  a = prev.next
+                  b = a.next
+                  a.next = b.next  # a now points past the pair
+                  b.next = a  # b comes first
+                  prev.next = b  # the node before the pair points to b
+                  prev = a  # a is the last node of the swapped pair
+              return dummy.next
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Does the order of the three assignments matter?"
+    a: "Yes: set a.next = b.next before b.next = a, or you'll lose the rest of the list."
+  - q: "Recursive version?"
+    a: "b = head.next; head.next = swapPairs(b.next); b.next = head; return b. O(n) stack space."
+follow_ups:
+  - q: "Reverse nodes in groups of k?"
+    a: "Reverse Nodes in k-Group: same prev/dummy setup, reverse k nodes at a time, leave a short tail alone."
+key_points:
+  - "Dummy node so the head is handled like any pair."
+  - "Three links per pair: prev → b, b → a, a → rest."
+  - "Advance prev to a."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {head: [1, 2, 3, 4]}, tags: [basic], visible: true}
+  - {input: {head: [1, 2, 3]}, tags: [odd], visible: true}
+  - {input: {head: []}, tags: [empty], visible: true}
+  - {input: {head: [7]}, tags: [single, odd]}
+  - {input: {head: [1, 2]}, tags: [basic]}
+  - {input: {head: [1, 2, 3, 4, 5, 6]}, tags: [basic]}
+  # No perf test: at most 100 nodes.
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [1, 2, 3, 4]}}
+  - {label: "Odd length", input: {head: [1, 2, 3, 4, 5]}}
+
+common_mistakes:
+  - id: forgets-prev-link
+    file: mutants/forgets_prev_link.py
+    tags: [basic]
+    message: "You swap a and b but never point the node before the pair to b, so the swapped pair drops out of the list."
+    fix_hint: "Set `prev.next = b`."
+  - id: even-only
+    file: mutants/even_only.py
+    tags: [odd]
+    message: "Your loop only checks prev.next, so with an odd length it tries to swap the last node with None."
+    fix_hint: "Loop while both prev.next and prev.next.next exist."
+  - id: prev-to-b
+    file: mutants/prev_to_b.py
+    tags: [basic]
+    message: "After the swap you move prev to b, which is now the first node of the pair, so the next swap rewires the wrong nodes."
+    fix_hint: "a is the second node after the swap: `prev = a`."

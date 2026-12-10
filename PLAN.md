@@ -211,4 +211,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     basic calculator
   - ✅ Batch 6 (Binary Search, complete): search insert position, sqrt(x), first and last position, find peak
     element, capacity to ship packages, split array largest sum
+  - ✅ Batch 7 (Linked List, complete): remove duplicates I and II, swap nodes in pairs, rotate list, partition
+    list, reverse linked list II
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
