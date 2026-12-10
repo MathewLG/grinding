@@ -1,0 +1,211 @@
+id: subtree-of-another-tree
+title: Subtree of Another Tree
+difficulty: easy
+pattern: trees
+subpattern: two trees in lockstep
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/subtree-of-another-tree/
+
+statement: |
+  You get the roots of two binary trees, `root` and `subRoot`. Return `True` if `root` has a node whose
+  **subtree** is exactly the same as `subRoot` (same shape and same values), and `False` otherwise.
+
+  A node's subtree is the node plus **everything** below it. So the match must go all the way to the leaves: a
+  copy of `subRoot` with extra nodes hanging below doesn't count. `root` itself counts as one of its subtrees.
+  Tests write a tree in **level order**, with `None` for a missing child.
+examples:
+  - input: {root: [3, 4, 5, 1, 2], subRoot: [4, 1, 2]}
+    output: true
+    explanation: "The subtree under 4 is 4 with children 1 and 2, exactly subRoot."
+  - input: {root: [3, 4, 5, 1, 2, null, null, null, null, 0], subRoot: [4, 1, 2]}
+    output: false
+    explanation: "The subtree under 4 has an extra node 0 below 2, so it isn't the same as subRoot."
+  - input: {root: [1, 1], subRoot: [1]}
+    output: true
+    explanation: "The left child 1 is a leaf, the same as subRoot. The root 1 isn't (it has a child), so keep looking."
+constraints:
+  - "1 ≤ number of nodes in root ≤ 2000 (the hidden performance test uses more)"
+  - "1 ≤ number of nodes in subRoot ≤ 1000"
+  - "-10⁴ ≤ Node.val ≤ 10⁴"
+
+signature:
+  fn: isSubtree
+  params: [{name: root, type: "Optional[TreeNode]"}, {name: subRoot, type: "Optional[TreeNode]"}]
+  returns: "bool"
+
+recognition: >
+  "Does this tree contain that tree?" is two questions: **where** could the copy start (any node of root), and
+  **is it a copy** from there (Same Tree). Both are recursive walks: one over root, and one over two trees in
+  lockstep.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Walk root with DFS and, at each node, run Same Tree against subRoot."}
+  - {pattern: arrays-hashing, why: "Comparing value counts ignores shape. Hashing serialized subtrees can work, but it's an optimization on top of the tree walk."}
+  - {pattern: sliding-window, why: "There's no contiguous window of a sequence; a subtree isn't a window of a traversal unless you add None markers carefully."}
+  - {pattern: two-pointers, why: "You compare two trees node by node, not two ends of an array."}
+
+approach_quiz:
+  - question: "In Example 2, root's node 4 has children 1 and 2, and 2 has a child 0. Why isn't it a match for subRoot [4, 1, 2]?"
+    options:
+      - {text: "In subRoot, 2 is a leaf; in root it has a child, so the shapes differ", correct: true, why: "The comparison must also check that missing children are missing in both trees."}
+      - {text: "Because 0 isn't in subRoot's values", why: "Values alone aren't the issue; it's that there is a node where subRoot has none."}
+      - {text: "It is a match", why: "A subtree includes everything below the node, including 0."}
+  - question: "If the comparison at root's node fails, where do you look next?"
+    options:
+      - {text: "In its left subtree or its right subtree, and either one is enough", correct: true, why: "The copy can start at any node, so search both sides and combine with or."}
+      - {text: "Only in the subtree whose root value equals subRoot's", why: "The child's value says nothing about deeper nodes; the copy may start further down on either side."}
+      - {text: "Nowhere: if the root fails, the answer is False", why: "Example 1's copy starts at 4, not at the root 3."}
+
+lesson:
+  intuition: |
+    In Example 1, look for a node of root where a copy of subRoot could start. The root 3 doesn't match subRoot's
+    root 4. Its left child 4 does, and from there the two trees match node for node: 4 with 4, 1 with 1, 2 with 2,
+    and every missing child is missing in both. So the answer splits into two jobs: try every node as a start, and
+    at each start check "are these two trees the same?" That second job is exactly Same Tree.
+  brute_force: |
+    You could collect every subtree of root as a level-order list and compare each one with subRoot's list.
+    Building all those lists costs O(n · h) memory and time before any comparison. Comparing in place, as below,
+    does the same checks without building anything.
+  bottleneck: |
+    Most starts fail on the first value or two, so comparing in place is cheap in practice. The worst case is many
+    near-matches (values all equal, say), where each of the n starts compares up to m nodes: O(n · m). Hashing or
+    serializing subtrees can bring that down to O(n + m) (see the FAQ), but the in-place version is what
+    interviewers expect first.
+  key_insight: |
+    Two recursive functions:
+    - `same(a, b)`: Same Tree, with all three cases (both None, one None, both nodes).
+    - `isSubtree(root, subRoot)`: False for an empty root; True if `same(root, subRoot)`; otherwise
+      `isSubtree(root.left, subRoot) or isSubtree(root.right, subRoot)`.
+  optimal: |
+    {{solution}}
+
+    - `same` treats a missing child on one side only as a difference, which is what rejects Example 2.
+    - `or` stops as soon as one side finds a copy.
+  invariant: |
+    **`isSubtree(node, subRoot)` returns True exactly when some node in node's subtree starts a full copy of
+    subRoot.** Either the copy starts at node itself (checked by `same`), or it lies entirely inside the left or the
+    right subtree.
+  complexity: |
+    - **Time O(n · m):** for n nodes in root and m in subRoot, each of the n starts runs `same`, which stops at the
+      first difference and never compares more than m pairs. Usually it stops much sooner.
+    - **Space O(h):** the call stack, where h is root's height (plus subRoot's height during `same`).
+  edge_cases: |
+    - **Extra nodes below the match** (Example 2): not a subtree; `same` sees a node against None.
+    - **The match isn't at the first equal value** (Example 3): keep searching after a failed start.
+    - **subRoot equals the whole tree:** the very first `same` call succeeds.
+
+hints:
+  - "Split it into two questions: where could the copy start, and is it a copy from there?"
+  - "'Is it a copy from here' is Same Tree. 'Where could it start' is any node of root: try root, then search left and right."
+  - "isSubtree(root): if not root: False; if same(root, subRoot): True; else isSubtree(root.left) or isSubtree(root.right)."
+pseudocode: |
+  ```
+  same(a, b):
+    if a is None and b is None: return True
+    if a is None or b is None or a.val != b.val: return False
+    return same(a.left, b.left) and same(a.right, b.right)
+
+  isSubtree(node):
+    if node is None: return False
+    return same(node, subRoot) or isSubtree(node.left) or isSubtree(node.right)
+  ```
+scaffold: |
+  class Solution:
+      def isSubtree(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> bool:
+          if not root:
+              return ___
+          if self.same(root, subRoot):
+              return True
+          return self.isSubtree(root.left, subRoot) ___ self.isSubtree(root.right, subRoot)
+
+      def same(self, a, b):
+          if not a and not b:
+              return True
+          if not a or not b or ___:
+              return False
+          return self.same(a.left, b.left) and self.same(a.right, b.right)
+scaffold_answers: ["False", "or", "a.val != b.val"]
+
+walkthrough:
+  - title: "Same Tree as a helper"
+    explain: "First, a function that says whether two trees are identical, missing children included."
+    code: |
+      class Solution:
+          def same(self, a, b):
+              if not a and not b:
+                  return True  # both empty
+              if not a or not b or a.val != b.val:
+                  return False  # one side is missing, or the values differ
+              return self.same(a.left, b.left) and self.same(a.right, b.right)
+  - title: "Try every node of root as the start"
+    explain: "An empty root contains nothing. Otherwise the copy starts here, or somewhere in the left subtree, or somewhere in the right one."
+    code: |
+      class Solution:
+          def isSubtree(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> bool:
+              if not root:
+                  return False  # nothing left to search
+              if self.same(root, subRoot):
+                  return True  # a full copy of subRoot starts right here
+              return self.isSubtree(root.left, subRoot) or self.isSubtree(root.right, subRoot)
+
+          def same(self, a, b):
+              if not a and not b:
+                  return True  # both empty
+              if not a or not b or a.val != b.val:
+                  return False  # one side is missing, or the values differ
+              return self.same(a.left, b.left) and self.same(a.right, b.right)
+
+complexity:
+  solution: {time: "O(n · m)", space: "O(h)"}
+
+faq:
+  - q: "Is there an O(n + m) solution?"
+    a: "Yes. Serialize both trees in preorder with markers for None and separators around values (like ',4,1,#,#,2,#,#'), then check whether subRoot's string occurs in root's string with a linear-time search such as KMP. Merkle-style subtree hashing also works."
+  - q: "Why do the None markers matter in the serialization?"
+    a: "Without them, Example 2's subtree under 4 and subRoot could produce strings where one contains the other. The markers pin down the shape."
+  - q: "Can I reuse Same Tree's code directly?"
+    a: "Yes, that's exactly what `same` is. Recognizing that a problem contains an earlier one is a big part of the skill."
+follow_ups:
+  - q: "Count how many times subRoot appears in root."
+    a: "Don't stop at the first match: add up same(node, subRoot) over every node."
+key_points:
+  - "Two jobs: choose a start (any node of root) and compare from it (Same Tree)."
+  - "A subtree includes everything below the node: extra nodes break the match."
+  - "Search left or right with `or`; stop at the first full match."
+  - "O(n · m) time in the worst case; O(n + m) with serialization and string search."
+
+tests:
+  - {input: {root: [3, 4, 5, 1, 2], subRoot: [4, 1, 2]}, tags: [basic, deeper], visible: true}
+  - {input: {root: [3, 4, 5, 1, 2, null, null, null, null, 0], subRoot: [4, 1, 2]}, tags: [extra-below], visible: true}
+  - {input: {root: [1, 1], subRoot: [1]}, tags: [deeper, extra-below], visible: true}
+  - {input: {root: [1], subRoot: [1]}, tags: [whole-tree]}
+  - {input: {root: [1, 2, 3], subRoot: [1, 2, 3]}, tags: [whole-tree]}
+  - {input: {root: [1, 2, 3], subRoot: [3]}, tags: [deeper]}
+  - {input: {root: [1, 2, 3], subRoot: [2, 3]}, tags: [basic]}
+  - {input: {root: [1, null, 2, null, 3], subRoot: [2, null, 3]}, tags: [deeper]}
+  - {input: {root: [4, 4, null, 4, null, 4], subRoot: [4, 4]}, tags: [deeper, extra-below]}
+  - {input: {root: [3, 4, 5, 1, null, 2], subRoot: [3, 1, 2]}, tags: [basic]}
+  - {generated: {n: 20000, seed: 13, lo: 0, hi: 3, m: 40}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [3, 4, 5, 1, 2], subRoot: [4, 1, 2]}}
+  - {label: "Extra node below", input: {root: [3, 4, 5, 1, 2, null, null, null, null, 0], subRoot: [4, 1, 2]}}
+
+common_mistakes:
+  - id: top-part-only
+    file: mutants/top_part_only.py
+    tags: [extra-below]
+    message: "Your comparison stops when **subRoot** runs out, so a match with extra nodes hanging below (Example 2) is accepted."
+    fix_hint: "Return True only when both nodes are None; a node on one side only is a difference."
+  - id: only-at-root
+    file: mutants/only_at_root.py
+    tags: [deeper]
+    message: "You only compare from the **root**, so a copy that starts lower down is never found."
+    fix_hint: "If the comparison at root fails, search root.left and root.right too."
+  - id: and-instead-of-or
+    file: mutants/and_instead_of_or.py
+    tags: [deeper]
+    message: "Joining the two searches with `and` demands a copy on **both** sides; one side is enough."
+    fix_hint: "Use or: isSubtree(root.left, subRoot) or isSubtree(root.right, subRoot)."

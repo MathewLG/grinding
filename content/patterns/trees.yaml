@@ -1,0 +1,51 @@
+summary: "Solve a node by solving its subtrees: recursive DFS that returns a value, carries state down, or walks level by level with a queue."
+idea: |
+  A binary tree is a node plus **two smaller trees**. So most tree problems are solved by asking: *if I already had
+  the answer for the left subtree and the right subtree, how would I get the answer for this node?* Write that
+  step, add a base case for `None`, and recursion does the rest.
+
+  The moves you combine:
+
+  - **Return a value up (post-order):** each call returns something about its subtree, such as its height, and the
+    parent combines the two (Maximum Depth, Diameter, Balanced, Maximum Path Sum).
+  - **Carry state down (pre-order):** pass what the path so far knows into the call, such as the largest value seen
+    or the allowed range (Count Good Nodes, Validate BST).
+  - **Walk two trees in lockstep:** recurse on matching nodes of both trees at once (Same Tree, Subtree, Symmetric).
+  - **Level by level (BFS):** a queue, processed one level at a time with `for _ in range(len(queue))`
+    (Level Order Traversal, Right Side View).
+  - **Use the BST order:** in a binary search tree everything left is smaller and everything right is larger, so
+    you can go down one side only (Lowest Common Ancestor of a BST, Kth Smallest).
+
+  When one call must return one thing but the problem asks for another (Diameter needs heights *and* a best
+  answer), return what the parent needs and keep the best answer in a variable outside the recursion.
+signals:
+  - "The input is a TreeNode."
+  - "'Depth', 'height', 'path', 'ancestor', 'level', 'subtree'."
+  - "The answer for a node depends on the answers for its children."
+  - "'Binary search tree': left < node < right lets you skip half the tree."
+template: |
+  def dfs(node):                     # post-order: answer from the children
+      if not node:
+          return 0                   # the base case: the empty tree
+      left = dfs(node.left)
+      right = dfs(node.right)
+      return 1 + max(left, right)    # combine
+
+  queue = deque([root] if root else [])  # BFS, one level at a time
+  while queue:
+      for _ in range(len(queue)):
+          node = queue.popleft()
+          # ... use node ...
+          if node.left: queue.append(node.left)
+          if node.right: queue.append(node.right)
+complexity: "Usually O(n) time (each node is visited once) and O(h) space for the call stack, where h is the height: about log n when balanced, n for a chain."
+pitfalls:
+  - "No base case for `None`, so `node.left` fails with AttributeError on a leaf's child."
+  - "Calling the same recursive function twice per node (for example `height` inside `isBalanced`), which repeats work: O(n²) on a tall tree (Diameter's brute force)."
+  - "Confusing depth counted in **nodes** with depth counted in **edges** (Diameter counts edges)."
+  - "Comparing only values when the shape matters too: two trees are equal only if missing children match as well."
+  - "Assuming a tree is balanced: a chain of n nodes makes the recursion n levels deep."
+related:
+  - "Linked List: a tree where every node has one child is a list."
+  - "Stack: iterative DFS uses an explicit stack instead of the call stack."
+  - "Graphs: trees are graphs without cycles; DFS and BFS carry over directly."

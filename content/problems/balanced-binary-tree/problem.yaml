@@ -1,0 +1,203 @@
+id: balanced-binary-tree
+title: Balanced Binary Tree
+difficulty: easy
+pattern: trees
+subpattern: recursive DFS (height with an alarm value)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/balanced-binary-tree/
+
+statement: |
+  You get the `root` of a binary tree. Return `True` if it is **height-balanced**: at **every** node, the heights
+  of the left and right subtrees differ by at most 1. Otherwise return `False`.
+
+  The height of a subtree is the number of nodes on its longest downward path (an empty subtree has height 0).
+  Tests write a tree in **level order**, with `None` for a missing child.
+examples:
+  - input: {root: [3, 9, 20, null, null, 15, 7]}
+    output: true
+    explanation: "At 3 the heights are 1 (left) and 2 (right); at 20 they are 1 and 1; leaves have 0 and 0."
+  - input: {root: [1, 2, 2, 3, 3, null, null, 4, 4]}
+    output: false
+    explanation: "At the root the left height is 3 and the right height is 1: they differ by 2."
+  - input: {root: [1, 2, 2, 3, null, null, 3, 4, null, null, 4]}
+    output: false
+    explanation: "The root looks fine (heights 3 and 3), but at the left 2 the heights are 2 and 0. Every node must pass."
+constraints:
+  - "0 ≤ number of nodes ≤ 5000 (the hidden performance test uses more)"
+  - "-10⁴ ≤ Node.val ≤ 10⁴"
+
+signature:
+  fn: isBalanced
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "bool"
+
+recognition: >
+  A condition that must hold **at every node** and needs each node's **subtree heights**. Computing heights bottom
+  up is a post-order DFS; the trick is to also report failure through the same return value, so nothing is
+  computed twice.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Each node needs its children's heights, which a post-order DFS returns; failure travels up the same way."}
+  - {pattern: arrays-hashing, why: "Storing heights in a dict works, but the real idea is computing them bottom up in one traversal."}
+  - {pattern: binary-search, why: "Nothing is sorted; every node must be checked."}
+  - {pattern: two-pointers, why: "There's no sequence to sweep from two ends."}
+
+approach_quiz:
+  - question: "Why is checking only the root's two heights not enough?"
+    options:
+      - {text: "Balance must hold at every node, and Example 3 is fine at the root but not lower down", correct: true, why: "The root's subtrees can have equal heights while one of them is lopsided inside."}
+      - {text: "It is enough if the tree is complete", why: "A complete tree is always balanced, but the input can be any shape."}
+      - {text: "Because heights must be equal, not just close", why: "A difference of 1 is allowed."}
+  - question: "What does returning -1 from `height` achieve?"
+    options:
+      - {text: "It signals 'unbalanced below', so every ancestor can stop and pass it up", correct: true, why: "A real height is never negative, so -1 can't be confused with one. One traversal both measures and checks."}
+      - {text: "It marks a missing child", why: "Missing children return 0, the height of an empty tree."}
+      - {text: "It makes the heights smaller so the difference check passes", why: "The opposite: -1 means the check already failed."}
+
+lesson:
+  intuition: |
+    "Balanced" is a condition at every node: compare the left height with the right height. In Example 1, the root
+    3 has heights 1 and 2 (fine), node 20 has 1 and 1 (fine), and leaves have 0 and 0. Example 3 shows why every
+    node matters: the root's subtrees both have height 3, yet the left 2 has heights 2 and 0 inside it.
+  brute_force: |
+    Check top-down: at each node, call a separate `height()` on both children, compare, then recurse into both
+    children and do it again. Each `height()` call walks the whole subtree, so the nodes near the bottom are
+    measured once for every ancestor.
+  bottleneck: |
+    The top-down version recomputes the same heights over and over: O(n log n) on a balanced tree, since every
+    node is measured once per ancestor. But a height is exactly what a post-order DFS already returns to the
+    parent, so the check can happen **while** computing heights.
+  key_insight: |
+    Make `height(node)` do two jobs with one number:
+    - a **height ≥ 0** when the subtree is balanced,
+    - **-1** when the subtree is unbalanced somewhere.
+
+    At a node: if either child returned -1, or `abs(left - right) > 1`, return -1. Otherwise return
+    `1 + max(left, right)`. The tree is balanced when the root's result is not -1.
+  optimal: |
+    {{solution}}
+
+    - -1 is a safe alarm because a real height is never negative.
+    - Once a child reports -1, the node reports -1 too, so the alarm reaches the root.
+  invariant: |
+    **`height(node)` returns -1 if some node in its subtree is unbalanced, and the subtree's true height
+    otherwise.** The empty tree returns 0. A node is unbalanced if a child is, or if its own two heights differ by
+    more than 1; otherwise its height is 1 plus the taller child.
+  complexity: |
+    - **Time O(n):** each node is visited once and does O(1) work. The top-down brute force is O(n log n) on a
+      balanced tree, because each node's height is recomputed for every ancestor.
+    - **Space O(h):** the call stack, where h is the height.
+  edge_cases: |
+    - **Empty tree:** balanced (True).
+    - **Imbalance below the root** (Example 3): the -1 must travel up; checking only the root misses it.
+    - **Heights differ by exactly 1:** still balanced.
+
+hints:
+  - "Which number does each node need from its children? Can a post-order DFS return it?"
+  - "Heights come up from the children. How could a child also tell its parent 'I'm already unbalanced'?"
+  - "Return -1 for unbalanced. At each node: if a child gave -1, or abs(left - right) > 1, return -1; else 1 + max(left, right)."
+pseudocode: |
+  ```
+  height(node):
+    if node is None: return 0
+    l = height(node.left); r = height(node.right)
+    if l == -1 or r == -1 or |l - r| > 1: return -1
+    return 1 + max(l, r)
+  return height(root) != -1
+  ```
+scaffold: |
+  class Solution:
+      def isBalanced(self, root: Optional[TreeNode]) -> bool:
+          def height(node):
+              if not node:
+                  return 0
+              left = height(node.left)
+              right = height(node.right)
+              if left < 0 or right < 0 or ___:
+                  return ___
+              return 1 + max(left, right)
+
+          return ___
+scaffold_answers: ["abs(left - right) > 1", "-1", "height(root) >= 0"]
+
+walkthrough:
+  - title: "Heights from the bottom up"
+    explain: "Start with the plain height function: 0 for an empty tree, otherwise 1 plus the taller child."
+    code: |
+      class Solution:
+          def isBalanced(self, root: Optional[TreeNode]) -> bool:
+              def height(node):
+                  if not node:
+                      return 0  # an empty tree is balanced, with height 0
+                  left = height(node.left)
+                  right = height(node.right)
+                  return 1 + max(left, right)
+  - title: "Check every node, and pass failure up as -1"
+    explain: "If a child already failed, or the two heights differ by more than 1, return -1. The answer is whether the root avoided -1."
+    code: |
+      class Solution:
+          def isBalanced(self, root: Optional[TreeNode]) -> bool:
+              def height(node):
+                  if not node:
+                      return 0  # an empty tree is balanced, with height 0
+                  left = height(node.left)
+                  right = height(node.right)
+                  if left < 0 or right < 0 or abs(left - right) > 1:
+                      return -1  # unbalanced here or below: pass the alarm up
+                  return 1 + max(left, right)
+
+              return height(root) >= 0
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Isn't -1 a bit of a hack?"
+    a: "It's a common trick called a sentinel. If you prefer, return a pair (balanced, height), or raise an exception and catch it at the top."
+  - q: "Can I stop early once I find an imbalance?"
+    a: "This version mostly does: an ancestor still calls its other child. Checking `if left < 0: return -1` before computing the right side skips that too."
+  - q: "Does a balanced tree have height O(log n)?"
+    a: "Yes. The sparsest balanced tree of height h has about φʰ nodes (φ ≈ 1.618), so h ≤ about 1.44 log₂ n."
+follow_ups:
+  - q: "Return the smallest subtree that is unbalanced."
+    a: "Same traversal; record the first node (in post-order) whose own heights differ by more than 1."
+key_points:
+  - "Balance must hold at every node, not just the root."
+  - "One post-order DFS: heights come up from the children."
+  - "Return -1 to mean 'unbalanced below', and pass it up."
+  - "O(n) time, O(h) space."
+
+tests:
+  - {input: {root: [3, 9, 20, null, null, 15, 7]}, tags: [basic, balanced], visible: true}
+  - {input: {root: [1, 2, 2, 3, 3, null, null, 4, 4]}, tags: [basic, root-imbalance], visible: true}
+  - {input: {root: [1, 2, 2, 3, null, null, 3, 4, null, null, 4]}, tags: [deep-imbalance], visible: true}
+  - {input: {root: []}, tags: [empty]}
+  - {input: {root: [1]}, tags: [single]}
+  - {input: {root: [1, 2, 3, 4]}, tags: [balanced, differ-by-one]}
+  - {input: {root: [1, 2, null, 3]}, tags: [root-imbalance, chain]}
+  - {input: {root: [1, 2, 3, 4, 5, null, 6, 7]}, tags: [balanced, differ-by-one]}
+  - {input: {root: [1, 2, 3, 4, 5, 6, 7, 8, null, null, null, null, null, null, 9, 10]}, tags: [deep-imbalance]}
+  - {generated: {n: 30000, seed: 9, lo: -10000, hi: 10000, shape: complete}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [3, 9, 20, null, null, 15, 7]}}
+  - {label: "Unbalanced below the root", input: {root: [1, 2, 2, 3, null, null, 3, 4, null, null, 4]}}
+
+common_mistakes:
+  - id: only-root
+    file: mutants/only_root.py
+    tags: [deep-imbalance]
+    message: "You compare the heights only at the **root**. A tree can be even at the top and lopsided inside, as in Example 3."
+    fix_hint: "Check the difference at every node, while computing heights bottom up."
+  - id: no-propagate
+    file: mutants/no_propagate.py
+    tags: [deep-imbalance]
+    message: "A child's -1 isn't passed up: the parent treats -1 as a height, so an imbalance deep down can be **forgotten**."
+    fix_hint: "If either child returned -1, return -1 right away."
+  - id: strict-equal
+    file: mutants/strict_equal.py
+    tags: [differ-by-one]
+    message: "You require the two heights to be **equal**, but a difference of 1 is allowed."
+    fix_hint: "Fail only when abs(left - right) > 1."

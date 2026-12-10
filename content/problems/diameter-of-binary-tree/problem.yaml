@@ -1,0 +1,207 @@
+id: diameter-of-binary-tree
+title: Diameter of Binary Tree
+difficulty: easy
+pattern: trees
+subpattern: recursive DFS (height + best so far)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/diameter-of-binary-tree/
+
+statement: |
+  You get the `root` of a binary tree. Return its **diameter**: the number of **edges** on the longest path between
+  any two nodes. The path doesn't have to pass through the root, and it can't use a node twice.
+
+  Tests write a tree in **level order**, top to bottom and left to right, with `None` for a missing child.
+examples:
+  - input: {root: [1, 2, 3, 4, 5]}
+    output: 3
+    explanation: "4 → 2 → 1 → 3 (or 5 → 2 → 1 → 3) uses 3 edges."
+  - input: {root: [1, 2]}
+    output: 1
+    explanation: "Only one edge, between 1 and 2."
+  - input: {root: [1, 2, null, 3, 4, 5, null, null, 6]}
+    output: 4
+    explanation: "5 → 3 → 2 → 4 → 6 has 4 edges and bends at 2, below the root. Any path through 1 has at most 3."
+constraints:
+  - "1 ≤ number of nodes ≤ 10⁴ (the hidden performance test uses a tall tree)"
+  - "-100 ≤ Node.val ≤ 100"
+
+signature:
+  fn: diameterOfBinaryTree
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "int"
+
+recognition: >
+  The longest path in a tree always goes **up to some highest node and back down**. At that node it's the left
+  height plus the right height. So you need every node's subtree heights, which a post-order DFS computes once,
+  and a variable outside the recursion for the best answer.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Every node's left and right heights come from one post-order DFS; the diameter is the largest left + right."}
+  - {pattern: two-pointers, why: "There's no array to sweep; the path lives in the tree's shape."}
+  - {pattern: stack, why: "A stack could replace the recursion, but the idea is combining subtree heights."}
+  - {pattern: binary-search, why: "Nothing is sorted, and checking a candidate length would still need a full traversal."}
+
+approach_quiz:
+  - question: "Why can't the recursive function simply return the diameter of its subtree?"
+    options:
+      - {text: "The parent needs the height to extend a path upward, which the diameter doesn't tell it", correct: true, why: "A path through the parent continues down only one side of each child, so the parent needs heights. The diameter is tracked separately."}
+      - {text: "It can, it's just slower", why: "Knowing only the children's diameters, the parent can't compute paths that go through itself."}
+      - {text: "Because the diameter is always through the root", why: "It isn't: Example 3's longest path bends at 2."}
+  - question: "At a node whose left subtree has height 2 and right subtree height 1, how many edges does the longest path bending there have?"
+    options:
+      - {text: "3", correct: true, why: "Heights count nodes, and going down 2 nodes on the left and 1 on the right from the bend uses 2 + 1 = 3 edges."}
+      - {text: "4", why: "That counts nodes (2 + 1 + the bend), not edges."}
+      - {text: "2", why: "That's just the taller side; the path uses both sides."}
+
+lesson:
+  intuition: |
+    Take any path in the tree and look at its **highest node**, where it turns. From there the path goes down the
+    left subtree and down the right subtree (one side may be empty). The longest path turning at a node uses the
+    deepest route on each side, so its length is height(left) + height(right) in edges, counting heights in nodes.
+    In Example 3 the best turn is at 2: height 2 on the left (3, 5) and 2 on the right (4, 6), so 4 edges.
+  brute_force: |
+    Try every node as the turn, and compute the two heights from scratch each time:
+
+    {{brute}}
+  bottleneck: |
+    Each height call walks a whole subtree, and the same subtrees are walked again for every ancestor. On a tall
+    tree with n nodes that's O(n²) work. But a node's height is a single number that its parent could reuse if the
+    children returned it.
+  key_insight: |
+    Write one function, `height(node)`, that:
+    1. gets the left and right heights from its children,
+    2. updates a shared `best` with `left + right` (the path turning here),
+    3. returns `1 + max(left, right)` (a path from above continues down only one side).
+
+    It **returns** what the parent needs and **records** what the problem asks for. Each node is visited once.
+  optimal: |
+    {{solution}}
+
+    - `nonlocal best` lets the inner function update the variable of the outer one.
+    - The return value is a height (in nodes); the answer is a number of edges, and left + right is exactly that.
+  invariant: |
+    **When `height(node)` returns, `best` is at least the longest path that turns inside node's subtree, and the
+    return value is that subtree's height.** Every path turns at exactly one node, and every node is checked once,
+    so after the root returns, `best` is the diameter.
+  complexity: |
+    - **Time O(n):** each node is visited once, doing O(1) work after its children return. The brute force is
+      O(n²) on a tall tree, because each node recomputes the heights below it.
+    - **Space O(h):** the call stack, where h is the height.
+  edge_cases: |
+    - **One node:** no edges, so 0.
+    - **Longest path below the root** (Example 3): checking every node as the turn covers it.
+    - **A chain:** the path is the chain itself, n − 1 edges, turning at the top with one side empty.
+
+hints:
+  - "Look at the highest node of the longest path. What does the path look like from there?"
+  - "It's the left height plus the right height at that node. How can you get every node's heights with one traversal?"
+  - "Return the height from a helper, and update a shared best = max(best, left + right) at each node."
+pseudocode: |
+  ```
+  best = 0
+  height(node):
+    if node is None: return 0
+    l = height(node.left); r = height(node.right)
+    best = max(best, l + r)
+    return 1 + max(l, r)
+  height(root); return best
+  ```
+scaffold: |
+  class Solution:
+      def diameterOfBinaryTree(self, root: Optional[TreeNode]) -> int:
+          best = 0
+
+          def height(node):
+              nonlocal best
+              if not node:
+                  return 0
+              left = height(node.left)
+              right = height(node.right)
+              best = max(best, ___)
+              return ___
+
+          height(root)
+          return ___
+scaffold_answers: ["left + right", "1 + max(left, right)", "best"]
+
+walkthrough:
+  - title: "A height function"
+    explain: "Start with the plain height: 0 for an empty tree, otherwise 1 plus the taller child."
+    code: |
+      class Solution:
+          def diameterOfBinaryTree(self, root: Optional[TreeNode]) -> int:
+              def height(node):
+                  if not node:
+                      return 0  # an empty tree has height 0
+                  left = height(node.left)
+                  right = height(node.right)
+                  return 1 + max(left, right)  # the parent can extend only one side
+  - title: "Record the best turn at every node"
+    explain: "While computing heights, check the path that turns at this node: left + right edges. Keep the largest in `best`."
+    code: |
+      class Solution:
+          def diameterOfBinaryTree(self, root: Optional[TreeNode]) -> int:
+              best = 0
+
+              def height(node):
+                  nonlocal best
+                  if not node:
+                      return 0  # an empty tree has height 0
+                  left = height(node.left)
+                  right = height(node.right)
+                  best = max(best, left + right)  # the longest path that bends at node
+                  return 1 + max(left, right)  # the parent can extend only one side
+
+              height(root)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+  brute: {time: "O(n²)", space: "O(h)"}
+
+faq:
+  - q: "Why use `nonlocal` instead of returning two values?"
+    a: "Both work. Returning (height, diameter) pairs is purely functional; a shared variable is shorter. `self.best` on the object works too."
+  - q: "Why is this listed as easy?"
+    a: "The code is short, but the 'return one thing, record another' idea is the real lesson; it comes back in Balanced Binary Tree and Binary Tree Maximum Path Sum."
+follow_ups:
+  - q: "Return the maximum sum of values on a path instead of its length (values can be negative)."
+    a: "Same shape: each node returns its best downward sum (dropping negative sides), and records node.val + left + right (Binary Tree Maximum Path Sum)."
+key_points:
+  - "The longest path turns at some node: its length is left height + right height."
+  - "Return the height to the parent; record left + right in a shared best."
+  - "One post-order DFS: O(n) time instead of O(n²)."
+  - "The answer counts edges, heights count nodes."
+
+tests:
+  - {input: {root: [1, 2, 3, 4, 5]}, tags: [basic], visible: true}
+  - {input: {root: [1, 2]}, tags: [basic], visible: true}
+  - {input: {root: [1, 2, null, 3, 4, 5, null, null, 6]}, tags: [below-root], visible: true}
+  - {input: {root: [1]}, tags: [single]}
+  - {input: {root: [1, 2, null, 3, null, 4]}, tags: [chain]}
+  - {input: {root: [1, 2, 3, 4, 5, 6, 7]}, tags: [basic]}
+  - {input: {root: [4, 1, null, 2, 3, 5, null, null, 6, 7]}, tags: [below-root]}
+  - {generated: {n: 1900, seed: 3, lo: -100, hi: 100, shape: caterpillar}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [1, 2, 3, 4, 5]}}
+  - {label: "Best turn below the root", input: {root: [1, 2, null, 3, 4, 5, null, null, 6]}}
+
+common_mistakes:
+  - id: only-through-root
+    file: mutants/only_through_root.py
+    tags: [below-root]
+    message: "You only measure the path that turns at the **root**, but the longest path can turn lower down, as in Example 3."
+    fix_hint: "Try every node as the turn: update best at each node while computing heights."
+  - id: counts-nodes
+    file: mutants/counts_nodes.py
+    tags: [basic]
+    message: "`left + right + 1` counts the **nodes** on the path; the diameter counts edges, one fewer."
+    fix_hint: "With heights counted in nodes, left + right is already the number of edges."
+  - id: returns-height
+    file: mutants/returns_height.py
+    tags: [basic]
+    message: "You return the tree's **height** (nodes from the root down one side), not the longest path, which can use both sides."
+    fix_hint: "Combine both sides at each node: left + right."
