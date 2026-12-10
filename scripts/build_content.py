@@ -85,7 +85,7 @@ def build() -> str:
         page = CONTENT / "patterns" / f"{p['id']}.yaml"
         patterns.append({**p, **(load_yaml(page) if page.exists() else {}), "authored": page.exists()})
     problems = {d.name: build_problem(d) for d in problem_dirs()}
-    seeded = {pr["id"] for p in seed["patterns"] for pr in p["problems"]}
+    seeded = {pr["id"] for p in seed["patterns"] for pr in p["problems"] + p.get("extended", [])}
     unknown = set(problems) - seeded
     if unknown:
         raise SystemExit(f"Problems missing from seed-list.yaml: {sorted(unknown)}")

@@ -24,7 +24,8 @@ export function seedFor(id: string): { pattern: Pattern; seed: SeedProblem; inde
 
 /** The next authored problem after `id` in curriculum order. */
 export function nextProblem(id: string): string | undefined {
-  const order = patterns.flatMap((p) => p.problems.map((s) => s.id));
+  const core = patterns.flatMap((p) => p.problems.map((s) => s.id));
+  const order = core.includes(id) ? core : patterns.flatMap((p) => (p.extended ?? []).map((s) => s.id));
   const i = order.indexOf(id);
   return order.slice(i + 1).find((pid) => pid in problems);
 }
@@ -35,5 +36,14 @@ export const totals = (() => {
     neet150: all.length,
     blind75: all.filter((p) => p.lists.includes("blind75")).length,
     authored: Object.keys(problems).length,
+    extended: patterns.reduce((a, p) => a + (p.extended?.length ?? 0), 0),
   };
 })();
+
+/** Share of a pattern's core problems that must be solved before its extended problems open. */
+export const EXTENDED_UNLOCK = 0.6;
+export function extendedUnlock(p: Pattern, solved: (id: string) => boolean): { open: boolean; need: number } {
+  const done = p.problems.filter((s) => solved(s.id)).length;
+  const need = Math.max(0, Math.ceil(p.problems.length * EXTENDED_UNLOCK) - done);
+  return { open: need === 0, need };
+}

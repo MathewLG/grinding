@@ -94,6 +94,8 @@ export interface Pattern {
   id: string;
   title: string;
   problems: SeedProblem[];
+  /** Extended tier (SPEC §2.1): extra practice, unlocked once most of the pattern's core problems are solved. */
+  extended?: SeedProblem[];
   authored: boolean;
   summary?: string;
   idea?: string;

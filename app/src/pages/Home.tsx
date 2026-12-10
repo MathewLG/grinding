@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { patterns, problems, totals } from "../content";
+import { extendedUnlock, patterns, problems, totals } from "../content";
 import { useAllProgress, useAttempts, type ProblemProgress } from "../lib/db";
 import { buildSession } from "../lib/session";
 import { Heatmap } from "../components/Heatmap";
@@ -100,15 +100,34 @@ export function Home({ track: initial }: { track?: "design" }) {
                     <ul className="flex flex-col py-1">
                       {list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}
                     </ul>
+                    {filter === "neet150" && p.extended && p.extended.length > 0 && <Extended list={p.extended} unlock={extendedUnlock(p, (id) => !!isDone(progress[id]))} progress={progress} />}
                   </section>
                 );
               })}
             </div>
-            <p className="text-center text-xs text-faint">{totals.authored} of {totals.neet150} problems are written so far. The rest are listed so you can see the whole path.</p>
+            <p className="text-center text-xs text-faint">{Object.keys(problems).length} problems written: the core {totals.neet150}{totals.extended ? ` plus extended practice (${totals.extended} planned)` : ""}. Planned ones are listed so you can see the whole path.</p>
           </>
         )}
       </main>
     </div>
+  );
+}
+
+/** The pattern's extended tier: collapsed, and locked until most of the core is solved. */
+function Extended({ list, unlock, progress }: { list: SeedProblem[]; unlock: { open: boolean; need: number }; progress: Record<string, ProblemProgress> }) {
+  const done = list.filter((s) => isDone(progress[s.id])).length;
+  return (
+    <details className="mt-auto border-t border-line">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 px-4 py-2 text-xs text-muted hover:bg-raised/50">
+        <span>Extended practice{unlock.open ? "" : ` · solve ${unlock.need} more to unlock`}</span>
+        <span className="font-mono">{done}/{list.length}</span>
+      </summary>
+      {unlock.open ? (
+        <ul className="flex flex-col pb-1">{list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}</ul>
+      ) : (
+        <p className="px-4 pb-3 text-xs text-muted">Extra problems in this pattern open once you've solved most of the core ones above: {list.map((s) => s.title).join(", ")}.</p>
+      )}
+    </details>
   );
 }
 

@@ -1,0 +1,173 @@
+id: ransom-note
+title: Ransom Note
+difficulty: easy
+pattern: arrays-hashing
+subpattern: counting
+lists: [extended, top150]
+leetcode_url: https://leetcode.com/problems/ransom-note/
+
+statement: |
+  You want to write `ransomNote` by cutting letters out of `magazine`. Each letter in the magazine can be used **at
+  most once**.
+
+  Return `True` if the note can be built from the magazine's letters.
+examples:
+  - input: {ransomNote: "a", magazine: "b"}
+    output: false
+  - input: {ransomNote: "aa", magazine: "ab"}
+    output: false
+    explanation: "The note needs two a's; the magazine has one."
+  - input: {ransomNote: "aa", magazine: "aab"}
+    output: true
+constraints:
+  - "1 ≤ ransomNote.length, magazine.length ≤ 10^5"
+  - "Both contain lowercase English letters."
+
+signature:
+  fn: canConstruct
+  params: [{name: ransomNote, type: str}, {name: magazine, type: str}]
+  returns: bool
+
+recognition: >
+  "Use each letter at most once" means you're comparing **how many** of each letter you have against how many you
+  need. That's a count per letter: a hash map (or 26 slots).
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Count the magazine's letters, then spend them on the note."}
+  - {pattern: two-pointers, why: "You could sort both and walk them, but that's O(n log n) and less direct."}
+  - {pattern: sliding-window, why: "The letters don't need to be contiguous."}
+  - {pattern: greedy, why: "There's no choice to make: every needed letter either exists or doesn't."}
+
+approach_quiz:
+  - question: "Which string should you count first?"
+    options:
+      - {text: "The magazine, the supply; then spend counts for each note letter", correct: true, why: "A zero count when the note needs a letter means it's impossible."}
+      - {text: "The note, then check the magazine uses all of it", why: "That checks the reverse question."}
+      - {text: "Neither: compare the sets of letters", why: "Sets ignore how many copies there are."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(m + n)", correct: true, why: "One pass over each string."}
+      - {text: "O(m · n)", why: "That's searching the magazine for every note letter."}
+      - {text: "O(n log n)", why: "Only if you sort."}
+
+lesson:
+  intuition: |
+    The magazine is a **supply** of letters and the note is a **demand**. The note is possible when, for every letter,
+    supply ≥ demand.
+  brute_force: |
+    For each letter of the note, find and remove a matching letter from a copy of the magazine.
+
+    {{brute}}
+  bottleneck: |
+    `ch in left` and `left.remove(ch)` each scan the list: O(m) per note letter, **O(n · m)** in total, which is 10¹⁰
+    steps when both strings have 10⁵ letters.
+  key_insight: |
+    We never care **where** a letter is in the magazine, only **how many** remain. Count the magazine once, then each
+    note letter just decrements its count: O(1).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing a prefix of the note, `count[ch]` is the number of ch's not yet used.** If a needed letter's
+    count is 0, the magazine has fewer of that letter than the note needs, so `False` is right.
+  complexity: |
+    - **Time O(m + n):** one pass to count, one pass to spend.
+    - **Space O(1):** at most 26 keys.
+  edge_cases: |
+    - **Enough distinct letters but too few copies** (`"aa"`, `"ab"`): counts catch it, sets wouldn't.
+    - **Note longer than the magazine:** some count must run out.
+    - **Identical strings:** every count reaches exactly 0.
+
+hints:
+  - "Does the position of a letter in the magazine matter, or only how many copies there are?"
+  - "Count the magazine's letters first."
+  - "Then for each note letter, check its count is above 0 and decrement it."
+pseudocode: |
+  ```
+  count = letter counts of magazine
+  for ch in ransomNote:
+      if count[ch] == 0: return False
+      count[ch] -= 1
+  return True
+  ```
+scaffold: |
+  class Solution:
+      def canConstruct(self, ransomNote: str, magazine: str) -> bool:
+          count = {}
+          for ch in magazine:
+              count[ch] = ___
+          for ch in ransomNote:
+              if ___:
+                  return False
+              count[ch] -= 1
+          return True
+scaffold_answers: ["count.get(ch, 0) + 1", "count.get(ch, 0) == 0"]
+
+walkthrough:
+  - title: "Count the supply"
+    explain: "How many of each letter the magazine offers."
+    code: |
+      class Solution:
+          def canConstruct(self, ransomNote: str, magazine: str) -> bool:
+              count = {}
+              for ch in magazine:
+                  count[ch] = count.get(ch, 0) + 1
+  - title: "Spend it on the note"
+    explain: "Each note letter uses one copy; if none is left, the note is impossible."
+    code: |
+      class Solution:
+          def canConstruct(self, ransomNote: str, magazine: str) -> bool:
+              count = {}
+              for ch in magazine:
+                  count[ch] = count.get(ch, 0) + 1
+              for ch in ransomNote:
+                  if count.get(ch, 0) == 0:
+                      return False
+                  count[ch] -= 1
+              return True
+
+complexity:
+  solution: {time: "O(m + n)", space: "O(1) (26 letters)"}
+  brute: {time: "O(n · m)", space: "O(m)"}
+
+faq:
+  - q: "Can I use Counter subtraction?"
+    a: "Yes: `not (Counter(ransomNote) - Counter(magazine))`. Subtraction drops non-positive counts, so anything left is a letter the magazine is short of."
+  - q: "Is this the same as Valid Anagram?"
+    a: "Almost. Anagram needs counts to be equal; here the magazine only needs at least as many of each letter."
+follow_ups:
+  - q: "The magazine is huge and fixed, and you check many notes. What changes?"
+    a: "Count the magazine once and keep the counts; each note then costs only its own length (copy the counts or undo the decrements)."
+key_points:
+  - "Only counts matter, not positions."
+  - "Count the supply (magazine), then spend it on the demand (note)."
+  - "A needed letter with count 0 means impossible."
+  - "O(m + n) time, O(1) space for 26 letters."
+
+tests:
+  - {input: {ransomNote: "a", magazine: "b"}, tags: [basic], visible: true}
+  - {input: {ransomNote: "aa", magazine: "ab"}, tags: [counts], visible: true}
+  - {input: {ransomNote: "aa", magazine: "aab"}, tags: [basic], visible: true}
+  - {input: {ransomNote: "abc", magazine: "a"}, tags: [longer-note]}
+  - {input: {ransomNote: "a", magazine: "abc"}, tags: [roles]}
+  - {input: {ransomNote: "bg", magazine: "efjbdfbdgfjhhaiigfhbaejahgfbbgbjagbddfgdiaigdadhcfcj"}, tags: [basic, roles]}
+  - {input: {ransomNote: "aab", magazine: "baa"}, tags: [basic]}
+  - {input: {ransomNote: "zzz", magazine: "zz"}, tags: [counts]}
+  - {generated: {n: 50000, m: 100000, seed: 4, possible: true, alphabet: 26}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 80}
+
+viz_inputs:
+  - {label: "Example 3", input: {ransomNote: "aa", magazine: "aab"}}
+  - {label: "Too few copies", input: {ransomNote: "aa", magazine: "ab"}}
+
+common_mistakes:
+  - id: letters-not-counts
+    file: mutants/letters_not_counts.py
+    tags: [counts]
+    message: "Checking that every **letter** exists isn't enough: each copy can be used once. `\"aa\"` from `\"ab\"` needs two a's."
+    fix_hint: "Count letters and decrement as you use them."
+  - id: swapped-roles
+    file: mutants/swapped_roles.py
+    tags: [roles]
+    message: "You count the note and spend the magazine, which asks the opposite question: can the magazine be built from the note?"
+    fix_hint: "Count the **magazine** (supply) and spend it on the **note** (demand)."

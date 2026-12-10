@@ -1,5 +1,5 @@
 // The 30-minute daily session (SPEC §9.2): warm-up reviews, one main problem, a wrap-up flashcard.
-import { patterns, problems } from "../content";
+import { extendedUnlock, patterns, problems } from "../content";
 import type { Attempt, ProblemProgress } from "./db";
 import { DAY, dueAt, isDue, masteryLevel } from "./srs";
 import { predictions } from "../components/viz/predict";
@@ -56,12 +56,16 @@ export function buildSession(progress: Record<string, ProblemProgress>, now = Da
   const retry = due.find((id) => progress[id].status === "learned" || (progress[id].status === "solved" && progress[id].rung >= 3));
   const resolve = due.find((id) => masteryLevel(progress[id]) <= 3);
   const cont = ids.find((id) => progress[id]?.status === "attempted");
-  const fresh = ids.find((id) => !progress[id] || progress[id].status === "new");
+  const isNew = (id: string) => !progress[id] || progress[id].status === "new";
+  const solved = (id: string) => progress[id]?.status === "solved" || progress[id]?.status === "mastered";
+  // Once the core path has nothing new, offer extended problems from patterns that are unlocked.
+  const extra = patterns.filter((p) => extendedUnlock(p, solved).open).flatMap((p) => (p.extended ?? []).map((s) => s.id)).filter((id) => id in problems);
+  const fresh = ids.find(isNew) ?? extra.find(isNew);
   if (parked) main = { problemId: parked, kind: "parked", why: "You parked this one: it comes back first" };
   else if (retry) main = { problemId: retry, kind: "retry", why: "Retry unaided: you solved it with a lot of help" };
   else if (resolve) main = { problemId: resolve, kind: "resolve", why: "Due for a full re-solve" };
   else if (cont) main = { problemId: cont, kind: "continue", why: "Pick up where you left off" };
-  else if (fresh) main = { problemId: fresh, kind: "new", why: "Next new problem in curriculum order" };
+  else if (fresh) main = { problemId: fresh, kind: "new", why: ids.includes(fresh) ? "Next new problem in curriculum order" : "Extended practice: the core is done, here's an extra one" };
 
   const done = ids.filter((id) => reviewedToday.has(id) && !due.includes(id));
   const warmup = [...done, ...due.filter((id) => id !== main?.problemId)]

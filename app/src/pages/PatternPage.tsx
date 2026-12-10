@@ -1,4 +1,4 @@
-import { getPattern, problems } from "../content";
+import { extendedUnlock, getPattern, problems } from "../content";
 import { useAllProgress } from "../lib/db";
 import { href } from "../lib/router";
 import { Markdown } from "../components/Markdown";
@@ -58,6 +58,27 @@ export function PatternPage({ id }: { id: string }) {
               return <li key={s.id}>{authored ? <a href={href.problem(s.id)} className="flex items-center gap-2 px-3 py-1.5 hover:bg-raised">{row}</a> : <div className="flex items-center gap-2 px-3 py-1.5">{row}</div>}</li>;
             })}
           </ol>
+          {pattern.extended && pattern.extended.length > 0 && (() => {
+            const unlock = extendedUnlock(pattern, (pid) => progress[pid]?.status === "solved" || progress[pid]?.status === "mastered");
+            return (
+              <div className="mt-5">
+                <SectionTitle>Extended practice{unlock.open ? "" : ` · solve ${unlock.need} more to unlock`}</SectionTitle>
+                <ol className="flex flex-col rounded-xl border border-line bg-surface py-1">
+                  {pattern.extended.map((s) => {
+                    const open = unlock.open && s.id in problems;
+                    const row = (
+                      <>
+                        <StatusDot status={progress[s.id]?.status ?? "new"} />
+                        <span className={cx("flex-1 text-sm", !open && "text-faint")}>{s.title}</span>
+                        {s.id in problems ? <DifficultyBadge d={s.difficulty} /> : <span className="text-[11px] text-faint">planned</span>}
+                      </>
+                    );
+                    return <li key={s.id}>{open ? <a href={href.problem(s.id)} className="flex items-center gap-2 px-3 py-1.5 hover:bg-raised">{row}</a> : <div className="flex items-center gap-2 px-3 py-1.5">{row}</div>}</li>;
+                  })}
+                </ol>
+              </div>
+            );
+          })()}
         </aside>
       </main>
     </div>

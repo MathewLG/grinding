@@ -1,0 +1,162 @@
+id: longest-common-prefix
+title: Longest Common Prefix
+difficulty: easy
+pattern: arrays-hashing
+subpattern: column scan
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/longest-common-prefix/
+
+statement: |
+  Given a list of strings `strs`, return the **longest prefix shared by all of them**. If they share nothing, return
+  the empty string `""`.
+examples:
+  - input: {strs: ["flower", "flow", "flight"]}
+    output: "fl"
+  - input: {strs: ["dog", "racecar", "car"]}
+    output: ""
+constraints:
+  - "1 ≤ strs.length ≤ 200"
+  - "0 ≤ strs[i].length ≤ 200"
+  - "Strings contain lowercase English letters."
+
+signature:
+  fn: longestCommonPrefix
+  params: [{name: strs, type: "List[str]"}]
+  returns: str
+
+recognition: >
+  A shared prefix is built **column by column**: column i belongs to it only if every string has the same letter
+  there. The first column where any string disagrees, or ends, is where the prefix stops.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "It's a direct scan over the strings, column by column."}
+  - {pattern: tries, why: "A trie works (follow the single-child path from the root), but it's heavier than scanning columns."}
+  - {pattern: binary-search, why: "You can binary-search the prefix length, but each check still scans all strings: no faster than the direct scan."}
+  - {pattern: sliding-window, why: "There's no window; the prefix always starts at index 0."}
+
+approach_quiz:
+  - question: "When does the column scan stop?"
+    options:
+      - {text: "At the first column where some string differs or has ended", correct: true, why: "The prefix can't extend past a mismatch or the shortest string."}
+      - {text: "At the end of the longest string", why: "Shorter strings end earlier."}
+      - {text: "After checking the first and last strings only", why: "That's only valid after sorting."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(S), S = total characters", correct: true, why: "Each character is compared at most once."}
+      - {text: "O(n²)", why: "Strings aren't compared pairwise."}
+      - {text: "O(n log n)", why: "No sorting is needed."}
+
+lesson:
+  intuition: |
+    Stack the strings on top of each other and read down the columns: `f/f/f`, `l/l/l`, then `o/o/i`. The prefix is
+    every column that's all the same letter, up to the first one that isn't.
+  brute_force: |
+    Try every prefix length of the first string and test whether all strings start with it.
+
+    {{brute}}
+  bottleneck: |
+    Each candidate prefix re-checks all the earlier letters again with `startswith`, so the work is
+    **O(L² · n)** for length L instead of O(L · n).
+  key_insight: |
+    Check each column **once**, from left to right, and stop at the first failure. The answer is just the first
+    string cut at that column.
+  optimal: |
+    {{solution}}
+
+    - `i == len(s)` handles a string that's shorter than the first one; check it **before** reading `s[i]`.
+  invariant: |
+    **When the loop reaches column i, `first[:i]` is a prefix of every string.** If column i fails for any string, no
+    longer prefix can be common, so `first[:i]` is the answer.
+  complexity: |
+    - **Time O(S):** S is the total number of characters; each is compared at most once.
+    - **Space O(1)** besides the returned string.
+  edge_cases: |
+    - **A string that is a prefix of the others** (`["ab", "a"]`): stop when the short one ends.
+    - **An empty string in the list:** the prefix is `""`.
+    - **One string:** it's its own prefix.
+
+hints:
+  - "Write the strings under each other. Which columns belong to the prefix?"
+  - "Walk the columns of the first string; compare that letter with every other string at the same index."
+  - "Stop when a string differs or is too short, and return the first string up to that column."
+pseudocode: |
+  ```
+  for i, ch in first string:
+      for each other string s:
+          if s has no index i or s[i] != ch: return first[:i]
+  return first
+  ```
+scaffold: |
+  class Solution:
+      def longestCommonPrefix(self, strs: List[str]) -> str:
+          first = strs[0]
+          for i, ch in enumerate(first):
+              for s in strs[1:]:
+                  if ___:
+                      return ___
+          return first  # every column matched
+scaffold_answers: ["i == len(s) or s[i] != ch", "first[:i]"]
+
+walkthrough:
+  - title: "Use the first string as the ruler"
+    explain: "The prefix can't be longer than it, so its letters are the candidates."
+    code: |
+      class Solution:
+          def longestCommonPrefix(self, strs: List[str]) -> str:
+              first = strs[0]
+  - title: "Check one column at a time"
+    explain: "At column i, every other string must exist there and have the same letter. The first failure ends the prefix."
+    code: |
+      class Solution:
+          def longestCommonPrefix(self, strs: List[str]) -> str:
+              first = strs[0]
+              for i, ch in enumerate(first):
+                  for s in strs[1:]:
+                      if i == len(s) or s[i] != ch:
+                          return first[:i]
+              return first  # every column matched
+
+complexity:
+  solution: {time: "O(S)", space: "O(1)"}
+  brute: {time: "O(L² · n)", space: "O(L)"}
+
+faq:
+  - q: "Why does the sort-then-compare-first-and-last trick work?"
+    a: "After sorting, the first and last strings are the most different; whatever they share, everything between them shares too. It costs O(n log n · L) for the sort."
+  - q: "Why check `i == len(s)` before `s[i]`?"
+    a: "Reading `s[i]` past the end raises an IndexError. Python's `or` short-circuits, so the length check protects the read."
+follow_ups:
+  - q: "Many queries for different subsets of a fixed word list?"
+    a: "Build a trie once; the common prefix of a set is the path where all of them still go the same way."
+key_points:
+  - "Scan columns left to right, comparing every string."
+  - "Stop at the first mismatch or the first string that ends."
+  - "Return the first string cut at that column."
+  - "O(total characters) time."
+
+tests:
+  - {input: {strs: ["flower", "flow", "flight"]}, tags: [basic], visible: true}
+  - {input: {strs: ["dog", "racecar", "car"]}, tags: [none-shared], visible: true}
+  - {input: {strs: ["alone"]}, tags: [single], visible: true}
+  - {input: {strs: ["ab", "a"]}, tags: [shorter-later]}
+  - {input: {strs: ["", "b"]}, tags: [empty-string]}
+  - {input: {strs: ["abc", "xbc", "abd"]}, tags: [middle-differs]}
+  - {input: {strs: ["same", "same", "same"]}, tags: [identical]}
+  - {input: {strs: ["abca", "abc", "abcd"]}, tags: [shorter-later, middle-differs]}
+  # No perf test: at most 200 strings of 200 letters, so even the quadratic version is fast.
+
+viz_inputs:
+  - {label: "Example 1", input: {strs: ["flower", "flow", "flight"]}}
+  - {label: "A shorter string", input: {strs: ["abc", "ab", "abd"]}}
+
+common_mistakes:
+  - id: no-end-check
+    file: mutants/no_end_check.py
+    tags: [shorter-later]
+    message: "When a later string is **shorter** than the first, you skip it instead of stopping, so the prefix runs past its end."
+    fix_hint: "Treat `i == len(s)` as a mismatch: return `first[:i]`."
+  - id: only-two
+    file: mutants/only_two.py
+    tags: [middle-differs]
+    message: "Comparing only the first and last strings works **after sorting**. Unsorted, a string in the middle can differ earlier."
+    fix_hint: "Compare every string at each column, or sort first."

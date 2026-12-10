@@ -107,7 +107,7 @@ export function StatusDot({ status }: { status: Status }) {
   const m = STATUS_META[status];
   const filled = status === "solved" || status === "mastered";
   return (
-    <span title={m.label} aria-label={m.label} className={cx("inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2", m.ring, filled && "bg-ok")}>
+    <span role="img" title={m.label} aria-label={m.label} className={cx("inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2", m.ring, filled && "bg-ok")}>
       {status === "mastered" && <span className="text-[9px] font-bold leading-none text-[#04130a]">★</span>}
       {status === "learned" && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
       {status === "attempted" && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}

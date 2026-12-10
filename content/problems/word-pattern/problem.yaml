@@ -1,0 +1,192 @@
+id: word-pattern
+title: Word Pattern
+difficulty: easy
+pattern: arrays-hashing
+subpattern: two-way mapping
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/word-pattern/
+
+statement: |
+  You're given a `pattern` of lowercase letters and a sentence `s` of words separated by single spaces.
+  Return `True` if `s` **follows** the pattern: there's a one-to-one pairing between letters and words, so each letter
+  always stands for the same word and **no two letters stand for the same word**.
+examples:
+  - input: {pattern: "abba", s: "dog cat cat dog"}
+    output: true
+  - input: {pattern: "abba", s: "dog cat cat fish"}
+    output: false
+    explanation: "a would stand for both dog and fish."
+  - input: {pattern: "aaaa", s: "dog cat cat dog"}
+    output: false
+  - input: {pattern: "ab", s: "dog dog"}
+    output: false
+    explanation: "a and b can't both stand for dog."
+constraints:
+  - "1 ≤ pattern.length ≤ 300"
+  - "1 ≤ s.length ≤ 3000; s has lowercase words separated by single spaces, with no leading or trailing spaces."
+
+signature:
+  fn: wordPattern
+  params: [{name: pattern, type: str}, {name: s, type: str}]
+  returns: bool
+
+recognition: >
+  A letter-to-word **mapping** that has to be consistent and **one-to-one**. That's two hash maps, one per direction,
+  checked as you walk the letters and words together. It's Isomorphic Strings with words.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Each letter maps to one word and back: two hash maps."}
+  - {pattern: two-pointers, why: "The letters and words are walked together, but the question is mapping consistency."}
+  - {pattern: tries, why: "Words are only compared for equality; no prefixes are involved."}
+  - {pattern: backtracking, why: "There's nothing to search: the pairing is forced by position."}
+
+approach_quiz:
+  - question: "What must you check before pairing letters with words?"
+    options:
+      - {text: "That there are as many words as letters", correct: true, why: "Otherwise zip silently drops the extras."}
+      - {text: "That the words are sorted", why: "Order matters and must not change."}
+      - {text: "That the pattern has no repeated letters", why: "Repeats are normal."}
+  - question: "Why two maps?"
+    options:
+      - {text: "One catches a letter meaning two words, the other two letters meaning one word", correct: true, why: "One-to-one needs both directions."}
+      - {text: "For speed", why: "One map is just as fast; it just misses a case."}
+      - {text: "To store counts", why: "Counts aren't needed."}
+
+lesson:
+  intuition: |
+    Line up the letters and the words: `a b b a` over `dog cat cat dog`. Each column is a promise ("a means dog").
+    The sentence follows the pattern when all promises agree **in both directions**.
+  brute_force: |
+    After checking the lengths, compare every pair of positions: equal letters need equal words, and different letters
+    need different words.
+
+    {{brute}}
+  bottleneck: |
+    Checking all pairs is **O(n²)** comparisons of words. Each letter's word only needs to be learned once.
+  key_insight: |
+    Remember each pairing the first time you see it: `to_word[ch]` and `to_letter[w]`. Every later column is two O(1)
+    lookups. Don't forget the **length check**: `zip` stops at the shorter list and would ignore extra words.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After each column, `to_word` and `to_letter` are inverse maps consistent with every column so far.** A
+    contradiction means no one-to-one pairing exists. Reaching the end with equal lengths means the maps are that pairing.
+  complexity: |
+    - **Time O(n + L):** splitting reads the L characters of `s`; then one pass over n columns with O(1) average map
+      work (hashing a word costs its length, which is part of L).
+    - **Space O(n + L):** the words list and the maps.
+  edge_cases: |
+    - **Different counts** (`"aaa"` vs `"dog dog"`): reject before pairing.
+    - **Two letters, one word** (`"ab"` vs `"dog dog"`): the reverse map catches it.
+    - **One letter, one word** (`"a"` vs `"dog"`): true.
+
+hints:
+  - "Split the sentence. What should happen if the number of words differs from the number of letters?"
+  - "Each column (letter, word) is a promise. How do you check every promise agrees with earlier ones?"
+  - "One map letter → word isn't enough. What does a reverse map word → letter catch?"
+pseudocode: |
+  ```
+  words = split(s)
+  if len(words) != len(pattern): return False
+  for ch, w in pairs:
+      if to_word[ch] exists and != w: return False
+      if to_letter[w] exists and != ch: return False
+      record both
+  return True
+  ```
+scaffold: |
+  class Solution:
+      def wordPattern(self, pattern: str, s: str) -> bool:
+          words = s.split()
+          if ___:
+              return False
+          to_word, to_letter = {}, {}
+          for ch, w in zip(pattern, words):
+              if to_word.get(ch, w) != w or ___:
+                  return False
+              to_word[ch] = w
+              to_letter[w] = ch
+          return True
+scaffold_answers: ["len(words) != len(pattern)", "to_letter.get(w, ch) != ch"]
+
+walkthrough:
+  - title: "Words, and the length check"
+    explain: "One word per letter, or it can't possibly match."
+    code: |
+      class Solution:
+          def wordPattern(self, pattern: str, s: str) -> bool:
+              words = s.split()
+              if len(words) != len(pattern):
+                  return False
+  - title: "Two maps, checked per column"
+    explain: "A new letter or word passes; a known one must agree with what it was paired with before."
+    code: |
+      class Solution:
+          def wordPattern(self, pattern: str, s: str) -> bool:
+              words = s.split()
+              if len(words) != len(pattern):
+                  return False
+              to_word, to_letter = {}, {}
+              for ch, w in zip(pattern, words):
+                  if to_word.get(ch, w) != w or to_letter.get(w, ch) != ch:
+                      return False
+  - title: "Record the pairing"
+    explain: "Store it both ways and keep going. Surviving every column means the sentence follows the pattern."
+    code: |
+      class Solution:
+          def wordPattern(self, pattern: str, s: str) -> bool:
+              words = s.split()
+              if len(words) != len(pattern):
+                  return False
+              to_word, to_letter = {}, {}
+              for ch, w in zip(pattern, words):
+                  if to_word.get(ch, w) != w or to_letter.get(w, ch) != ch:
+                      return False
+                  to_word[ch] = w
+                  to_letter[w] = ch
+              return True
+
+complexity:
+  solution: {time: "O(n + L)", space: "O(n + L)"}
+  brute: {time: "O(n² · w)", space: "O(n + L)"}
+
+faq:
+  - q: "Could I compare 'shapes' instead?"
+    a: "Yes: map each letter and each word to the index of its first appearance and compare the two lists."
+  - q: "Why not `len(set(pattern)) == len(set(words))` plus a forward map?"
+    a: "That works too: equal numbers of distinct letters and words plus a consistent forward map imply one-to-one. Two maps say the same thing more directly."
+follow_ups:
+  - q: "What if the words weren't separated by spaces (Word Pattern II)?"
+    a: "Then the split is unknown and you must try lengths for each letter: backtracking with the same two maps."
+key_points:
+  - "Check that the counts of letters and words match first."
+  - "Two maps, letter → word and word → letter, enforce a one-to-one pairing."
+  - "Each column is checked in O(1) average time."
+
+tests:
+  - {input: {pattern: "abba", s: "dog cat cat dog"}, tags: [basic], visible: true}
+  - {input: {pattern: "abba", s: "dog cat cat fish"}, tags: [one-to-two], visible: true}
+  - {input: {pattern: "aaaa", s: "dog cat cat dog"}, tags: [one-to-two], visible: true}
+  - {input: {pattern: "ab", s: "dog dog"}, tags: [two-to-one]}
+  - {input: {pattern: "aaa", s: "aa aa aa aa"}, tags: [length]}
+  - {input: {pattern: "abc", s: "b c a"}, tags: [basic]}
+  - {input: {pattern: "a", s: "dog"}, tags: [single]}
+  - {input: {pattern: "aab", s: "x x"}, tags: [length]}
+  # No perf test: with at most 300 letters, even the O(n²) pair check finishes in a few milliseconds.
+
+viz_inputs:
+  - {label: "Example 1", input: {pattern: "abba", s: "dog cat cat dog"}}
+  - {label: "One letter, two words", input: {pattern: "abba", s: "dog cat cat fish"}}
+  - {label: "Two letters, one word", input: {pattern: "ab", s: "dog dog"}}
+
+common_mistakes:
+  - id: no-length-check
+    file: mutants/no_length_check.py
+    tags: [length]
+    message: "`zip` stops at the shorter sequence, so **extra words or letters** are silently ignored."
+    fix_hint: "Return False when `len(words) != len(pattern)` before pairing."
+  - id: one-direction
+    file: mutants/one_direction.py
+    tags: [two-to-one]
+    message: "You only map letters to words, so two letters can share one word (`ab` vs `dog dog`)."
+    fix_hint: "Also keep word → letter and check it."

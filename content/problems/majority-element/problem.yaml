@@ -1,0 +1,189 @@
+id: majority-element
+title: Majority Element
+difficulty: easy
+pattern: arrays-hashing
+subpattern: counting / voting
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/majority-element/
+
+statement: |
+  You're given a list of integers `nums` of length `n`. One value appears **more than `n / 2` times**.
+  Return that value.
+
+  The majority value is guaranteed to exist. Can you do it in one pass with only a couple of variables?
+examples:
+  - input: {nums: [3, 2, 3]}
+    output: 3
+    explanation: "3 appears 2 times out of 3, which is more than 1.5."
+  - input: {nums: [2, 2, 1, 1, 1, 2, 2]}
+    output: 2
+    explanation: "2 appears 4 times out of 7."
+constraints:
+  - "1 ≤ nums.length ≤ 5 · 10^4"
+  - "-10^9 ≤ nums[i] ≤ 10^9"
+  - "A majority value always exists."
+
+signature:
+  fn: majorityElement
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Appears **more than half** the time" is a very strong promise. Counting with a hash map always works, but that
+  promise lets the majority **outvote everything else combined**, which needs only a candidate and a counter.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "It's a counting problem: a hash map of counts works, and the majority promise allows the O(1)-space voting trick."}
+  - {pattern: two-pointers, why: "There's no pair or ordering to exploit with two ends."}
+  - {pattern: sliding-window, why: "The answer isn't about a contiguous range."}
+  - {pattern: heap, why: "A heap of counts finds the most frequent value, but it's slower and more work than needed."}
+
+approach_quiz:
+  - question: "Why can a single candidate and counter find the majority?"
+    options:
+      - {text: "Pairing each majority copy with a different value still leaves majority copies over", correct: true, why: "It has more copies than all other values together, so it survives every cancellation."}
+      - {text: "The majority value always comes first", why: "It can be anywhere."}
+      - {text: "The array is sorted", why: "It isn't."}
+  - question: "What's the best space complexity?"
+    options:
+      - {text: "O(1)", correct: true, why: "Two variables: the candidate and its counter."}
+      - {text: "O(n)", why: "That's the hash map of counts. It works, but the voting trick needs no map."}
+      - {text: "O(log n)", why: "Nothing here needs recursion or halving."}
+
+lesson:
+  intuition: |
+    Picture the values as voters. Pair up two voters who disagree and send both home. Because the majority value has
+    **more than half** of all voters, it can't run out of partners before everyone else does: whoever is left at the
+    end belongs to the majority.
+  brute_force: |
+    For each value, count how many times it appears, and return the first one above `n / 2`.
+
+    {{brute}}
+  bottleneck: |
+    `nums.count(x)` scans the whole list, and we may call it for almost every element: **O(n²)**. With n = 5 · 10⁴
+    that's over a billion comparisons when the majority value sits at the end.
+  key_insight: |
+    Counting into a hash map fixes the time (O(n)) but uses O(n) space. The majority promise allows better:
+    keep a `candidate` and a `count`. A matching value adds a vote, a different value cancels one, and when the count
+    hits 0 the next value becomes the candidate. This is the **Boyer–Moore voting** idea.
+  optimal: |
+    {{solution}}
+
+    - `count == 0` means every vote so far has been cancelled, so the prefix has **no** majority. We can start fresh.
+    - We never verify the result, because the problem guarantees a majority exists.
+  invariant: |
+    **Cancelled pairs always contain two different values.** Each cancellation removes at most one copy of the true
+    majority `m`. Since `m` has more than n/2 copies and there are at most n/2 pairs, at least one copy of `m` is
+    never cancelled, and an uncancelled vote can only belong to the final candidate. So the final candidate is `m`.
+  complexity: |
+    - **Time O(n):** one pass with O(1) work per element.
+    - **Space O(1):** just `candidate` and `count`.
+  edge_cases: |
+    - **One element:** it's the majority; the loop makes it the candidate.
+    - **Majority at the end** (`[1, 2, 3, 3, 3]`): earlier values cancel each other, then 3 takes over.
+    - **Negative values:** nothing special, values are only compared for equality.
+
+hints:
+  - "The majority has more copies than all other values put together. What happens if you pair each copy with a different value?"
+  - "Keep one candidate and a counter. What should a matching value do to the counter? A different one?"
+  - "When the counter reaches 0, the next value becomes the new candidate."
+pseudocode: |
+  ```
+  candidate = none, count = 0
+  for x in nums:
+      if count == 0: candidate = x
+      count += 1 if x == candidate else -1
+  return candidate
+  ```
+scaffold: |
+  class Solution:
+      def majorityElement(self, nums: List[int]) -> int:
+          candidate, count = None, 0
+          for x in nums:
+              if ___:
+                  candidate = x
+              count += ___
+          return candidate
+scaffold_answers: ["count == 0", "1 if x == candidate else -1"]
+
+walkthrough:
+  - title: "A candidate and its votes"
+    explain: "We'll track one value that might be the majority, and how many uncancelled votes it has."
+    code: |
+      class Solution:
+          def majorityElement(self, nums: List[int]) -> int:
+              candidate, count = None, 0
+  - title: "Start fresh when the votes are gone"
+    explain: "A count of 0 means the prefix cancelled itself out. The current value becomes the new candidate."
+    code: |
+      class Solution:
+          def majorityElement(self, nums: List[int]) -> int:
+              candidate, count = None, 0
+              for x in nums:
+                  if count == 0:
+                      candidate = x
+  - title: "Vote or cancel"
+    explain: "A matching value adds a vote; any other value cancels one. The survivor is the majority."
+    code: |
+      class Solution:
+          def majorityElement(self, nums: List[int]) -> int:
+              candidate, count = None, 0
+              for x in nums:
+                  if count == 0:
+                      candidate = x
+                  count += 1 if x == candidate else -1
+              return candidate
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Isn't a Counter simpler?"
+    a: "It is, and it's O(n) time too. In an interview it's a fine first answer; the voting version is the follow-up when they ask for O(1) space."
+  - q: "Why not sort and take the middle element?"
+    a: "That's correct (the majority must cover the middle position) but costs O(n log n) time."
+  - q: "What if no majority were guaranteed?"
+    a: "Run the vote, then make a second pass counting the candidate, and reject it if it isn't above n / 2."
+follow_ups:
+  - q: "Find every value that appears more than n / 3 times."
+    a: "There can be at most two. Keep two candidates and two counters; a value matching neither decrements both. Verify both with a second pass."
+  - q: "The data arrives as a stream you can't store. Does the vote still work?"
+    a: "Yes. It only keeps two variables and reads each value once."
+key_points:
+  - "More than half means the majority outvotes all other values combined."
+  - "Keep a candidate and a counter: match adds, mismatch cancels."
+  - "When the counter is 0, the next value becomes the candidate."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {nums: [3, 2, 3]}, tags: [basic], visible: true}
+  - {input: {nums: [2, 2, 1, 1, 1, 2, 2]}, tags: [basic], visible: true}
+  - {input: {nums: [7]}, tags: [single], visible: true}
+  - {input: {nums: [3, 3, 4]}, tags: [majority-first]}
+  - {input: {nums: [1, 2, 3, 3, 3]}, tags: [majority-last, unsorted]}
+  - {input: {nums: [5, 1, 5, 2, 5, 3, 5]}, tags: [interleaved, unsorted]}
+  - {input: {nums: [-1, -1, 2147483647]}, tags: [negatives]}
+  - {input: {nums: [4, 4, 4, 9, 9]}, tags: [majority-first, unsorted]}
+  - {generated: {n: 50000, seed: 3, shuffle: false}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+small_inputs: {lo: 1, hi: 4}
+
+viz_inputs:
+  - {label: "Example 2", input: {nums: [2, 2, 1, 1, 1, 2, 2]}}
+  - {label: "Majority at the end", input: {nums: [1, 2, 3, 3, 3]}}
+  - {label: "Interleaved", input: {nums: [5, 1, 5, 2, 5, 3, 5]}}
+
+common_mistakes:
+  - id: last-counted
+    file: mutants/last_counted.py
+    tags: [majority-first]
+    message: "You switch candidates on **every** mismatch, so you end up returning the last run of equal values, not the majority."
+    fix_hint: "A mismatch should only **decrement** the counter. Switch candidates only when the counter is already 0."
+  - id: middle-without-sorting
+    file: mutants/middle_without_sorting.py
+    tags: [unsorted]
+    message: "The middle element is the majority only in a **sorted** list. In the original order it can be anything."
+    fix_hint: "Either sort first (O(n log n)) or use the voting approach."
