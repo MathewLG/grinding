@@ -116,3 +116,15 @@ def test_verifier_catches_broken_content():
     assert "example 1" in errs
     assert "brute force should exceed" in errs
     assert "passes every test" in errs
+
+
+def test_shrinker_finds_small_counterexample():
+    from content_lib import CONTENT, build_spec, load_problem
+
+    meta = load_problem(CONTENT / "problems" / "two-sum")
+    spec = build_spec(meta)
+    bad = (CONTENT / "problems" / "two-sum" / "mutants" / "insert_before_check.py").read_text()
+    found = runner.find_small_failure(spec, bad)
+    assert found is not None
+    assert len(found["input"]["nums"]) <= 4
+    assert runner.find_small_failure(spec, meta["_files"]["solution"]) is None

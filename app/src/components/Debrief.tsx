@@ -6,7 +6,7 @@ import { nextProblem } from "../content";
 import { Markdown } from "./Markdown";
 import { Button, Chip } from "./ui";
 
-export function Debrief({ problem, progress, onOpen }: { problem: Problem; progress: ProblemProgress; onOpen: (tab: "lesson" | "visualize") => void }) {
+export function Debrief({ problem, progress, onOpen, code }: { problem: Problem; progress: ProblemProgress; onOpen: (tab: "lesson" | "visualize") => void; code: string }) {
   const [ticked, setTicked] = useState<boolean[]>(() => problem.key_points.map(() => false));
   const [text, setText] = useState("");
   const next = nextProblem(problem.id);
@@ -27,6 +27,13 @@ export function Debrief({ problem, progress, onOpen }: { problem: Problem; progr
         <Button onClick={() => onOpen("visualize")}>Watch the visualization</Button>
         {next && <a href={href.problem(next)}><Button variant="primary">Next problem →</Button></a>}
       </div>
+      <details className="rounded-lg border border-line bg-surface p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Compare with the reference solution</summary>
+        <div className="mt-2 grid gap-2 xl:grid-cols-2">
+          <div><div className="mb-1 text-xs text-muted">Yours</div><Markdown text={"```python\n" + code.trimEnd() + "\n```"} /></div>
+          <div><div className="mb-1 text-xs text-muted">Reference</div><Markdown text={"```python\n" + problem.solution.trimEnd() + "\n```"} /></div>
+        </div>
+      </details>
       <details className="rounded-lg border border-line bg-surface p-3">
         <summary className="cursor-pointer text-sm font-semibold">Explain it back (2 minutes)</summary>
         <p className="mt-2 text-sm text-muted">Write the solution in your own words, then tick each key point you covered. Missing points are what to review.</p>

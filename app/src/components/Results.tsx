@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { Problem, RunResult, TestResult } from "../types";
+import type { Problem, RunResult, SmallFailure, TestResult } from "../types";
 import { matchMistakes } from "../lib/mistakes";
 import { InlineMarkdown } from "./Markdown";
 import { Chip, Spinner, cx } from "./ui";
@@ -13,13 +13,15 @@ const STATUS: Record<RunResult["status"], { label: string; tone: string }> = {
   tle: { label: "Time limit exceeded", tone: "text-warn" },
 };
 
-export function Results({ problem, result, running, loadingPython, progress, onJumpToLine, children }: {
+export function Results({ problem, result, running, loadingPython, progress, onJumpToLine, small, onUseInput, children }: {
   problem: Problem;
   result: RunResult | null;
   running: boolean;
   loadingPython: boolean;
   progress?: string;
   onJumpToLine?: (line: number) => void;
+  small?: SmallFailure | null | "searching";
+  onUseInput?: (input: Record<string, unknown>) => void;
   children?: React.ReactNode; // debrief slot
 }) {
   const mistakes = useMemo(() => (result ? matchMistakes(result, problem.mistakes) : []), [result, problem.mistakes]);
@@ -68,11 +70,29 @@ export function Results({ problem, result, running, loadingPython, progress, onJ
         </div>
       ))}
 
+      {small === "searching" && <div className="flex items-center gap-2 text-xs text-muted"><Spinner className="h-3 w-3" /> Looking for a smaller input that also fails…</div>}
+      {small && small !== "searching" && <SmallestFailure f={small} onUse={onUseInput} onJumpToLine={onJumpToLine} />}
+
       {children}
 
       <div className="flex flex-col gap-2">
         {result.tests.map((t) => <TestRow key={t.id} t={t} defaultOpen={t === failedFirst} onJumpToLine={onJumpToLine} />)}
       </div>
+    </div>
+  );
+}
+
+function SmallestFailure({ f, onUse, onJumpToLine }: { f: SmallFailure; onUse?: (i: Record<string, unknown>) => void; onJumpToLine?: (l: number) => void }) {
+  return (
+    <div className="rounded-lg border border-accent/40 bg-accent/5 p-3 text-sm">
+      <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">Smallest failing input found</div>
+      <p className="mb-2 text-muted">Small cases are much easier to trace by hand. Walk through your code on this one.</p>
+      <div className="flex flex-col gap-2">
+        {Object.entries(f.input).map(([k, v]) => <Field key={k} label={k}><Value v={v} /></Field>)}
+        <Field label="Expected"><Value v={f.expected} tone="ok" /></Field>
+        {f.error ? <ErrorBox error={f.error} onJumpToLine={onJumpToLine} /> : <Field label="Your output"><Value v={f.actual} tone="bad" /></Field>}
+      </div>
+      {onUse && <button className="mt-2 text-xs text-accent underline underline-offset-2" onClick={() => onUse(f.input)}>Add as custom input</button>}
     </div>
   );
 }

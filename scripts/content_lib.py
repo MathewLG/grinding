@@ -65,6 +65,8 @@ def build_spec(meta: Dict[str, Any], compute_expected: bool = True) -> Dict[str,
         spec["generator"] = files["gen"]
     if "checker" in files:
         spec["checker"] = files["checker"]
+    if meta.get("small_inputs"):
+        spec["small_inputs"] = meta["small_inputs"]
     ref = runner.load_solution(files["solution"], sig["fn"], "<reference>")
     for i, t in enumerate(meta["tests"]):
         test = {"id": f"t{i + 1}", "tags": t.get("tags", []), "visible": bool(t.get("visible"))}

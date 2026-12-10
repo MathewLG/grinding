@@ -198,3 +198,47 @@ def run_json(spec_json: str, code: str, mode: str, custom_json: str = "[]", prog
     sys.setrecursionlimit(3_000)
     res = run_suite(json.loads(spec_json), code, mode, json.loads(custom_json), progress)
     return json.dumps(res, default=str)
+
+
+def find_small_failure(spec: Dict, code: str, max_n: int = 8, seeds_per_n: int = 40,
+                       time_budget_s: float = 2.0) -> Optional[Dict]:
+    """Search small generated inputs (valid by construction) for the smallest one the user's code gets wrong.
+
+    Sizes are tried in increasing order, so the first failure found is (one of) the smallest.
+    """
+    if not spec.get("generator"):
+        return None
+    try:
+        user_fn = load_solution(code, spec["fn"])
+    except BaseException:  # noqa: BLE001 - compile errors are reported elsewhere
+        return None
+    reference = load_solution(spec["reference"], spec["fn"], "<reference>")
+    opts = dict(spec.get("small_inputs") or {})
+    start = time.perf_counter()
+    seen = set()
+    for n in range(1, max_n + 1):
+        for seed in range(seeds_per_n):
+            if time.perf_counter() - start > time_budget_s:
+                return None
+            try:
+                raw = generate_input(spec["generator"], {**opts, "n": n, "seed": 1000 + seed})
+                key = json.dumps(raw, sort_keys=True)
+                if key in seen:
+                    continue
+                seen.add(key)
+                expected = call(reference, spec, raw)
+            except BaseException:  # noqa: BLE001 - generator/reference can't handle this size
+                continue
+            try:
+                with redirect_stdout(io.StringIO()):
+                    actual = call(user_fn, spec, raw)
+            except BaseException as exc:  # noqa: BLE001
+                return {"input": raw, "expected": expected, "error": describe(exc, code)}
+            if not outputs_equal(spec, raw, expected, actual):
+                return {"input": raw, "expected": expected, "actual": actual}
+    return None
+
+
+def shrink_json(spec_json: str, code: str) -> str:
+    sys.setrecursionlimit(3_000)
+    return json.dumps(find_small_failure(json.loads(spec_json), code), default=str)

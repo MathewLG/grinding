@@ -1,6 +1,6 @@
 // Main-thread client for the Python worker: lazy start, request/response, timeouts with respawn.
 import { content } from "../content";
-import type { Problem, RunResult, VizFrame } from "../types";
+import type { Problem, RunResult, SmallFailure, VizFrame } from "../types";
 
 type Pending = { resolve: (json: string) => void; reject: (e: Error) => void; onProgress?: (t: string) => void };
 export type PyState = "idle" | "loading" | "ready" | "error";
@@ -105,6 +105,17 @@ class PythonClient {
         return { status: "tle", mode, tests: [], timedOutTest: lastTest };
       }
       throw e;
+    }
+  }
+
+  /** Smallest generated input the code gets wrong (null if none found or on any problem). */
+  async shrink(problem: Problem, code: string): Promise<SmallFailure | null> {
+    if (!problem.spec.generator) return null;
+    try {
+      const json = await this.request({ type: "shrink", spec: JSON.stringify(problem.spec), code }, 6_000);
+      return JSON.parse(json) as SmallFailure | null;
+    } catch {
+      return null;
     }
   }
 

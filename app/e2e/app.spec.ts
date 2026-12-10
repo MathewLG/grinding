@@ -78,3 +78,12 @@ test("code is saved locally across reloads", async ({ page }) => {
   await page.reload();
   await expect(page.locator(".cm-content")).toContainText("my work in progress");
 });
+
+test("after a failure, the smallest failing input is shown and can be reused", async ({ page }) => {
+  await page.goto("/#/problem/two-sum");
+  await setCode(page, mutant("two-sum", "insert_before_check"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("Smallest failing input found")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Add as custom input" }).click();
+  await expect(page.getByRole("button", { name: "Custom input", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

@@ -159,6 +159,8 @@ tests:
 
 perf: {ratio: 10, floor_ms: 60}
 
+small_inputs: {span: 9}   # generator options for readable small counterexamples
+
 viz_inputs:
   - {label: "Example 1", input: {nums: [1, 2, 3, 1]}}
   - {label: "All distinct", input: {nums: [1, 2, 3, 4]}}

@@ -23,7 +23,7 @@ examples:
   - input: {s: "(("}
     output: false
 constraints:
-  - "1 ≤ s.length ≤ 10^4"
+  - "1 ≤ s.length ≤ 2 · 10^4"
   - "s consists only of the characters ()[]{}."
 
 signature:
@@ -197,9 +197,9 @@ tests:
   - {input: {s: "(]"}, tags: [wrong-type]}
   - {input: {s: "([]"}, tags: [unclosed]}
   - {input: {s: "{(})"}, tags: [wrong-order]}
-  - {generated: {n: 10000, seed: 11, nested: true}, tags: [perf]}
+  - {generated: {n: 20000, seed: 11, nested: true}, tags: [perf]}
 
-perf: {ratio: 10, floor_ms: 60}
+perf: {ratio: 20, floor_ms: 25}
 
 viz_inputs:
   - {label: "Nested", input: {s: "([{}])"}}

@@ -3,7 +3,7 @@ import { getProblem, getPattern } from "../content";
 import { python, type PyState } from "../py/client";
 import { climbTo, loadCode, recordAttempt, saveCode, startFresh, updateProgress, useProgress } from "../lib/db";
 import { href } from "../lib/router";
-import type { Problem, RunResult } from "../types";
+import type { Problem, RunResult, SmallFailure } from "../types";
 import { CodeEditor, type CodeEditorHandle } from "../components/CodeEditor";
 import { Debrief } from "../components/Debrief";
 import { Ladder, LESSON_RUNG, RungMeter, VIZ_RUNG } from "../components/Ladder";
@@ -57,6 +57,7 @@ function ProblemView({ problem }: { problem: Problem }) {
   const [custom, setCustom] = useState<Record<string, string>>(() =>
     Object.fromEntries(problem.spec.params.map((p) => [p.name, JSON.stringify(problem.examples[0]?.input[p.name] ?? null)])));
   const [notice, setNotice] = useState<string | null>(null);
+  const [small, setSmall] = useState<SmallFailure | null | "searching">(null);
   const editor = useRef<CodeEditorHandle | null>(null);
 
   const everSolved = progress.firstSolvedAt !== undefined;
@@ -89,11 +90,17 @@ function ProblemView({ problem }: { problem: Problem }) {
     }
     setRunning(true);
     setResult(null);
+    setSmall(null);
     setTestProgress(undefined);
     if (!desktop) setMobile("results");
     try {
       const res = await python.run(problem, code, mode, customInputs);
       setResult(res);
+      const failedCorrectness = res.tests.some((t) => !t.passed && !t.tle && !t.invalid_input && !t.id.startsWith("custom"));
+      if ((res.status === "wrong_answer" || res.status === "runtime_error") && failedCorrectness) {
+        setSmall("searching");
+        python.shrink(problem, code).then(setSmall);
+      }
       await recordAttempt({ problemId: problem.id, at: Date.now(), mode, status: res.status, passed: res.passed ?? 0, total: res.total ?? 0, rung: progress.rung }, mode === "submit" && res.status === "accepted");
     } catch (e) {
       setNotice(`Couldn't run your code: ${e instanceof Error ? e.message : String(e)}`);
@@ -132,8 +139,14 @@ function ProblemView({ problem }: { problem: Problem }) {
   const accepted = result?.mode === "submit" && result.status === "accepted";
   const results = (
     <Results problem={problem} result={result} running={running} loadingPython={pyState !== "ready"} progress={testProgress}
+      small={small} onUseInput={(input) => {
+        setCustom(Object.fromEntries(problem.spec.params.map((p) => [p.name, JSON.stringify(input[p.name])])));
+        setCustomOn(true);
+        if (!desktop) setMobile("code");
+        setNotice("Added as a custom input. Press Run to try it.");
+      }}
       onJumpToLine={() => { if (!desktop) setMobile("code"); editor.current?.focus(); }}>
-      {accepted && <Debrief problem={problem} progress={progress} onOpen={openTab} />}
+      {accepted && <Debrief problem={problem} progress={progress} onOpen={openTab} code={code ?? ""} />}
     </Results>
   );
 

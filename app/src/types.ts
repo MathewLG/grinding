@@ -22,6 +22,7 @@ export interface Spec {
   checker?: string;
   mutates?: string;
   perf: { ratio?: number; floor_ms?: number };
+  small_inputs?: Record<string, unknown>;
   tests: TestCase[];
 }
 
@@ -131,3 +132,5 @@ export interface RunResult {
   total?: number;
   timedOutTest?: string;
 }
+
+export interface SmallFailure { input: Record<string, unknown>; expected: unknown; actual?: unknown; error?: TestError }

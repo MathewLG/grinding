@@ -6,7 +6,8 @@ Checks, per problem:
   2. The reference solution passes every test, perf included.
   3. The brute force is correct on correctness tests and FAILS the perf budget (proves perf tests detect bad complexity).
   4. Every common-mistake mutant fails at least one test carrying one of its tags.
-  5. Visualization answers match the reference on viz inputs and on random small generated inputs.
+  5. Visualization answers match the reference on viz inputs and on random small generated inputs;
+     every mutant is exposed by some small generated input (so the shrinker can show a counterexample).
   6. The last walkthrough step is exactly the reference solution.
   7. The scaffold, with its blanks filled by scaffold_answers, passes every correctness test.
   8. Quizzes have exactly one correct option, each option explained.
@@ -54,8 +55,13 @@ def check_problem(meta) -> list[str]:
             errs.append(f"brute force is wrong on correctness tests ({r['status']})")
         if any("perf" in t["tags"] for t in spec["tests"]):
             r = runner.run_suite(spec, files["brute"], "submit")
+            perf = [t for t in r["tests"] if "perf" in t["tags"]]
             if r["status"] != "tle":
                 errs.append(f"brute force should exceed the perf budget but got {r['status']}")
+            elif perf and perf[0]["ms"] < 3 * perf[0]["budget_ms"]:
+                # Faster machines (CI) shrink this margin; demand a comfortable one.
+                errs.append(f"brute force exceeds the perf budget by only {perf[0]['ms'] / perf[0]['budget_ms']:.1f}x "
+                            "(need >= 3x): increase the perf test size or lower floor_ms")
 
     # 4. mutants
     for m in meta.get("common_mistakes", []):
@@ -72,8 +78,8 @@ def check_problem(meta) -> list[str]:
             if "gen" in files:
                 rng = random.Random(42)
                 for k in range(60):
-                    raw = runner.generate_input(files["gen"], {"n": rng.randint(2, 7), "seed": k,
-                                                              **meta.get("viz_gen", {})})
+                    raw = runner.generate_input(files["gen"], {**(meta.get("small_inputs") or {}),
+                                                              "n": rng.randint(2, 7), "seed": k})
                     out = run_viz(files["viz"], files["solution"], spec["params"], raw)
                     exp = runner.call(ref, spec, raw)
                     if not runner.outputs_equal(spec, raw, exp, out["result"]):
@@ -81,6 +87,12 @@ def check_problem(meta) -> list[str]:
                         break
         except Exception as exc:  # noqa: BLE001
             errs.append(f"viz failed: {exc}")
+
+    # 5b. the shrinker finds a small counterexample for every mutant (proves small inputs are informative)
+    if "gen" in files:
+        for m in meta.get("common_mistakes", []):
+            if runner.find_small_failure(spec, m["code"], time_budget_s=10) is None:
+                errs.append(f"no small generated input exposes mutant {m['id']}: widen gen.py's small-input variety")
 
     # 6. walkthrough
     steps = meta.get("walkthrough") or []
