@@ -1,0 +1,46 @@
+summary: "A tree of characters: words that share a prefix share a path, so prefix questions cost the prefix's length, not the number of words."
+idea: |
+  A **trie** (from re*trie*val) stores words as paths from the root. Each node holds a dict from the next character
+  to a child node, and a flag that says "a word ends here". "car" and "cat" share the nodes for `c` and `a` and only
+  split at the last letter.
+
+  That shape answers prefix questions in time proportional to the **length of the query**, whatever the number of
+  stored words:
+
+  - **Insert / search / starts-with:** walk one node per character (Implement Trie).
+  - **Wildcards:** at a `.`, try every child; the trie keeps that branching small (Design Add and Search Words).
+  - **Many words against a grid or text:** walk the trie *while* walking the grid, and stop as soon as the current
+    path isn't a prefix of any word (Word Search II). One traversal replaces one search per word.
+signals:
+  - "Many words and many prefix or 'starts with' queries."
+  - "Autocomplete, spell check, word dictionaries, '.' wildcards."
+  - "Search for a whole list of words at once in a grid or string."
+template: |
+  class TrieNode:
+      def __init__(self):
+          self.children = {}    # char -> TrieNode
+          self.end = False      # a word ends here
+
+  def insert(root, word):
+      node = root
+      for ch in word:
+          node = node.children.setdefault(ch, TrieNode())
+      node.end = True
+
+  def walk(root, s):          # the node for prefix s, or None
+      node = root
+      for ch in s:
+          if ch not in node.children:
+              return None
+          node = node.children[ch]
+      return node
+complexity: "Insert and lookup are O(L) for a word of length L; the trie uses O(total characters) space."
+pitfalls:
+  - "Treating 'the path exists' as 'the word exists': a prefix of a stored word isn't a word unless `end` is set."
+  - "Creating a new child even when one exists, which cuts off the words already below it."
+  - "In grid searches, not pruning: keep walking only while the path is in the trie."
+  - "Reporting the same word twice when it can be found along two paths (clear its end flag after the first find)."
+related:
+  - "Arrays & Hashing: a set answers 'is this word stored?' just as fast, but not 'does any word start with this?'."
+  - "Backtracking: Word Search II is Word Search, with the trie deciding when to stop."
+  - "Trees: a trie is a tree with up to 26 children per node."
