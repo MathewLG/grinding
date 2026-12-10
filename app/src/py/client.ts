@@ -1,0 +1,130 @@
+// Main-thread client for the Python worker: lazy start, request/response, timeouts with respawn.
+import { content } from "../content";
+import type { Problem, RunResult, VizFrame } from "../types";
+
+type Pending = { resolve: (json: string) => void; reject: (e: Error) => void; onProgress?: (t: string) => void };
+export type PyState = "idle" | "loading" | "ready" | "error";
+
+const RUN_TIMEOUT_MS = 10_000;
+const SUBMIT_TIMEOUT_MS = 20_000;
+
+class PythonClient {
+  private worker: Worker | null = null;
+  private ready: Promise<void> | null = null;
+  private pending = new Map<number, Pending>();
+  private nextId = 1;
+  private listeners = new Set<(s: PyState) => void>();
+  state: PyState = "idle";
+
+  subscribe(fn: (s: PyState) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private setState(s: PyState) {
+    this.state = s;
+    this.listeners.forEach((fn) => fn(s));
+  }
+
+  /** Start loading Pyodide (idempotent). */
+  warmUp(): Promise<void> {
+    if (this.ready) return this.ready;
+    this.setState("loading");
+    const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    this.worker = worker;
+    this.ready = new Promise<void>((resolve, reject) => {
+      worker.onmessage = (e: MessageEvent) => {
+        const msg = e.data;
+        if (msg.type === "ready") {
+          this.setState("ready");
+          resolve();
+        } else if (msg.type === "progress") {
+          this.pending.get(msg.id)?.onProgress?.(msg.test);
+        } else if (msg.type === "result") {
+          this.pending.get(msg.id)?.resolve(msg.json);
+          this.pending.delete(msg.id);
+        } else if (msg.type === "error") {
+          if (msg.id === undefined) {
+            this.setState("error");
+            reject(new Error(msg.message));
+          } else {
+            this.pending.get(msg.id)?.reject(new Error(msg.message));
+            this.pending.delete(msg.id);
+          }
+        }
+      };
+      worker.onerror = (e) => {
+        this.setState("error");
+        reject(new Error(e.message || "Python worker failed to start"));
+      };
+    });
+    worker.postMessage({ type: "init", base: new URL(import.meta.env.BASE_URL, location.href).href, harness: content.harness });
+    return this.ready;
+  }
+
+  /** Kill a stuck worker and start a fresh one in the background. */
+  private restart() {
+    this.worker?.terminate();
+    this.worker = null;
+    this.ready = null;
+    for (const p of this.pending.values()) p.reject(new Error("restarted"));
+    this.pending.clear();
+    this.setState("idle");
+    void this.warmUp().catch(() => undefined);
+  }
+
+  private async request(msg: Record<string, unknown>, timeoutMs: number, onProgress?: (t: string) => void): Promise<string> {
+    await this.warmUp();
+    const id = this.nextId++;
+    return new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new TimeoutError());
+        this.restart();
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (json) => { clearTimeout(timer); resolve(json); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+        onProgress,
+      });
+      this.worker!.postMessage({ ...msg, id });
+    });
+  }
+
+  async run(problem: Problem, code: string, mode: "run" | "submit", custom: Record<string, unknown>[] = []): Promise<RunResult> {
+    let lastTest: string | undefined;
+    try {
+      const json = await this.request(
+        { type: "run", spec: JSON.stringify(problem.spec), code, mode, custom: JSON.stringify(custom) },
+        mode === "submit" ? SUBMIT_TIMEOUT_MS : RUN_TIMEOUT_MS,
+        (t) => { lastTest = t; },
+      );
+      return JSON.parse(json) as RunResult;
+    } catch (e) {
+      if (e instanceof TimeoutError) {
+        return { status: "tle", mode, tests: [], timedOutTest: lastTest };
+      }
+      throw e;
+    }
+  }
+
+  async visualize(problem: Problem, input: Record<string, unknown>): Promise<{ frames: VizFrame[]; result: unknown } | { error: string }> {
+    if (!problem.viz_code) return { error: "This problem has no visualization yet." };
+    try {
+      const json = await this.request(
+        { type: "viz", vizCode: problem.viz_code, solution: problem.solution, params: JSON.stringify(problem.spec.params), input: JSON.stringify(input) },
+        RUN_TIMEOUT_MS,
+      );
+      return JSON.parse(json);
+    } catch (e) {
+      if (e instanceof TimeoutError) return { error: "The visualization took too long. Try a smaller input." };
+      return { error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+}
+
+class TimeoutError extends Error {
+  constructor() { super("timeout"); }
+}
+
+export const python = new PythonClient();

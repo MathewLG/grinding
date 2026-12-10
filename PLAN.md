@@ -39,27 +39,32 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 
 ---
 
-## M0 — Skeleton (5 problems end to end) 🚧
-- ⬜ Repo scaffolding: `.gitignore`, README, root scripts
-- ⬜ Harness: types (ListNode/TreeNode + (de)serialization), comparators, runner with per-test results, error → user line mapping, plain-English error templates, Viz API
-- ⬜ Content build: YAML + .py → JSON, expected outputs, prebuilt viz frames, line anchoring
-- ⬜ Content verification: reference passes, mutants caught by their tagged tests, brute slower than reference on perf input, viz answers == reference on examples + random inputs
-- ⬜ 5 problems: Contains Duplicate, Valid Anagram, Two Sum, Valid Palindrome, Valid Parentheses (+ 3 pattern pages)
-- ⬜ App shell: hash router, home (patterns → problems with status), problem page, desktop panes / mobile tabs, dark theme
-- ⬜ Pyodide worker + client with timeout/respawn and progress events
-- ⬜ Editor, run/submit, results panel (diff, errors, stdout, tags, matched common mistakes)
-- ⬜ Visualizer player: frames, Array/Map/Set/Stack primitives, code panel, variables, narration, controls, keyboard + swipe, input picker incl. custom input
-- ⬜ Local progress (Dexie): code autosave, status, attempts
-- ⬜ CI workflow: pytest, verify, generated-file check, build, Playwright smoke
-- ⬜ Deploy instructions for Cloudflare Pages
+## M0 — Skeleton (5 problems end to end) ✅
+- ✅ Repo scaffolding: `.gitignore`, README, root scripts
+- ✅ Harness: types (ListNode/TreeNode + (de)serialization), comparators, runner with per-test results, error → user line mapping, plain-English error templates, Viz API
+- ✅ Content build: YAML + .py → JSON, expected outputs, prebuilt viz frames, line anchoring
+- ✅ Content verification: reference passes, mutants caught by their tagged tests, brute slower than reference on perf input, viz answers == reference on examples + random inputs
+- ✅ 5 problems: Contains Duplicate, Valid Anagram, Two Sum, Valid Palindrome, Valid Parentheses (+ 3 pattern pages)
+- ✅ App shell: hash router, home (patterns → problems with status), problem page, desktop panes / mobile tabs, dark theme
+- ✅ Pyodide worker + client with timeout/respawn and progress events
+- ✅ Editor, run/submit, results panel (diff, errors, stdout, tags, matched common mistakes)
+- ✅ Visualizer player: frames, Array/Map/Set/Stack primitives, code panel, variables, narration, controls, keyboard + swipe, input picker incl. custom input
+- ✅ Local progress (Dexie): code autosave, status, attempts
+- ✅ CI workflow: pytest, verify, generated-file check, build, Playwright smoke
+- ✅ Deploy instructions for Cloudflare Pages (README) + `_headers`
 
-## M1 — Core loop ⬜
-- Support ladder (rungs 0–6) with gating of the lesson and visualizer; Learn vs Solve mode
-- Pattern-guess prompt + approach quiz
-- Lesson view (derivation structure), debrief (complexity, side by side, explain-it-back rubric)
-- Smallest failing input (random small-input search + shrinking), growth-curve complexity check
-- More primitives: two pointers/window bracket, linked list, tree
-- Content: the first 30 problems (Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search)
+**M0 verification:** 13 harness tests, 5/5 problems verified (reference passes, brute force exceeds the perf budget, every mutant
+caught by its tagged tests, viz matches the reference on 60 random inputs, scaffold and walkthrough consistent), and 8 Playwright
+end-to-end tests (desktop + mobile) on the production build with CSP.
+
+## M1 — Core loop 🚧
+- ✅ Support ladder (rungs 0–6) with gating of the lesson and visualizer; study mode ("open everything"); paste blocked at rung 6
+- ✅ Pattern-guess prompt + approach quiz
+- ✅ Lesson view (derivation structure), FAQ and follow-ups, debrief (optimal complexity, explain-it-back rubric, next problem)
+- ⬜ Side-by-side comparison of your code with the reference in the debrief
+- ⬜ Smallest failing input (random small-input search + shrinking), growth-curve complexity check
+- ⬜ More primitives: window bracket (range rendering exists), linked list, tree
+- ⬜ Content: the first 30 problems (Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search)
 
 ## M2 — Retention ⬜
 - ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox
