@@ -1,0 +1,243 @@
+id: three-sum
+title: 3Sum
+difficulty: medium
+pattern: two-pointers
+subpattern: fix one + two pointers
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/3sum/
+
+statement: |
+  You're given a list of integers `nums`. Return every **distinct** triplet of values `[a, b, c]` taken from three
+  different positions such that `a + b + c = 0`.
+
+  Two triplets are the same if they contain the same values, whatever positions they came from. Don't return
+  duplicates. The triplets, and the numbers inside each one, can be in any order.
+examples:
+  - input: {nums: [-1, 0, 1, 2, -1, -4]}
+    output: [[-1, -1, 2], [-1, 0, 1]]
+    explanation: "−1 + −1 + 2 = 0 and −1 + 0 + 1 = 0. The second −1 could also make [−1, 0, 1], but that's the same triplet."
+  - input: {nums: [0, 1, 1]}
+    output: []
+  - input: {nums: [0, 0, 0]}
+    output: [[0, 0, 0]]
+constraints:
+  - "3 ≤ nums.length ≤ 3000"
+  - "-10^5 ≤ nums[i] ≤ 10^5"
+
+signature:
+  fn: threeSum
+  params: [{name: nums, type: "List[int]"}]
+  returns: "List[List[int]]"
+  compare: unordered_deep
+
+recognition: >
+  A **k-sum** problem with "no duplicate answers" calls for **sorting**: sorted order makes duplicates adjacent
+  (easy to skip) and lets you fix one number and solve the rest as a sorted **Two Sum** with two pointers.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "Sort, fix the first number, then find pairs summing to its negative with two pointers. Sorting also makes skipping duplicates easy."}
+  - {pattern: arrays-hashing, why: "A hash set per fixed number can find pairs, but removing duplicate triplets gets messy. Sorting plus two pointers is cleaner and uses O(1) extra space."}
+  - {pattern: sliding-window, why: "The three numbers needn't be adjacent. There's no window."}
+  - {pattern: backtracking, why: "Generating all combinations is O(n³). The structure of sums lets you do far better."}
+
+approach_quiz:
+  - question: "After sorting and fixing nums[i], what's left to solve?"
+    options:
+      - {text: "Find pairs in nums[i+1..] that sum to −nums[i], with two pointers", correct: true, why: "That's Two Sum II on a sorted range: O(n) per i, O(n²) overall."}
+      - {text: "Binary search for the two other numbers", why: "Binary search finds one value. For pairs you'd binary-search per partner, which is O(n log n) per i."}
+      - {text: "Try every pair after i", why: "That's O(n²) per i, O(n³) overall: the brute force."}
+  - question: "How do you avoid duplicate triplets without a set?"
+    options:
+      - {text: "Skip a first number equal to the previous one, and after a match move l past equal values", correct: true, why: "In sorted order, equal values sit next to each other, and they would generate exactly the same triplets."}
+      - {text: "Check `if triplet not in out` before appending", why: "Correct but O(size of out) per check, and it hides the real structure."}
+      - {text: "Remove duplicates from nums first", why: "That breaks [−1, −1, 2] and [0, 0, 0], where one value is used more than once."}
+
+lesson:
+  intuition: |
+    Three unknowns are hard, two are easy. If you **fix the first number** `a`, you need two more numbers summing to
+    `−a`, and that's exactly Two Sum. Sort the list first and that inner Two Sum becomes the two-pointer version,
+    which costs O(n) and needs no extra memory.
+  brute_force: |
+    Try every triple of positions and collect sorted triplets in a set to remove duplicates.
+
+    {{brute}}
+  bottleneck: |
+    n³/6 triples: about 4.5 billion for n = 3000. For a fixed pair (i, j), the loop over k is **searching for one
+    specific value**, `−(nums[i] + nums[j])`. In a sorted array that search, done for all j at once, is what two pointers do in O(n).
+  key_insight: |
+    Sort. For each i, run two pointers on `nums[i+1..]`: sum too small → `l += 1`, too big → `r -= 1`, zero → record.
+    Sorting also solves the duplicate problem for free: equal values are **adjacent**, so
+    - skip `i` when `nums[i] == nums[i-1]` (the same first number finds the same triplets), and
+    - after a match, move `l` past copies of `nums[l]` (the same second number with the same first forces the same third).
+  optimal: |
+    {{solution}}
+
+    - `range(len(nums) - 2)` leaves room for l and r.
+    - After a match we move l and skip equal values. r will move on its own when the sum becomes too big.
+  invariant: |
+    **For a fixed i, every zero-sum pair inside `nums[l..r]` that hasn't been recorded is still between l and r**
+    (the Two Sum II argument). The skips only remove positions whose value equals one we've already used in the
+    same role, so they can only produce triplets already in `out`. Every distinct triplet is found once, with its
+    smallest value as `nums[i]`.
+  complexity: |
+    - **Time O(n²):** sorting is O(n log n), then n values of i, each with a linear two-pointer scan.
+    - **Space O(1) extra** besides the output (Python's sort itself uses up to O(n)).
+
+    O(n²) is believed to be essentially optimal for 3Sum. It's a famous problem in complexity theory.
+  edge_cases: |
+    - **All zeros** `[0, 0, 0, 0]`: exactly one triplet, `[0, 0, 0]`.
+    - **No answer** (`[0, 1, 1]`): return `[]`.
+    - **Many repeats** (`[-2, 0, 0, 2, 2]`): `[-2, 0, 2]` only once.
+    - **The same value used twice in one triplet** (`[-1, -1, 2]`): allowed, because they're different positions.
+
+hints:
+  - "If you fix one number a, what problem do the other two have to solve?"
+  - "Sort the list. Then for each i, find pairs in the rest that sum to −nums[i] using two pointers."
+  - "To avoid duplicates: skip i if nums[i] == nums[i−1]; after recording a triplet, advance l past equal values."
+pseudocode: |
+  ```
+  sort nums
+  for i in 0 .. n-3:
+      if i > 0 and nums[i] == nums[i-1]: continue
+      l, r = i+1, n-1
+      while l < r:
+          s = nums[i] + nums[l] + nums[r]
+          if s < 0: l += 1
+          elif s > 0: r -= 1
+          else:
+              record; l += 1
+              while l < r and nums[l] == nums[l-1]: l += 1
+  ```
+scaffold: |
+  class Solution:
+      def threeSum(self, nums: List[int]) -> List[List[int]]:
+          nums.sort()
+          out = []
+          for i in range(len(nums) - 2):
+              if ___:
+                  continue
+              l, r = i + 1, len(nums) - 1
+              while l < r:
+                  total = nums[i] + nums[l] + nums[r]
+                  if total < 0:
+                      l += 1
+                  elif total > 0:
+                      r -= 1
+                  else:
+                      out.append([nums[i], nums[l], nums[r]])
+                      l += 1
+                      while ___:
+                          l += 1
+          return out
+scaffold_answers: ["i > 0 and nums[i] == nums[i - 1]", "l < r and nums[l] == nums[l - 1]"]
+
+walkthrough:
+  - title: "Sort, then fix the first number"
+    explain: "Sorting enables two pointers and puts duplicates next to each other. Skipping a repeated first number avoids repeated triplets."
+    code: |
+      class Solution:
+          def threeSum(self, nums: List[int]) -> List[List[int]]:
+              nums.sort()
+              out = []
+              for i in range(len(nums) - 2):
+                  if i > 0 and nums[i] == nums[i - 1]:
+                      continue  # same first number, same triplets
+  - title: "Two Sum II on the rest"
+    explain: "We need nums[l] + nums[r] = −nums[i]. Too small → l right; too big → r left."
+    code: |
+      class Solution:
+          def threeSum(self, nums: List[int]) -> List[List[int]]:
+              nums.sort()
+              out = []
+              for i in range(len(nums) - 2):
+                  if i > 0 and nums[i] == nums[i - 1]:
+                      continue  # same first number, same triplets
+                  l, r = i + 1, len(nums) - 1
+                  while l < r:
+                      total = nums[i] + nums[l] + nums[r]
+                      if total < 0:
+                          l += 1
+                      elif total > 0:
+                          r -= 1
+  - title: "Record, then skip repeated second numbers"
+    explain: "After a match, keep searching (there may be more pairs for this i), but step l past equal values so we don't record the same triplet again."
+    code: |
+      class Solution:
+          def threeSum(self, nums: List[int]) -> List[List[int]]:
+              nums.sort()
+              out = []
+              for i in range(len(nums) - 2):
+                  if i > 0 and nums[i] == nums[i - 1]:
+                      continue  # same first number, same triplets
+                  l, r = i + 1, len(nums) - 1
+                  while l < r:
+                      total = nums[i] + nums[l] + nums[r]
+                      if total < 0:
+                          l += 1
+                      elif total > 0:
+                          r -= 1
+                      else:
+                          out.append([nums[i], nums[l], nums[r]])
+                          l += 1
+                          while l < r and nums[l] == nums[l - 1]:
+                              l += 1  # skip repeated second numbers
+              return out
+
+complexity:
+  solution: {time: "O(n²)", space: "O(1) extra"}
+  brute: {time: "O(n³)", space: "O(answers)"}
+
+faq:
+  - q: "Why don't I need to skip duplicates for r too?"
+    a: "With i and nums[l] fixed, the third value is forced. Once l moves past its copies, any repeated r value will make the sum too big and r moves on naturally. Skipping r as well is harmless, just not required."
+  - q: "Can I break early when nums[i] > 0?"
+    a: "Yes. The list is sorted, so if the smallest of the three is positive the sum can't be zero. It's a nice optimisation, not needed for correctness."
+  - q: "Is a set of tuples acceptable?"
+    a: "It works and is a reasonable first step. Interviewers usually want to see the sorted skip logic, which uses no extra memory and shows you understand why duplicates arise."
+follow_ups:
+  - q: "3Sum Closest: return the sum closest to a target."
+    a: "Same loops. Track the best |total − target| and move pointers by comparing total with target."
+  - q: "4Sum."
+    a: "Two fixed indices plus two pointers: O(n³). In general, k-sum is O(n^(k−1))."
+key_points:
+  - "Fix one number, then it's Two Sum II on the sorted rest."
+  - "Sort first: it enables two pointers and makes duplicates adjacent."
+  - "Skip a repeated first number, and after a match skip repeated second numbers."
+  - "O(n²) time, O(1) extra space."
+
+tests:
+  - {input: {nums: [-1, 0, 1, 2, -1, -4]}, tags: [basic, duplicates], visible: true}
+  - {input: {nums: [0, 1, 1]}, tags: [no-answer], visible: true}
+  - {input: {nums: [0, 0, 0]}, tags: [zeros], visible: true}
+  - {input: {nums: [0, 0, 0, 0]}, tags: [zeros, duplicates]}
+  - {input: {nums: [-2, 0, 0, 2, 2]}, tags: [duplicates]}
+  - {input: {nums: [-2, 0, 1, 1, 2]}, tags: [multiple]}
+  - {input: {nums: [-1, 0, 1, 0]}, tags: [basic]}
+  - {input: {nums: [3, -2, 1, 0]}, tags: [no-answer]}
+  - {input: {nums: [-4, -2, -2, -2, 0, 1, 2, 2, 2, 3, 3, 4, 4, 6, 6]}, tags: [duplicates, multiple]}
+  - {input: {nums: [1, 2, -3, -1, 0, 4, -4]}, tags: [multiple]}
+  - {generated: {n: 300, seed: 10}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [-1, 0, 1, 2, -1, -4]}}
+  - {label: "Repeats", input: {nums: [-2, 0, 0, 2, 2]}}
+  - {label: "Several triplets", input: {nums: [-2, 0, 1, 1, 2]}}
+
+common_mistakes:
+  - id: duplicate-first
+    file: mutants/duplicate_first.py
+    tags: [duplicates, zeros]
+    message: "You return **the same triplet more than once**. Two equal first numbers find exactly the same pairs after them."
+    fix_hint: "Skip i when `i > 0 and nums[i] == nums[i - 1]`."
+  - id: duplicate-second
+    file: mutants/duplicate_second.py
+    tags: [duplicates]
+    message: "After a match you move both pointers by one, but the next value may be **equal to the one you just used**, which records the same triplet again."
+    fix_hint: "After recording, advance l while `nums[l] == nums[l - 1]`."
+  - id: stops-after-match
+    file: mutants/stops_after_match.py
+    tags: [multiple]
+    message: "You **stop after the first match** for each first number, but one first number can be part of several triplets: −2 pairs with (0, 2) and with (1, 1)."
+    fix_hint: "Don't break: move l (skipping duplicates) and keep searching."
