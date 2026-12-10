@@ -107,6 +107,7 @@ export interface Content {
 
 // ---- runner results ----
 export interface TestError { type: string; message: string; line: number | null; explain: string }
+export interface Growth { n: number[]; ms: number[]; ref_ms: number[]; exponent: number | null; ref_exponent: number | null }
 export interface TestResult {
   id: string;
   tags: string[];
@@ -125,6 +126,8 @@ export interface TestResult {
   read_limit?: number;
   read_target?: string;
   too_many_reads?: boolean;
+  /** After a too-slow perf test: times at four sizes and the fitted growth exponents. */
+  growth?: Growth | null;
   error?: TestError;
   invalid_input?: boolean;
 }
