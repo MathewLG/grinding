@@ -40,6 +40,9 @@ check(login.status === 302 && authorize.host === "github.com" && authorize.searc
 check(stateCookie === `__Host-grinding_oauth_state=${state}` && login.headers.getSetCookie()[0].includes("HttpOnly"), "state cookie is set (HttpOnly)");
 check(authorize.searchParams.get("redirect_uri") === `${BASE}/api/callback`, "redirect_uri points back to this site");
 
+const spaced = new URL(loc(await req("/api/login", {}, { ...env, GITHUB_CLIENT_ID: "  cid \n" })));
+check(spaced.searchParams.get("client_id") === "cid", "spaces pasted around the client id are ignored");
+
 // 2. Callback rules.
 const cb = (code, st, cookie = stateCookie) => req(`/api/callback?code=${code}&state=${st}`, { headers: cookie ? { cookie } : {} });
 check(loc(await cb("good", "wrong")).includes("signin=expired"), "state mismatch is rejected");
