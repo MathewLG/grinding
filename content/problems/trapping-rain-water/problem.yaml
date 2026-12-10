@@ -1,0 +1,221 @@
+id: trapping-rain-water
+title: Trapping Rain Water
+difficulty: hard
+pattern: two-pointers
+subpattern: opposite ends with running maxima
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/trapping-rain-water/
+
+statement: |
+  You're given a list `height` describing an elevation map: bar i has width 1 and height `height[i]`.
+  After it rains, water settles in the dips between bars. Return the **total amount of water** trapped.
+examples:
+  - input: {height: [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]}
+    output: 6
+    explanation: "Water sits above bars 2 (1 unit), 4 (1), 5 (2), 6 (1) and 9 (1): 6 units in total."
+  - input: {height: [4, 2, 0, 3, 2, 5]}
+    output: 9
+    explanation: "The 4 on the left and the 5 on the right hold water up to level 4: 2 + 4 + 1 + 2 = 9."
+constraints:
+  - "1 ≤ height.length ≤ 2 · 10^4"
+  - "0 ≤ height[i] ≤ 10^5"
+
+signature:
+  fn: trap
+  params: [{name: height, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  The water above one bar depends on the **tallest bar to its left and the tallest bar to its right**. Quantities
+  that depend on "the max on each side" can be precomputed as prefix/suffix maxima, or computed on the fly with two
+  pointers that always advance the side with the lower wall.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "Two pointers from the ends, each with a running max: the side with the lower wall can be settled immediately. O(n) time, O(1) space."}
+  - {pattern: stack, why: "A monotonic stack also solves it in O(n), filling water layer by layer. It's a valid alternative, but the two-pointer version is simpler and uses O(1) space."}
+  - {pattern: dp-1d, why: "Prefix and suffix maximum arrays are a DP-flavoured O(n)-space solution, and the natural stepping stone. The final O(1)-space version is two pointers."}
+  - {pattern: binary-search, why: "Nothing is sorted or monotonic to search over."}
+
+approach_quiz:
+  - question: "How much water sits above bar i?"
+    options:
+      - {text: "min(tallest bar on its left, tallest bar on its right) − height[i]", correct: true, why: "Water rises until it would spill over the lower of the two highest walls around it. Counting bar i itself in both maxima keeps this ≥ 0."}
+      - {text: "max(tallest left, tallest right) − height[i]", why: "Water spills over the *lower* wall, so the level is the min of the two."}
+      - {text: "height[i−1] + height[i+1] − height[i]", why: "Only the tallest walls on each side matter, not the immediate neighbours."}
+  - question: "With two pointers, why can we settle bar l when height[l] < height[r]?"
+    options:
+      - {text: "There's a wall at least height[r] on the right, so left_max is the limiting side", correct: true, why: "The right side's true max is ≥ height[r] > left_max, so the water level at l is decided by left_max alone."}
+      - {text: "Because l is closer to the edge", why: "Position alone tells you nothing. The comparison of the walls is what guarantees the right side is taller."}
+      - {text: "Because we've already seen every bar on the right", why: "We haven't. We only know there's at least one bar there as tall as height[r], and that's enough."}
+
+lesson:
+  intuition: |
+    Look at one bar at a time. Water above bar i rises until it would spill: over the **highest wall on its left**
+    or the **highest wall on its right**, whichever is lower. So `water[i] = min(maxLeft, maxRight) − height[i]`.
+    For `[4, 2, 0, 3, 2, 5]`, bar 2 (height 0) has 4 on its left and 5 on its right: it holds `min(4, 5) − 0 = 4`.
+  brute_force: |
+    For every bar, scan left for the tallest bar and scan right for the tallest bar.
+
+    {{brute}}
+  bottleneck: |
+    Each bar rescans the whole array: **O(n²)**. But the left maxima are a running maximum: `maxLeft[i] =
+    max(maxLeft[i−1], height[i])`. Precomputing prefix and suffix maxima gives O(n) time with O(n) extra space.
+    Can we avoid the two arrays?
+  key_insight: |
+    We don't need both exact maxima, only **the smaller one**. Move two pointers inward from the ends, tracking
+    `left_max` and `right_max`. If `height[l] < height[r]`, then the right side contains a wall at least `height[r]`,
+    which is taller than everything that limits l from the left. So **the left side is the bottleneck** and
+    `water[l] = left_max − height[l]` is final. Settle l and move it. Otherwise settle r symmetrically.
+  optimal: |
+    {{solution}}
+
+    - Update the running max **before** adding water. Then a bar taller than everything before it holds 0, not a negative amount.
+    - Whichever side has the lower bar is the one we settle.
+  invariant: |
+    **When we settle l (because height[l] < height[r]), left_max ≤ the true maximum on l's right.** Either left_max is
+    an earlier height[l'] that was settled because it was lower than some bar on the right, or it's height[l] < height[r].
+    Either way, min(true left max, true right max) = left_max, so the water we add is exact. The same holds for r.
+  complexity: |
+    - **Time O(n):** each step settles one bar and moves one pointer.
+    - **Space O(1):** two pointers, two running maxima and a total.
+
+    The prefix/suffix array version is also O(n) time, with O(n) space. It's a great stepping stone, and interviewers
+    often accept it before asking for O(1) space.
+  edge_cases: |
+    - **Fewer than 3 bars:** no dip is possible, so the answer is 0.
+    - **Monotonic slopes** (`[1, 2, 3]` or `[3, 2, 1]`): water runs off one side, so 0.
+    - **Flat ground:** 0.
+    - **A single tall middle bar:** the pointers converge on it from both sides.
+
+hints:
+  - "Focus on one bar. How high can the water above it rise? What does it depend on?"
+  - "water[i] = min(max height on the left, max height on the right) − height[i]. Can you get those maxima without rescanning?"
+  - "Two pointers with running maxima: if height[l] < height[r], the left side limits bar l, so add left_max − height[l] and move l. Otherwise do the same for r."
+pseudocode: |
+  ```
+  l, r = 0, n - 1
+  left_max = right_max = water = 0
+  while l < r:
+      if h[l] < h[r]:
+          left_max = max(left_max, h[l]); water += left_max - h[l]; l += 1
+      else:
+          right_max = max(right_max, h[r]); water += right_max - h[r]; r -= 1
+  return water
+  ```
+scaffold: |
+  class Solution:
+      def trap(self, height: List[int]) -> int:
+          l, r = 0, len(height) - 1
+          left_max = right_max = 0
+          water = 0
+          while l < r:
+              if ___:
+                  left_max = max(left_max, height[l])
+                  water += ___
+                  l += 1
+              else:
+                  right_max = max(right_max, height[r])
+                  water += ___
+                  r -= 1
+          return water
+scaffold_answers: ["height[l] < height[r]", "left_max - height[l]", "right_max - height[r]"]
+
+walkthrough:
+  - title: "Pointers and running maxima"
+    explain: "left_max is the tallest bar seen from the left so far, right_max the same from the right."
+    code: |
+      class Solution:
+          def trap(self, height: List[int]) -> int:
+              l, r = 0, len(height) - 1
+              left_max = right_max = 0  # tallest bar seen from each side so far
+              water = 0
+  - title: "Settle the left bar when the left side is lower"
+    explain: "If height[l] < height[r], there's a taller wall on the right, so left_max decides bar l's water. Update the max first so the amount is never negative."
+    code: |
+      class Solution:
+          def trap(self, height: List[int]) -> int:
+              l, r = 0, len(height) - 1
+              left_max = right_max = 0  # tallest bar seen from each side so far
+              water = 0
+              while l < r:
+                  if height[l] < height[r]:
+                      left_max = max(left_max, height[l])
+                      water += left_max - height[l]  # the right side is guaranteed taller
+                      l += 1
+  - title: "Otherwise settle the right bar"
+    explain: "The mirror case: the left side has a wall at least as tall as height[r], so right_max decides."
+    code: |
+      class Solution:
+          def trap(self, height: List[int]) -> int:
+              l, r = 0, len(height) - 1
+              left_max = right_max = 0  # tallest bar seen from each side so far
+              water = 0
+              while l < r:
+                  if height[l] < height[r]:
+                      left_max = max(left_max, height[l])
+                      water += left_max - height[l]  # the right side is guaranteed taller
+                      l += 1
+                  else:
+                      right_max = max(right_max, height[r])
+                      water += right_max - height[r]  # the left side is guaranteed at least as tall
+                      r -= 1
+              return water
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Should I start with the prefix/suffix arrays version?"
+    a: "Yes, in an interview it's the natural first O(n) answer: build maxLeft and maxRight, then sum min(maxLeft[i], maxRight[i]) − height[i]. Then show that two pointers remove the arrays."
+  - q: "Why compare height[l] with height[r], and not left_max with right_max?"
+    a: "Both work. Comparing the running maxima is an equally valid version of the same argument. Pick one and justify it."
+  - q: "How does the stack solution work?"
+    a: "Keep a stack of indices with decreasing heights. When a taller bar arrives, pop the bottom of a dip and add the water layer bounded by the new bar and the bar below it on the stack. It's O(n), and it fills water horizontally, layer by layer."
+follow_ups:
+  - q: "Trapping Rain Water II: a 2D height map."
+    a: "Use a min-heap of boundary cells and a BFS inward. The lowest boundary decides how much water its neighbours can hold."
+  - q: "Return the water above each bar."
+    a: "Write each amount into an array instead of summing."
+key_points:
+  - "water[i] = min(maxLeft, maxRight) − height[i]."
+  - "Prefix/suffix maxima: O(n) time, O(n) space."
+  - "Two pointers: settle the side with the lower bar, since its running max is the bottleneck. O(1) space."
+  - "Update the running max before adding water."
+
+tests:
+  - {input: {height: [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]}, tags: [basic], visible: true}
+  - {input: {height: [4, 2, 0, 3, 2, 5]}, tags: [basic], visible: true}
+  - {input: {height: [5, 4, 3, 2, 1]}, tags: [descending], visible: true}
+  - {input: {height: [1, 2, 3, 4]}, tags: [ascending]}
+  - {input: {height: [7]}, tags: [single]}
+  - {input: {height: [2, 0, 2]}, tags: [basic]}
+  - {input: {height: [3, 0, 0, 2, 0, 4]}, tags: [basic]}
+  - {input: {height: [5, 1, 2, 1, 5]}, tags: [basic]}
+  - {input: {height: [0, 0, 0]}, tags: [flat]}
+  - {input: {height: [1, 5, 2, 3, 1]}, tags: [descending]}
+  - {generated: {n: 3000, seed: 13, hi: 100000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {height: [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]}}
+  - {label: "Example 2", input: {height: [4, 2, 0, 3, 2, 5]}}
+  - {label: "Downhill", input: {height: [5, 4, 3, 2, 1]}}
+
+common_mistakes:
+  - id: only-left
+    file: mutants/only_left.py
+    tags: [descending]
+    message: "You only look at the tallest bar on the **left**. Water also needs a wall on the **right**: on a downhill slope it all runs off."
+    fix_hint: "The level is min(max on the left, max on the right). Account for both sides."
+  - id: add-before-update
+    file: mutants/add_before_update.py
+    tags: [basic, ascending]
+    message: "You add water **before** updating the running maximum, so a bar taller than everything before it gives a **negative** amount."
+    fix_hint: "Update first: `left_max = max(left_max, height[l])`, then `water += left_max - height[l]`."
+  - id: max-not-min
+    file: mutants/max_not_min.py
+    tags: [basic, descending]
+    message: "Water spills over the **lower** of the two walls. Using the max of the left and right maxima overfills every dip."
+    fix_hint: "Use `min(maxLeft[i], maxRight[i]) - height[i]`."
