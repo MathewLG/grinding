@@ -1,0 +1,147 @@
+id: counting-bits
+title: Counting Bits
+difficulty: easy
+pattern: bit-manipulation
+subpattern: DP over i >> 1
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/counting-bits/
+
+statement: |
+  Given `n`, return a list `bits` of length `n + 1` where `bits[i]` is the number of 1s in the binary form of `i`.
+  Aim for O(n) time overall.
+examples:
+  - input: {n: 2}
+    output: [0, 1, 1]
+  - input: {n: 5}
+    output: [0, 1, 1, 2, 1, 2]
+    explanation: "0, 1, 10, 11, 100, 101."
+  - input: {n: 0}
+    output: [0]
+constraints:
+  - "0 ≤ n ≤ 10⁵"
+
+signature:
+  fn: countBits
+  params: [{name: n, type: int}]
+  returns: "List[int]"
+
+recognition: >
+  **Bit counts for every number up to n**: i is i >> 1 with one extra bit appended, so its count is a lookup plus
+  i & 1. A one-line DP.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "The recurrence comes from shifting: i = (i >> 1) · 2 + (i & 1)."}
+  - {pattern: dp-1d, why: "It is a DP, but the recurrence is a bit identity."}
+  - {pattern: math-geometry, why: "Halving is arithmetic, but the insight is about binary digits."}
+  - {pattern: arrays-hashing, why: "An array stores the answers; nothing is hashed."}
+
+approach_quiz:
+  - question: "How is bits[i] related to an earlier entry?"
+    options:
+      - {text: "bits[i >> 1] + (i & 1)", correct: true, why: "Dropping the last bit gives i >> 1; that bit is i & 1."}
+      - {text: "bits[i - 1] + 1", why: "7 = 111 has 3 ones but 8 = 1000 has 1."}
+      - {text: "bits[i // 2] for every i", why: "Odd numbers have one more 1."}
+  - question: "Why is i >> 1 always ready?"
+    options:
+      - {text: "It's smaller than i, and we fill in increasing order", correct: true, why: "For i ≥ 1, i >> 1 < i."}
+      - {text: "It's always 0", why: "It's i // 2."}
+      - {text: "It isn't; use recursion", why: "Increasing order guarantees it."}
+
+lesson:
+  intuition: |
+    5 = 101. Drop the last bit: 10 = 2, which has 1 one. The dropped bit is 1, so 5 has 2. Every number's count comes
+    from half of it, which we already computed.
+  brute_force: |
+    Test every bit position of every number:
+
+    {{brute}}
+
+    O(32 · n).
+  bottleneck: |
+    Numbers share bits: i and i >> 1 have the same bits except the last. Reuse the count of i >> 1 instead of
+    recounting.
+  key_insight: |
+    - bits[0] = 0.
+    - bits[i] = bits[i >> 1] + (i & 1).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **bits[0..i] are all correct after step i.**
+  complexity: |
+    - **Time O(n):** one O(1) step per number.
+    - **Space O(n):** the output.
+  edge_cases: |
+    - **n = 0:** [0].
+    - **Powers of two:** exactly one 1.
+
+hints:
+  - "Write 0..8 in binary. How do i and i // 2 differ?"
+  - "i // 2 is i without its last bit."
+  - "bits[i] = bits[i >> 1] + (i & 1)."
+pseudocode: |
+  ```
+  bits = [0] * (n + 1)
+  for i in 1..n: bits[i] = bits[i >> 1] + (i & 1)
+  ```
+scaffold: |
+  class Solution:
+      def countBits(self, n: int) -> list[int]:
+          bits = [0] * (n + 1)
+          for i in range(1, n + 1):
+              bits[i] = ___
+          return bits
+scaffold_answers: ["bits[i >> 1] + (i & 1)"]
+
+walkthrough:
+  - title: "Reuse the count of i // 2"
+    explain: "i is i >> 1 plus one more bit at the end."
+    code: |
+      class Solution:
+          def countBits(self, n: int) -> list[int]:
+              bits = [0] * (n + 1)
+              for i in range(1, n + 1):
+                  bits[i] = bits[i >> 1] + (i & 1)  # i has the bits of i // 2 (already known) plus its own last bit
+              return bits
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(32 · n)", space: "O(n)"}
+
+faq:
+  - q: "Is there another recurrence?"
+    a: "bits[i] = bits[i & (i - 1)] + 1: drop the lowest set bit instead of the last bit."
+  - q: "Why not call int.bit_count() for each i?"
+    a: "It works, but each call still looks at every bit; the DP reuses work across numbers."
+follow_ups:
+  - q: "Number of 1 bits of a single number."
+    a: "n & (n - 1) in a loop, one round per set bit."
+key_points:
+  - "i >> 1 drops the last bit."
+  - "bits[i] = bits[i >> 1] + (i & 1)."
+  - "Increasing order."
+  - "O(n)."
+
+tests:
+  - {input: {n: 2}, tags: [basic], visible: true}
+  - {input: {n: 5}, tags: [basic, odd], visible: true}
+  - {input: {n: 0}, tags: [zero], visible: true}
+  - {input: {n: 8}, tags: [power, odd]}
+  - {input: {n: 16}, tags: [power, odd]}
+  - {generated: {n: 200000, exact: true}, tags: [perf]}
+
+perf: {ratio: 3, floor_ms: 10}
+
+viz_inputs:
+  - {label: "0 to 5", input: {n: 5}}
+
+common_mistakes:
+  - id: shift-wrong-way
+    file: mutants/shift_wrong_way.py
+    tags: [power]
+    message: "Builds from i - 1, but going from 7 (111) to 8 (1000) loses bits rather than adding one."
+    fix_hint: "Use i >> 1, which is i without its last bit."
+  - id: forget-last-bit
+    file: mutants/forget_last_bit.py
+    tags: [odd]
+    message: "Copies the count of i >> 1 without adding the bit that was shifted out."
+    fix_hint: "Add i & 1."

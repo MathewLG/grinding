@@ -1,0 +1,176 @@
+id: reverse-integer
+title: Reverse Integer
+difficulty: medium
+pattern: bit-manipulation
+subpattern: digit pop/push with overflow check
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/reverse-integer/
+
+statement: |
+  Given a 32-bit signed integer `x`, return `x` with its decimal digits reversed (the sign stays). If the reversed
+  number doesn't fit in a 32-bit signed integer (from −2³¹ to 2³¹ − 1), return 0.
+examples:
+  - input: {x: 123}
+    output: 321
+  - input: {x: -123}
+    output: -321
+  - input: {x: 120}
+    output: 21
+    explanation: "The trailing zero becomes a leading zero and disappears."
+constraints:
+  - "−2³¹ ≤ x ≤ 2³¹ − 1"
+
+signature:
+  fn: reverse
+  params: [{name: x, type: int}]
+  returns: int
+
+recognition: >
+  **Reverse digits under a fixed width**: pop the last digit with % 10, push it with * 10 + d, and check the 32-bit
+  range. The traps are the sign and overflow.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "Fixed-width integer limits and sign handling, the same concerns as bit problems."}
+  - {pattern: math-geometry, why: "The digit loop is math; the difficulty is the 32-bit boundary."}
+  - {pattern: two-pointers, why: "Reversing a string with two pointers works but hides the overflow problem."}
+  - {pattern: stack, why: "Digits come out in reverse order anyway."}
+
+approach_quiz:
+  - question: "Why work on abs(x) in Python?"
+    options:
+      - {text: "Python's % and // round toward −∞, so -123 % 10 is 7, not -3", correct: true, why: "Working on the magnitude avoids that."}
+      - {text: "Negative numbers can't be reversed", why: "They can; the sign just goes back on afterwards."}
+      - {text: "For speed", why: "It's for correctness."}
+  - question: "When is the answer 0?"
+    options:
+      - {text: "When the reversed value is outside −2³¹ … 2³¹ − 1", correct: true, why: "1534236469 reversed is 9646324351, too big."}
+      - {text: "When x ends in 0", why: "120 reverses to 21."}
+      - {text: "When x is negative", why: "-123 reverses to -321."}
+
+lesson:
+  intuition: |
+    x = 123. Pop 3 → out = 3. Pop 2 → out = 32. Pop 1 → out = 321. For -123, reverse 123 and negate. For 1534236469,
+    the reversal 9646324351 exceeds 2147483647, so return 0.
+  brute_force: |
+    Reverse the decimal string:
+
+    {{brute}}
+
+    Fine in Python, but it dodges the real question: how to detect overflow without a bigger integer type.
+  bottleneck: |
+    In a fixed-width language, out * 10 + d can overflow before you can check it. Check before multiplying:
+    out > (2³¹ − 1) // 10 means the next step overflows.
+  key_insight: |
+    - Work on |x| and remember the sign.
+    - Pop: x, d = divmod(x, 10). Push: out = out * 10 + d.
+    - Restore the sign; return 0 if outside the 32-bit range.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **out holds the digits popped so far in reverse order, and x holds the digits not yet popped.**
+  complexity: |
+    - **Time O(log₁₀ |x|) = O(1):** at most 10 digits.
+    - **Space O(1).**
+  edge_cases: |
+    - **Trailing zeros:** they vanish.
+    - **Negative x.**
+    - **Overflow:** return 0.
+    - **x = 0:** 0.
+
+hints:
+  - "How do you get the last digit of a number, and remove it?"
+  - "How do you append a digit to the end of out?"
+  - "Handle the sign separately and check the 32-bit range at the end."
+pseudocode: |
+  ```
+  sign = sign of x; x = |x|; out = 0
+  while x: d = x % 10; x //= 10; out = out * 10 + d
+  out *= sign
+  return out if in 32-bit range else 0
+  ```
+scaffold: |
+  class Solution:
+      def reverse(self, x: int) -> int:
+          sign = -1 if x < 0 else 1
+          x = abs(x)
+          out = 0
+          while x:
+              x, d = divmod(x, 10)
+              out = ___
+          out *= sign
+          return out if ___ else 0
+scaffold_answers: ["out * 10 + d", "-2**31 <= out <= 2**31 - 1"]
+
+walkthrough:
+  - title: "Pop and push digits"
+    explain: "Work on the magnitude: the last digit of x becomes the next digit of out."
+    code: |
+      class Solution:
+          def reverse(self, x: int) -> int:
+              sign = -1 if x < 0 else 1
+              x = abs(x)  # reverse the digits of the magnitude; the sign goes back on at the end
+              out = 0
+              while x:
+                  x, d = divmod(x, 10)
+                  out = out * 10 + d  # move the last digit of x to the end of out
+              return out * sign
+  - title: "Restore the sign and check the range"
+    explain: "A reversal can exceed 32 bits; the problem asks for 0 then."
+    code: |
+      class Solution:
+          def reverse(self, x: int) -> int:
+              sign = -1 if x < 0 else 1
+              x = abs(x)  # reverse the digits of the magnitude; the sign goes back on at the end
+              out = 0
+              while x:
+                  x, d = divmod(x, 10)
+                  out = out * 10 + d  # move the last digit of x to the end of out
+              out *= sign
+              return out if -2**31 <= out <= 2**31 - 1 else 0  # outside the 32-bit range: return 0
+
+complexity:
+  solution: {time: "O(1) (at most 10 digits)", space: "O(1)"}
+  brute: {time: "O(1)", space: "O(1)"}
+
+faq:
+  - q: "In Java or C++, how do I check overflow?"
+    a: "Before out = out * 10 + d, check out > INT_MAX / 10 (or equal and d > 7); similarly for the negative side."
+  - q: "Why isn't there a perf test?"
+    a: "The input has at most 10 digits; every approach is constant time."
+follow_ups:
+  - q: "Palindrome Number without converting to a string."
+    a: "Reverse half of the digits and compare with the other half."
+key_points:
+  - "Pop: % 10, push: * 10 + d."
+  - "Work on |x|."
+  - "Return 0 outside 32 bits."
+  - "O(1)."
+
+tests:
+  - {input: {x: 123}, tags: [basic], visible: true}
+  - {input: {x: -123}, tags: [negative], visible: true}
+  - {input: {x: 120}, tags: [zeros], visible: true}
+  - {input: {x: 0}, tags: [zeros]}
+  - {input: {x: 1534236469}, tags: [overflow]}
+  - {input: {x: -2147483648}, tags: [overflow, negative]}
+  - {input: {x: -2147483412}, tags: [negative]}
+  - {input: {x: 1463847412}, tags: [basic]}
+
+perf: {ratio: 5, floor_ms: 10}
+small_inputs: {big: true}   # include 10-digit numbers so overflow shows up
+
+viz_inputs:
+  - {label: "123", input: {x: 123}}
+  - {label: "Overflow", input: {x: 1534236469}}
+
+common_mistakes:
+  - id: python-negative-mod
+    file: mutants/python_negative_mod.py
+    tags: [negative]
+    message: "Uses % and // directly on a negative x; in Python they round toward −∞, so the digits come out wrong."
+    fix_hint: "Reverse abs(x) and put the sign back at the end."
+  - id: no-overflow-check
+    file: mutants/no_overflow_check.py
+    tags: [overflow]
+    message: "Returns reversals that don't fit in 32 bits instead of 0."
+    fix_hint: "Return 0 when the result is outside −2³¹ … 2³¹ − 1."

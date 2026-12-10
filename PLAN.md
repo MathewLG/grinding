@@ -91,6 +91,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Greedy: all 8, plus a pattern guide (129 problems in total)
 - ✅ Intervals: all 6, plus a pattern guide (135 problems in total)
 - ✅ Math & Geometry: all 8, plus a pattern guide (143 problems in total)
+- ✅ Bit Manipulation: all 7, plus a pattern guide (150 problems in total): every NeetCode 150 problem is in
 
 ## M2 — Retention ✅
 - ✅ FSRS scheduling per problem (ts-fsrs, whole days, fuzzed); the grade is suggested from rung, failed submits and time, and the debrief's self-rating replaces it
@@ -104,8 +105,8 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 ## M3 — Visual depth ⬜
 - Remaining primitives, Predict and Compare modes, visualizing the user's own code (tracer + AST pointer inference), divergence finder
 
-## M4 — Full core content ⬜
-- All NeetCode 150 (Blind 75 first), in batches per pattern
+## M4 — Full core content ✅
+- ✅ All NeetCode 150, in batches per pattern (see "Content after M1")
 
 ## M5 / M6 — System design ⬜
 - Diagram renderer, flow animation, staged evolution, estimation calculator, simulations, SD drills, concept pages and case studies

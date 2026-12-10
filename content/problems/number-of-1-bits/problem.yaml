@@ -1,0 +1,154 @@
+id: number-of-1-bits
+title: Number of 1 Bits
+difficulty: easy
+pattern: bit-manipulation
+subpattern: n & (n - 1) clears the lowest set bit
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/number-of-1-bits/
+
+statement: |
+  Given a non-negative integer `n` that fits in 32 bits, return how many of its binary digits are 1 (its Hamming
+  weight).
+examples:
+  - input: {n: 11}
+    output: 3
+    explanation: "11 = 1011 in binary."
+  - input: {n: 128}
+    output: 1
+    explanation: "128 = 10000000."
+  - input: {n: 4294967293}
+    output: 31
+    explanation: "Every bit except bit 1."
+constraints:
+  - "0 ≤ n < 2³²"
+
+signature:
+  fn: hammingWeight
+  params: [{name: n, type: int}]
+  returns: int
+
+recognition: >
+  **Count set bits**: either test each position, or use n & (n - 1), which deletes the lowest 1 so the loop runs once
+  per set bit.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "Pure bit operations: shift-and-test or n & (n - 1)."}
+  - {pattern: math-geometry, why: "Repeated division by 2 works, but it's bit manipulation in disguise."}
+  - {pattern: arrays-hashing, why: "There's no collection to hash."}
+  - {pattern: dp-1d, why: "That's Counting Bits, for all numbers up to n."}
+
+approach_quiz:
+  - question: "What does n & (n - 1) do?"
+    options:
+      - {text: "Clears the lowest set bit of n", correct: true, why: "n - 1 flips that bit to 0 and the 0s below it to 1; AND keeps everything above."}
+      - {text: "Clears the highest set bit", why: "Only the lowest one changes."}
+      - {text: "Halves n", why: "That's n >> 1."}
+  - question: "How many times does the n & (n - 1) loop run?"
+    options:
+      - {text: "Once per 1 bit", correct: true, why: "Each round removes exactly one."}
+      - {text: "Always 32 times", why: "That's the shift-and-test loop."}
+      - {text: "log₂ n times", why: "Only if every bit below the top one is set."}
+
+lesson:
+  intuition: |
+    n = 11 = 1011. 1011 & 1010 = 1010 (one 1 gone). 1010 & 1001 = 1000. 1000 & 0111 = 0000. Three rounds: 3 bits.
+  brute_force: |
+    Test all 32 positions:
+
+    {{brute}}
+
+    Always 32 steps, even for n = 1.
+  bottleneck: |
+    Most positions may be 0. Jumping straight from one set bit to the next skips them.
+  key_insight: |
+    - n - 1 turns the lowest 1 into 0 and the zeros below it into 1s.
+    - n & (n - 1) therefore removes exactly the lowest 1.
+    - Count rounds until n is 0.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **count + (number of 1 bits in n) equals the answer, at every round.**
+  complexity: |
+    - **Time O(k)** for k set bits (at most 32), so O(1).
+    - **Space O(1).**
+  edge_cases: |
+    - **n = 0:** 0.
+    - **n = 1:** 1 (don't stop at n > 1).
+    - **Bit 31 set:** count all 32 positions.
+
+hints:
+  - "How do you read the lowest bit of n? How do you move to the next one?"
+  - "Compare n and n - 1 in binary. What does n & (n - 1) look like?"
+  - "Clear the lowest 1 with n &= n - 1 until n is 0, counting rounds."
+pseudocode: |
+  ```
+  count = 0
+  while n: n &= n - 1; count += 1
+  return count
+  ```
+scaffold: |
+  class Solution:
+      def hammingWeight(self, n: int) -> int:
+          count = 0
+          while ___:
+              n &= ___
+              count += 1
+          return count
+scaffold_answers: ["n", "n - 1"]
+
+walkthrough:
+  - title: "Clear one bit per round"
+    explain: "n & (n - 1) drops the lowest 1; count the rounds."
+    code: |
+      class Solution:
+          def hammingWeight(self, n: int) -> int:
+              count = 0
+              while n:
+                  n &= n - 1  # n - 1 flips the lowest 1 and the 0s below it, so the AND clears exactly that 1
+                  count += 1
+              return count
+
+complexity:
+  solution: {time: "O(1) (one round per set bit)", space: "O(1)"}
+  brute: {time: "O(1) (always 32 rounds)", space: "O(1)"}
+
+faq:
+  - q: "Why isn't there a perf test?"
+    a: "Both loops run at most 32 times; the difference only shows when bits are sparse."
+  - q: "What about bin(n).count('1')?"
+    a: "Fine in Python (and int.bit_count() in 3.10+); interviews want the bit reasoning."
+follow_ups:
+  - q: "Count bits for every number from 0 to n."
+    a: "Counting Bits: bits[i] = bits[i >> 1] + (i & 1), O(n)."
+key_points:
+  - "n & (n - 1) clears the lowest 1."
+  - "Loop while n."
+  - "One round per set bit."
+  - "O(1)."
+
+tests:
+  - {input: {n: 11}, tags: [basic], visible: true}
+  - {input: {n: 128}, tags: [one], visible: true}
+  - {input: {n: 4294967293}, tags: [high-bit], visible: true}
+  - {input: {n: 0}, tags: [zero]}
+  - {input: {n: 1}, tags: [one]}
+  - {input: {n: 2147483648}, tags: [high-bit]}
+  - {input: {n: 4294967295}, tags: [high-bit]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "11 = 1011", input: {n: 11}}
+  - {label: "128 = 10000000", input: {n: 128}}
+
+common_mistakes:
+  - id: stop-at-one
+    file: mutants/stop_at_one.py
+    tags: [one]
+    message: "Stops when n is 1, so the last set bit is never counted."
+    fix_hint: "Loop while n is non-zero."
+  - id: thirty-one-bits
+    file: mutants/thirty_one_bits.py
+    tags: [high-bit]
+    message: "Tests only 31 positions and misses bit 31."
+    fix_hint: "A 32-bit value has positions 0 through 31."
