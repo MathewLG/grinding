@@ -19,7 +19,7 @@ examples:
     output: [2, 1, 4, 3]
     explanation: "Two full groups of 2, each reversed."
 constraints:
-  - "1 ≤ k ≤ number of nodes ≤ 5000"
+  - "1 ≤ k ≤ number of nodes ≤ 5000 (the hidden performance test uses more)"
   - "0 ≤ Node.val ≤ 1000"
 
 signature:
@@ -204,7 +204,7 @@ tests:
   - {input: {head: [1, 2, 3, 4, 5], k: 2}, tags: [partial, multi-group]}
   - {input: {head: [9, 8], k: 3}, tags: [partial]}
   - {input: {head: [1, 2, 3, 4, 5, 6, 7, 8, 9], k: 3}, tags: [multi-group]}
-  - {generated: {n: 6000, seed: 10, k: 2}, tags: [perf]}
+  - {generated: {n: 12000, seed: 10, k: 2}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 

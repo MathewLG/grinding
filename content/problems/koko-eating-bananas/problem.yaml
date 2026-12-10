@@ -180,7 +180,7 @@ tests:
   - {input: {piles: [5, 5, 5], h: 6}, tags: [exact-fit]}
   - {input: {piles: [2, 2], h: 3}, tags: [ceil]}
   - {input: {piles: [1000000000, 999999999], h: 1000000000}, tags: [large, ceil]}
-  - {generated: {n: 200, hi: 20000, tight: true, seed: 26}, tags: [perf]}
+  - {generated: {n: 200, hi: 40000, tight: true, seed: 26}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 

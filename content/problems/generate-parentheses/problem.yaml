@@ -205,7 +205,7 @@ tests:
   - {input: {n: 6}, tags: [both-branches]}
   - {generated: {n: 10}, tags: [perf]}
 
-perf: {ratio: 10, floor_ms: 40}
+perf: {ratio: 5, floor_ms: 40}
 
 small_inputs: {cap: 4}
 

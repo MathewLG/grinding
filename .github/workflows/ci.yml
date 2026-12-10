@@ -18,6 +18,8 @@ jobs:
         run: python -m pytest -q tests
       - name: Verify every problem (solutions, mutants, perf, viz, scaffolds, quizzes)
         run: python scripts/verify_content.py
+        env:
+          CI_MARGIN: "1.5"  # authoring demands 6x locally; shared runners vary, so CI only checks the brute force clearly fails
       - name: Generated content.json is up to date
         run: python scripts/build_content.py --check
 

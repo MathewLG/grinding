@@ -208,7 +208,7 @@ tests:
   - {input: {head: [1, 2, 3]}, tags: [odd, basic]}
   - {input: {head: [5, 5, 6, 6, 7, 7]}, tags: [even, duplicates, basic]}
   - {input: {head: [9, 8, 7, 6, 5, 4, 3]}, tags: [odd, basic]}
-  - {generated: {n: 8000, seed: 6, lo: 1, hi: 1000}, tags: [perf]}
+  - {generated: {n: 16000, seed: 6, lo: 1, hi: 1000}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 

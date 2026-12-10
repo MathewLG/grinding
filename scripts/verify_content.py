@@ -17,6 +17,7 @@ Usage: python3 scripts/verify_content.py [problem-id ...]
 from __future__ import annotations
 
 import random
+import os
 import sys
 import traceback
 
@@ -67,10 +68,14 @@ def check_problem(meta) -> list[str]:
                 if perf[0]["reads"] < 3 * perf[0]["read_limit"]:
                     errs.append(f"brute force reads only {perf[0]['reads']} elements against a limit of "
                                 f"{perf[0]['read_limit']} (need >= 3x): increase the perf test size")
-            elif perf and perf[0]["ms"] < 3 * perf[0]["budget_ms"]:
-                # Faster machines (CI) shrink this margin; demand a comfortable one.
+            elif perf and os.environ.get("VERIFY_MARGINS"):
+                print(f"   margin {meta['id']}: {perf[0]['ms'] / perf[0]['budget_ms']:.1f}x")
+            # Timing ratios differ between machines by more than 2x (CI measured 2.6x where a laptop measured 7x),
+            # so demand a wide margin wherever problems are authored. CI_MARGIN relaxes it on CI runners.
+            need = float(os.environ.get("CI_MARGIN") or 6)
+            if perf and not perf[0].get("too_many_reads") and perf[0]["ms"] < need * perf[0]["budget_ms"]:
                 errs.append(f"brute force exceeds the perf budget by only {perf[0]['ms'] / perf[0]['budget_ms']:.1f}x "
-                            "(need >= 3x): increase the perf test size or lower floor_ms")
+                            f"(need >= {need:g}x): increase the perf test size or lower floor_ms")
 
     # 4. mutants
     for m in meta.get("common_mistakes", []):

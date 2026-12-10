@@ -178,7 +178,7 @@ tests:
   - {input: {temperatures: [55, 38, 53, 81, 61, 93, 97, 32, 43, 78]}, tags: [far]}
   - {input: {temperatures: [40, 40, 40]}, tags: [equal, falling]}
   - {input: {temperatures: [89, 62, 70, 58, 47, 47, 46, 76, 100, 70]}, tags: [far, equal]}
-  - {generated: {n: 5000, seed: 20, falling: true, lo: 30, hi: 100}, tags: [perf]}
+  - {generated: {n: 10000, seed: 20, falling: true, lo: 30, hi: 100}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 

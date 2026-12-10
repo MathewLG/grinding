@@ -216,7 +216,7 @@ tests:
   - {input: {nums: [3, -2, 1, 0]}, tags: [no-answer]}
   - {input: {nums: [-4, -2, -2, -2, 0, 1, 2, 2, 2, 3, 3, 4, 4, 6, 6]}, tags: [duplicates, multiple]}
   - {input: {nums: [1, 2, -3, -1, 0, 4, -4]}, tags: [multiple]}
-  - {generated: {n: 300, seed: 10}, tags: [perf]}
+  - {generated: {n: 450, seed: 10}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 60}
 

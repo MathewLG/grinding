@@ -199,7 +199,7 @@ tests:
   - {input: {ops: [TimeMap, get], args: [[], [nothing, 1]]}, tags: [missing-key]}
   - {input: {ops: [TimeMap, set, set, get, get], args: [[], [a, x, 1], [b, y, 2], [a, 2], [b, 1]]}, tags: [two-keys, too-early]}
   - {input: {ops: [TimeMap, set, set, get, get], args: [[], [a, v1, 3], [a, v2, 6], [a, 6], [a, 4]]}, tags: [exact-time, multiple-versions]}
-  - {generated: {n: 12000, seed: 13, heavy: true}, tags: [perf]}
+  - {generated: {n: 24000, seed: 13, heavy: true}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 

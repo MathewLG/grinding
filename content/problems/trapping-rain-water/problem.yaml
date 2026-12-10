@@ -194,7 +194,7 @@ tests:
   - {input: {height: [5, 1, 2, 1, 5]}, tags: [basic]}
   - {input: {height: [0, 0, 0]}, tags: [flat]}
   - {input: {height: [1, 5, 2, 3, 1]}, tags: [descending]}
-  - {generated: {n: 3000, seed: 13, hi: 100000}, tags: [perf]}
+  - {generated: {n: 6000, seed: 13, hi: 100000}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 

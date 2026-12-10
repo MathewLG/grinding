@@ -19,7 +19,7 @@ examples:
     output: false
     explanation: "Same set of letters, but different counts."
 constraints:
-  - "1 ≤ s.length, t.length ≤ 5 · 10^4"
+  - "1 ≤ s.length, t.length ≤ 5 · 10^4 (the hidden performance test uses more)"
   - "s and t consist of lowercase English letters."
 
 signature:
@@ -176,7 +176,7 @@ tests:
   - {input: {s: "aacc", t: "ccac"}, tags: [counts]}
   - {input: {s: "x", t: "x"}, tags: [single]}
   - {input: {s: "abcdefghijklmnopqrstuvwxyz", t: "zyxwvutsrqponmlkjihgfedcba"}, tags: [basic]}
-  - {generated: {n: 50000, seed: 5, anagram: true, alphabet: 26}, tags: [perf]}
+  - {generated: {n: 100000, seed: 5, anagram: true, alphabet: 26}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 80}
 

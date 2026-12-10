@@ -72,7 +72,7 @@ lesson:
 
     {{brute}}
   bottleneck: |
-    `s = s[j + 1 + length:]` copies everything that's left. With 100,000 short strings that's 40,000 copies averaging
+    `s = s[j + 1 + length:]` copies everything that's left. With 200,000 short strings that's 40,000 copies averaging
     half the text: **O(total²)** character copies. The fix is to keep the text and move an index `i` instead.
   key_insight: |
     Put each string's **length** in front of it: "code" becomes "4#code". The decoder reads digits up to the first
@@ -185,7 +185,7 @@ tests:
   - {input: {strs: [abcdefghijkl, mn]}, tags: [long-string]}
   - {input: {strs: ["9", "99", "999"]}, tags: [digit-start]}
   - {input: {strs: ["a very long string that is clearly over ten characters", "", ","]}, tags: [long-string, comma-inside]}
-  - {generated: {n: 100000, seed: 5, maxlen: 8}, tags: [perf]}
+  - {generated: {n: 200000, seed: 5, maxlen: 8}, tags: [perf]}
 
 perf: {ratio: 5, floor_ms: 60}
 

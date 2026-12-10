@@ -173,7 +173,7 @@ tests:
   - {input: {head: [[1, 0]]}, tags: [single, self-random, random]}
   - {input: {head: [[2, 3], [2, 3], [2, null], [2, 0]]}, tags: [random, shared-target, forward-random]}
   - {input: {head: [[-1, null], [0, null], [1, null]]}, tags: [basic]}
-  - {generated: {n: 5000, seed: 14, lo: -10000, hi: 10000}, tags: [perf]}
+  - {generated: {n: 10000, seed: 14, lo: -10000, hi: 10000}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 
