@@ -1,0 +1,62 @@
+id: sharding
+title: Sharding (partitioning)
+area: data
+order: 3
+summary: Split one big dataset across many machines by a key, so each machine holds and serves only its slice.
+why: >-
+  Replicas copy all the data, which helps reads but not writes or size: every replica still stores everything and
+  applies every write. When data reaches tens of terabytes or writes outgrow one machine, the data itself must be
+  divided.
+how: |
+  Pick a **shard key** that almost every query includes (user ID, link code, tenant). Then map keys to shards:
+
+  - **Range** (A–F on shard 1, G–M on shard 2…): range scans are easy, but sequential keys (timestamps, new IDs)
+    all land on the newest shard.
+  - **Hash** (hash(key) mod N): spreads keys evenly, but range queries must ask every shard, and changing N
+    reshuffles almost every key, unless you use consistent hashing or many fixed virtual partitions.
+
+  A query that includes the key goes to one shard. A query that doesn't (e.g. "all links created today" when
+  sharded by code) must **scatter-gather** across every shard, so choose the key from your most important queries.
+
+  **Hot spots.** Even with a good hash, one celebrity key can overload its shard. Options: split that key
+  (add a suffix and fan out), cache it, or move it to a dedicated shard.
+
+  **Resharding** (adding shards) means moving data while serving traffic. Pre-splitting into many small partitions
+  and moving whole partitions makes it routine.
+tradeoffs:
+  use_when:
+    - Data or write volume exceeds what one machine (plus replicas) can hold or absorb.
+  avoid_when:
+    - You can still scale up or add replicas; sharding makes joins, transactions and operations much harder.
+  alternatives:
+    - {name: "Vertical scaling", note: "A bigger machine: simple, until it isn't big enough."}
+    - {name: "Read replicas", note: "Fixes read load, not storage or write load."}
+anchors:
+  - Large social and messaging products shard user data by user ID.
+  - Multi-tenant SaaS often shards by tenant so each customer's data stays together.
+questions:
+  - q: "Shard key for a chat app: message ID or conversation ID?"
+    a: "Conversation ID: reading a conversation then hits one shard. By message ID, every conversation would be scattered across all shards."
+  - q: "Why is hash mod N painful to grow?"
+    a: "Changing N changes almost every key's shard, so nearly all data moves. Consistent hashing moves only ~1/N."
+pitfalls:
+  - Choosing a key your main queries don't include, making every read a scatter-gather.
+  - Monotonic keys with range sharding, which send all new writes to one shard.
+  - Cross-shard transactions. Avoid needing them, or accept sagas and eventual consistency.
+quiz:
+  - question: Replicas vs shards for 80 TB of data?
+    options:
+      - {text: "Shards, because each replica would still hold all 80 TB", correct: true, why: "Only partitioning reduces what each machine stores."}
+      - {text: "Replicas, because they spread the data", correct: false, why: "Replicas copy the data; they don't split it."}
+      - {text: "Either works the same", correct: false, why: "They solve different problems: read load vs size and write load."}
+  - question: Range-sharding by creation time has what problem?
+    options:
+      - {text: "All new writes go to the newest shard", correct: true, why: "Recent timestamps share one range, creating a write hot spot."}
+      - {text: "Range scans become impossible", correct: false, why: "Range sharding makes range scans easy."}
+      - {text: "Keys are spread too evenly", correct: false, why: "The opposite: the latest range is overloaded."}
+  - question: A query without the shard key must…
+    options:
+      - {text: "Ask every shard and merge the answers", correct: true, why: "Without the key, no shard can be ruled out: scatter-gather."}
+      - {text: "Go to shard 0", correct: false, why: "Shard 0 only has its own slice."}
+      - {text: "Fail", correct: false, why: "It works, just slowly and expensively."}
+related: [consistent-hashing, caching]

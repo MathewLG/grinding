@@ -1,0 +1,61 @@
+id: load-balancing
+title: Load balancing
+area: traffic
+order: 1
+summary: Spread requests across identical servers, and stop sending traffic to the ones that fail.
+why: >-
+  One server has a ceiling and is a single point of failure. Running many copies of a stateless service fixes both,
+  but something has to decide which copy gets each request and notice when a copy dies. That's the load balancer.
+how: |
+  Clients connect to the load balancer's address; it forwards each request (or connection) to one of the servers
+  behind it, and health-checks them every few seconds so dead servers drop out of rotation.
+
+  **Layer 4 vs layer 7.** An L4 balancer routes TCP connections by address and port: very fast, but blind to
+  content. An L7 balancer reads HTTP, so it can route `/api` and `/images` to different pools, terminate TLS, and
+  retry a failed request on another server.
+
+  **Choosing a server.**
+  - *Round robin*: next server in turn. Simple; fine when requests cost about the same.
+  - *Least connections*: the server with the fewest open requests. Better when some requests are slow.
+  - *Hashing* (by client IP or a key): the same client or key goes to the same server, which helps caches but
+    makes load uneven when one key is hot. Consistent hashing limits reshuffling when servers come and go.
+
+  Keep services **stateless** (sessions in a shared store or a signed token) so any server can take any request.
+tradeoffs:
+  use_when:
+    - You run more than one copy of a service.
+    - You need zero-downtime deploys (drain a server, update it, add it back).
+  avoid_when:
+    - A single process is enough and simplicity matters more than availability.
+  alternatives:
+    - {name: "DNS round robin", note: "Cheap, but clients cache answers and keep hitting dead servers."}
+    - {name: "Client-side balancing", note: "Clients pick from a service registry; no extra hop, more client logic."}
+anchors:
+  - Every public website with more than one server sits behind some kind of load balancer.
+  - Internal service meshes balance calls between microservices.
+questions:
+  - q: "Your sessions are stored in server memory. What breaks with a load balancer?"
+    a: "The next request may land on another server that doesn't know the session. Move sessions to a shared store or a signed token, or use sticky sessions as a stopgap."
+  - q: "Round robin or least connections for requests that take 5 ms to 5 s?"
+    a: "Least connections: round robin keeps piling work on servers that are stuck with slow requests."
+pitfalls:
+  - The load balancer itself becomes a single point of failure; run it as a redundant pair.
+  - Health checks that only test "process is up" keep sending traffic to a server whose database connection is broken.
+  - Sticky sessions undo the even spread and make deploys harder.
+quiz:
+  - question: Which balancer can send /images and /api to different server pools?
+    options:
+      - {text: "An L7 (HTTP) balancer", correct: true, why: "It reads the request path, so it can route by URL."}
+      - {text: "An L4 (TCP) balancer", correct: false, why: "It only sees addresses and ports, not the HTTP path."}
+      - {text: "DNS round robin", correct: false, why: "DNS answers before any request is sent; it never sees the path."}
+  - question: Requests vary from 5 ms to 5 s. Which algorithm spreads load best?
+    options:
+      - {text: "Least connections", correct: true, why: "It sends new work to servers that aren't stuck on slow requests."}
+      - {text: "Round robin", correct: false, why: "It ignores how busy each server is, so slow requests pile up unevenly."}
+      - {text: "Hash by client IP", correct: false, why: "It pins clients to servers regardless of load."}
+  - question: Why should services behind a load balancer be stateless?
+    options:
+      - {text: "So any server can handle any request", correct: true, why: "Then the balancer can pick freely, and losing a server loses no user state."}
+      - {text: "Stateless code runs faster", correct: false, why: "Speed isn't the point; flexibility in routing and failure is."}
+      - {text: "Load balancers can't forward cookies", correct: false, why: "They can; the issue is where the session data lives."}
+related: [consistent-hashing, estimation]

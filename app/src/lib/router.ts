@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
 export type Route =
-  | { name: "home" }
+  | { name: "home"; track?: "design" }
+  | { name: "sd-concept"; id: string }
+  | { name: "sd-case"; id: string }
   | { name: "pattern"; id: string }
   | { name: "problem"; id: string }
   | { name: "settings" }
@@ -19,6 +21,9 @@ export function parse(hash: string): Route {
   if (parts[0] === "review" && parts[1] && parts[2]) return { name: "review", id: parts[1], format: parts[2] };
   if (parts[0] === "drill") return { name: "drill", pattern: parts[1] };
   if (parts[0] === "inbox") return { name: "inbox" };
+  if (parts[0] === "design" && parts[1] === "concept" && parts[2]) return { name: "sd-concept", id: parts[2] };
+  if (parts[0] === "design" && parts[1] === "case" && parts[2]) return { name: "sd-case", id: parts[2] };
+  if (parts[0] === "design") return { name: "home", track: "design" };
   return { name: "home" };
 }
 
@@ -31,6 +36,9 @@ export const href = {
   review: (id: string, format: string) => `#/review/${encodeURIComponent(id)}/${format}`,
   drill: (pattern?: string) => (pattern ? `#/drill/${encodeURIComponent(pattern)}` : "#/drill"),
   inbox: () => "#/inbox",
+  design: () => "#/design",
+  concept: (id: string) => `#/design/concept/${encodeURIComponent(id)}`,
+  caseStudy: (id: string) => `#/design/case/${encodeURIComponent(id)}`,
 };
 
 export function useRoute(): Route {

@@ -1,0 +1,61 @@
+id: estimation
+title: Back-of-the-envelope estimation
+area: basics
+order: 2
+summary: Turn a vague "lots of users" into requests per second, bytes and machines, with round numbers, in two minutes.
+why: >-
+  Every design choice depends on scale. One server handles 1,000 requests a second; it doesn't handle 1,000,000.
+  A rough estimate tells you which parts need caching, sharding or queues before you draw them, and shows the
+  interviewer you design from numbers rather than habits.
+how: |
+  Start from users and actions, and keep every number round.
+
+  1. **Requests per second.** Daily actions ÷ 86,400 seconds. Round 86,400 to 100,000: 100 million actions a day is
+     about **1,000 per second**.
+  2. **Peak.** Traffic isn't flat. Multiply the average by 2 to 3 for the busiest hour.
+  3. **Read/write split.** Ask for the ratio. A 100:1 read-heavy system wants caches and replicas; a write-heavy one
+     wants partitioning and queues.
+  4. **Storage.** Items per day × bytes per item × 365 × years. 1 KB × 1 million a day is about 1 GB a day, or about
+     365 GB a year.
+  5. **Machines.** Peak load ÷ what one machine handles (e.g. ~10,000 simple requests a second for a service, a few
+     thousand writes a second for a database node), then add headroom.
+
+  Powers of ten to remember: 1 thousand = 10³ (KB), 1 million = 10⁶ (MB), 1 billion = 10⁹ (GB), 1 trillion = 10¹²
+  (TB). Say your assumptions out loud; being off by 2× is fine, being off by 1,000× is not.
+tradeoffs:
+  use_when:
+    - At the start of every design, right after the requirements.
+    - Before adding a component, to check it's needed.
+  avoid_when:
+    - Spending more than a few minutes on precision. Round numbers are the point.
+  alternatives:
+    - {name: "Ask for the numbers", note: "Interviewers often give DAU or QPS if you ask; estimate the rest."}
+anchors:
+  - Capacity planning before a launch, where teams size servers and storage for expected peaks.
+  - Cost estimates, where storage per year and bandwidth translate directly into money.
+questions:
+  - q: "100 million daily users each post 2 times a day, 1 KB per post. Storage per year?"
+    a: "200 million posts × 1 KB = 200 GB a day; × 365 ≈ 73 TB a year, so roughly 70–100 TB."
+  - q: "Why multiply by a peak factor?"
+    a: "Capacity must cover the busiest hour, not the average; daily traffic often peaks at 2–3× the mean."
+pitfalls:
+  - Forgetting the peak factor and sizing for the average.
+  - Mixing bits and bytes in bandwidth (network speeds are usually quoted in bits).
+  - Over-precision. 1,157 requests a second should be "about 1,000".
+quiz:
+  - question: "50 million actions a day is roughly how many per second?"
+    options:
+      - {text: "About 500", correct: true, why: "50,000,000 ÷ 100,000 ≈ 500 (using 100,000 seconds a day)."}
+      - {text: "About 50,000", correct: false, why: "That would be 50 million per ~17 minutes. Divide by ~100,000 seconds."}
+      - {text: "About 5", correct: false, why: "Off by 100×; check the powers of ten."}
+  - question: "1 million new images a day at 2 MB each. Storage per year?"
+    options:
+      - {text: "About 700 TB", correct: true, why: "2 TB a day × 365 ≈ 730 TB."}
+      - {text: "About 7 TB", correct: false, why: "That's under 4 days of uploads."}
+      - {text: "About 70 PB", correct: false, why: "100× too big: 2 MB × 1 million is 2 TB, not 200 TB, per day."}
+  - question: "Average load is 10,000 requests a second and one server handles 2,000. How many servers?"
+    options:
+      - {text: "Around 10–15, to cover peaks and failures", correct: true, why: "5 handle the average; peaks of 2× and a spare or two bring it to 10–15."}
+      - {text: "Exactly 5", correct: false, why: "That covers only the average, with no peak and no spare."}
+      - {text: "100", correct: false, why: "Far more than needed; headroom is a factor of 2–3, not 20."}
+related: [load-balancing]

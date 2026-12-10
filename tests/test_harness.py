@@ -465,3 +465,20 @@ def test_dp_intervals_unionfind_and_bits_snapshots():
     assert bits["value"] == {"rows": [5, 15], "ints": [5, -1], "width": 4, "labels": ["x", "y"]}
     with pytest.raises(VizError):
         v.step(at="", say="", deps={"nope": {0: [1]}})
+
+
+def test_sd_estimation_and_case_checks():
+    import copy
+    import sd_lib
+    assert sd_lib.evaluate("ceil(log2(a) / log2(62)) + 2 ** 3 - 10 // 3", {"a": 62.0 ** 2}) == 2 + 8 - 3
+    with pytest.raises(ValueError):
+        sd_lib.evaluate("__import__('os')", {})
+    data = sd_lib.load_all()
+    case = data["cases"]["url-shortener"]
+    assert sd_lib.check_case(case, data["components"], set(data["concepts"])) == []
+    bad = copy.deepcopy(case)
+    bad["flows"][0]["steps"][0]["to"] = "db"  # no client–db edge
+    bad["estimation"]["outputs"][0]["stated"] = 5000  # formula gives ~1,157
+    bad["stages"][1].pop("trigger")
+    errs = " | ".join(sd_lib.check_case(bad, data["components"], set(data["concepts"])))
+    assert "no edge client–db" in errs and "stated 5000" in errs and "needs a trigger" in errs

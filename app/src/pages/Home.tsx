@@ -5,18 +5,20 @@ import { buildSession } from "../lib/session";
 import { Heatmap } from "../components/Heatmap";
 import { href } from "../lib/router";
 import { TopBar } from "../components/Shell";
-import { Chip, DifficultyBadge, StatusDot, cx } from "../components/ui";
+import { DifficultyBadge, StatusDot, cx } from "../components/ui";
 import type { SeedProblem } from "../types";
+import { SdOverview } from "./SdPages";
 
 type Filter = "neet150" | "blind75";
 type Track = "coding" | "design";
 
 const isDone = (p?: ProblemProgress) => p && (p.status === "solved" || p.status === "mastered");
 
-export function Home() {
+export function Home({ track: initial }: { track?: "design" }) {
   const progress = useAllProgress();
   const [filter, setFilter] = useState<Filter>(() => (localStorage.getItem("filter") as Filter) || "neet150");
-  const [track, setTrack] = useState<Track>("coding");
+  const track: Track = initial === "design" ? "design" : "coding";
+  const setTrack = (t: Track) => { location.hash = t === "design" ? href.design() : href.home(); };
   const setF = (f: Filter) => { setFilter(f); localStorage.setItem("filter", f); };
 
   const all = useMemo(() => patterns.flatMap((p) => p.problems), []);
@@ -45,7 +47,7 @@ export function Home() {
           ))}
         </div>
 
-        {track === "design" ? <DesignComingSoon /> : (
+        {track === "design" ? <SdOverview /> : (
           <>
             <section className="grid grid-cols-3 gap-2 sm:gap-3">
               <Stat label="NeetCode 150" value={stats.neet} total={totals.neet150} />
@@ -136,15 +138,3 @@ function Stat({ label, value, total, hint }: { label: string; value: number; tot
   );
 }
 
-function DesignComingSoon() {
-  return (
-    <section className="rounded-xl border border-line bg-surface p-6">
-      <Chip tone="accent">Milestone 5</Chip>
-      <h2 className="mt-3 text-xl font-semibold">System design is on the roadmap</h2>
-      <p className="mt-2 max-w-2xl text-sm text-muted">
-        Concept pages with interactive simulations (consistent hashing, replication, caching, rate limiters, queues), staged case
-        studies with animated request flows, an estimation calculator and auto-graded drills. See SPEC.md §12.
-      </p>
-    </section>
-  );
-}

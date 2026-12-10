@@ -263,3 +263,35 @@ test("visual recall: predict the second half of a run, then grade it", async ({ 
   await save.click();
   await expect(page).toHaveURL(/#\/today/);
 });
+
+test("system design: a case study with estimates, staged diagram, flows and failures", async ({ page }) => {
+  await page.goto("/#/");
+  await page.getByRole("tab", { name: "System design" }).click();
+  await page.getByRole("link", { name: /URL shortener/ }).click();
+  await expect(page.getByRole("heading", { name: "URL shortener" })).toBeVisible();
+  // Estimation: outputs follow the inputs.
+  const est = page.getByRole("table", { name: "Estimates" });
+  await expect(est.getByRole("row", { name: /Redirect servers at peak/ })).toContainText("24");
+  await page.getByRole("spinbutton", { name: "Redirects one server can handle per second" }).fill("20000");
+  await expect(est.getByRole("row", { name: /Redirect servers at peak/ })).toContainText("12");
+  // Architecture stages show what broke.
+  const arch = page.locator("#architecture");
+  await arch.getByRole("button", { name: "Next step" }).click();
+  await expect(arch.getByRole("note", { name: "What broke" })).toContainText("same random code");
+  await arch.getByRole("button", { name: /ID generator/ }).click();
+  await expect(arch.getByRole("region", { name: "About ID generator" })).toContainText("unique IDs");
+  // A request flow accumulates latency.
+  const flows = page.locator("#request-flows");
+  await flows.getByRole("radio", { name: "Redirect (cache hit)" }).click();
+  await flows.getByRole("button", { name: "Next step" }).click();
+  await expect(flows.getByLabel("Latency so far")).toHaveText("21 ms so far");
+  // Failure injection.
+  const fail = page.locator("#failures");
+  await fail.getByRole("button", { name: "Next step" }).click();
+  await expect(fail.getByRole("button", { name: "Cache, down" })).toBeVisible();
+  await expect(fail.locator("[aria-live=polite]")).toContainText("Every redirect now reads the database");
+  // Concept pages link back.
+  await page.getByRole("link", { name: "Caching" }).click();
+  await expect(page.getByRole("heading", { name: "Caching", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "URL shortener" })).toBeVisible();
+});

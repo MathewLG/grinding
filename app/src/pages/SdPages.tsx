@@ -1,0 +1,276 @@
+import { useMemo, useState } from "react";
+import { Markdown, InlineMarkdown } from "../components/Markdown";
+import { Quiz } from "../components/Quiz";
+import { TopBar } from "../components/Shell";
+import { Chip, SectionTitle, Spinner, cx } from "../components/ui";
+import { href } from "../lib/router";
+import { AREA_TITLES, useSd } from "../sd/data";
+import { DiagramPlayer } from "../sd/DiagramPlayer";
+import { Estimator } from "../sd/Estimator";
+import { failureFrames, flowFrames, stageFrames } from "../sd/frames";
+import type { Case, SdContent } from "../sd/types";
+
+const LEVEL_TONE = { starter: "ok", core: "accent", advanced: "warn" } as const;
+
+function Loading() {
+  return <div className="flex items-center gap-2 p-6 text-sm text-muted"><Spinner /> Loading system design…</div>;
+}
+
+/** The "System design" tab of the home page: concepts by area, then case studies. */
+export function SdOverview() {
+  const sd = useSd();
+  if (!sd) return <Loading />;
+  const byArea = sd.areas.map((a) => ({ a, list: sd.concept_order.filter((id) => sd.concepts[id].area === a) })).filter((x) => x.list.length);
+  return (
+    <div className="flex flex-col gap-8">
+      <section>
+        <h2 className="text-lg font-semibold">Case studies</h2>
+        <p className="mt-1 text-sm text-muted">Each one follows the interview framework: requirements, estimates, API, data, a design that grows in stages, request flows, deep dives and failures.</p>
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {sd.case_order.map((id) => {
+            const c = sd.cases[id];
+            return (
+              <a key={id} href={href.caseStudy(id)} className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4 hover:border-line-strong">
+                <span className="flex items-center justify-between gap-2"><span className="font-semibold">{c.title}</span><Chip tone={LEVEL_TONE[c.level]}>{c.level}</Chip></span>
+                <span className="text-sm text-muted">{c.summary}</span>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+      <section>
+        <h2 className="text-lg font-semibold">Concepts</h2>
+        <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {byArea.map(({ a, list }) => (
+            <section key={a} className="rounded-xl border border-line bg-surface">
+              <h3 className="border-b border-line px-4 py-2.5 text-sm font-semibold">{AREA_TITLES[a] ?? a}</h3>
+              <ul className="flex flex-col py-1">
+                {list.map((id) => (
+                  <li key={id}><a href={href.concept(id)} className="block px-4 py-1.5 text-sm hover:bg-raised/50">
+                    {sd.concepts[id].title}<span className="block text-xs text-faint">{sd.concepts[id].summary}</span>
+                  </a></li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Page({ back, children }: { back?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="min-h-full">
+      <TopBar />
+      <main className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-6">
+        {back !== false && <a href={href.design()} className="text-sm text-muted hover:text-ink">← System design</a>}
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function Bullets({ items, mark = "→", tone = "text-accent" }: { items: string[]; mark?: string; tone?: string }) {
+  return <ul className="flex flex-col gap-1.5">{items.map((s) => <li key={s} className="flex gap-2 text-sm"><span className={tone} aria-hidden="true">{mark}</span><span><InlineMarkdown text={s} /></span></li>)}</ul>;
+}
+
+function QAList({ items }: { items: { q: string; a: string }[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {items.map((x) => (
+        <details key={x.q} className="rounded-lg border border-line bg-surface px-4 py-2.5">
+          <summary className="cursor-pointer text-sm font-medium"><InlineMarkdown text={x.q} /></summary>
+          <div className="mt-2 text-sm text-muted"><Markdown text={x.a} /></div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function Check({ quiz }: { quiz: Case["quiz"] }) {
+  return <div className="flex flex-col gap-3">{quiz.map((q) => <Quiz key={q.question} question={q.question} options={q.options} />)}</div>;
+}
+
+export function SdConceptPage({ id }: { id: string }) {
+  const sd = useSd();
+  if (!sd) return <Page><Loading /></Page>;
+  const c = sd.concepts[id];
+  if (!c) return <Page><p className="text-muted">No concept called “{id}”.</p></Page>;
+  return (
+    <Page>
+      <header>
+        <Chip>{AREA_TITLES[c.area] ?? c.area}</Chip>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{c.title}</h1>
+        <p className="mt-2 text-lg text-muted">{c.summary}</p>
+      </header>
+      <section><SectionTitle>Why it exists</SectionTitle><Markdown text={c.why} /></section>
+      <section><SectionTitle>How it works</SectionTitle><Markdown text={c.how} /></section>
+      <section>
+        <SectionTitle>Trade-offs</SectionTitle>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><h3 className="mb-1.5 text-sm font-semibold text-ok">Use it when</h3><Bullets items={c.tradeoffs.use_when} mark="✓" tone="text-ok" /></div>
+          <div><h3 className="mb-1.5 text-sm font-semibold text-bad">Avoid it when</h3><Bullets items={c.tradeoffs.avoid_when} mark="✗" tone="text-bad" /></div>
+        </div>
+        {c.tradeoffs.alternatives.length > 0 && (
+          <div className="mt-3"><h3 className="mb-1.5 text-sm font-semibold">Alternatives</h3>
+            <Bullets items={c.tradeoffs.alternatives.map((a) => `**${a.name}**: ${a.note}`)} /></div>
+        )}
+      </section>
+      <section><SectionTitle>Where you'd see it</SectionTitle><Bullets items={c.anchors} /></section>
+      <section><SectionTitle>Interview questions</SectionTitle><QAList items={c.questions} /></section>
+      <section><SectionTitle>Pitfalls</SectionTitle><Bullets items={c.pitfalls} mark="!" tone="text-warn" /></section>
+      <section><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} /></section>
+      <Links sd={sd} cases={c.cases} concepts={c.related ?? []} />
+    </Page>
+  );
+}
+
+function Links({ sd, cases, concepts }: { sd: SdContent; cases: string[]; concepts: string[] }) {
+  if (!cases.length && !concepts.length) return null;
+  return (
+    <section className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
+      {cases.length > 0 && <div><span className="mr-2 text-faint">Used in</span>{cases.map((x) => <a key={x} href={href.caseStudy(x)} className="mr-3 text-accent underline-offset-2 hover:underline">{sd.cases[x]?.title ?? x}</a>)}</div>}
+      {concepts.length > 0 && <div><span className="mr-2 text-faint">Related</span>{concepts.filter((x) => sd.concepts[x]).map((x) => <a key={x} href={href.concept(x)} className="mr-3 text-accent underline-offset-2 hover:underline">{sd.concepts[x].title}</a>)}</div>}
+    </section>
+  );
+}
+
+const SECTIONS = ["Requirements", "Estimation", "API", "Data model", "Architecture", "Request flows", "Deep dives", "Failures", "Follow-ups", "Rubric", "Check"] as const;
+
+export function SdCasePage({ id }: { id: string }) {
+  const sd = useSd();
+  if (!sd) return <Page><Loading /></Page>;
+  const c = sd.cases[id];
+  if (!c) return <Page><p className="text-muted">No case study called “{id}”.</p></Page>;
+  return <CaseBody sd={sd} c={c} />;
+}
+
+function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
+  const stages = useMemo(() => stageFrames(c), [c]);
+  const [flow, setFlow] = useState(0);
+  const [failure, setFailure] = useState(0);
+  const flowF = useMemo(() => flowFrames(c, c.flows[flow]), [c, flow]);
+  const failF = useMemo(() => failureFrames(c, c.failures[failure]), [c, failure]);
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
+  const anchor = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
+
+  return (
+    <Page>
+      <header>
+        <Chip tone={LEVEL_TONE[c.level]}>{c.level}</Chip>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{c.title}</h1>
+        <p className="mt-2 text-lg text-muted">{c.summary}</p>
+        <nav className="mt-3 flex flex-wrap gap-1.5" aria-label="Sections">
+          {SECTIONS.map((s, i) => <a key={s} href={`#/design/case/${c.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(anchor(s))?.scrollIntoView({ behavior: "smooth" }); }}
+            className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted hover:text-ink">{i + 1}. {s}</a>)}
+        </nav>
+      </header>
+
+      <section id={anchor("Requirements")}>
+        <SectionTitle>1. Requirements</SectionTitle>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><h3 className="mb-1.5 text-sm font-semibold">Functional</h3><Bullets items={c.requirements.functional} /></div>
+          <div><h3 className="mb-1.5 text-sm font-semibold">Non-functional</h3><Bullets items={c.requirements.non_functional} /></div>
+        </div>
+        <div className="mt-3"><h3 className="mb-1.5 text-sm font-semibold text-muted">Out of scope</h3><Bullets items={c.requirements.out_of_scope} mark="–" tone="text-faint" /></div>
+        <p className="mt-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm"><span className="font-semibold">Why these matter: </span>{c.requirements.why}</p>
+      </section>
+
+      <section id={anchor("Estimation")}><SectionTitle>2. Estimation</SectionTitle><Estimator est={c.estimation} /></section>
+
+      <section id={anchor("API")}>
+        <SectionTitle>3. API</SectionTitle>
+        <div className="flex flex-col gap-2">
+          {c.api.map((a) => (
+            <div key={a.method + a.path} className="rounded-lg border border-line bg-surface p-3 text-sm">
+              <div className="font-mono"><span className="mr-2 font-bold text-accent">{a.method}</span>{a.path}</div>
+              {a.request && <pre className="mt-2 overflow-x-auto rounded bg-canvas p-2 font-mono text-xs text-muted">{a.request}</pre>}
+              <pre className="mt-2 overflow-x-auto rounded bg-canvas p-2 font-mono text-xs text-ok">{a.response}</pre>
+              {a.notes && <p className="mt-2 text-muted">{a.notes}</p>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id={anchor("Data model")}>
+        <SectionTitle>4. Data model</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {c.data_model.entities.map((e) => (
+            <table key={e.name} className="w-full rounded-lg border border-line bg-surface text-left text-sm">
+              <caption className="px-3 pt-2 text-left font-mono font-semibold">{e.name} <span className="font-normal text-faint">key: {e.key}</span></caption>
+              <tbody>{e.fields.map(([n, t, note]) => (
+                <tr key={n} className="border-t border-line"><td className="px-3 py-1 font-mono">{n}</td><td className="font-mono text-xs text-muted">{t}</td><td className="pr-3 text-xs text-faint">{note}</td></tr>
+              ))}</tbody>
+            </table>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted">{c.data_model.why}</p>
+      </section>
+
+      <section id={anchor("Architecture")}>
+        <SectionTitle>5. Architecture, in stages</SectionTitle>
+        <DiagramPlayer c={c} catalog={sd.components} frames={stages} label={`${c.title} architecture`} />
+      </section>
+
+      <section id={anchor("Request flows")}>
+        <SectionTitle>6. Request flows</SectionTitle>
+        <Picker items={c.flows.map((f) => f.title)} value={flow} onChange={setFlow} label="Flow" />
+        <DiagramPlayer c={c} catalog={sd.components} frames={flowF} label={`${c.title} request flow`} />
+      </section>
+
+      <section id={anchor("Deep dives")}>
+        <SectionTitle>7. Deep dives</SectionTitle>
+        <div className="flex flex-col gap-4">
+          {c.deep_dives.map((d) => (
+            <article key={d.title} className="rounded-lg border border-line bg-surface p-4">
+              <h3 className="mb-2 font-semibold">{d.title}</h3>
+              <Markdown text={d.body} />
+              {d.options && (
+                <table className="mt-3 w-full text-left text-sm">
+                  <thead className="text-xs text-faint"><tr><th className="font-normal">Option</th><th className="font-normal">Pros</th><th className="font-normal">Cons</th></tr></thead>
+                  <tbody>{d.options.map((o) => <tr key={o.name} className="border-t border-line align-top"><td className="py-1.5 pr-3 font-medium">{o.name}</td><td className="pr-3 text-ok">{o.pros}</td><td className="text-bad">{o.cons}</td></tr>)}</tbody>
+                </table>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id={anchor("Failures")}>
+        <SectionTitle>8. Failures</SectionTitle>
+        <Picker items={c.failures.map((f) => f.title)} value={failure} onChange={setFailure} label="Failure" />
+        <DiagramPlayer c={c} catalog={sd.components} frames={failF} label={`${c.title} failure`} />
+      </section>
+
+      <section id={anchor("Follow-ups")}><SectionTitle>9. Follow-up questions</SectionTitle><QAList items={c.follow_ups} /></section>
+
+      <section id={anchor("Rubric")}>
+        <SectionTitle hint={`${ticked.size}/${c.rubric.length}`}>10. Rubric: what an interviewer expects</SectionTitle>
+        <ul className="flex flex-col gap-1.5">
+          {c.rubric.map((r, i) => (
+            <li key={r}><label className="flex cursor-pointer gap-2 text-sm">
+              <input type="checkbox" checked={ticked.has(i)} onChange={() => { const n = new Set(ticked); if (n.has(i)) n.delete(i); else n.add(i); setTicked(n); }} className="mt-0.5 accent-sky-400" />
+              <span className={cx(ticked.has(i) && "text-muted line-through")}>{r}</span>
+            </label></li>
+          ))}
+        </ul>
+      </section>
+
+      <section id={anchor("Check")}><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} /></section>
+      <Links sd={sd} cases={[]} concepts={c.concepts} />
+    </Page>
+  );
+}
+
+function Picker({ items, value, onChange, label }: { items: string[]; value: number; onChange: (i: number) => void; label: string }) {
+  if (items.length < 2) return null;
+  return (
+    <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
+      {items.map((t, i) => (
+        <button key={t} role="radio" aria-checked={value === i} onClick={() => onChange(i)}
+          className={cx("rounded-full border px-2.5 py-1 text-xs", value === i ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-ink")}>{t}</button>
+      ))}
+    </div>
+  );
+}
