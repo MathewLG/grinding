@@ -1,0 +1,178 @@
+id: meeting-rooms-ii
+title: Meeting Rooms II
+difficulty: medium
+pattern: intervals
+subpattern: min-heap of end times
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/meeting-rooms-ii/
+
+statement: |
+  `intervals[i] = [start, end]` is a meeting from time `start` to time `end`. Return the fewest rooms needed to hold
+  all meetings. A room freed at time `t` can host a meeting starting at `t`.
+examples:
+  - input: {intervals: [[0, 30], [5, 10], [15, 20]]}
+    output: 2
+    explanation: "[0, 30] in one room; [5, 10] then [15, 20] in the other."
+  - input: {intervals: [[7, 10], [2, 4]]}
+    output: 1
+  - input: {intervals: [[1, 5], [5, 8], [2, 6]]}
+    output: 2
+    explanation: "[5, 8] reuses the room of [1, 5]."
+constraints:
+  - "1 ≤ intervals.length ≤ 10⁴, 0 ≤ start < end ≤ 10⁶"
+
+signature:
+  fn: minMeetingRooms
+  params: [{name: intervals, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  **How many intervals are active at once, at most?** Process meetings by start time, and keep the end times of
+  busy rooms in a min-heap: the top tells you whether some room is free.
+
+pattern_quiz:
+  - {pattern: intervals, correct: true, why: "Sort by start, sweep, track active meetings."}
+  - {pattern: heap, why: "The heap is the tool, but the pattern is the interval sweep (a two-array sweep works too)."}
+  - {pattern: greedy, why: "Reusing the room that frees first is greedy, inside an interval sweep."}
+  - {pattern: two-pointers, why: "The alternative sweep over sorted starts and ends does use two pointers; the heap version is more general."}
+
+approach_quiz:
+  - question: "When a meeting starts, which room should it try to reuse?"
+    options:
+      - {text: "The one that frees up earliest (the heap's top)", correct: true, why: "If that one isn't free, no room is."}
+      - {text: "The most recently used room", why: "It may still be busy while another is free."}
+      - {text: "Any room", why: "You need to know whether any is free; the earliest end answers that."}
+  - question: "Why is the final heap size the answer?"
+    options:
+      - {text: "A room is only added when every room is busy, so the size counts the peak", correct: true, why: "At that moment len(ends) meetings overlap."}
+      - {text: "It counts all meetings", why: "Reused rooms replace entries instead of adding."}
+      - {text: "It's the number of meetings still running at the end", why: "Ended meetings are only removed when a room is reused."}
+
+lesson:
+  intuition: |
+    [[0, 30], [5, 10], [15, 20]]. [0, 30] takes room A (frees at 30). [5, 10]: A is busy until 30, open room B
+    (frees at 10). [15, 20]: the earliest free time is 10 ≤ 15, reuse B. 2 rooms.
+  brute_force: |
+    Count, at each meeting's start, how many meetings are running:
+
+    {{brute}}
+
+    O(n²).
+  bottleneck: |
+    Each count rescans every meeting. Walking meetings in start order, the only question is "is some room free
+    now?", and the earliest end time answers it in O(log n) with a min-heap.
+  key_insight: |
+    - Sort by start.
+    - If the heap's smallest end ≤ start, pop it (room reused).
+    - Push this meeting's end.
+    - Answer: heap size.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The heap holds one end time per room opened so far; its top is the time the first room frees up.**
+  complexity: |
+    - **Time O(n log n):** sorting plus one push and at most one pop per meeting.
+    - **Space O(n):** the heap.
+  edge_cases: |
+    - **One meeting:** 1.
+    - **Back-to-back:** the room is reused (≤, not <).
+    - **All overlapping:** n rooms.
+
+hints:
+  - "Process meetings by start time. What decides whether you need a new room?"
+  - "Only whether the room that frees up earliest is free. Which structure gives that quickly?"
+  - "Min-heap of end times: pop if top ≤ start, push end; answer the heap size."
+pseudocode: |
+  ```
+  ends = min-heap
+  for [s, e] in intervals sorted by start:
+    if ends and ends.top <= s: ends.pop()
+    ends.push(e)
+  return size(ends)
+  ```
+scaffold: |
+  import heapq
+
+
+  class Solution:
+      def minMeetingRooms(self, intervals: list[list[int]]) -> int:
+          ends = []
+          for start, end in sorted(intervals):
+              if ___:
+                  heapq.heappop(ends)
+              heapq.heappush(ends, ___)
+          return len(ends)
+scaffold_answers: ["ends and ends[0] <= start", "end"]
+
+walkthrough:
+  - title: "One heap entry per room"
+    explain: "Walk meetings by start; each one occupies a room until its end."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def minMeetingRooms(self, intervals: list[list[int]]) -> int:
+              ends = []  # min-heap of end times: one entry per room in use
+              for start, end in sorted(intervals):  # meetings in the order they begin
+                  heapq.heappush(ends, end)
+              return len(ends)  # rooms are never given back, so this is the most ever needed at once
+  - title: "Reuse a free room"
+    explain: "If the earliest-ending room is free by now, take it over instead of opening another."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def minMeetingRooms(self, intervals: list[list[int]]) -> int:
+              ends = []  # min-heap of end times: one entry per room in use
+              for start, end in sorted(intervals):  # meetings in the order they begin
+                  if ends and ends[0] <= start:  # the room that frees up first is free by now: reuse it
+                      heapq.heappop(ends)
+                  heapq.heappush(ends, end)
+              return len(ends)  # rooms are never given back, so this is the most ever needed at once
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Is there a heap-free solution?"
+    a: "Sort starts and ends separately; sweep with two pointers, +1 at each start, -1 when an end ≤ the start."
+  - q: "Why pop at most one?"
+    a: "One meeting needs one room; other free rooms stay in the heap and the count never decreases, which is fine for a peak."
+follow_ups:
+  - q: "Assign actual room numbers."
+    a: "Store (end, room id) in the heap and keep a pool of room ids."
+key_points:
+  - "Sort by start."
+  - "Min-heap of end times."
+  - "Top ≤ start ⇒ reuse."
+  - "Heap size = rooms."
+
+tests:
+  - {input: {intervals: [[0, 30], [5, 10], [15, 20]]}, tags: [basic], visible: true}
+  - {input: {intervals: [[7, 10], [2, 4]]}, tags: [unsorted], visible: true}
+  - {input: {intervals: [[1, 5], [5, 8], [2, 6]]}, tags: [touching], visible: true}
+  - {input: {intervals: [[15, 20], [0, 10]]}, tags: [unsorted]}
+  - {input: {intervals: [[1, 2], [1, 2], [1, 2]]}, tags: [basic]}
+  - {input: {intervals: [[2, 3], [1, 2], [3, 4]]}, tags: [touching, unsorted]}
+  - {generated: {n: 2000}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Two rooms", input: {intervals: [[0, 30], [5, 10], [15, 20]]}}
+  - {label: "Back to back", input: {intervals: [[1, 5], [5, 8], [2, 6], [6, 9]]}}
+
+common_mistakes:
+  - id: touching-needs-room
+    file: mutants/touching_needs_room.py
+    tags: [touching]
+    message: "A room freed exactly when a meeting starts isn't reused, so back-to-back meetings need extra rooms."
+    fix_hint: "Reuse when ends[0] <= start."
+  - id: unsorted
+    file: mutants/unsorted.py
+    tags: [unsorted]
+    message: "Processes meetings in input order, so a room is never reused by an earlier meeting listed later."
+    fix_hint: "Sort the meetings by start."

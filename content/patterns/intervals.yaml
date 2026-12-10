@@ -1,0 +1,44 @@
+summary: "Sort intervals by start (or end), then sweep once: merge overlaps, count rooms, keep the most non-overlapping."
+idea: |
+  An **interval** [start, end] is a stretch of a line: a meeting, a booking, a range of numbers. Almost every
+  interval problem starts the same way: **sort**, so that overlapping intervals end up next to each other, then
+  **sweep** left to right while keeping a little state.
+
+  - Two intervals [a, b] and [c, d] with a ≤ c **overlap** when c ≤ b (or c < b if touching ends don't count).
+  - After sorting by start, an interval can only overlap the ones just before it, so "the last merged interval" or
+    "the earliest end so far" is all the state you need.
+  - Sort by **start** to merge or insert; sort by **end** to keep as many disjoint intervals as possible (the one that
+    ends first leaves the most room).
+  - When you need "how many are active at time t", turn each interval into two events (+1 at start, -1 at end), or
+    keep a min-heap of end times.
+
+  The recipe:
+
+  1. Decide the sort key (start or end).
+  2. Decide what overlap means here (do touching ends count?).
+  3. Sweep and keep the smallest state that answers the question: last end, count of rooms, a heap of ends.
+signals:
+  - "Input is a list of [start, end] pairs: meetings, bookings, ranges."
+  - "Merge, insert, remove overlaps, or count simultaneous ones."
+  - "'Minimum number of rooms/arrows/removals', 'can a person attend all'."
+  - "Queries asking which interval covers a point."
+template: |
+  def sweep(intervals):
+      intervals.sort()                   # by start
+      merged = [intervals[0]]
+      for start, end in intervals[1:]:
+          if start <= merged[-1][1]:     # overlaps the last one
+              merged[-1][1] = max(merged[-1][1], end)
+          else:
+              merged.append([start, end])
+      return merged
+complexity: "O(n log n) for the sort, then O(n) for the sweep. A heap adds O(log n) per interval."
+pitfalls:
+  - "Whether touching intervals ([1, 2] and [2, 3]) overlap depends on the problem: read it carefully."
+  - "When merging, the new end is max(old end, end): a short interval can sit inside a long one."
+  - "Sorting by start when the greedy needs sorting by end (Non-overlapping Intervals)."
+  - "Mutating the input list while iterating over it."
+related:
+  - "Greedy: most interval sweeps are greedy choices justified by an exchange argument."
+  - "Heap: a min-heap of end times tracks which intervals are still active."
+  - "Binary Search: finding where a new interval goes in a sorted list."

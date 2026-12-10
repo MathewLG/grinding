@@ -1,0 +1,179 @@
+id: non-overlapping-intervals
+title: Non-overlapping Intervals
+difficulty: medium
+pattern: intervals
+subpattern: sort by end, keep the earliest finisher
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/non-overlapping-intervals/
+
+statement: |
+  Return the fewest intervals you must remove from `intervals` so that the rest don't overlap. Intervals that only
+  touch, like `[1, 2]` and `[2, 3]`, do not overlap.
+examples:
+  - input: {intervals: [[1, 2], [2, 3], [3, 4], [1, 3]]}
+    output: 1
+    explanation: "Remove [1, 3]."
+  - input: {intervals: [[1, 2], [1, 2], [1, 2]]}
+    output: 2
+  - input: {intervals: [[1, 2], [2, 3]]}
+    output: 0
+constraints:
+  - "1 ≤ intervals.length ≤ 10⁵, -5·10⁴ ≤ start < end ≤ 5·10⁴"
+
+signature:
+  fn: eraseOverlapIntervals
+  params: [{name: intervals, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  **Keep as many disjoint intervals as possible** (equivalently, remove the fewest): sort by end and always keep the
+  interval that finishes first. It leaves the most room for everything after.
+
+pattern_quiz:
+  - {pattern: intervals, correct: true, why: "Classic interval scheduling: sort by end, keep greedily."}
+  - {pattern: greedy, why: "It is greedy, but the interval-specific insight is sorting by end."}
+  - {pattern: dp-1d, why: "A longest-chain DP works in O(n²); the greedy is O(n log n)."}
+  - {pattern: heap, why: "No need to track many active intervals; only the last kept end matters."}
+
+approach_quiz:
+  - question: "Why sort by end rather than start?"
+    options:
+      - {text: "The interval that ends first leaves the most room for the rest", correct: true, why: "Exchange argument: swapping any first choice for the earliest finisher never hurts."}
+      - {text: "Sorting by start is equally good", why: "[[1, 10], [2, 3], [4, 5]]: by start you keep [1, 10] and remove 2 instead of 1."}
+      - {text: "It's needed for the output order", why: "The output is a count."}
+  - question: "The current interval overlaps the last kept one. Which do you drop?"
+    options:
+      - {text: "The current one: it ends no earlier", correct: true, why: "Sorted by end, the kept one finishes first, so it's the better one to keep."}
+      - {text: "The kept one", why: "It ends earlier, so it blocks less."}
+      - {text: "The longer one", why: "Length doesn't matter, only the end."}
+
+lesson:
+  intuition: |
+    [[1, 2], [2, 3], [3, 4], [1, 3]] sorted by end: [1, 2], [2, 3], [1, 3], [3, 4]. Keep [1, 2] (ends at 2). [2, 3]
+    starts at 2, touching only: keep, prev_end = 3. [1, 3] starts at 1 < 3: remove. [3, 4]: keep. 1 removed.
+  brute_force: |
+    Longest chain of disjoint intervals with DP over pairs:
+
+    {{brute}}
+
+    O(n²).
+  bottleneck: |
+    The DP considers every earlier interval as the predecessor. But among the choices for "first interval", the one
+    that ends earliest is always at least as good. Repeating that argument gives a single sorted sweep.
+  key_insight: |
+    - Sort by end.
+    - Keep the first; prev_end = its end.
+    - For each next: start < prev_end ⇒ remove (count it); else keep and update prev_end.
+  optimal: |
+    {{solution}}
+
+    - **Exchange argument:** in any optimal set, replacing the earliest-ending interval with the global earliest
+      finisher keeps it valid, so the greedy choice is safe.
+  invariant: |
+    **The kept intervals so far are disjoint and as many as possible among those seen, and prev_end is the smallest
+    possible end for such a set.**
+  complexity: |
+    - **Time O(n log n):** the sort; the sweep is O(n).
+    - **Space O(n):** the sorted copy.
+  edge_cases: |
+    - **Touching intervals:** not overlapping, keep both.
+    - **Duplicates:** keep one, remove the rest.
+    - **One long interval covering many short ones:** remove the long one.
+
+hints:
+  - "Flip it: keep as many non-overlapping intervals as possible."
+  - "Which interval should you keep first: the one that starts first or the one that ends first?"
+  - "Sort by end; remove any interval that starts before the last kept end."
+pseudocode: |
+  ```
+  sort by end
+  prev_end = first.end; removed = 0
+  for [s, e] in rest:
+    if s < prev_end: removed++
+    else: prev_end = e
+  return removed
+  ```
+scaffold: |
+  class Solution:
+      def eraseOverlapIntervals(self, intervals: list[list[int]]) -> int:
+          intervals = sorted(intervals, key=___)
+          removed = 0
+          prev_end = intervals[0][1]
+          for start, end in intervals[1:]:
+              if ___:
+                  removed += 1
+              else:
+                  prev_end = end
+          return removed
+scaffold_answers: ["lambda iv: iv[1]", "start < prev_end"]
+
+walkthrough:
+  - title: "Sort by end"
+    explain: "The interval that finishes first is the safest one to keep."
+    code: |
+      class Solution:
+          def eraseOverlapIntervals(self, intervals: list[list[int]]) -> int:
+              intervals = sorted(intervals, key=lambda iv: iv[1])  # by end: the one that ends first leaves the most room
+              removed = 0
+              prev_end = intervals[0][1]  # end of the last interval we kept
+              # next: keep or remove each of the others
+              return removed
+  - title: "Keep or remove"
+    explain: "An overlap with the last kept interval means this one goes."
+    code: |
+      class Solution:
+          def eraseOverlapIntervals(self, intervals: list[list[int]]) -> int:
+              intervals = sorted(intervals, key=lambda iv: iv[1])  # by end: the one that ends first leaves the most room
+              removed = 0
+              prev_end = intervals[0][1]  # end of the last interval we kept
+              for start, end in intervals[1:]:
+                  if start < prev_end:  # overlaps the last kept one, which ends no later: drop this one
+                      removed += 1
+                  else:
+                      prev_end = end  # no overlap (touching is fine): keep it
+              return removed
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Can I sort by start instead?"
+    a: "Yes, if on overlap you keep the one with the smaller end (prev_end = min(prev_end, end)). Sorting by end makes that automatic."
+  - q: "What's the classic name?"
+    a: "Interval scheduling (activity selection)."
+follow_ups:
+  - q: "Minimum Number of Arrows to Burst Balloons."
+    a: "Same sweep: sort by end, shoot at prev_end, count the groups (touching counts as overlapping there)."
+key_points:
+  - "Sort by end."
+  - "Overlap with the last kept ⇒ remove the current one."
+  - "Touching isn't overlapping here."
+  - "O(n log n)."
+
+tests:
+  - {input: {intervals: [[1, 2], [2, 3], [3, 4], [1, 3]]}, tags: [basic, touching], visible: true}
+  - {input: {intervals: [[1, 2], [1, 2], [1, 2]]}, tags: [duplicates], visible: true}
+  - {input: {intervals: [[1, 2], [2, 3]]}, tags: [touching], visible: true}
+  - {input: {intervals: [[1, 10], [2, 3], [4, 5]]}, tags: [long]}
+  - {input: {intervals: [[0, 5]]}, tags: [basic]}
+  - {input: {intervals: [[1, 100], [11, 22], [1, 11], [2, 12]]}, tags: [long, touching]}
+  - {generated: {n: 2000}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Remove one", input: {intervals: [[1, 2], [2, 3], [3, 4], [1, 3]]}}
+  - {label: "One long interval", input: {intervals: [[1, 10], [2, 3], [4, 5], [6, 7]]}}
+
+common_mistakes:
+  - id: sort-by-start
+    file: mutants/sort_by_start.py
+    tags: [long]
+    message: "Sorting by start keeps an early, long interval that blocks several short ones."
+    fix_hint: "Sort by end, so the kept interval always finishes as early as possible."
+  - id: touching-overlaps
+    file: mutants/touching_overlaps.py
+    tags: [touching]
+    message: "Treats touching intervals as overlapping and removes one of them."
+    fix_hint: "Overlap only when start < prev_end."
