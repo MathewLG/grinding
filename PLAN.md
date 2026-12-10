@@ -185,7 +185,10 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Installable PWA, offline: web manifest + icons; a service worker (emitted by the build with the list of built
   files) precaches the app and fetches Pyodide in the background, so coding works offline; /api/* always goes to the
   network; "Update ready: reload" in the top bar when a new deploy is waiting. Playwright checks offline loading.
-- ⬜ Coding mock interview: timed, no ladder, authored follow-ups, model answer and rubric at the end
+- ✅ Coding mock interview (#/mock): pick a difficulty and 25 or 45 minutes; problems solved longest ago come first.
+  No hints/lesson/visualizer and the pattern isn't named; write a plan, code, submit, answer the authored follow-ups,
+  then a debrief (plan vs key insight and complexity, your code vs the reference, model answers, key-point checklist)
+  and a grade that schedules the problem (format `mock`).
 - ⬜ Stats: progress per list (Blind 75, NeetCode 150), accuracy and time trends, mistake journal from failing tags
 - ⬜ Accessibility pass (keyboard, focus, contrast, screen-reader labels) across pages
 - ⬜ Extended tier problems, unlocked per pattern after core mastery
