@@ -1,0 +1,204 @@
+id: minimum-interval-to-include-each-query
+title: Minimum Interval to Include Each Query
+difficulty: hard
+pattern: intervals
+subpattern: offline queries + min-heap
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/minimum-interval-to-include-each-query/
+
+statement: |
+  `intervals[i] = [left, right]` covers every integer from `left` to `right`; its size is `right - left + 1`. For
+  each `queries[j]`, find the size of the smallest interval that contains it, or `-1` if none does. Return the answers
+  in the same order as `queries`.
+examples:
+  - input: {intervals: [[1, 4], [2, 4], [3, 6], [4, 4]], queries: [2, 3, 4, 5]}
+    output: [3, 3, 1, 4]
+    explanation: "2 → [2, 4] (3); 3 → [2, 4] (3); 4 → [4, 4] (1); 5 → [3, 6] (4)."
+  - input: {intervals: [[2, 3], [2, 5], [1, 8], [20, 25]], queries: [2, 19, 5, 22]}
+    output: [2, -1, 4, 6]
+  - input: {intervals: [[1, 1]], queries: [2]}
+    output: [-1]
+constraints:
+  - "1 ≤ intervals.length, queries.length ≤ 10⁵, 1 ≤ left ≤ right ≤ 10⁷, 1 ≤ queries[j] ≤ 10⁷"
+
+signature:
+  fn: minInterval
+  params: [{name: intervals, type: "List[List[int]]"}, {name: queries, type: "List[int]"}]
+  returns: "List[int]"
+
+recognition: >
+  **Many queries over intervals, answerable in any order**: sort both, sweep queries left to right, add intervals as
+  they start, and keep the best candidate on top of a heap, lazily discarding the ones that have ended.
+
+pattern_quiz:
+  - {pattern: intervals, correct: true, why: "A sweep over sorted intervals and sorted (offline) queries."}
+  - {pattern: heap, why: "The heap picks the smallest size, but the sweep over sorted intervals is what makes it work."}
+  - {pattern: binary-search, why: "Binary search finds where intervals start, but not the smallest one containing q."}
+  - {pattern: greedy, why: "There's no single choice; each query needs its own answer."}
+
+approach_quiz:
+  - question: "Why sort the queries?"
+    options:
+      - {text: "Then intervals only get added and removed once, as the sweep moves right", correct: true, why: "An interval that ended before q also ended before every later query."}
+      - {text: "The output must be sorted", why: "The output keeps the original order; we map back at the end."}
+      - {text: "To remove duplicates", why: "That's a minor bonus."}
+  - question: "The heap's top ended before q. What do you do?"
+    options:
+      - {text: "Pop it for good", correct: true, why: "Later queries are even larger, so it can never contain them."}
+      - {text: "Skip it but keep it for later queries", why: "Later queries are bigger; it will never help."}
+      - {text: "Use it anyway", why: "It doesn't contain q."}
+
+lesson:
+  intuition: |
+    intervals [[1, 4], [2, 4], [3, 6], [4, 4]], queries 2, 3, 4, 5. At q = 2, [1, 4] (size 4) and [2, 4] (size 3)
+    have started; the smallest is 3. At q = 4, [3, 6] (4) and [4, 4] (1) join: answer 1. At q = 5, [4, 4] has ended:
+    pop it, and [2, 4], [1, 4] too; the top is [3, 6]: 4.
+  brute_force: |
+    For each query, check every interval:
+
+    {{brute}}
+
+    O(n · q): 10¹⁰ at the limits.
+  bottleneck: |
+    Each query rescans intervals that obviously can't contain it. Sorting both lists lets each interval enter the
+    candidate set once (when it starts) and leave once (when it has ended), and a min-heap by size gives the best
+    candidate.
+  key_insight: |
+    - Sort intervals by left, distinct queries ascending.
+    - For each q: push (size, right) for intervals with left ≤ q.
+    - Pop while the top's right < q.
+    - The top's size is the answer, or -1.
+    - Map answers back to the original order.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **At query q the heap holds every interval with left ≤ q, except some that have already ended; the top, after
+    popping ended ones, is the smallest interval containing q.**
+  complexity: |
+    - **Time O(n log n + q log q):** sorting, and each interval is pushed and popped at most once.
+    - **Space O(n + q):** the heap and the answer map.
+  edge_cases: |
+    - **No interval contains q:** -1.
+    - **Duplicate queries:** answered once.
+    - **Ended intervals under a valid top:** they can stay in the heap; only the top matters.
+
+hints:
+  - "Can you answer the queries in a different order than given?"
+  - "Sweep queries in increasing order; which intervals are candidates for q?"
+  - "Min-heap of (size, right): push intervals as they start, pop the top while it ends before q."
+pseudocode: |
+  ```
+  sort intervals by left; i = 0; heap = []
+  for q in sorted(distinct queries):
+    while i < n and intervals[i].left <= q: push (size, right); i++
+    while heap and heap.top.right < q: pop
+    best[q] = heap.top.size or -1
+  return [best[q] for q in queries]
+  ```
+scaffold: |
+  import heapq
+
+
+  class Solution:
+      def minInterval(self, intervals: list[list[int]], queries: list[int]) -> list[int]:
+          intervals = sorted(intervals)
+          best = {}
+          heap = []
+          i = 0
+          for q in sorted(set(queries)):
+              while i < len(intervals) and intervals[i][0] <= q:
+                  l, r = intervals[i]
+                  heapq.heappush(heap, ___)
+                  i += 1
+              while heap and ___:
+                  heapq.heappop(heap)
+              best[q] = heap[0][0] if heap else -1
+          return [best[q] for q in queries]
+scaffold_answers: ["(r - l + 1, r)", "heap[0][1] < q"]
+
+walkthrough:
+  - title: "Sweep queries in order"
+    explain: "Sorted queries let each interval join the candidates exactly once."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def minInterval(self, intervals: list[list[int]], queries: list[int]) -> list[int]:
+              intervals = sorted(intervals)  # by left end
+              best = {}
+              heap = []  # (size, right end) of every interval that starts at or before the current query
+              i = 0
+              for q in sorted(set(queries)):  # answer queries from left to right
+                  while i < len(intervals) and intervals[i][0] <= q:  # starts by q: a candidate from now on
+                      l, r = intervals[i]
+                      heapq.heappush(heap, (r - l + 1, r))
+                      i += 1
+                  # next: discard intervals that have ended, read the top
+              return [best[q] for q in queries]  # back to the original order
+  - title: "Drop ended intervals lazily"
+    explain: "Only the top matters; pop it while it ends before q."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def minInterval(self, intervals: list[list[int]], queries: list[int]) -> list[int]:
+              intervals = sorted(intervals)  # by left end
+              best = {}
+              heap = []  # (size, right end) of every interval that starts at or before the current query
+              i = 0
+              for q in sorted(set(queries)):  # answer queries from left to right
+                  while i < len(intervals) and intervals[i][0] <= q:  # starts by q: a candidate from now on
+                      l, r = intervals[i]
+                      heapq.heappush(heap, (r - l + 1, r))
+                      i += 1
+                  while heap and heap[0][1] < q:  # ended before q; later queries are larger, so drop it for good
+                      heapq.heappop(heap)
+                  best[q] = heap[0][0] if heap else -1
+              return [best[q] for q in queries]  # back to the original order
+
+complexity:
+  solution: {time: "O(n log n + q log q)", space: "O(n + q)"}
+  brute: {time: "O(n · q)", space: "O(q)"}
+
+faq:
+  - q: "What does 'offline' mean here?"
+    a: "All queries are known up front, so we may reorder them and map answers back."
+  - q: "Why is lazy deletion enough?"
+    a: "An ended interval buried in the heap is harmless until it reaches the top, and then it gets popped."
+follow_ups:
+  - q: "Queries arrive one at a time (online)."
+    a: "Needs a segment tree or similar over coordinates; the sweep relies on sorting the queries."
+key_points:
+  - "Sort intervals and queries."
+  - "Push intervals when they start."
+  - "Pop the top while it has ended."
+  - "Map answers back to the original order."
+
+tests:
+  - {input: {intervals: [[1, 4], [2, 4], [3, 6], [4, 4]], queries: [2, 3, 4, 5]}, tags: [basic, ended], visible: true}
+  - {input: {intervals: [[2, 3], [2, 5], [1, 8], [20, 25]], queries: [2, 19, 5, 22]}, tags: [unsorted, missing], visible: true}
+  - {input: {intervals: [[1, 1]], queries: [2]}, tags: [missing], visible: true}
+  - {input: {intervals: [[1, 1], [5, 8]], queries: [6, 1]}, tags: [unsorted]}
+  - {input: {intervals: [[1, 2], [1, 10]], queries: [5, 5, 1]}, tags: [ended, unsorted]}
+  - {input: {intervals: [[3, 3], [1, 9]], queries: [4]}, tags: [ended]}
+  - {generated: {n: 2500}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Four queries", input: {intervals: [[1, 4], [2, 4], [3, 6], [4, 4]], queries: [2, 3, 4, 5]}}
+  - {label: "A gap", input: {intervals: [[2, 3], [2, 5], [1, 8], [20, 25]], queries: [2, 19, 5, 22]}}
+
+common_mistakes:
+  - id: keep-ended
+    file: mutants/keep_ended.py
+    tags: [ended]
+    message: "Answers with the smallest interval seen so far, even if it ended before the query."
+    fix_hint: "Pop the top while its right end is < q."
+  - id: unsorted-queries
+    file: mutants/unsorted_queries.py
+    tags: [unsorted]
+    message: "Answers queries in input order, so intervals popped for a large query are missing for a smaller later one."
+    fix_hint: "Answer the distinct queries in increasing order and map back at the end."

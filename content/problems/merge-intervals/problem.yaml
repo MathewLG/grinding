@@ -1,0 +1,174 @@
+id: merge-intervals
+title: Merge Intervals
+difficulty: medium
+pattern: intervals
+subpattern: sort by start, extend the last
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/merge-intervals/
+
+statement: |
+  Given a list of intervals `[start, end]` in any order, merge every group of overlapping intervals (sharing an
+  endpoint counts as overlapping) and return the merged intervals sorted by start.
+examples:
+  - input: {intervals: [[1, 3], [2, 6], [8, 10], [15, 18]]}
+    output: [[1, 6], [8, 10], [15, 18]]
+  - input: {intervals: [[1, 4], [4, 5]]}
+    output: [[1, 5]]
+    explanation: "They share the point 4."
+  - input: {intervals: [[4, 7], [1, 4]]}
+    output: [[1, 7]]
+    explanation: "The input isn't sorted."
+constraints:
+  - "1 ≤ intervals.length ≤ 10⁴, 0 ≤ start ≤ end ≤ 10⁴"
+
+signature:
+  fn: merge
+  params: [{name: intervals, type: "List[List[int]]"}]
+  returns: "List[List[int]]"
+
+recognition: >
+  **Merge overlapping ranges**: once sorted by start, each interval either extends the last merged one or starts a
+  new one. Nothing earlier can be affected.
+
+pattern_quiz:
+  - {pattern: intervals, correct: true, why: "Sort by start, then sweep comparing with the last merged interval."}
+  - {pattern: greedy, why: "The sweep is greedy-like, but there are no choices; it's the standard interval merge."}
+  - {pattern: stack, why: "merged acts like a stack you only peek at, but the key step is sorting."}
+  - {pattern: graphs, why: "Connected components of an overlap graph would work, in O(n²)."}
+
+approach_quiz:
+  - question: "Why sort by start?"
+    options:
+      - {text: "Then each interval can only overlap the last merged interval", correct: true, why: "Earlier merged intervals end before the last one starts, so before this one too."}
+      - {text: "The output must be sorted", why: "True, but sorting is what makes one pass enough."}
+      - {text: "Sorting by end works the same", why: "Merging by end order can miss a long interval that starts early."}
+  - question: "[1, 10] is last and [2, 3] comes next. What happens?"
+    options:
+      - {text: "It's absorbed; the end stays 10", correct: true, why: "end = max(10, 3)."}
+      - {text: "The end becomes 3", why: "That drops [4, 10] from the coverage."}
+      - {text: "A new interval starts", why: "2 ≤ 10, so they overlap."}
+
+lesson:
+  intuition: |
+    [[1, 3], [2, 6], [8, 10], [15, 18]] (already sorted). Start with [1, 3]. [2, 6] starts at 2 ≤ 3: extend to
+    [1, 6]. [8, 10] starts at 8 > 6: a gap, new interval. [15, 18]: another gap. Result [[1, 6], [8, 10], [15, 18]].
+  brute_force: |
+    Merge any overlapping pair until none is left:
+
+    {{brute}}
+
+    O(n²) checks per pass, up to n passes.
+  bottleneck: |
+    Overlaps can be anywhere in an unsorted list. After sorting by start, an interval can only overlap the merged
+    interval right before it, so one comparison per interval is enough.
+  key_insight: |
+    - Sort by start.
+    - If start ≤ last end: last end = max(last end, end).
+    - Otherwise append a new interval.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **merged is sorted and disjoint, covers exactly the intervals seen so far, and only its last interval can still
+    grow.**
+  complexity: |
+    - **Time O(n log n):** the sort; the sweep is O(n).
+    - **Space O(n):** the output and the sorted copy.
+  edge_cases: |
+    - **One interval:** returned as is.
+    - **Touching** ([1, 4], [4, 5]): merged.
+    - **Nested** ([1, 10], [2, 3]): the end stays 10.
+    - **Unsorted input.**
+
+hints:
+  - "Which order makes overlapping intervals end up next to each other?"
+  - "After sorting by start, compare each interval only with the last merged one."
+  - "Overlap if start ≤ last end; then last end = max(last end, end)."
+pseudocode: |
+  ```
+  sort intervals by start
+  merged = [first]
+  for [s, e] in rest:
+    if s <= merged.last.end: merged.last.end = max(merged.last.end, e)
+    else: merged.add([s, e])
+  ```
+scaffold: |
+  class Solution:
+      def merge(self, intervals: list[list[int]]) -> list[list[int]]:
+          intervals = ___
+          merged = [list(intervals[0])]
+          for start, end in intervals[1:]:
+              if ___:
+                  merged[-1][1] = max(merged[-1][1], end)
+              else:
+                  merged.append([start, end])
+          return merged
+scaffold_answers: ["sorted(intervals)", "start <= merged[-1][1]"]
+
+walkthrough:
+  - title: "Sort by start"
+    explain: "Overlapping intervals become neighbours."
+    code: |
+      class Solution:
+          def merge(self, intervals: list[list[int]]) -> list[list[int]]:
+              intervals = sorted(intervals)  # by start, so overlapping intervals sit next to each other
+              merged = [list(intervals[0])]
+              # next: extend the last interval or start a new one
+              return merged
+  - title: "Extend or start new"
+    explain: "Compare each interval with the last merged one only."
+    code: |
+      class Solution:
+          def merge(self, intervals: list[list[int]]) -> list[list[int]]:
+              intervals = sorted(intervals)  # by start, so overlapping intervals sit next to each other
+              merged = [list(intervals[0])]
+              for start, end in intervals[1:]:
+                  if start <= merged[-1][1]:  # overlaps the last merged interval
+                      merged[-1][1] = max(merged[-1][1], end)
+                  else:
+                      merged.append([start, end])  # a gap: start a new merged interval
+              return merged
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n³)", space: "O(n)"}
+
+faq:
+  - q: "Why list(intervals[0])?"
+    a: "To avoid changing the caller's interval when we extend merged[-1]."
+  - q: "Can it be done without sorting?"
+    a: "With bounded coordinates, mark coverage on a line (difference array); otherwise sorting is the standard way."
+follow_ups:
+  - q: "Intervals arrive one at a time."
+    a: "Keep them in a sorted structure and use Insert Interval logic for each."
+key_points:
+  - "Sort by start."
+  - "Compare with the last merged interval only."
+  - "end = max(...) for nested intervals."
+  - "O(n log n)."
+
+tests:
+  - {input: {intervals: [[1, 3], [2, 6], [8, 10], [15, 18]]}, tags: [basic], visible: true}
+  - {input: {intervals: [[1, 4], [4, 5]]}, tags: [touching], visible: true}
+  - {input: {intervals: [[4, 7], [1, 4]]}, tags: [unsorted], visible: true}
+  - {input: {intervals: [[1, 10], [2, 3], [4, 5]]}, tags: [contained]}
+  - {input: {intervals: [[5, 6]]}, tags: [basic]}
+  - {input: {intervals: [[8, 9], [1, 2], [3, 4], [2, 3]]}, tags: [unsorted, touching]}
+  - {generated: {n: 1500, spread: 20, length: 2}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Classic", input: {intervals: [[1, 3], [2, 6], [8, 10], [15, 18]]}}
+  - {label: "Nested and unsorted", input: {intervals: [[8, 9], [1, 10], [2, 3], [12, 13]]}}
+
+common_mistakes:
+  - id: unsorted
+    file: mutants/unsorted.py
+    tags: [unsorted]
+    message: "Without sorting, an interval may overlap one that isn't the last merged interval."
+    fix_hint: "Sort by start first."
+  - id: last-end
+    file: mutants/last_end.py
+    tags: [contained]
+    message: "Sets the end to the new interval's end, shrinking it when the new one is nested inside."
+    fix_hint: "merged[-1][1] = max(merged[-1][1], end)."
