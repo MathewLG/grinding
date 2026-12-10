@@ -1,0 +1,183 @@
+id: remove-duplicates-from-sorted-list-ii
+title: Remove Duplicates from Sorted List II
+difficulty: medium
+pattern: linked-list
+subpattern: skip whole runs with a dummy
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/remove-duplicates-from-sorted-list-ii/
+
+statement: |
+  `head` is a sorted linked list. Delete **every** node whose value appears more than once, so only values that
+  were unique remain, still sorted. Return the head.
+examples:
+  - input: {head: [1, 2, 3, 3, 4, 4, 5]}
+    output: [1, 2, 5]
+  - input: {head: [1, 1, 1, 2, 3]}
+    output: [2, 3]
+constraints:
+  - "0 ≤ number of nodes ≤ 300 (larger in our perf test)"
+  - "-100 ≤ Node.val ≤ 100; the list is sorted"
+
+signature:
+  fn: deleteDuplicates
+  params: [{name: head, type: "Optional[ListNode]"}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  Sorted list where **whole runs** must vanish, possibly at the head: a dummy node plus a `prev` pointer to the last
+  kept node, linking prev past each repeated run.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Dummy node, prev pointer, and skipping runs by relinking."}
+  - {pattern: arrays-hashing, why: "Counting values works but takes O(n) space; sortedness makes runs adjacent."}
+  - {pattern: two-pointers, why: "prev and cur are two pointers, but the core is relinking past runs."}
+  - {pattern: stack, why: "Nothing is undone in reverse order."}
+
+approach_quiz:
+  - question: "How do you know cur starts a run of repeats?"
+    options:
+      - {text: "cur.next exists and has the same value", correct: true, why: "In a sorted list, repeats are adjacent."}
+      - {text: "cur.val equals prev.val", why: "prev is kept, so it never repeats anything ahead."}
+      - {text: "You need to count all values first", why: "Sortedness makes one look-ahead enough."}
+  - question: "Why can't you return head directly?"
+    options:
+      - {text: "The head itself may be part of a run and get deleted", correct: true, why: "In [1, 1, 1, 2, 3], the answer starts at 2."}
+      - {text: "head is always kept", why: "Only in Remove Duplicates I."}
+      - {text: "Because of the dummy's value", why: "The dummy is never returned."}
+
+lesson:
+  intuition: |
+    Walk the list. If the current value repeats, the whole run is bad: jump past all of it and connect the last good
+    node to whatever comes after. If it doesn't repeat, it's good: keep it.
+  brute_force: |
+    Copy the values and keep those whose count in the whole list is 1.
+
+    {{brute}}
+  bottleneck: |
+    `vals.count(v)` scans the whole list for every value: **O(n²)**, plus O(n) extra space.
+  key_insight: |
+    **Sorted means a run is contiguous, so it can be skipped in one go.** Keep `prev` on the last node that's
+    definitely unique (starting at a dummy). When `cur` starts a run, advance `cur` past it and set
+    `prev.next = cur`; otherwise move both forward.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **dummy → … → prev contains exactly the unique values before cur**, and prev.next is cur.
+  complexity: |
+    - **Time O(n):** every node is passed once.
+    - **Space O(1).**
+  edge_cases: |
+    - **The head is repeated** (`[1, 1, 1, 2, 3]`): the dummy lets the head disappear.
+    - **Everything repeats** (`[1, 1]`): the result is empty.
+    - **Runs of three or more:** skipped completely.
+
+hints:
+  - "Unlike version I, the head can be removed. What helps?"
+  - "A dummy and a prev pointer to the last kept node."
+  - "If cur.next has cur's value, move cur past every node with that value and set prev.next = cur."
+pseudocode: |
+  ```
+  dummy → head; prev = dummy; cur = head
+  while cur:
+      if cur.next and cur.next.val == cur.val:
+          skip all nodes with cur.val; prev.next = cur
+      else:
+          prev = cur; cur = cur.next
+  return dummy.next
+  ```
+scaffold: |
+  class Solution:
+      def deleteDuplicates(self, head: Optional[ListNode]) -> Optional[ListNode]:
+          dummy = ListNode(0, head)
+          prev = dummy  # last node known to be unique
+          cur = head
+          while cur:
+              if cur.next and cur.next.val == cur.val:
+                  val = cur.val
+                  while cur and cur.val == val:
+                      cur = cur.next  # skip the whole run
+                  prev.next = ___
+              else:
+                  prev = cur
+                  cur = cur.next
+          return ___
+scaffold_answers: ["cur", "dummy.next"]
+
+walkthrough:
+  - title: "Dummy and prev"
+    explain: "prev is the last node we're sure to keep."
+    code: |
+      class Solution:
+          def deleteDuplicates(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              prev = dummy  # last node known to be unique
+              cur = head
+  - title: "Skip runs, keep singles"
+    explain: "A run is skipped entirely and prev links past it; a single value is kept and prev moves onto it."
+    code: |
+      class Solution:
+          def deleteDuplicates(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              prev = dummy  # last node known to be unique
+              cur = head
+              while cur:
+                  if cur.next and cur.next.val == cur.val:
+                      val = cur.val
+                      while cur and cur.val == val:
+                          cur = cur.next  # skip the whole run
+                      prev.next = cur
+                  else:
+                      prev = cur
+                      cur = cur.next
+              return dummy.next
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why doesn't prev move after skipping a run?"
+    a: "The node after the run might start another run. prev only moves onto nodes confirmed to be unique."
+  - q: "How is this different from version I?"
+    a: "Version I keeps one copy, so the head never changes and no dummy is needed. Here every copy goes."
+follow_ups:
+  - q: "Unsorted list?"
+    a: "Count values in one pass (hash map), then unlink nodes whose count is above 1 in a second pass. O(n) time and space."
+key_points:
+  - "Dummy node: the head may be deleted."
+  - "prev = last kept node; cur scans."
+  - "On a run, skip all of it and set prev.next = cur."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {head: [1, 2, 3, 3, 4, 4, 5]}, tags: [basic], visible: true}
+  - {input: {head: [1, 1, 1, 2, 3]}, tags: [head-dup, triple], visible: true}
+  - {input: {head: []}, tags: [empty], visible: true}
+  - {input: {head: [1, 1]}, tags: [all-dup, head-dup]}
+  - {input: {head: [1, 2, 2]}, tags: [tail-dup]}
+  - {input: {head: [1, 2, 2, 2, 3]}, tags: [triple]}
+  - {input: {head: [1, 1, 2, 2]}, tags: [all-dup, head-dup]}
+  - {generated: {n: 6000, distinct: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [1, 2, 3, 3, 4, 4, 5]}}
+  - {label: "Head repeated", input: {head: [1, 1, 1, 2, 3]}}
+
+common_mistakes:
+  - id: keeps-one
+    file: mutants/keeps_one.py
+    tags: [basic]
+    message: "You keep one copy of each repeated value. Here, every node of a repeated value must go."
+    fix_hint: "Skip the whole run, including its first node."
+  - id: pairs-only
+    file: mutants/pairs_only.py
+    tags: [triple]
+    message: "You skip two nodes when you see a repeat, so a run of three leaves one copy behind."
+    fix_hint: "Skip while cur.val equals the run's value."
+  - id: returns-head
+    file: mutants/returns_head.py
+    tags: [head-dup]
+    message: "You return the original head, which is wrong when the head's value repeats."
+    fix_hint: "Return dummy.next."

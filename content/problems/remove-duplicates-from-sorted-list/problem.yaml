@@ -1,0 +1,165 @@
+id: remove-duplicates-from-sorted-list
+title: Remove Duplicates from Sorted List
+difficulty: easy
+pattern: linked-list
+subpattern: unlink in place
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/remove-duplicates-from-sorted-list/
+
+statement: |
+  `head` is a sorted linked list. Remove nodes so that **each value appears once**, keeping the list sorted, and
+  return the head.
+examples:
+  - input: {head: [1, 1, 2]}
+    output: [1, 2]
+  - input: {head: [1, 1, 2, 3, 3]}
+    output: [1, 2, 3]
+constraints:
+  - "0 ≤ number of nodes ≤ 300 (larger in our perf test)"
+  - "-100 ≤ Node.val ≤ 100; the list is sorted"
+
+signature:
+  fn: deleteDuplicates
+  params: [{name: head, type: "Optional[ListNode]"}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  Sorted list, so **duplicates are neighbours**: compare each node with the next and unlink repeats, all in one
+  pass and in place.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Pointer rewiring in one pass: cur.next = cur.next.next."}
+  - {pattern: arrays-hashing, why: "A set works for unsorted lists, but sortedness makes it unnecessary."}
+  - {pattern: two-pointers, why: "One pointer is enough because repeats are adjacent."}
+  - {pattern: stack, why: "Nothing needs to be undone in reverse order."}
+
+approach_quiz:
+  - question: "After unlinking cur.next, should cur move forward?"
+    options:
+      - {text: "No: the new cur.next may be another copy", correct: true, why: "With 1 → 1 → 1, moving would skip the second check."}
+      - {text: "Yes, always", why: "Then runs of 3 or more keep a copy."}
+      - {text: "Only at the end of the list", why: "The rule is about the value of the new next node."}
+  - question: "What's the space complexity?"
+    options:
+      - {text: "O(1)", correct: true, why: "Nodes are unlinked in place; no extra structure."}
+      - {text: "O(n)", why: "Only if you copy values into a set or list."}
+      - {text: "O(log n)", why: "There's no recursion or halving."}
+
+lesson:
+  intuition: |
+    Walk the chain. Whenever the next link holds the same value as the one you're on, unhook it and look at the new
+    next link. When it's different, step forward.
+  brute_force: |
+    Build a new list, keeping a value only if it isn't in a list of values seen so far.
+
+    {{brute}}
+  bottleneck: |
+    `val not in seen` scans a Python list: **O(n²)** with many distinct values, plus O(n) extra memory. It also
+    ignores that the list is sorted.
+  key_insight: |
+    **In a sorted list, a repeat of `cur.val` can only be `cur.next`.** So compare neighbours: unlink on a match
+    (and check again), advance otherwise.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The nodes from head to cur have distinct values**, and every node after cur that's still linked has a value
+    ≥ cur.val.
+  complexity: |
+    - **Time O(n):** each node is unlinked or passed once.
+    - **Space O(1).**
+  edge_cases: |
+    - **Empty list:** return None.
+    - **A run of three or more** (`1 → 1 → 1`): stay on cur until the run is gone.
+    - **All values equal:** one node remains.
+
+hints:
+  - "In a sorted list, where can a copy of cur.val be?"
+  - "Right after it. Compare cur with cur.next."
+  - "If equal, cur.next = cur.next.next (don't advance); otherwise cur = cur.next."
+pseudocode: |
+  ```
+  cur = head
+  while cur and cur.next:
+      if cur.next.val == cur.val: cur.next = cur.next.next
+      else: cur = cur.next
+  return head
+  ```
+scaffold: |
+  class Solution:
+      def deleteDuplicates(self, head: Optional[ListNode]) -> Optional[ListNode]:
+          cur = head
+          while cur and cur.next:
+              if cur.next.val == cur.val:
+                  ___  # unlink the copy; stay to check the new next
+              else:
+                  cur = cur.next
+          return head
+scaffold_answers: ["cur.next = cur.next.next"]
+
+walkthrough:
+  - title: "Walk the list"
+    explain: "cur visits each distinct value once."
+    code: |
+      class Solution:
+          def deleteDuplicates(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              cur = head
+              while cur and cur.next:
+                  cur = cur.next
+              return head
+  - title: "Unlink repeats in place"
+    explain: "A next node with the same value is skipped; cur only moves when the next value differs."
+    code: |
+      class Solution:
+          def deleteDuplicates(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              cur = head
+              while cur and cur.next:
+                  if cur.next.val == cur.val:
+                      cur.next = cur.next.next  # unlink the copy; stay to check the new next
+                  else:
+                      cur = cur.next
+              return head
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why is no dummy node needed?"
+    a: "The head is never removed: the first copy of each value stays, and the head is the first copy of its value."
+  - q: "What if the list weren't sorted?"
+    a: "Then copies can be anywhere; keep a set of seen values and unlink nodes whose value is already in it (O(n) time and space)."
+follow_ups:
+  - q: "Remove every value that has duplicates (keep only unique ones)?"
+    a: "That's Remove Duplicates from Sorted List II: the head can disappear, so use a dummy node and skip whole runs."
+key_points:
+  - "Sorted → copies are adjacent."
+  - "Unlink cur.next while it repeats cur.val; otherwise advance."
+  - "Head never changes; O(n) time, O(1) space."
+
+tests:
+  - {input: {head: [1, 1, 2]}, tags: [basic], visible: true}
+  - {input: {head: [1, 1, 2, 3, 3]}, tags: [basic], visible: true}
+  - {input: {head: []}, tags: [empty], visible: true}
+  - {input: {head: [4, 4, 4]}, tags: [triple]}
+  - {input: {head: [1, 2, 2, 2, 3]}, tags: [triple]}
+  - {input: {head: [-1, 0, 1]}, tags: [no-repeats]}
+  - {input: {head: [5]}, tags: [single]}
+  - {generated: {n: 6000, distinct: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 2", input: {head: [1, 1, 2, 3, 3]}}
+  - {label: "A run of three", input: {head: [1, 2, 2, 2, 3]}}
+
+common_mistakes:
+  - id: always-advances
+    file: mutants/always_advances.py
+    tags: [triple]
+    message: "After unlinking a copy you move on, so in a run of three or more the next copy is never checked."
+    fix_hint: "Only advance when the next value differs."
+  - id: no-empty-check
+    file: mutants/no_empty_check.py
+    tags: [empty]
+    message: "With an empty list, `cur.next` is read on None."
+    fix_hint: "Loop `while cur and cur.next`."

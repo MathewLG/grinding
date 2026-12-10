@@ -1,0 +1,187 @@
+id: rotate-list
+title: Rotate List
+difficulty: medium
+pattern: linked-list
+subpattern: cut and reconnect
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/rotate-list/
+
+statement: |
+  Rotate a linked list to the right by `k` places: each place moves the last node to the front. `k` can be much
+  larger than the length. Return the new head.
+examples:
+  - input: {head: [1, 2, 3, 4, 5], k: 2}
+    output: [4, 5, 1, 2, 3]
+  - input: {head: [0, 1, 2], k: 4}
+    output: [2, 0, 1]
+constraints:
+  - "0 ≤ number of nodes ≤ 500 (larger in our perf test)"
+  - "0 ≤ k ≤ 2·10^9"
+
+signature:
+  fn: rotateRight
+  params: [{name: head, type: "Optional[ListNode]"}, {name: k, type: int}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  A rotation of a list is **one cut and one reconnection**: find the length, reduce k modulo it, cut before the last
+  k nodes and hook the old tail to the old head.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Length, tail, one cut and one new link."}
+  - {pattern: two-pointers, why: "A fast/slow gap of k also finds the cut, but you still need k mod n first."}
+  - {pattern: arrays-hashing, why: "Copying into an array costs O(n) space for nothing."}
+  - {pattern: math-geometry, why: "Only the modulo is math; the work is relinking."}
+
+approach_quiz:
+  - question: "k = 2·10^9 and the list has 3 nodes. What do you do?"
+    options:
+      - {text: "Use k mod 3", correct: true, why: "Every 3 rotations bring the list back to the start."}
+      - {text: "Rotate 2·10^9 times", why: "Far too slow."}
+      - {text: "Nothing: k is too big", why: "k mod n is still a valid rotation."}
+  - question: "Where is the cut, for n nodes and k (after the modulo)?"
+    options:
+      - {text: "After node n - k (1-based): it becomes the new tail", correct: true, why: "The last k nodes move to the front."}
+      - {text: "After node k", why: "That rotates left."}
+      - {text: "Before the head", why: "That changes nothing."}
+
+lesson:
+  intuition: |
+    Bend the list into a ring by linking the tail to the head. Rotating is just choosing a different place to cut
+    the ring open. With k = 2 and 5 nodes, cut after the 3rd node: the 4th becomes the head.
+  brute_force: |
+    Move the last node to the front, k mod n times.
+
+    {{brute}}
+  bottleneck: |
+    Each move walks to the end: **O(n · k)** after the modulo, up to O(n²).
+  key_insight: |
+    **Only k mod n matters, and the result is the last k nodes followed by the first n - k.** One pass for the
+    length and tail, one walk of n - k - 1 steps to the new tail, then two pointer changes.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the walk, new_tail is the (n - k)-th node**, so everything after it is exactly the last k nodes.
+  complexity: |
+    - **Time O(n):** two partial walks.
+    - **Space O(1).**
+  edge_cases: |
+    - **Empty list:** return None.
+    - **k a multiple of n:** unchanged (guard before cutting, or you'd cut after the tail and lose the list).
+    - **One node:** always unchanged.
+
+hints:
+  - "Find the length n and the tail. Why does k mod n suffice?"
+  - "The last k nodes go to the front. Which node becomes the new tail?"
+  - "Walk n - k - 1 steps from head; cut there; tail.next = head."
+pseudocode: |
+  ```
+  n, tail = length and last node
+  k %= n; if k == 0: return head
+  new_tail = node at index n - k - 1
+  new_head = new_tail.next; new_tail.next = None; tail.next = head
+  return new_head
+  ```
+scaffold: |
+  class Solution:
+      def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+          if not head:
+              return head  # nothing to rotate
+          n, tail = 1, head
+          while tail.next:
+              tail = tail.next
+              n += 1
+          k %= n
+          if k == 0:
+              return head  # a full turn changes nothing
+          new_tail = head
+          for _ in range(___):
+              new_tail = new_tail.next  # stop just before the last k nodes
+          new_head = new_tail.next
+          new_tail.next = None
+          tail.next = ___  # the old tail now leads to the old head
+          return new_head
+scaffold_answers: ["n - k - 1", "head"]
+
+walkthrough:
+  - title: "Length and tail"
+    explain: "One walk gives both; then reduce k."
+    code: |
+      class Solution:
+          def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+              if not head:
+                  return head  # nothing to rotate
+              n, tail = 1, head
+              while tail.next:
+                  tail = tail.next
+                  n += 1
+              k %= n
+              if k == 0:
+                  return head  # a full turn changes nothing
+  - title: "Cut and reconnect"
+    explain: "Stop at the node before the last k; it becomes the tail, its next the head, and the old tail links to the old head."
+    code: |
+      class Solution:
+          def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+              if not head:
+                  return head  # nothing to rotate
+              n, tail = 1, head
+              while tail.next:
+                  tail = tail.next
+                  n += 1
+              k %= n
+              if k == 0:
+                  return head  # a full turn changes nothing
+              new_tail = head
+              for _ in range(n - k - 1):
+                  new_tail = new_tail.next  # stop just before the last k nodes
+              new_head = new_tail.next
+              new_tail.next = None
+              tail.next = head  # the old tail now leads to the old head
+              return new_head
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n · (k mod n))", space: "O(1)"}
+
+faq:
+  - q: "Why return early when k == 0?"
+    a: "The walk would stop at the tail itself, new_head would be None, and linking tail to head would make a cycle."
+  - q: "Is this like Rotate Array?"
+    a: "Same idea, but lists make it cheaper: a cut and a link instead of three reversals."
+follow_ups:
+  - q: "Rotate left by k?"
+    a: "Rotate right by (n - k mod n) mod n, or cut after the k-th node."
+key_points:
+  - "Length first; k %= n."
+  - "New tail = node n - k; its next is the new head."
+  - "Cut, then link old tail → old head."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {head: [1, 2, 3, 4, 5], k: 2}, tags: [basic], visible: true}
+  - {input: {head: [0, 1, 2], k: 4}, tags: [k-large], visible: true}
+  - {input: {head: [], k: 3}, tags: [empty], visible: true}
+  - {input: {head: [1, 2, 3], k: 3}, tags: [full-turn]}
+  - {input: {head: [1], k: 99}, tags: [single]}
+  - {input: {head: [1, 2], k: 1}, tags: [basic]}
+  - {input: {head: [1, 2, 3, 4], k: 2000000001}, tags: [k-large]}
+  - {generated: {n: 6000, k: 3000, seed: 31}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [1, 2, 3, 4, 5], k: 2}}
+  - {label: "k larger than the list", input: {head: [0, 1, 2], k: 4}}
+
+common_mistakes:
+  - id: no-mod
+    file: mutants/no_mod.py
+    tags: [k-large]
+    message: "You don't reduce k modulo the length, so for k > n the walk count n - k - 1 is negative and the cut lands in the wrong place."
+    fix_hint: "Do `k %= n` before computing the cut."
+  - id: one-too-far
+    file: mutants/one_too_far.py
+    tags: [basic]
+    message: "You walk n - k steps, one too many, so the cut leaves k - 1 nodes for the front."
+    fix_hint: "Walk n - k - 1 steps from the head to reach the new tail."

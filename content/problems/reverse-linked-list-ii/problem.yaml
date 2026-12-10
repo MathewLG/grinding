@@ -1,0 +1,174 @@
+id: reverse-linked-list-ii
+title: Reverse Linked List II
+difficulty: medium
+pattern: linked-list
+subpattern: reverse a section in place
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/reverse-linked-list-ii/
+
+statement: |
+  Reverse the nodes from position `left` to position `right` (1-based, inclusive) of a linked list, leaving the
+  rest in place, and return the head. Do it in one pass if you can.
+examples:
+  - input: {head: [1, 2, 3, 4, 5], left: 2, right: 4}
+    output: [1, 4, 3, 2, 5]
+  - input: {head: [5], left: 1, right: 1}
+    output: [5]
+constraints:
+  - "1 ≤ number of nodes ≤ 500"
+  - "1 ≤ left ≤ right ≤ number of nodes"
+
+signature:
+  fn: reverseBetween
+  params: [{name: head, type: "Optional[ListNode]"}, {name: left, type: int}, {name: right, type: int}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  Reverse **part** of a list in place: stand on the node before the section (a dummy if it starts at the head) and
+  repeatedly move the node after the section's first node to the section's front.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "In-place relinking with a dummy and a fixed 'before' pointer."}
+  - {pattern: stack, why: "Pushing the section's values onto a stack works but uses O(n) space and moves values."}
+  - {pattern: two-pointers, why: "Swapping values from both ends needs random access a list doesn't have."}
+  - {pattern: arrays-hashing, why: "Copying to an array changes values, not links."}
+
+approach_quiz:
+  - question: "Why a dummy node?"
+    options:
+      - {text: "When left = 1, the head changes; the dummy gives the section a node before it", correct: true, why: "Then dummy.next is always the right head."}
+      - {text: "To handle right = n", why: "The end needs no special care."}
+      - {text: "It's not needed", why: "Without it, left = 1 needs a special case."}
+  - question: "How many 'take out and move to front' steps reverse a section of length m?"
+    options:
+      - {text: "m - 1", correct: true, why: "Each step moves one node in front of the first; the first node stays and ends last."}
+      - {text: "m", why: "The first node never moves."}
+      - {text: "m / 2", why: "That's the number of value swaps in an array."}
+
+lesson:
+  intuition: |
+    Hold the node before the section still. The section's first node will end up at the back, so leave it in
+    place too, and keep pulling the node right after it out and putting it at the front of the section. After
+    m - 1 pulls, the section is reversed.
+  brute_force: |
+    Copy the values, reverse the slice, and build a new list.
+
+    {{brute}}
+  bottleneck: |
+    It's O(n), but it moves values (not links), allocates a new list, and takes more than one pass.
+  key_insight: |
+    **Front insertion reverses.** With `before` fixed and `first` fixed, each step takes `first.next` out and inserts
+    it right after `before`. That's three pointer changes per step and one pass in total.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After i steps, the first i + 1 nodes of the section are reversed and sit between `before` and `first.next`**;
+    `first` is always the last of them.
+  complexity: |
+    - **Time O(n):** walk to `before`, then right - left steps.
+    - **Space O(1).**
+  edge_cases: |
+    - **left = 1:** the head changes; the dummy handles it.
+    - **left = right:** zero steps; nothing changes.
+    - **right = n:** the last moved node takes first.next = None with it.
+
+hints:
+  - "Which node stays put while the section is reversed?"
+  - "Walk 'before' to position left - 1 (using a dummy). first = before.next."
+  - "Repeat right - left times: move first.next to just after 'before'."
+pseudocode: |
+  ```
+  dummy → head; before = node at position left - 1
+  first = before.next
+  repeat right - left times:
+      moved = first.next
+      first.next = moved.next
+      moved.next = before.next
+      before.next = moved
+  return dummy.next
+  ```
+scaffold: |
+  class Solution:
+      def reverseBetween(self, head: Optional[ListNode], left: int, right: int) -> Optional[ListNode]:
+          dummy = ListNode(0, head)
+          before = dummy
+          for _ in range(left - 1):
+              before = before.next  # the node just before position left
+          first = before.next  # will end up last in the reversed part
+          for _ in range(right - left):
+              moved = first.next
+              first.next = ___  # take the node after first out
+              moved.next = ___
+              before.next = moved  # and put it at the front of the section
+          return dummy.next
+scaffold_answers: ["moved.next", "before.next"]
+
+walkthrough:
+  - title: "Find the node before the section"
+    explain: "A dummy makes 'before' exist even when left = 1."
+    code: |
+      class Solution:
+          def reverseBetween(self, head: Optional[ListNode], left: int, right: int) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              before = dummy
+              for _ in range(left - 1):
+                  before = before.next  # the node just before position left
+              first = before.next  # will end up last in the reversed part
+  - title: "Move nodes to the front of the section"
+    explain: "Each step takes the node after first and inserts it right after before."
+    code: |
+      class Solution:
+          def reverseBetween(self, head: Optional[ListNode], left: int, right: int) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              before = dummy
+              for _ in range(left - 1):
+                  before = before.next  # the node just before position left
+              first = before.next  # will end up last in the reversed part
+              for _ in range(right - left):
+                  moved = first.next
+                  first.next = moved.next  # take the node after first out
+                  moved.next = before.next
+                  before.next = moved  # and put it at the front of the section
+              return dummy.next
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Can I reverse the section with the usual prev/cur loop instead?"
+    a: "Yes: reverse right - left + 1 nodes with prev/cur, then reconnect before.next.next (the old first) to cur and before.next to prev. Same O(n)."
+  - q: "Why does first never move?"
+    a: "It starts first in the section and must end last; everything else is inserted in front of it."
+follow_ups:
+  - q: "Reverse every group of k nodes?"
+    a: "Repeat this section reversal for each full group of k, with the old first of each group becoming the next 'before'."
+key_points:
+  - "Dummy + 'before' pointer at position left - 1."
+  - "first stays; move first.next to the front, right - left times."
+  - "One pass, O(1) space."
+
+tests:
+  - {input: {head: [1, 2, 3, 4, 5], left: 2, right: 4}, tags: [basic], visible: true}
+  - {input: {head: [5], left: 1, right: 1}, tags: [single], visible: true}
+  - {input: {head: [1, 2, 3], left: 1, right: 3}, tags: [from-head, whole], visible: true}
+  - {input: {head: [1, 2, 3, 4], left: 1, right: 2}, tags: [from-head]}
+  - {input: {head: [1, 2, 3, 4], left: 3, right: 4}, tags: [to-end]}
+  - {input: {head: [1, 2, 3], left: 2, right: 2}, tags: [same]}
+  # No perf test: at most 500 nodes.
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [1, 2, 3, 4, 5], left: 2, right: 4}}
+  - {label: "From the head", input: {head: [1, 2, 3, 4], left: 1, right: 3}}
+
+common_mistakes:
+  - id: no-dummy
+    file: mutants/no_dummy.py
+    tags: [from-head]
+    message: "Without a dummy node, reversing from position 1 has no node before the section, and the old head is returned."
+    fix_hint: "Put a dummy in front of head and return dummy.next."
+  - id: one-extra
+    file: mutants/one_extra.py
+    tags: [basic]
+    message: "You move right - left + 1 nodes, pulling one node from beyond the section into it."
+    fix_hint: "A section of m nodes needs m - 1 moves: `range(right - left)`."
