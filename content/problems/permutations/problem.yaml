@@ -1,0 +1,212 @@
+id: permutations
+title: Permutations
+difficulty: medium
+pattern: backtracking
+subpattern: orderings with a used set
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/permutations/
+
+statement: |
+  Given a list `nums` of **distinct** integers, return every possible ordering (permutation) of its values. The
+  permutations may be returned in any order, but each one is an ordered list.
+examples:
+  - input: {nums: [1, 2, 3]}
+    output: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+    explanation: "3 choices for the first position, 2 for the second, 1 for the last: 3! = 6."
+  - input: {nums: [0, 1]}
+    output: [[0, 1], [1, 0]]
+  - input: {nums: [4]}
+    output: [[4]]
+constraints:
+  - "1 ≤ nums.length ≤ 8"
+  - "-10 ≤ nums[i] ≤ 10, all distinct"
+
+signature:
+  fn: permute
+  params: [{name: nums, type: "List[int]"}]
+  returns: "List[List[int]]"
+  compare: unordered
+
+recognition: >
+  "All **orderings**." Unlike subsets or combinations, order matters and every value is used exactly once. Fill
+  the positions one at a time with any value not used yet, and undo the choice afterwards.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "At each position, try every unused value: choose, recurse, un-choose. Leaves are full permutations."}
+  - {pattern: math-geometry, why: "The count n! is combinatorics, but listing the permutations needs a search (or a next-permutation loop)."}
+  - {pattern: two-pointers, why: "Swapping with two indices is one way to permute in place, but the structure of the solution is still backtracking."}
+  - {pattern: dp-1d, why: "There is nothing to optimize or count; every ordering must be produced."}
+
+approach_quiz:
+  - question: "Why can't Permutations use a start index like Subsets?"
+    options:
+      - {text: "A later position may hold a value from earlier in nums; order matters, so every unused value is a candidate", correct: true, why: "[2, 1] needs 1 after 2, which a forward-only index would never allow."}
+      - {text: "It can; it's just slower", why: "A start index would only produce increasing-index sequences: the single order [1, 2, 3]."}
+      - {text: "Because nums has distinct values", why: "Distinctness isn't the reason; ordering is."}
+  - question: "After exploring with nums[j] placed, why set used[j] = False?"
+    options:
+      - {text: "So nums[j] can be placed at a later position in the next orders", correct: true, why: "Undoing restores the state for the sibling branches."}
+      - {text: "To mark the permutation as finished", why: "Finished permutations are recorded at the leaves."}
+      - {text: "It's optional", why: "Without it, nums[j] stays blocked and most permutations are never built."}
+
+lesson:
+  intuition: |
+    For [1, 2, 3], the first position can hold 1, 2 or 3. Say 2. The second position can hold what's left, 1 or 3.
+    Say 3. The last position must be 1: [2, 3, 1]. A tree again, but this time the options at each level are "every
+    value not used yet", so the levels shrink: 3 · 2 · 1 = 6 leaves.
+  brute_force: |
+    Generating all nⁿ sequences of values and keeping those without repeats is wasteful: for n = 8 that's 16.7
+    million sequences for 40 320 permutations. Tracking which values are used avoids building the invalid ones.
+  bottleneck: |
+    The waste is in choosing a value that's already in the path. A boolean `used` array answers "is it free?" in
+    O(1), so only valid partial orders are ever extended.
+  key_insight: |
+    `backtrack()`:
+    - If path has n values, record a copy.
+    - Else, for every j with `used[j]` false: mark it, append `nums[j]`, recurse, then pop and unmark.
+  optimal: |
+    {{solution}}
+
+    - Both the path and `used` must be restored after each branch.
+  invariant: |
+    **used[j] is True exactly when nums[j] is in path.** Each call extends path with an unused value and restores
+    both before trying the next one, so every leaf is a distinct ordering of all values.
+  complexity: |
+    - **Time O(n · n!):** n! leaves, each copying n values; the internal calls add at most a constant factor
+      (about e · n! of them).
+    - **Space O(n)** for path, used and recursion, plus the output.
+  edge_cases: |
+    - **One value:** one permutation.
+    - **Negative values or 0:** nothing special.
+
+hints:
+  - "How many choices does the first position have? The second?"
+  - "Fill positions one at a time. How do you know which values are still free?"
+  - "Keep used[]. For each unused j: mark, append, recurse, pop, unmark. Record a copy when path is full."
+pseudocode: |
+  ```
+  backtrack():
+    if len(path) == n: record copy; return
+    for j in 0..n-1:
+      if used[j]: continue
+      used[j] = True; path.append(nums[j])
+      backtrack()
+      path.pop(); used[j] = False
+  ```
+scaffold: |
+  class Solution:
+      def permute(self, nums: list[int]) -> list[list[int]]:
+          out = []
+          path = []
+          used = [False] * len(nums)
+
+          def backtrack():
+              if len(path) == len(nums):
+                  out.append(path[:])
+                  return
+              for j in range(len(nums)):
+                  if ___:
+                      continue
+                  used[j] = True
+                  path.append(nums[j])
+                  backtrack()
+                  path.pop()
+                  ___
+
+          backtrack()
+          return out
+scaffold_answers: ["used[j]", "used[j] = False"]
+
+walkthrough:
+  - title: "A full path is one ordering"
+    explain: "path grows by one value per level. When it holds all n values, record a copy."
+    code: |
+      class Solution:
+          def permute(self, nums: list[int]) -> list[list[int]]:
+              out = []
+              path = []
+              used = [False] * len(nums)  # used[j]: nums[j] is already in path
+
+              def backtrack():
+                  if len(path) == len(nums):
+                      out.append(path[:])  # every value is placed: one full order
+                      return
+                  # next: try every value not used yet
+
+              backtrack()
+              return out
+  - title: "Try every unused value, then undo"
+    explain: "Mark the value used, place it, explore; then remove it and mark it free for the sibling branches."
+    code: |
+      class Solution:
+          def permute(self, nums: list[int]) -> list[list[int]]:
+              out = []
+              path = []
+              used = [False] * len(nums)  # used[j]: nums[j] is already in path
+
+              def backtrack():
+                  if len(path) == len(nums):
+                      out.append(path[:])  # every value is placed: one full order
+                      return
+                  for j in range(len(nums)):
+                      if used[j]:
+                          continue  # already placed earlier in this order
+                      used[j] = True
+                      path.append(nums[j])
+                      backtrack()
+                      path.pop()
+                      used[j] = False  # free it again for the other orders
+
+              backtrack()
+              return out
+
+complexity:
+  solution: {time: "O(n · n!)", space: "O(n) besides the output"}
+
+faq:
+  - q: "Could I check `nums[j] in path` instead of keeping used[]?"
+    a: "Yes, since values are distinct, but it costs O(n) per check instead of O(1)."
+  - q: "What about swapping in place?"
+    a: "Swap nums[i] with each nums[j] for j ≥ i, recurse on i + 1, swap back. Same complexity, no extra arrays."
+follow_ups:
+  - q: "nums may contain duplicates (Permutations II)."
+    a: "Sort, and skip nums[j] if it equals nums[j − 1] and nums[j − 1] is not used: equal values are then placed in one fixed relative order."
+  - q: "Return only the kth permutation."
+    a: "Don't enumerate: pick each position's value from the factorial number system, O(n²)."
+key_points:
+  - "Order matters → at each position, any unused value is a candidate."
+  - "used[] makes 'is it free?' O(1)."
+  - "Undo both the path and used[] after each branch."
+  - "O(n · n!)."
+
+tests:
+  - {input: {nums: [1, 2, 3]}, tags: [basic, free, reuse, order], visible: true}
+  - {input: {nums: [0, 1]}, tags: [basic, order], visible: true}
+  - {input: {nums: [4]}, tags: [single], visible: true}
+  - {input: {nums: [-1, 5, 2, 0]}, tags: [basic, free, order]}
+  - {input: {nums: [7, -7]}, tags: [order, reuse]}
+  - {input: {nums: [3, 1, 2]}, tags: [free, order]}
+  - {generated: {n: 8, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 150}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 3]}}
+  - {label: "Two values", input: {nums: [0, 1]}}
+
+common_mistakes:
+  - id: never-frees
+    file: mutants/never_frees.py
+    tags: [free]
+    message: "used[j] is never reset, so a value used once stays blocked: after the first ordering almost nothing else can be built."
+    fix_hint: "Set used[j] = False after the recursive call returns."
+  - id: no-used-check
+    file: mutants/no_used_check.py
+    tags: [reuse]
+    message: "Without checking used[j], a value can be placed twice: [1, 1, 1] appears."
+    fix_hint: "Skip j when used[j] is True."
+  - id: forward-only
+    file: mutants/forward_only.py
+    tags: [order]
+    message: "A start index (as in Subsets) only lets values appear in their original order, so only [1, 2, 3] is produced."
+    fix_hint: "Loop over every index at each position; use used[] to avoid repeats."

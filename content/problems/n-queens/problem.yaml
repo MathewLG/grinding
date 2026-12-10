@@ -1,0 +1,228 @@
+id: n-queens
+title: N-Queens
+difficulty: hard
+pattern: backtracking
+subpattern: constraint placement
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/n-queens/
+
+statement: |
+  Place `n` chess queens on an `n × n` board so that no two attack each other: no two share a row, a column or a
+  diagonal. Return every such placement, each as a list of `n` strings (one per row) where `'Q'` is a queen and
+  `'.'` an empty cell. Any order of solutions is fine.
+examples:
+  - input: {n: 4}
+    output: [[".Q..", "...Q", "Q...", "..Q."], ["..Q.", "Q...", "...Q", ".Q.."]]
+    explanation: "The two ways to place 4 queens; they're mirror images."
+  - input: {n: 1}
+    output: [["Q"]]
+  - input: {n: 3}
+    output: []
+    explanation: "On a 3 × 3 board some pair always attacks."
+constraints:
+  - "1 ≤ n ≤ 10"
+
+signature:
+  fn: solveNQueens
+  params: [{name: n, type: int}]
+  returns: "List[List[str]]"
+  compare: unordered
+
+recognition: >
+  Place items so that **no two conflict**, and return all valid placements. Exactly one queen per row means a
+  row-by-row search; each placement rules out a column and two diagonals for later rows. Check conflicts in O(1)
+  with sets and prune as soon as a row has no safe cell.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Place a queen per row, skip attacked cells, recurse, then remove the queen and free its lines."}
+  - {pattern: math-geometry, why: "Diagonals are identified with r − c and r + c (a bit of geometry), but finding every placement needs a search."}
+  - {pattern: bit-manipulation, why: "Bitmasks are a fast way to store attacked columns and diagonals, but they're an optimization of the same backtracking."}
+  - {pattern: graphs, why: "Conflicts could be seen as edges, but independent-set search on that graph is this same backtracking."}
+
+approach_quiz:
+  - question: "How do you tell, in O(1), whether (r, c) shares a diagonal with an earlier queen?"
+    options:
+      - {text: "Keep sets of r − c (\\ diagonals) and r + c (/ diagonals) of placed queens", correct: true, why: "All cells of a \\ diagonal share r − c; all cells of a / diagonal share r + c."}
+      - {text: "Compare with every earlier queen", why: "Correct but O(n) per check."}
+      - {text: "Check the cells around (r, c)", why: "Diagonals extend across the whole board."}
+  - question: "Why place exactly one queen per row?"
+    options:
+      - {text: "Two queens in a row attack each other, and n queens on n rows means each row has exactly one", correct: true, why: "So the search is: for row r, choose a column."}
+      - {text: "It's a simplification that misses solutions", why: "Every solution has exactly one queen per row; nothing is missed."}
+      - {text: "To make printing easier", why: "It's about the structure of solutions."}
+
+lesson:
+  intuition: |
+    On a 4 × 4 board, row 0 can take a queen in any column. Try column 0: it attacks column 0 and the diagonal going
+    down-right. Row 1 then only has columns 2 and 3 free. Try column 2: now row 2 has no safe cell at all, so back up
+    and try column 3 in row 1, and so on. Every row is a decision; attacked cells prune most choices immediately.
+  brute_force: |
+    Try every permutation of columns (one queen per row and per column) and check the diagonals at the end:
+
+    {{brute}}
+
+    That's n! placements, each checked in O(n): 3.6 million for n = 10, even though almost all fail early.
+  bottleneck: |
+    The brute force notices a diagonal conflict only after placing all n queens. Checking each queen as it's
+    placed abandons a partial board at the first conflict, cutting the tree down by orders of magnitude.
+  key_insight: |
+    `backtrack(r)` places the queen of row r:
+    - Keep sets `cols`, `diag` (r − c) and `anti` (r + c) of attacked lines.
+    - For each column c not attacked: add its lines, put 'Q', recurse to r + 1, then remove the 'Q' and its lines.
+    - At `r == n`, all queens are placed: record the board as strings.
+  optimal: |
+    {{solution}}
+
+    - The sets make each safety check O(1).
+  invariant: |
+    **When backtrack(r) runs, rows 0..r−1 each hold one queen, no two attack each other, and the three sets hold
+    exactly their columns and diagonals.** Removing the queen restores the sets for the next column.
+  complexity: |
+    - **Time O(n!)** as a loose bound: row r has at most n − r safe columns. Pruning keeps the real count far lower
+      (about 35 000 calls for n = 10).
+    - **Space O(n²)** for the board (O(n) for the sets and recursion), plus the output.
+  edge_cases: |
+    - **n = 1:** one solution, ["Q"].
+    - **n = 2 or 3:** no solution.
+    - **Symmetry:** solutions come in mirror pairs (except symmetric ones); you could search half of row 0 and mirror.
+
+hints:
+  - "How many queens can each row hold? What does that make the decision at each step?"
+  - "When you place a queen at (r, c), which cells of later rows does it attack? How can you name each diagonal with one number?"
+  - "backtrack(r): for c not in cols/diag (r − c)/anti (r + c): add, place, backtrack(r + 1), remove. Record at r == n."
+pseudocode: |
+  ```
+  backtrack(r):
+    if r == n: record board; return
+    for c in 0..n-1:
+      if c in cols or r-c in diag or r+c in anti: continue
+      add c, r-c, r+c; board[r][c] = 'Q'
+      backtrack(r + 1)
+      board[r][c] = '.'; remove c, r-c, r+c
+  ```
+scaffold: |
+  class Solution:
+      def solveNQueens(self, n: int) -> list[list[str]]:
+          cols, diag, anti = set(), set(), set()
+          board = [["."] * n for _ in range(n)]
+          out = []
+
+          def backtrack(r):
+              if r == n:
+                  out.append(["".join(row) for row in board])
+                  return
+              for c in range(n):
+                  if ___:
+                      continue
+                  cols.add(c)
+                  diag.add(r - c)
+                  anti.add(r + c)
+                  board[r][c] = "Q"
+                  backtrack(r + 1)
+                  board[r][c] = "."
+                  cols.remove(c)
+                  diag.remove(r - c)
+                  anti.remove(r + c)
+
+          backtrack(0)
+          return out
+scaffold_answers: ["c in cols or r - c in diag or r + c in anti"]
+
+walkthrough:
+  - title: "One queen per row; a full board is a solution"
+    explain: "backtrack(r) is responsible for row r. When r == n every row has its queen."
+    code: |
+      class Solution:
+          def solveNQueens(self, n: int) -> list[list[str]]:
+              cols, diag, anti = set(), set(), set()  # columns and diagonals already attacked
+              board = [["."] * n for _ in range(n)]
+              out = []
+
+              def backtrack(r):  # place one queen in row r (rows above already have theirs)
+                  if r == n:
+                      out.append(["".join(row) for row in board])  # a queen in every row: a solution
+                      return
+                  # next: try every column of row r
+
+              backtrack(0)
+              return out
+  - title: "Skip attacked cells, place, recurse, undo"
+    explain: "Columns, \\ diagonals (r − c) and / diagonals (r + c) live in sets, so each check is O(1)."
+    code: |
+      class Solution:
+          def solveNQueens(self, n: int) -> list[list[str]]:
+              cols, diag, anti = set(), set(), set()  # columns and diagonals already attacked
+              board = [["."] * n for _ in range(n)]
+              out = []
+
+              def backtrack(r):  # place one queen in row r (rows above already have theirs)
+                  if r == n:
+                      out.append(["".join(row) for row in board])  # a queen in every row: a solution
+                      return
+                  for c in range(n):
+                      if c in cols or r - c in diag or r + c in anti:
+                          continue  # attacked by a queen in an earlier row
+                      cols.add(c)
+                      diag.add(r - c)  # r - c is the same along a "\" diagonal
+                      anti.add(r + c)  # r + c is the same along a "/" diagonal
+                      board[r][c] = "Q"
+                      backtrack(r + 1)
+                      board[r][c] = "."  # undo: remove the queen and free its lines
+                      cols.remove(c)
+                      diag.remove(r - c)
+                      anti.remove(r + c)
+
+              backtrack(0)
+              return out
+
+complexity:
+  solution: {time: "O(n!) (heavily pruned)", space: "O(n²)"}
+  brute: {time: "O(n · n!)", space: "O(n)"}
+
+faq:
+  - q: "Why r − c and r + c?"
+    a: "Moving down-right adds 1 to both r and c, so r − c stays the same along a \\ diagonal; moving down-left keeps r + c the same."
+  - q: "Can it be faster?"
+    a: "Bitmasks for the three sets, and exploiting mirror symmetry, give constant-factor speedups; the search itself stays exponential."
+follow_ups:
+  - q: "Return only the number of solutions (N-Queens II)."
+    a: "Same search, count at r == n instead of building boards."
+  - q: "Solve Sudoku."
+    a: "Same pattern: fill one empty cell at a time with a digit not in its row, column or box sets; undo on failure."
+key_points:
+  - "One queen per row: the decision at row r is a column."
+  - "Diagonals are identified by r − c and r + c."
+  - "Sets make the safety check O(1); prune attacked cells."
+  - "Undo the board cell and the three sets after recursing."
+
+tests:
+  - {input: {n: 4}, tags: [basic, diagonal, column, board], visible: true}
+  - {input: {n: 1}, tags: [single], visible: true}
+  - {input: {n: 3}, tags: [none, diagonal], visible: true}
+  - {input: {n: 2}, tags: [none, column]}
+  - {input: {n: 5}, tags: [basic, diagonal, board]}
+  - {input: {n: 6}, tags: [basic, board]}
+  - {generated: {n: 10}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "n = 4", input: {n: 4}}
+  - {label: "n = 3 (no solution)", input: {n: 3}}
+
+common_mistakes:
+  - id: ignores-anti-diagonal
+    file: mutants/ignores_anti_diagonal.py
+    tags: [diagonal]
+    message: "Only the \\ diagonals (r − c) are checked; queens on the same / diagonal (r + c) attack each other unnoticed."
+    fix_hint: "Also keep a set of r + c."
+  - id: ignores-columns
+    file: mutants/ignores_columns.py
+    tags: [column]
+    message: "Columns aren't tracked, so several queens end up in the same column."
+    fix_hint: "Skip c when it's in cols."
+  - id: leaves-queen
+    file: mutants/leaves_queen.py
+    tags: [board]
+    message: "The 'Q' is never removed when backing up, so later solutions are printed with leftover queens from abandoned branches."
+    fix_hint: "Set board[r][c] = '.' after the recursive call."

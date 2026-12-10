@@ -1,0 +1,206 @@
+id: palindrome-partitioning
+title: Palindrome Partitioning
+difficulty: medium
+pattern: backtracking
+subpattern: cut points
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/palindrome-partitioning/
+
+statement: |
+  Given a string `s`, return every way to cut it into consecutive pieces such that **every piece is a palindrome**
+  (reads the same forwards and backwards). Each way is a list of the pieces in order; return the ways in any order.
+examples:
+  - input: {s: aab}
+    output: [[a, a, b], [aa, b]]
+    explanation: "'aab' itself isn't a palindrome, and neither is 'ab'."
+  - input: {s: a}
+    output: [[a]]
+  - input: {s: aba}
+    output: [[a, b, a], [aba]]
+constraints:
+  - "1 ≤ s.length ≤ 16, lowercase letters"
+
+signature:
+  fn: partition
+  params: [{name: s, type: str}]
+  returns: "List[List[str]]"
+  compare: unordered
+
+recognition: >
+  "All ways to **split** a string" so that every piece satisfies a condition. Choose the first piece (a prefix
+  that qualifies), then split the rest the same way, and undo the choice to try a longer first piece.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Each call chooses where the next piece ends; only palindromic pieces are explored."}
+  - {pattern: dp-1d, why: "DP can precompute which substrings are palindromes or count the splits, but listing them all needs the search."}
+  - {pattern: two-pointers, why: "Checking one piece for being a palindrome uses two pointers, but that's a helper, not the main idea."}
+  - {pattern: sliding-window, why: "The pieces must cover the whole string in order; it's not one window."}
+
+approach_quiz:
+  - question: "backtrack(start) is splitting s[start:]. Which pieces can come next?"
+    options:
+      - {text: "s[start:end] for every end > start where that piece is a palindrome", correct: true, why: "Every palindromic prefix of the rest is a valid next piece."}
+      - {text: "Only the longest palindromic prefix", why: "Then 'aab' would only give [aa, b], missing [a, a, b]."}
+      - {text: "Only single characters", why: "Single characters are always palindromes, but longer ones must be tried too."}
+  - question: "After choosing the piece s[start:end], where does the next call start?"
+    options:
+      - {text: "At end, right after the piece", correct: true, why: "The pieces are consecutive and cover the string."}
+      - {text: "At start + 1", why: "That would make pieces overlap."}
+      - {text: "At 0", why: "The prefix is already split."}
+
+lesson:
+  intuition: |
+    For 'aab', the first piece can be 'a' (a palindrome), 'aa' (a palindrome) or 'aab' (not). After 'a', the rest is
+    'ab': its first piece can be 'a' but not 'ab'; then 'b'. That gives [a, a, b]. After 'aa', the rest 'b' gives
+    [aa, b]. Each answer is a sequence of cut points, explored left to right.
+  brute_force: |
+    There are 2ⁿ⁻¹ ways to cut a string of length n (cut or don't cut between each pair of letters). Generating all
+    of them and filtering wastes time on cuttings whose first piece is already not a palindrome.
+  bottleneck: |
+    Checking the pieces only at the end explores dead prefixes. Checking each piece as soon as it's chosen prunes
+    every cutting that starts with a non-palindrome.
+  key_insight: |
+    `backtrack(start)`:
+    - If `start == len(s)`, every letter is in some piece: record a copy of path.
+    - For each `end` from start + 1 to len(s): if `s[start:end]` is a palindrome, append it, recurse with `end`, pop.
+  optimal: |
+    {{solution}}
+
+    - `range(start + 1, len(s) + 1)` includes the piece that runs to the end of the string.
+  invariant: |
+    **path's pieces concatenate to s[:start], and each is a palindrome.** When start reaches len(s), path is a full
+    valid split; each split is built once, by its sequence of cut points.
+  complexity: |
+    - **Time O(n · 2ⁿ):** up to 2ⁿ⁻¹ splits (all of them, for 'aaa…a'), each costing O(n) to check pieces and copy.
+    - **Space O(n)** for path and recursion, plus the output.
+    - Precomputing a table `pal[i][j]` with DP makes each check O(1); the output size still dominates.
+  edge_cases: |
+    - **One letter:** [[letter]].
+    - **All letters equal:** every cutting is valid: 2ⁿ⁻¹ answers.
+    - **No repeated letters:** only the all-single-letters split.
+
+hints:
+  - "What are the options for the first piece?"
+  - "Choose a palindromic prefix as the first piece, then solve the same problem for the rest. Where does the rest start?"
+  - "backtrack(start): record at start == len(s); for end in start+1..len(s): if s[start:end] is a palindrome, append, backtrack(end), pop."
+pseudocode: |
+  ```
+  backtrack(start):
+    if start == len(s): record copy of path; return
+    for end in start+1..len(s):
+      piece = s[start:end]
+      if piece is a palindrome:
+        path.append(piece); backtrack(end); path.pop()
+  ```
+scaffold: |
+  class Solution:
+      def partition(self, s: str) -> list[list[str]]:
+          out = []
+          path = []
+
+          def backtrack(start):
+              if start == len(s):
+                  out.append(path[:])
+                  return
+              for end in range(start + 1, ___):
+                  piece = s[start:end]
+                  if piece == piece[::-1]:
+                      path.append(piece)
+                      backtrack(___)
+                      path.pop()
+
+          backtrack(0)
+          return out
+scaffold_answers: ["len(s) + 1", "end"]
+
+walkthrough:
+  - title: "A split is done when nothing is left"
+    explain: "backtrack(start) splits s[start:]. Reaching the end means path covers the whole string."
+    code: |
+      class Solution:
+          def partition(self, s: str) -> list[list[str]]:
+              out = []
+              path = []
+
+              def backtrack(start):  # split s[start:] into palindromes, appending the pieces to path
+                  if start == len(s):
+                      out.append(path[:])  # the whole string is split
+                      return
+                  # next: try every palindromic next piece
+
+              backtrack(0)
+              return out
+  - title: "Try every palindromic next piece"
+    explain: "Each end gives a candidate piece s[start:end]; keep only palindromes, recurse from end, undo."
+    code: |
+      class Solution:
+          def partition(self, s: str) -> list[list[str]]:
+              out = []
+              path = []
+
+              def backtrack(start):  # split s[start:] into palindromes, appending the pieces to path
+                  if start == len(s):
+                      out.append(path[:])  # the whole string is split
+                      return
+                  for end in range(start + 1, len(s) + 1):
+                      piece = s[start:end]
+                      if piece == piece[::-1]:  # only cut off pieces that are palindromes
+                          path.append(piece)
+                          backtrack(end)  # split what's left after this piece
+                          path.pop()
+
+              backtrack(0)
+              return out
+
+complexity:
+  solution: {time: "O(n · 2ⁿ)", space: "O(n) besides the output"}
+
+faq:
+  - q: "Is piece == piece[::-1] fast enough?"
+    a: "It's O(length) per check; with n ≤ 16 that's fine. A DP table of palindromic substrings makes checks O(1) if needed."
+  - q: "Why compare unordered?"
+    a: "The order of the splits in the output doesn't matter; the order of pieces inside one split does."
+follow_ups:
+  - q: "Return only the minimum number of cuts."
+    a: "Palindrome Partitioning II: DP over prefixes, min_cuts[i] = min over palindromic s[j:i] of min_cuts[j] + 1, O(n²)."
+  - q: "Count the splits without listing them."
+    a: "ways[i] = sum of ways[j] over palindromic s[j:i]: O(n²) with a palindrome table."
+key_points:
+  - "Each call chooses where the next piece ends."
+  - "Only palindromic pieces are explored (prune early)."
+  - "Recurse from end; record when start == len(s)."
+  - "O(n · 2ⁿ) worst case (all letters equal)."
+
+tests:
+  - {input: {s: aab}, tags: [basic, multi-char], visible: true}
+  - {input: {s: a}, tags: [single, whole], visible: true}
+  - {input: {s: aba}, tags: [whole, multi-char], visible: true}
+  - {input: {s: ab}, tags: [check, whole]}
+  - {input: {s: abc}, tags: [check]}
+  - {input: {s: aaa}, tags: [multi-char, whole]}
+  - {input: {s: abba}, tags: [multi-char, whole, check]}
+  - {input: {s: racecar}, tags: [multi-char, whole]}
+  - {generated: {n: 14, alpha: a, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 150}
+
+viz_inputs:
+  - {label: "Example 1", input: {s: aab}}
+  - {label: "aba", input: {s: aba}}
+
+common_mistakes:
+  - id: misses-last-char
+    file: mutants/misses_last_char.py
+    tags: [whole]
+    message: "range(start + 1, len(s)) never lets a piece reach the end of the string, so no split is ever completed."
+    fix_hint: "Loop end up to len(s) inclusive: range(start + 1, len(s) + 1)."
+  - id: no-palindrome-check
+    file: mutants/no_palindrome_check.py
+    tags: [check]
+    message: "Every piece is accepted, so splits with non-palindromic pieces like [ab] are returned."
+    fix_hint: "Only recurse when piece == piece[::-1]."
+  - id: next-char-not-end
+    file: mutants/next_char_not_end.py
+    tags: [multi-char]
+    message: "Recursing from start + 1 instead of end makes pieces overlap: after 'aa' the next piece starts at the second 'a' again."
+    fix_hint: "The rest starts right after the piece: backtrack(end)."

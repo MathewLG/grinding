@@ -1,0 +1,210 @@
+id: word-search
+title: Word Search
+difficulty: medium
+pattern: backtracking
+subpattern: grid path search
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/word-search/
+
+statement: |
+  Given a grid of letters `board` and a string `word`, return `True` if `word` can be spelled along a path of
+  cells: start anywhere, then move up, down, left or right to a neighbouring cell for each next letter. A cell may
+  be used **at most once** in the path.
+examples:
+  - input: {board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCCED}
+    output: true
+    explanation: "A(0,0) → B(0,1) → C(0,2) → C(1,2) → E(2,2) → D(2,1)."
+  - input: {board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCB}
+    output: false
+    explanation: "After A → B → C the only B nearby is the one already used."
+  - input: {board: [[A]], word: A}
+    output: true
+constraints:
+  - "1 ≤ rows, cols ≤ 6"
+  - "1 ≤ word.length ≤ 15; letters only"
+
+signature:
+  fn: exist
+  params: [{name: board, type: "List[List[str]]"}, {name: word, type: str}]
+  returns: bool
+
+recognition: >
+  Find a **path** in a grid that spells something, without reusing cells. Each step chooses one of four directions
+  and a dead end means going back and trying another: depth-first search with "mark the cell, explore, unmark",
+  which is backtracking on a grid.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Extend the path one matching neighbour at a time, mark cells while they're on the path, and unmark when backing up."}
+  - {pattern: graphs, why: "A plain BFS/DFS marks cells visited forever; here a cell can be reused by a different path, so visits must be undone."}
+  - {pattern: dp-2d, why: "The 'no reuse' rule depends on the whole path so far, so there's no small state to memoize."}
+  - {pattern: tries, why: "A trie helps when searching many words at once (Word Search II); for one word it adds nothing."}
+
+approach_quiz:
+  - question: "Why restore the cell's letter after exploring from it?"
+    options:
+      - {text: "Another path (or another starting cell) may need that cell", correct: true, why: "The mark only means 'used on the current path'."}
+      - {text: "To leave the board unchanged for the caller", why: "That's a nice side effect, but correctness needs it even within one search."}
+      - {text: "It's not needed if the word is found", why: "True once you return True, but when a branch fails other branches still need the cell."}
+  - question: "In Python, why must the bounds check include r ≥ 0 and c ≥ 0?"
+    options:
+      - {text: "board[-1] is the last row: without it, the path would wrap around the edges", correct: true, why: "Negative indices are valid in Python, so a missing check silently connects opposite edges."}
+      - {text: "It speeds things up", why: "It's about correctness."}
+      - {text: "It isn't needed", why: "The word 'AB' on the row A C B would be 'found' through the left edge."}
+
+lesson:
+  intuition: |
+    Spell ABCCED on the example board. Only (0,0) holds A, so start there. Its neighbours include B at (0,1): step.
+    From B, C at (0,2): step. Now we need another C: (1,2) is below. Then E at (2,2), then D at (2,1): done. Had a
+    step failed, we would back up one cell and try a different neighbour. The cells on the current path can't be
+    reused, but once we back up, they're free again.
+  brute_force: |
+    Listing every simple path in the grid and comparing it with the word is hopeless: there are exponentially many.
+    The useful version only extends a path while its letters still match the word, which is the backtracking
+    search itself.
+  bottleneck: |
+    The search is exponential in the worst case (a board of A's and the word AAAA…B), but matching letter by letter
+    cuts most branches immediately, and marking cells in place keeps each step O(1).
+  key_insight: |
+    `dfs(r, c, i)`: can `word[i:]` be spelled starting at (r, c)?
+    - `i == len(word)`: True.
+    - Off the board, or `board[r][c] != word[i]`: False.
+    - Otherwise mark the cell (`'#'`), try the four neighbours with i + 1, restore the letter, return the result.
+  optimal: |
+    {{solution}}
+
+    - Writing '#' into the board doubles as the "visited on this path" set: a '#' never equals a letter.
+  invariant: |
+    **During dfs(r, c, i), the cells holding '#' are exactly the cells of the current path, which spell word[:i].**
+    Each call restores its own cell before returning, so siblings see the same board.
+  complexity: |
+    - **Time O(R · C · 4 · 3ᴸ⁻¹)** for word length L: from each start, the first step has 4 directions and each later
+      step at most 3 (it can't go back to the cell it came from).
+    - **Space O(L)** for the recursion; the marks live in the board itself.
+  edge_cases: |
+    - **1×1 board:** found only if the word is that single letter.
+    - **Word longer than the number of cells:** impossible (no reuse).
+    - **Edges:** negative indices must be rejected explicitly in Python.
+
+hints:
+  - "From a matching cell, which cells can hold the next letter?"
+  - "A path may not reuse a cell, but a different path may. How do you mark a cell only while it's on the current path?"
+  - "dfs(r, c, i): True at i == len(word); False if out of bounds or wrong letter; mark '#', try 4 neighbours, restore, return."
+pseudocode: |
+  ```
+  dfs(r, c, i):
+    if i == len(word): return True
+    if out of bounds or board[r][c] != word[i]: return False
+    mark board[r][c]
+    found = dfs of the 4 neighbours with i + 1
+    restore board[r][c]
+    return found
+  return any(dfs(r, c, 0) for every cell)
+  ```
+scaffold: |
+  class Solution:
+      def exist(self, board: list[list[str]], word: str) -> bool:
+          rows, cols = len(board), len(board[0])
+
+          def dfs(r, c, i):
+              if i == len(word):
+                  return True
+              if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+                  return False
+              ___
+              found = (dfs(r + 1, c, i + 1) or dfs(r - 1, c, i + 1) or
+                       dfs(r, c + 1, i + 1) or dfs(r, c - 1, i + 1))
+              ___
+              return found
+
+          return any(dfs(r, c, 0) for r in range(rows) for c in range(cols))
+scaffold_answers: ["board[r][c] = \"#\"", "board[r][c] = word[i]"]
+
+walkthrough:
+  - title: "Match one letter per cell"
+    explain: "dfs(r, c, i) succeeds when all letters are matched and fails off the board or on a wrong letter."
+    code: |
+      class Solution:
+          def exist(self, board: list[list[str]], word: str) -> bool:
+              rows, cols = len(board), len(board[0])
+
+              def dfs(r, c, i):  # can word[i:] be spelled starting at cell (r, c)?
+                  if i == len(word):
+                      return True  # every letter is matched
+                  if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+                      return False  # off the board, or the wrong letter (cells on the path hold '#')
+                  # next: explore the neighbours
+
+              return any(dfs(r, c, 0) for r in range(rows) for c in range(cols))
+  - title: "Mark, explore four ways, restore"
+    explain: "The '#' keeps the current path from reusing the cell; restoring it lets other paths use it."
+    code: |
+      class Solution:
+          def exist(self, board: list[list[str]], word: str) -> bool:
+              rows, cols = len(board), len(board[0])
+
+              def dfs(r, c, i):  # can word[i:] be spelled starting at cell (r, c)?
+                  if i == len(word):
+                      return True  # every letter is matched
+                  if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+                      return False  # off the board, or the wrong letter (cells on the path hold '#')
+                  board[r][c] = "#"  # this cell is on the current path
+                  found = (dfs(r + 1, c, i + 1) or dfs(r - 1, c, i + 1) or
+                           dfs(r, c + 1, i + 1) or dfs(r, c - 1, i + 1))
+                  board[r][c] = word[i]  # free the cell for other paths
+                  return found
+
+              return any(dfs(r, c, 0) for r in range(rows) for c in range(cols))
+
+complexity:
+  solution: {time: "O(R · C · 4 · 3ᴸ⁻¹)", space: "O(L)"}
+
+faq:
+  - q: "Can I prune before searching?"
+    a: "Yes: if the board has fewer copies of some letter than the word needs, return False at once. Searching from the rarer end of the word (reversing it if its last letter is rarer) also cuts branches."
+  - q: "Why not a visited set?"
+    a: "A set of (r, c) works the same way (add before exploring, remove after). Writing '#' into the board avoids the extra structure."
+follow_ups:
+  - q: "Search for many words at once."
+    a: "Word Search II: put the words in a trie and walk the board and the trie together."
+  - q: "Return the path, not just True."
+    a: "Keep a list of cells alongside the marks, and copy it when i == len(word)."
+key_points:
+  - "DFS from every cell, one letter per step."
+  - "Mark the cell while it's on the path; restore it when backing up."
+  - "Check bounds explicitly (no negative indices)."
+  - "Exponential worst case; letter matching prunes most branches."
+
+tests:
+  - {input: {board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCCED}, tags: [basic], visible: true}
+  - {input: {board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCB}, tags: [reuse], visible: true}
+  - {input: {board: [[A]], word: A}, tags: [single], visible: true}
+  - {input: {board: [[A, B]], word: ABA}, tags: [reuse]}
+  - {input: {board: [[A, C, B]], word: AB}, tags: [wrap]}
+  - {input: {board: [[B], [C], [A]], word: AB}, tags: [wrap]}
+  - {input: {board: [[C, A, A], [A, A, A], [B, C, D]], word: AAB}, tags: [restore, basic]}
+  - {input: {board: [[A, B], [C, D]], word: ABDC}, tags: [basic]}
+  - {input: {board: [[A, A]], word: AAA}, tags: [reuse]}
+  - {generated: {n: 12, rows: 4, cols: 4, worst: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCCED}}
+  - {label: "Backing up", input: {board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCB}}
+
+common_mistakes:
+  - id: reuses-cell
+    file: mutants/reuses_cell.py
+    tags: [reuse]
+    message: "Cells aren't marked, so the path can step back onto a cell it already used: ABA is 'found' on the row A B."
+    fix_hint: "Set board[r][c] = '#' before exploring the neighbours."
+  - id: forgets-restore
+    file: mutants/forgets_restore.py
+    tags: [restore]
+    message: "The '#' is never undone, so a cell tried by a failed path stays blocked for every later path and start."
+    fix_hint: "Restore board[r][c] = word[i] after exploring."
+  - id: wraps-around
+    file: mutants/wraps_around.py
+    tags: [wrap]
+    message: "Without r ≥ 0 and c ≥ 0, index −1 reads the last row/column: the path wraps around the board's edges."
+    fix_hint: "Check 0 <= r < rows and 0 <= c < cols."

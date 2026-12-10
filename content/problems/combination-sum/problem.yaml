@@ -1,0 +1,219 @@
+id: combination-sum
+title: Combination Sum
+difficulty: medium
+pattern: backtracking
+subpattern: combinations with reuse
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/combination-sum/
+
+statement: |
+  Given a list of **distinct** positive integers `candidates` and a positive `target`, return every combination of
+  candidates that sums to `target`. A candidate may be used **any number of times**. Two combinations are the same
+  if they use the same values the same number of times, whatever the order; list each once. The order of the
+  combinations and of the values inside them doesn't matter.
+examples:
+  - input: {candidates: [2, 3, 6, 7], target: 7}
+    output: [[2, 2, 3], [7]]
+    explanation: "2 + 2 + 3 = 7 and 7 = 7. [2, 3, 2] is the same combination as [2, 2, 3]."
+  - input: {candidates: [2, 3, 5], target: 8}
+    output: [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+  - input: {candidates: [4], target: 3}
+    output: []
+    explanation: "4 is already too big."
+constraints:
+  - "1 ≤ candidates.length ≤ 30, 2 ≤ candidates[i] ≤ 40, all distinct"
+  - "1 ≤ target ≤ 40"
+
+signature:
+  fn: combinationSum
+  params: [{name: candidates, type: "List[int]"}, {name: target, type: int}]
+  returns: "List[List[int]]"
+  compare: unordered_deep
+
+recognition: >
+  "Return **all combinations** that reach a target", with small limits. Build a combination one value at a time,
+  stop a branch as soon as the sum overshoots, and use a start index so each combination is built in one order
+  only (non-decreasing).
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Choose a value, recurse on the remaining target, undo; prune when the remaining target goes negative."}
+  - {pattern: dp-1d, why: "DP can count the combinations (like coin change), but listing them all needs the search anyway."}
+  - {pattern: two-pointers, why: "Two Sum on a sorted list finds pairs, but combinations here have any length and reuse values."}
+  - {pattern: greedy, why: "Taking the largest value first can miss combinations; we need every one, not one."}
+
+approach_quiz:
+  - question: "Why does the recursive call use j and not j + 1 as the new start?"
+    options:
+      - {text: "The same candidate may be used again", correct: true, why: "Starting at j lets the next choice be candidates[j] again; starting at j + 1 forbids reuse."}
+      - {text: "To avoid duplicates", why: "Avoiding duplicates is why we never go back below start; staying at j is about reuse."}
+      - {text: "It's a typo; it should be j + 1", why: "j + 1 is right for Combination Sum II, where each candidate is used at most once."}
+  - question: "Why would starting every loop at 0 be wrong?"
+    options:
+      - {text: "It builds [2, 2, 3], [2, 3, 2] and [3, 2, 2] separately: the same combination three times", correct: true, why: "Allowing only non-decreasing indices builds each combination in exactly one order."}
+      - {text: "It would loop forever", why: "The remaining target strictly decreases, so the recursion still ends."}
+      - {text: "It would miss combinations", why: "It finds all of them, too many times."}
+
+lesson:
+  intuition: |
+    With [2, 3, 6, 7] and target 7, start with nothing and 7 to go. Try 2: 5 to go. Try 2 again: 3 to go. Try 2
+    again: 1 to go, and every candidate is bigger than 1, so give up on this branch. Back up and try 3 instead:
+    0 to go, found [2, 2, 3]. The search is a tree of "which value next?", cut off whenever we overshoot.
+  brute_force: |
+    Trying every sequence of candidates (in every order) up to length target / min(candidates) produces each
+    combination many times over and explores hopeless branches. The fix isn't a faster formula: it's searching
+    each combination once and cutting dead branches early.
+  bottleneck: |
+    Two sources of waste: listing the same multiset in different orders, and continuing branches whose sum is
+    already too big. A start index removes the first; sorting plus `break` removes the second.
+  key_insight: |
+    `backtrack(start, remaining)`:
+    - `remaining == 0`: record a copy of path.
+    - Loop j from `start`: take `candidates[j]`; if it's bigger than remaining, **break** (sorted, so the rest are
+      bigger too); otherwise append, recurse with `(j, remaining − c)`, pop.
+  optimal: |
+    {{solution}}
+
+    - Sorting makes the `break` valid, and paths come out non-decreasing.
+  invariant: |
+    **path is non-decreasing (by index), sums to target − remaining, and remaining ≥ 0.** Each combination has
+    exactly one non-decreasing ordering, so it's found exactly once.
+  complexity: |
+    - **Time:** exponential in target / min(candidates). A loose bound is O(k · n^(T/m)) with T the target, m the
+      smallest candidate and k the cost of copying a combination; pruning keeps the real search far smaller.
+    - **Space O(T / m)** for path and recursion depth, plus the output.
+  edge_cases: |
+    - **No solution** ([4], target 3): return [].
+    - **A candidate equal to target:** a one-element combination.
+    - **Unsorted input:** sort first, or the `break` would skip valid smaller candidates later in the list.
+
+hints:
+  - "Build a combination one value at a time. When should you stop a branch?"
+  - "How can you make sure [2, 2, 3] and [3, 2, 2] aren't both produced? And how do you allow 2 to be reused?"
+  - "Sort. backtrack(start, remaining): record at 0; loop j from start, break if c > remaining, append c, backtrack(j, remaining − c), pop."
+pseudocode: |
+  ```
+  sort candidates
+  backtrack(start, remaining):
+    if remaining == 0: record copy of path; return
+    for j in start..n-1:
+      c = candidates[j]
+      if c > remaining: break
+      path.append(c); backtrack(j, remaining - c); path.pop()
+  ```
+scaffold: |
+  class Solution:
+      def combinationSum(self, candidates: list[int], target: int) -> list[list[int]]:
+          candidates = sorted(candidates)
+          out = []
+          path = []
+
+          def backtrack(start, remaining):
+              if remaining == 0:
+                  out.append(path[:])
+                  return
+              for j in range(___, len(candidates)):
+                  c = candidates[j]
+                  if c > remaining:
+                      break
+                  path.append(c)
+                  backtrack(___, remaining - c)
+                  path.pop()
+
+          backtrack(0, target)
+          return out
+scaffold_answers: ["start", "j"]
+
+walkthrough:
+  - title: "Sort, and stop when nothing is left"
+    explain: "backtrack(start, remaining) extends path with candidates from index start on. Reaching 0 means path is a combination."
+    code: |
+      class Solution:
+          def combinationSum(self, candidates: list[int], target: int) -> list[list[int]]:
+              candidates = sorted(candidates)
+              out = []
+              path = []
+
+              def backtrack(start, remaining):  # extend path using candidates[start:] only
+                  if remaining == 0:
+                      out.append(path[:])  # path sums exactly to target
+                      return
+                  # next: try each candidate from start on
+
+              backtrack(0, target)
+              return out
+  - title: "Try each candidate from start, reusing allowed"
+    explain: "Recurse with j (reuse allowed, never go back to smaller indices). Break as soon as a candidate overshoots."
+    code: |
+      class Solution:
+          def combinationSum(self, candidates: list[int], target: int) -> list[list[int]]:
+              candidates = sorted(candidates)
+              out = []
+              path = []
+
+              def backtrack(start, remaining):  # extend path using candidates[start:] only
+                  if remaining == 0:
+                      out.append(path[:])  # path sums exactly to target
+                      return
+                  for j in range(start, len(candidates)):
+                      c = candidates[j]
+                      if c > remaining:
+                          break  # sorted: every later candidate is too big as well
+                      path.append(c)
+                      backtrack(j, remaining - c)  # j, not j + 1: c may be used again
+                      path.pop()
+
+              backtrack(0, target)
+              return out
+
+complexity:
+  solution: {time: "exponential (bounded by the output and pruning)", space: "O(target / min)"}
+
+faq:
+  - q: "Why break instead of continue when c > remaining?"
+    a: "The list is sorted, so every later candidate is at least c and also too big. break saves the useless checks."
+  - q: "Could I recurse 'take candidates[j] again' vs 'move to j + 1' instead of a loop?"
+    a: "Yes: that's the include/exclude shape from Subsets. Both explore the same combinations."
+follow_ups:
+  - q: "Each candidate may be used at most once, and candidates may repeat."
+    a: "Combination Sum II: recurse with j + 1, and skip equal siblings (if j > start and c == candidates[j − 1])."
+  - q: "Only count the combinations."
+    a: "DP over the target, iterating candidates in the outer loop (coin change II): O(n · target)."
+key_points:
+  - "Choose → recurse on remaining → undo."
+  - "Start index ⇒ each combination in one order only."
+  - "Recurse with j to allow reuse."
+  - "Sort, then break when a candidate overshoots."
+
+tests:
+  - {input: {candidates: [2, 3, 6, 7], target: 7}, tags: [basic, reuse, order-dup], visible: true}
+  - {input: {candidates: [2, 3, 5], target: 8}, tags: [reuse, order-dup], visible: true}
+  - {input: {candidates: [4], target: 3}, tags: [none], visible: true}
+  - {input: {candidates: [7, 3, 2], target: 7}, tags: [unsorted, reuse]}
+  - {input: {candidates: [5, 2], target: 4}, tags: [unsorted, reuse]}
+  - {input: {candidates: [3], target: 9}, tags: [reuse]}
+  - {input: {candidates: [8, 2, 4], target: 8}, tags: [unsorted, order-dup, reuse]}
+  - {input: {candidates: [6], target: 6}, tags: [basic]}
+  - {generated: {n: 18, lo: 2, hi: 19, target: 55, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 150}
+
+viz_inputs:
+  - {label: "Example 1", input: {candidates: [2, 3, 6, 7], target: 7}}
+  - {label: "Example 2", input: {candidates: [2, 3, 5], target: 8}}
+
+common_mistakes:
+  - id: restart-at-zero
+    file: mutants/restart_at_zero.py
+    tags: [order-dup]
+    message: "Every loop starts at index 0, so one combination is produced in every order: [2, 2, 3], [2, 3, 2], [3, 2, 2]."
+    fix_hint: "Loop from start, so paths only move forward through the candidates."
+  - id: no-reuse
+    file: mutants/no_reuse.py
+    tags: [reuse]
+    message: "Recursing with j + 1 forbids taking the same candidate twice, so [2, 2, 3] is never found."
+    fix_hint: "Recurse with j: the same candidate may come next."
+  - id: break-unsorted
+    file: mutants/break_unsorted.py
+    tags: [unsorted]
+    message: "The break assumes sorted candidates. On unsorted input like [5, 2], a candidate that is too big ends the loop before smaller ones later in the list are tried."
+    fix_hint: "Sort candidates first."

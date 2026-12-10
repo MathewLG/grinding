@@ -48,7 +48,9 @@ export function ArrayView({ s }: { s: VizStruct }) {
   const marks = marksMap(s);
   const pointers = Object.entries(s.pointers ?? {});
   const scroller = useRef<HTMLDivElement>(null);
-  const isChars = values.every((v) => typeof v === "string" && v.length <= 1);
+  const isChars = values.length > 0 && values.every((v) => typeof v === "string" && v.length <= 1);
+  // Cells share one width, wide enough for the longest value (lists of lists, long strings).
+  const CW = Math.max(CELL, ...values.map((v) => fmt(v, !isChars).length * 8 + 14));
 
   // Group pointers by index so several labels on one cell stack vertically.
   const levels = new Map<number, number>();
@@ -63,20 +65,20 @@ export function ArrayView({ s }: { s: VizStruct }) {
     const el = scroller.current;
     if (!el || placed.length === 0) return;
     const idx = placed[0].idx;
-    const left = idx * CELL;
-    if (left < el.scrollLeft || left + CELL > el.scrollLeft + el.clientWidth) el.scrollTo({ left: Math.max(0, left - el.clientWidth / 2), behavior: "smooth" });
+    const left = idx * CW;
+    if (left < el.scrollLeft || left + CW > el.scrollLeft + el.clientWidth) el.scrollTo({ left: Math.max(0, left - el.clientWidth / 2), behavior: "smooth" });
   });
 
   return (
     <div>
       <Title s={s} extra={isChars ? "string" : "array"} />
       <div ref={scroller} className="overflow-x-auto scrollbar-thin pb-1">
-        <div className="relative" style={{ width: Math.max(values.length, 1) * CELL, paddingTop: maxLevel * 20 + 4 }}>
+        <div className="relative" style={{ width: Math.max(values.length, 1) * CW, paddingTop: maxLevel * 20 + 4 }}>
           {placed.map((p) => (
             <div
               key={p.label}
               className="viz-anim absolute left-0 flex flex-col items-center"
-              style={{ width: CELL, top: (maxLevel - 1 - p.level) * 20, transform: `translateX(${p.idx * CELL}px)` }}
+              style={{ width: CW, top: (maxLevel - 1 - p.level) * 20, transform: `translateX(${p.idx * CW}px)` }}
             >
               <span className="rounded bg-ptr px-1.5 font-mono text-[11px] font-bold leading-4 text-[#1a1200]">{p.label}</span>
               {p.level === 0 && <span className="text-[10px] leading-none text-ptr">▼</span>}
@@ -88,11 +90,11 @@ export function ArrayView({ s }: { s: VizStruct }) {
               const m = marks.get(key(i));
               const pointed = placed.some((p) => p.idx === i);
               return (
-                <div key={i} className="flex flex-col items-center" style={{ width: CELL }}>
-                  <div
+                <div key={i} className="flex flex-col items-center" style={{ width: CW }}>
+                  <div style={{ width: CW - 4 }}
                     title={m ? MARK_LABEL[m] : undefined}
                     className={cx(
-                      "viz-anim flex h-10 w-10 items-center justify-center rounded-md border font-mono text-sm",
+                      "viz-anim flex h-10 items-center justify-center rounded-md border font-mono text-sm",
                       m ? MARK_CELL[m] : pointed ? "border-ptr bg-ptr/10 text-ink" : "border-line-strong bg-raised text-ink",
                     )}
                   >
@@ -106,7 +108,7 @@ export function ArrayView({ s }: { s: VizStruct }) {
           {s.range && (
             <div
               className="viz-anim absolute bottom-[-6px] h-1.5 rounded-full bg-accent/60"
-              style={{ left: s.range[0] * CELL + 4, width: (s.range[1] - s.range[0] + 1) * CELL - 8 }}
+              style={{ left: s.range[0] * CW + 4, width: (s.range[1] - s.range[0] + 1) * CW - 8 }}
             />
           )}
         </div>
@@ -441,10 +443,14 @@ interface TrieValue { root: number | null; nodes: [number, string, boolean, numb
 /** A trie, top-down: leaves get consecutive columns and a parent sits above the middle of its children. The edge
  * character is written in the node; a word end has a double ring. */
 export function TrieView({ s }: { s: VizStruct }) {
+  const calls = s.kind === "calltree";
   const tv = (s.value as TrieValue) ?? { root: null, nodes: [] };
   const byId = new Map(tv.nodes.map((n) => [n[0], n]));
   const marks = marksMap(s);
-  const R = 14, DX = 34, DY = 50, LBL = 17;
+  const R = 14, LBL = 17;
+  // Call trees label nodes with text (e.g. "[1, 2]"), so their boxes are as wide as the longest label.
+  const BW = calls ? Math.max(28, ...tv.nodes.map((n) => String(n[1]).length * 7 + 12)) : 2 * R;
+  const DX = calls ? BW + 8 : 34, DY = calls ? 46 : 50;
   const pos = new Map<number, { x: number; d: number }>();
   let leaf = 0, maxDepth = 0;
   const walk = (id: number, d: number): number => {
@@ -465,15 +471,15 @@ export function TrieView({ s }: { s: VizStruct }) {
     return { label, id, level };
   });
   const top = Math.max(1, ...placed.map((p) => p.level + 1)) * LBL + 6;
-  const cx = (id: number) => 8 + R + pos.get(id)!.x * DX;
+  const cx = (id: number) => 8 + BW / 2 + pos.get(id)!.x * DX;
   const cy = (id: number) => top + R + pos.get(id)!.d * DY;
-  const width = 16 + 2 * R + Math.max(0, leaf - 1) * DX;
+  const width = 16 + BW + Math.max(0, leaf - 1) * DX;
   const height = top + 2 * R + maxDepth * DY + 6;
   return (
     <div>
-      <Title s={s} extra="trie" />
+      <Title s={s} extra={calls ? "recursion tree" : "trie"} />
       <div className="overflow-x-auto scrollbar-thin pb-1">
-        <svg width={width} height={height} className="mx-auto block" role="img" aria-label={`${s.name}: trie`}>
+        <svg width={width} height={height} className="mx-auto block" role="img" aria-label={`${s.name}: ${calls ? "recursion tree" : "trie"}`}>
           {tv.nodes.flatMap(([id, , , kids]) => kids.filter((c) => pos.has(c) && pos.has(id)).map((c) => (
             <line key={`${id}-${c}`} x1={cx(id)} y1={cy(id) + R} x2={cx(c)} y2={cy(c) - R} strokeWidth={1.5} className="viz-anim stroke-line-strong" />
           )))}
@@ -482,12 +488,21 @@ export function TrieView({ s }: { s: VizStruct }) {
             const pointed = placed.some((p) => p.id === id);
             return (
               <g key={id} className="viz-anim">
-                {end && <circle cx={cx(id)} cy={cy(id)} r={R + 3} strokeWidth={1.5} className="fill-none stroke-ok" />}
-                <circle cx={cx(id)} cy={cy(id)} r={R} strokeWidth={1.5}
-                  className={m ? SVG_MARK[m] : pointed ? "fill-ptr/10 stroke-ptr" : "fill-raised stroke-line-strong"}>
-                  <title>{(id === tv.root ? "root" : `'${label}'`) + (end ? ", end of a word" : "") + (m ? `, ${MARK_LABEL[m] ?? m}` : "")}</title>
-                </circle>
-                <text x={cx(id)} y={cy(id) + 4} textAnchor="middle" className="fill-ink font-mono text-xs">{id === tv.root ? "·" : label}</text>
+                {end && (calls
+                  ? <rect x={cx(id) - BW / 2 - 3} y={cy(id) - R - 3} width={BW + 6} height={2 * R + 6} rx={8} strokeWidth={1.5} className="fill-none stroke-ok" />
+                  : <circle cx={cx(id)} cy={cy(id)} r={R + 3} strokeWidth={1.5} className="fill-none stroke-ok" />)}
+                {calls ? (
+                  <rect x={cx(id) - BW / 2} y={cy(id) - R} width={BW} height={2 * R} rx={6} strokeWidth={1.5}
+                    className={m ? SVG_MARK[m] : pointed ? "fill-ptr/10 stroke-ptr" : "fill-raised stroke-line-strong"}>
+                    <title>{label + (end ? ", a solution" : "") + (m ? `, ${MARK_LABEL[m] ?? m}` : "")}</title>
+                  </rect>
+                ) : (
+                  <circle cx={cx(id)} cy={cy(id)} r={R} strokeWidth={1.5}
+                    className={m ? SVG_MARK[m] : pointed ? "fill-ptr/10 stroke-ptr" : "fill-raised stroke-line-strong"}>
+                    <title>{(id === tv.root ? "root" : `'${label}'`) + (end ? ", end of a word" : "") + (m ? `, ${MARK_LABEL[m] ?? m}` : "")}</title>
+                  </circle>
+                )}
+                <text x={cx(id)} y={cy(id) + 4} textAnchor="middle" className="fill-ink font-mono text-xs">{id === tv.root && !calls ? "·" : label}</text>
               </g>
             );
           })}
@@ -521,7 +536,7 @@ export function StructView({ s }: { s: VizStruct }) {
     case "grid": return <GridView s={s} />;
     case "linked": return <LinkedView s={s} />;
     case "tree": return <TreeView s={s} />;
-    case "trie": return <TrieView s={s} />;
+    case "trie": case "calltree": return <TrieView s={s} />;
     case "heap": return <TreeView s={s} extra={heapLabel(s)} />;
     default: return null;
   }

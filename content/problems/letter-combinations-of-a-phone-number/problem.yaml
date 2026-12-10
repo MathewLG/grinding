@@ -1,0 +1,199 @@
+id: letter-combinations-of-a-phone-number
+title: Letter Combinations of a Phone Number
+difficulty: medium
+pattern: backtracking
+subpattern: one choice per position
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/letter-combinations-of-a-phone-number/
+
+statement: |
+  On an old phone keypad, each digit from 2 to 9 stands for some letters: 2 = abc, 3 = def, 4 = ghi, 5 = jkl,
+  6 = mno, 7 = pqrs, 8 = tuv, 9 = wxyz. Given a string `digits` of such digits, return every string you can make by
+  picking one letter for each digit, in order. If `digits` is empty, return an empty list. Any order is fine.
+examples:
+  - input: {digits: "23"}
+    output: [ad, ae, af, bd, be, bf, cd, ce, cf]
+    explanation: "3 letters for 2 times 3 letters for 3: 9 strings."
+  - input: {digits: ""}
+    output: []
+    explanation: "No digits, no combinations."
+  - input: {digits: "7"}
+    output: [p, q, r, s]
+    explanation: "7 and 9 have four letters each."
+constraints:
+  - "0 ≤ digits.length ≤ 8, each digit in 2–9"
+
+signature:
+  fn: letterCombinations
+  params: [{name: digits, type: str}]
+  returns: "List[str]"
+  compare: unordered
+
+recognition: >
+  "All strings made by choosing one option **per position**." That's a tree with one level per digit and one
+  branch per letter; every leaf is an answer. A simple backtracking walk (or an iterative product) lists them.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "One level per digit, one branch per letter; append, recurse, pop."}
+  - {pattern: arrays-hashing, why: "The digit → letters map is a dict, but combining the choices is the real work."}
+  - {pattern: math-geometry, why: "The count is a product of 3s and 4s, but we must list the strings."}
+  - {pattern: graphs, why: "There's no graph to traverse; the choices are independent per position."}
+
+approach_quiz:
+  - question: "How many strings does '79' produce?"
+    options:
+      - {text: "16", correct: true, why: "7 and 9 both have four letters: 4 × 4."}
+      - {text: "9", why: "That assumes three letters per digit; 7 and 9 have four."}
+      - {text: "8", why: "Choices multiply, they don't add."}
+  - question: "What should an empty input return?"
+    options:
+      - {text: "[] (no combinations)", correct: true, why: "The problem defines it that way; a plain backtracking walk would return [''] unless you check."}
+      - {text: "[''] (one empty string)", why: "Mathematically the empty product has one element, but the expected answer here is []."}
+      - {text: "None", why: "The return type is a list."}
+
+lesson:
+  intuition: |
+    For "23": the first letter is a, b or c; for each of those, the second is d, e or f. Write it as a tree: three
+    branches at the root, three under each. The nine leaves, read from the root, are ad, ae, af, bd, …, cf.
+  brute_force: |
+    Nested loops work when you know the number of digits in advance (two digits, two loops). With any number of
+    digits you need either recursion (one level per digit) or an iterative product that grows a list of prefixes.
+  bottleneck: |
+    The only difficulty is the unknown depth. Recursion gives one level per digit automatically.
+  key_insight: |
+    `backtrack(i)` picks a letter for digit i: for each letter of `keys[digits[i]]`, append, recurse with i + 1,
+    pop. At `i == len(digits)`, join path into a string. Handle the empty input first.
+  optimal: |
+    {{solution}}
+
+    - Strings are immutable, so building with a list and `"".join` avoids creating a new string at each level.
+  invariant: |
+    **When backtrack(i) runs, path holds one letter for each of digits[:i].** At i == len(digits) it holds a full
+    combination, and each combination corresponds to exactly one leaf.
+  complexity: |
+    - **Time O(n · 4ⁿ):** up to 4ⁿ combinations (all 7s and 9s), each joined in O(n).
+    - **Space O(n)** for path and recursion, plus the output.
+  edge_cases: |
+    - **Empty digits:** [].
+    - **7 and 9:** four letters each.
+    - **One digit:** its letters, each as a string.
+
+hints:
+  - "Draw the choices for '23' as a tree. What is each level? Each leaf?"
+  - "The number of digits isn't fixed, so you can't hard-code loops. What gives you one level per digit?"
+  - "backtrack(i): if i == len(digits), record ''.join(path); else for each letter of digits[i]: append, backtrack(i + 1), pop. Return [] for empty input."
+pseudocode: |
+  ```
+  if digits is empty: return []
+  backtrack(i):
+    if i == len(digits): record join(path); return
+    for ch in keys[digits[i]]:
+      path.append(ch); backtrack(i + 1); path.pop()
+  ```
+scaffold: |
+  class Solution:
+      def letterCombinations(self, digits: str) -> list[str]:
+          if not digits:
+              return ___
+          keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+                  "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+          out = []
+          path = []
+
+          def backtrack(i):
+              if i == len(digits):
+                  out.append("".join(path))
+                  return
+              for ch in keys[digits[i]]:
+                  path.append(ch)
+                  ___
+                  path.pop()
+
+          backtrack(0)
+          return out
+scaffold_answers: ["[]", "backtrack(i + 1)"]
+
+walkthrough:
+  - title: "The keypad and the empty case"
+    explain: "Map each digit to its letters. An empty input has no combinations."
+    code: |
+      class Solution:
+          def letterCombinations(self, digits: str) -> list[str]:
+              if not digits:
+                  return []  # no digits: no combinations at all
+              keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+                      "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+              # next: one letter per digit
+  - title: "One level per digit"
+    explain: "Choose each letter for digit i, recurse to digit i + 1, undo. A full path is one string."
+    code: |
+      class Solution:
+          def letterCombinations(self, digits: str) -> list[str]:
+              if not digits:
+                  return []  # no digits: no combinations at all
+              keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+                      "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+              out = []
+              path = []
+
+              def backtrack(i):  # choose a letter for digits[i]
+                  if i == len(digits):
+                      out.append("".join(path))  # one letter per digit: a full combination
+                      return
+                  for ch in keys[digits[i]]:
+                      path.append(ch)
+                      backtrack(i + 1)
+                      path.pop()
+
+              backtrack(0)
+              return out
+
+complexity:
+  solution: {time: "O(n · 4ⁿ)", space: "O(n) besides the output"}
+
+faq:
+  - q: "Is there an iterative version?"
+    a: "Start with [''] and, for each digit, replace the list by every prefix + letter. Same complexity; or use itertools.product."
+  - q: "Why does the empty case need special handling?"
+    a: "The recursion would record the empty path once, giving ['']. The problem asks for []."
+follow_ups:
+  - q: "Only return combinations that are real words."
+    a: "Prune with a trie of the dictionary: stop a branch when the prefix isn't in the trie."
+key_points:
+  - "One tree level per digit, one branch per letter."
+  - "Append, recurse, pop; join at the leaf."
+  - "7 and 9 have four letters."
+  - "Empty input → []."
+
+tests:
+  - {input: {digits: "23"}, tags: [basic, undo], visible: true}
+  - {input: {digits: ""}, tags: [empty], visible: true}
+  - {input: {digits: "7"}, tags: [four-letters], visible: true}
+  - {input: {digits: "9"}, tags: [four-letters]}
+  - {input: {digits: "2"}, tags: [basic]}
+  - {input: {digits: "79"}, tags: [four-letters, undo]}
+  - {input: {digits: "456"}, tags: [basic, undo]}
+  - {generated: {n: 8, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 150}
+
+viz_inputs:
+  - {label: "Example 1", input: {digits: "23"}}
+  - {label: "A four-letter key", input: {digits: "72"}}
+
+common_mistakes:
+  - id: empty-gives-blank
+    file: mutants/empty_gives_blank.py
+    tags: [empty]
+    message: "For empty digits the recursion records the empty path once and returns [''] instead of []."
+    fix_hint: "Return [] right away when digits is empty."
+  - id: three-letters-each
+    file: mutants/three_letters_each.py
+    tags: [four-letters]
+    message: "7 is pqrs and 9 is wxyz: four letters each, so 's' and 'z' combinations are missing."
+    fix_hint: "Use 'pqrs' for 7 and 'wxyz' for 9."
+  - id: no-pop
+    file: mutants/no_pop.py
+    tags: [undo]
+    message: "The chosen letter is never popped, so path keeps growing and later combinations contain leftovers."
+    fix_hint: "path.pop() after the recursive call."

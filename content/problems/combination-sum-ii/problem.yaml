@@ -1,0 +1,229 @@
+id: combination-sum-ii
+title: Combination Sum II
+difficulty: medium
+pattern: backtracking
+subpattern: combinations with duplicates
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/combination-sum-ii/
+
+statement: |
+  Given a list of positive integers `candidates` (values **may repeat**) and a positive `target`, return every
+  distinct combination of candidates that sums to `target`, using each element of the list **at most once**. Two
+  combinations are the same if they contain the same values with the same multiplicities; list each once, in any
+  order.
+examples:
+  - input: {candidates: [10, 1, 2, 7, 6, 1, 5], target: 8}
+    output: [[1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]
+    explanation: "[1, 7] can be built with either 1, but it's listed once. [1, 1, 6] uses both 1s, which is allowed."
+  - input: {candidates: [2, 5, 2, 1, 2], target: 5}
+    output: [[1, 2, 2], [5]]
+  - input: {candidates: [3, 3], target: 9}
+    output: []
+    explanation: "Each 3 can be used once, so the most we can reach is 6."
+constraints:
+  - "1 ≤ candidates.length ≤ 100, 1 ≤ candidates[i] ≤ 50"
+  - "1 ≤ target ≤ 30"
+
+signature:
+  fn: combinationSum2
+  params: [{name: candidates, type: "List[int]"}, {name: target, type: int}]
+  returns: "List[List[int]]"
+  compare: unordered_deep
+
+recognition: >
+  Combination Sum with two twists: each element **once**, and **repeated values** in the input that must not
+  produce repeated combinations. Sort so equal values are adjacent, then at each position of the combination try
+  each distinct value only once.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Choose, recurse with j + 1, undo; skip equal siblings to avoid duplicate combinations; break on overshoot."}
+  - {pattern: arrays-hashing, why: "Deduplicating the results with a set of tuples works but generates the duplicates first, which can be exponentially many."}
+  - {pattern: dp-2d, why: "A DP could count subsets with a given sum, but listing distinct combinations still needs a search."}
+  - {pattern: two-pointers, why: "Two pointers solve fixed-size sums like 3Sum, not combinations of any size."}
+
+approach_quiz:
+  - question: "Sorted candidates [1, 1, 2, 5, 6, 7, 10], target 8. At the first position, why skip the second 1?"
+    options:
+      - {text: "Starting with the second 1 builds exactly the combinations that starting with the first 1 already built", correct: true, why: "Everything reachable after the second 1 is also reachable after the first."}
+      - {text: "Because 1 can't be used twice", why: "[1, 1, 6] uses both 1s: that's the first 1 followed by the second one deeper in the path."}
+      - {text: "Because 1 is too small", why: "Size has nothing to do with it; it's about equal siblings."}
+  - question: "Which condition skips duplicates correctly?"
+    options:
+      - {text: "j > start and candidates[j] == candidates[j − 1]", correct: true, why: "It only skips equal values at the same position (siblings), never deeper ones."}
+      - {text: "j > 0 and candidates[j] == candidates[j − 1]", why: "This also skips the second 1 deeper in the path, losing [1, 1, 6]."}
+      - {text: "candidates[j] in path", why: "That forbids using two equal values at all."}
+
+lesson:
+  intuition: |
+    Sorted: [1, 1, 2, 5, 6, 7, 10], target 8. The first value of a combination can be 1, 2, 5, 6, 7 or 10.
+    "Starting with the first 1" and "starting with the second 1" lead to the same set of combinations, so try
+    the value 1 only once at that position. But once a 1 is in the path, the next position may still be the
+    other 1: [1, 1, 6] is valid.
+  brute_force: |
+    Run Combination Sum with j + 1 and put each sorted result in a set to remove duplicates. With many repeated
+    values the search explores the same combinations over and over (with fifty 1s, choosing "three 1s" happens
+    C(50, 3) = 19 600 times) before the set throws the copies away.
+  bottleneck: |
+    The duplicates come from choosing **equal values at the same position** of the combination. Skipping an equal
+    sibling at the same depth removes them at the source, without needing a set.
+  key_insight: |
+    - Sort the candidates.
+    - In `backtrack(start, remaining)`, loop j from start:
+      - if `j > start` and `candidates[j] == candidates[j − 1]`: **continue** (equal sibling);
+      - if `candidates[j] > remaining`: **break**;
+      - otherwise append, recurse with **j + 1**, pop.
+  optimal: |
+    {{solution}}
+
+    - `j > start` (not `j > 0`): the first copy at each position is allowed, so [1, 1, 6] survives.
+  invariant: |
+    **At each depth, the loop tries each distinct value at most once, and path uses strictly increasing indices.**
+    So every combination (a multiset) is built from one canonical choice of indices, exactly once.
+  complexity: |
+    - **Time O(2ⁿ · n)** in the worst case (every subset), far less in practice thanks to the break and the skip.
+    - **Space O(n)** for path and recursion, plus the output.
+  edge_cases: |
+    - **All values equal** ([3, 3], target 9): no combination.
+    - **A value used twice from two copies** ([1, 1, 6]): allowed.
+    - **Target smaller than every candidate:** the first loop breaks immediately.
+
+hints:
+  - "Where do duplicate combinations come from, if the input has equal values?"
+  - "Sort. At one position of the combination, would trying the second copy of a value give anything new?"
+  - "Loop j from start; continue if j > start and candidates[j] == candidates[j − 1]; break if too big; recurse with j + 1."
+pseudocode: |
+  ```
+  sort candidates
+  backtrack(start, remaining):
+    if remaining == 0: record copy of path; return
+    for j in start..n-1:
+      if j > start and cand[j] == cand[j-1]: continue
+      if cand[j] > remaining: break
+      path.append(cand[j]); backtrack(j + 1, remaining - cand[j]); path.pop()
+  ```
+scaffold: |
+  class Solution:
+      def combinationSum2(self, candidates: list[int], target: int) -> list[list[int]]:
+          candidates = sorted(candidates)
+          out = []
+          path = []
+
+          def backtrack(start, remaining):
+              if remaining == 0:
+                  out.append(path[:])
+                  return
+              for j in range(start, len(candidates)):
+                  c = candidates[j]
+                  if ___:
+                      continue
+                  if c > remaining:
+                      break
+                  path.append(c)
+                  backtrack(___, remaining - c)
+                  path.pop()
+
+          backtrack(0, target)
+          return out
+scaffold_answers: ["j > start and c == candidates[j - 1]", "j + 1"]
+
+walkthrough:
+  - title: "Combination Sum, each element once"
+    explain: "Same search as Combination Sum, but recurse with j + 1 so an element can't be reused."
+    code: |
+      class Solution:
+          def combinationSum2(self, candidates: list[int], target: int) -> list[list[int]]:
+              candidates = sorted(candidates)  # equal values become neighbours
+              out = []
+              path = []
+
+              def backtrack(start, remaining):  # extend path using candidates[start:], each index at most once
+                  if remaining == 0:
+                      out.append(path[:])
+                      return
+                  for j in range(start, len(candidates)):
+                      c = candidates[j]
+                      if c > remaining:
+                          break  # sorted: every later candidate is too big as well
+                      path.append(c)
+                      backtrack(j + 1, remaining - c)  # j + 1: each candidate is used at most once
+                      path.pop()
+
+              backtrack(0, target)
+              return out
+  - title: "Skip equal siblings"
+    explain: "After sorting, an equal value at the same position (j > start) would only repeat combinations already found."
+    code: |
+      class Solution:
+          def combinationSum2(self, candidates: list[int], target: int) -> list[list[int]]:
+              candidates = sorted(candidates)  # equal values become neighbours
+              out = []
+              path = []
+
+              def backtrack(start, remaining):  # extend path using candidates[start:], each index at most once
+                  if remaining == 0:
+                      out.append(path[:])
+                      return
+                  for j in range(start, len(candidates)):
+                      c = candidates[j]
+                      if j > start and c == candidates[j - 1]:
+                          continue  # this value was already tried in this position: same combinations again
+                      if c > remaining:
+                          break  # sorted: every later candidate is too big as well
+                      path.append(c)
+                      backtrack(j + 1, remaining - c)  # j + 1: each candidate is used at most once
+                      path.pop()
+
+              backtrack(0, target)
+              return out
+
+complexity:
+  solution: {time: "O(n · 2ⁿ) worst case", space: "O(n)"}
+
+faq:
+  - q: "Why is the check j > start and not j > 0?"
+    a: "j == start is the first option at this position, always allowed. j > 0 would also block a second copy deeper in the path, losing combinations like [1, 1, 6]."
+  - q: "Can I just deduplicate with a set at the end?"
+    a: "It gives the right answer but can be exponentially slower with many repeated values: the search still visits every duplicate."
+follow_ups:
+  - q: "Each value may be used any number of times."
+    a: "Combination Sum: distinct candidates, recurse with j."
+  - q: "Combinations of exactly k numbers from 1..9 (Combination Sum III)."
+    a: "Same loop over 1..9 with j + 1, plus a stop when len(path) == k."
+key_points:
+  - "Sort so equal values are adjacent."
+  - "Skip equal siblings: j > start and c == candidates[j − 1]."
+  - "Recurse with j + 1 (each element once)."
+  - "Break when a candidate overshoots."
+
+tests:
+  - {input: {candidates: [10, 1, 2, 7, 6, 1, 5], target: 8}, tags: [basic, dup-siblings, repeat-use], visible: true}
+  - {input: {candidates: [2, 5, 2, 1, 2], target: 5}, tags: [dup-siblings, repeat-use], visible: true}
+  - {input: {candidates: [3, 3], target: 9}, tags: [none, once], visible: true}
+  - {input: {candidates: [1, 1, 1], target: 2}, tags: [dup-siblings, repeat-use]}
+  - {input: {candidates: [4], target: 8}, tags: [once]}
+  - {input: {candidates: [2, 3, 4], target: 6}, tags: [once, basic]}
+  - {input: {candidates: [1, 2, 1, 2, 1], target: 3}, tags: [dup-siblings, repeat-use]}
+  - {generated: {n: 80, target: 30, hi: 6, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {candidates: [2, 5, 2, 1, 2], target: 5}}
+  - {label: "Example 1", input: {candidates: [10, 1, 2, 7, 6, 1, 5], target: 8}}
+
+common_mistakes:
+  - id: no-skip
+    file: mutants/no_skip.py
+    tags: [dup-siblings]
+    message: "Equal values at the same position aren't skipped, so the same combination is listed once per copy ([1, 7] twice in example 1)."
+    fix_hint: "After sorting, continue when j > start and candidates[j] == candidates[j − 1]."
+  - id: skips-equal-values-deeper
+    file: mutants/skips_equal_values_deeper.py
+    tags: [repeat-use]
+    message: "Checking j > 0 instead of j > start also skips the second copy deeper in the path, so combinations that use a value twice ([1, 1, 6]) are lost."
+    fix_hint: "Only skip when j > start."
+  - id: reuses-index
+    file: mutants/reuses_index.py
+    tags: [once]
+    message: "Recursing with j lets the same element be used again: [3, 3, 3] appears for target 9 although there are only two 3s."
+    fix_hint: "Recurse with j + 1."

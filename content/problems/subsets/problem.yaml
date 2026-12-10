@@ -1,0 +1,204 @@
+id: subsets
+title: Subsets
+difficulty: medium
+pattern: backtracking
+subpattern: include or exclude
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/subsets/
+
+statement: |
+  Given a list `nums` of **distinct** integers, return every subset of it (the power set), including the empty
+  subset and `nums` itself. Each subset must appear once; the order of subsets, and of the values inside a subset,
+  doesn't matter.
+examples:
+  - input: {nums: [1, 2, 3]}
+    output: [[1, 2, 3], [1, 2], [1, 3], [1], [2, 3], [2], [3], []]
+    explanation: "Each of the 3 values is in or out: 2³ = 8 subsets."
+  - input: {nums: [0]}
+    output: [[0], []]
+  - input: {nums: []}
+    output: [[]]
+    explanation: "The empty list still has one subset: the empty one."
+constraints:
+  - "0 ≤ nums.length ≤ 16"
+  - "-10 ≤ nums[i] ≤ 10, all distinct"
+
+signature:
+  fn: subsets
+  params: [{name: nums, type: "List[int]"}]
+  returns: "List[List[int]]"
+  compare: unordered_deep
+
+recognition: >
+  "Return **all** subsets." Every subset is a sequence of yes/no decisions, one per element, so the answers are the
+  leaves of a binary decision tree. Walking that tree with one shared path that you extend and undo is
+  backtracking.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Decide take/skip for each element in turn; each leaf of the decision tree is one subset."}
+  - {pattern: bit-manipulation, why: "Counting from 0 to 2ⁿ − 1 and reading the bits also lists every subset; a valid alternative, but backtracking generalizes to the harder variants."}
+  - {pattern: dp-1d, why: "There's nothing to optimize or count; we must list every subset."}
+  - {pattern: two-pointers, why: "No pair of positions to move; the answer is exponential in size."}
+
+approach_quiz:
+  - question: "Why append path[:] (a copy) and not path?"
+    options:
+      - {text: "path keeps changing; without a copy every stored subset is the same list, empty at the end", correct: true, why: "The undo steps pop everything off path by the time the search finishes."}
+      - {text: "path[:] sorts the subset", why: "Slicing copies; it doesn't sort."}
+      - {text: "It doesn't matter", why: "It does: the output would be 2ⁿ references to one empty list."}
+  - question: "After exploring 'take nums[i]', what must happen before exploring 'skip nums[i]'?"
+    options:
+      - {text: "Pop nums[i] off path", correct: true, why: "The skip branch must start from the same path the take branch started from."}
+      - {text: "Clear path", why: "That would also lose the decisions made for earlier elements."}
+      - {text: "Nothing", why: "Then the 'skip' branch would still contain nums[i]."}
+
+lesson:
+  intuition: |
+    For [1, 2, 3], ask three questions in order: is 1 in? is 2 in? is 3 in? Two answers each, so 2 · 2 · 2 = 8
+    subsets. Draw it as a tree: the root has the branches "take 1" and "skip 1", each of those branches on 2, and
+    so on. After three levels, each of the 8 leaves spells one subset, e.g. take, skip, take = [1, 3].
+  brute_force: |
+    There's no faster way to list 2ⁿ subsets than to produce them, so the "brute force" here is already optimal
+    in order of growth. The skill is generating each subset exactly once, cleanly. (Counting from 0 to 2ⁿ − 1 and
+    taking the elements whose bit is set is the other classic way.)
+  bottleneck: |
+    The risk isn't speed but correctness: forgetting to copy, forgetting to undo, or recording partial paths.
+    Keeping one shared path and following choose → explore → un-choose avoids all three.
+  key_insight: |
+    `backtrack(i)` decides element i:
+    - If `i == len(nums)`, every element is decided: record a **copy** of path.
+    - Otherwise **take** it: append, recurse with i + 1, then **pop** (undo).
+    - Then **skip** it: recurse with i + 1.
+  optimal: |
+    {{solution}}
+
+    - Only leaves (i == len(nums)) record a subset, so each subset appears exactly once.
+  invariant: |
+    **When backtrack(i) is called, path holds exactly the chosen elements among nums[:i], in order**, and it holds
+    the same thing again when the call returns. That's why the skip branch can reuse path after the pop.
+  complexity: |
+    - **Time O(n · 2ⁿ):** 2ⁿ leaves, each copying a path of up to n elements. The 2ⁿ⁺¹ − 1 calls add O(2ⁿ).
+    - **Space O(n)** for path and the recursion, plus the O(n · 2ⁿ) output.
+  edge_cases: |
+    - **Empty nums:** one subset, [].
+    - **One element:** [[x], []].
+    - **Negative values:** nothing special; values are only copied.
+
+hints:
+  - "For each element there are two options. How many subsets are there, and what tree do the options form?"
+  - "Walk the tree depth-first with one list `path`. What do you do with path at a leaf? After exploring a branch?"
+  - "backtrack(i): if i == n, record path[:]; else append nums[i], backtrack(i + 1), pop, backtrack(i + 1)."
+pseudocode: |
+  ```
+  backtrack(i):
+    if i == n: out.append(copy of path); return
+    path.append(nums[i]); backtrack(i + 1)   # take
+    path.pop();           backtrack(i + 1)   # skip
+  backtrack(0)
+  ```
+scaffold: |
+  class Solution:
+      def subsets(self, nums: list[int]) -> list[list[int]]:
+          out = []
+          path = []
+
+          def backtrack(i):
+              if i == len(nums):
+                  out.append(___)
+                  return
+              path.append(nums[i])
+              backtrack(i + 1)
+              ___
+              backtrack(i + 1)
+
+          backtrack(0)
+          return out
+scaffold_answers: ["path[:]", "path.pop()"]
+
+walkthrough:
+  - title: "A leaf is a finished decision"
+    explain: "backtrack(i) is responsible for nums[i:]. When i reaches the end, path is one complete subset: store a copy."
+    code: |
+      class Solution:
+          def subsets(self, nums: list[int]) -> list[list[int]]:
+              out = []
+              path = []
+
+              def backtrack(i):  # decide, one by one, whether each of nums[i:] joins path
+                  if i == len(nums):
+                      out.append(path[:])  # every element is decided: record a copy (path keeps changing)
+                      return
+                  # next: take or skip nums[i]
+
+              backtrack(0)
+              return out
+  - title: "Take, undo, skip"
+    explain: "Append nums[i] and explore; pop it to restore path; then explore without it."
+    code: |
+      class Solution:
+          def subsets(self, nums: list[int]) -> list[list[int]]:
+              out = []
+              path = []
+
+              def backtrack(i):  # decide, one by one, whether each of nums[i:] joins path
+                  if i == len(nums):
+                      out.append(path[:])  # every element is decided: record a copy (path keeps changing)
+                      return
+                  path.append(nums[i])  # choice 1: take nums[i]...
+                  backtrack(i + 1)  # ...and decide the rest with it
+                  path.pop()  # undo the choice
+                  backtrack(i + 1)  # choice 2: skip nums[i]
+
+              backtrack(0)
+              return out
+
+complexity:
+  solution: {time: "O(n · 2ⁿ)", space: "O(n) besides the output"}
+
+faq:
+  - q: "Isn't there a loop-based version?"
+    a: "Yes: start with [[]] and, for each x, add x to a copy of every subset so far. Same O(n · 2ⁿ); the backtracking shape carries over to Combination Sum, Permutations and friends."
+  - q: "Why does the order of the output not matter?"
+    a: "The problem asks for a set of subsets. The checker compares them ignoring order (also inside each subset)."
+follow_ups:
+  - q: "nums may contain duplicates."
+    a: "Subsets II: sort, and when skipping a value, skip all its copies, so equal values are only chosen in one way."
+  - q: "Only subsets of size k."
+    a: "That's combinations: stop when len(path) == k, and prune when not enough elements remain."
+key_points:
+  - "Each element: take or skip → a binary decision tree with 2ⁿ leaves."
+  - "Choose → explore → un-choose, on one shared path."
+  - "Record a copy of path at the leaves only."
+  - "O(n · 2ⁿ)."
+
+tests:
+  - {input: {nums: [1, 2, 3]}, tags: [basic, copy, undo, leaf-only], visible: true}
+  - {input: {nums: [0]}, tags: [single, leaf-only], visible: true}
+  - {input: {nums: []}, tags: [empty], visible: true}
+  - {input: {nums: [5, -1]}, tags: [basic, copy, undo, negatives]}
+  - {input: {nums: [4, 7, 1, 9]}, tags: [basic, undo, leaf-only]}
+  - {input: {nums: [-3, 0, 3]}, tags: [basic, copy]}
+  - {generated: {n: 16, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 150}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 3]}}
+  - {label: "Two values", input: {nums: [5, -1]}}
+
+common_mistakes:
+  - id: no-copy
+    file: mutants/no_copy.py
+    tags: [copy]
+    message: "path itself is appended, so every stored subset is the same list, and it is empty when the search ends."
+    fix_hint: "Append path[:] (a copy)."
+  - id: no-undo
+    file: mutants/no_undo.py
+    tags: [undo]
+    message: "The taken value is never popped, so the 'skip' branch still contains it and later subsets pile up values."
+    fix_hint: "path.pop() after exploring the take branch."
+  - id: records-every-call
+    file: mutants/records_every_call.py
+    tags: [leaf-only]
+    message: "Recording path at every call, not just at the leaves, stores partial decisions too: subsets appear several times."
+    fix_hint: "Only record when i == len(nums)."
