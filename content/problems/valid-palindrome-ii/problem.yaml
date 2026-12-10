@@ -1,0 +1,184 @@
+id: valid-palindrome-ii
+title: Valid Palindrome II
+difficulty: easy
+pattern: two-pointers
+subpattern: converging pointers with one skip
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/valid-palindrome-ii/
+
+statement: |
+  Return `True` if the string `s` can become a palindrome after deleting **at most one** character.
+examples:
+  - input: {s: "aba"}
+    output: true
+  - input: {s: "abca"}
+    output: true
+    explanation: "Delete 'b' or 'c'."
+  - input: {s: "abc"}
+    output: false
+constraints:
+  - "1 ≤ s.length ≤ 10^5"
+  - "s contains lowercase English letters."
+
+signature:
+  fn: validPalindrome
+  params: [{name: s, type: str}]
+  returns: bool
+
+recognition: >
+  A palindrome check is two pointers moving inward. "Delete at most one" means the **first** mismatch is the only
+  place a deletion can help, and there are just two choices there: drop the left letter or the right one.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "Compare from both ends; at the first mismatch, try the two possible deletions."}
+  - {pattern: dp-2d, why: "DP handles 'delete up to k', but for k = 1 two pointers are enough."}
+  - {pattern: arrays-hashing, why: "Letter counts can't tell you about order."}
+  - {pattern: backtracking, why: "There are only two branches, each checked linearly; no search tree is needed."}
+
+approach_quiz:
+  - question: "At the first mismatch s[l] ≠ s[r], what do you check?"
+    options:
+      - {text: "Whether s[l+1..r] or s[l..r-1] is a palindrome", correct: true, why: "One of the two mismatched letters must be the deleted one."}
+      - {text: "Only s[l+1..r]", why: "The extra letter may be on the right side."}
+      - {text: "Skip the left letter and keep going with the same loop", why: "That commits to one side without checking the other."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(n)", correct: true, why: "One pass, plus at most two linear checks."}
+      - {text: "O(n²)", why: "That's trying every deletion."}
+      - {text: "O(n log n)", why: "Nothing is sorted."}
+
+lesson:
+  intuition: |
+    Walk inward from both ends. While the letters match, nothing needs deleting. At the **first** mismatch, say
+    `a…b`, one of those two letters has to go, because every pair outside them already matched.
+  brute_force: |
+    Try deleting each character and test whether the rest is a palindrome.
+
+    {{brute}}
+  bottleneck: |
+    n deletions, each followed by an O(n) palindrome check: **O(n²)**, about 10¹⁰ character comparisons for n = 10⁵.
+  key_insight: |
+    Deleting a letter **outside** the first mismatch can't fix it: the mismatched pair would still face each other.
+    So only two deletions are worth checking, and each is one linear palindrome check of the remaining middle part.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Everything outside `[l, r]` already pairs up.** At the first mismatch, the deleted letter must be `s[l]` or
+    `s[r]`; checking both middle parts covers every possibility.
+  complexity: |
+    - **Time O(n):** the outer walk plus at most two inner checks, each over the untouched middle.
+    - **Space O(1).**
+  edge_cases: |
+    - **Already a palindrome:** no deletion needed, true.
+    - **The extra letter is on the right** (`"cbbcc"`): skipping the left letter fails, skipping the right one works.
+    - **Two mismatches** (`"abc"`): one deletion isn't enough.
+
+hints:
+  - "Start like a normal palindrome check from both ends. Where could a deletion possibly help?"
+  - "At the first mismatch, which letters are candidates for deletion?"
+  - "Check whether s[l+1..r] or s[l..r-1] is a palindrome."
+pseudocode: |
+  ```
+  l, r = 0, n - 1
+  while l < r:
+      if s[l] != s[r]:
+          return is_pal(l+1, r) or is_pal(l, r-1)
+      l += 1; r -= 1
+  return True
+  ```
+scaffold: |
+  class Solution:
+      def validPalindrome(self, s: str) -> bool:
+          def is_pal(l, r):
+              while l < r:
+                  if s[l] != s[r]:
+                      return False  # this deletion fails
+                  l, r = l + 1, r - 1
+              return True  # the rest is a palindrome
+
+          l, r = 0, len(s) - 1
+          while l < r:
+              if s[l] != s[r]:
+                  return ___
+              l, r = l + 1, r - 1  # both ends match
+          return True  # no mismatch at all
+scaffold_answers: ["is_pal(l + 1, r) or is_pal(l, r - 1)"]
+
+walkthrough:
+  - title: "A helper for the middle part"
+    explain: "An ordinary two-pointer palindrome check on s[l..r]."
+    code: |
+      class Solution:
+          def validPalindrome(self, s: str) -> bool:
+              def is_pal(l, r):
+                  while l < r:
+                      if s[l] != s[r]:
+                          return False  # this deletion fails
+                      l, r = l + 1, r - 1
+                  return True  # the rest is a palindrome
+  - title: "Walk inward; at the first mismatch, try both deletions"
+    explain: "Matching ends need nothing. The first mismatch decides: skip the left letter or the right one."
+    code: |
+      class Solution:
+          def validPalindrome(self, s: str) -> bool:
+              def is_pal(l, r):
+                  while l < r:
+                      if s[l] != s[r]:
+                          return False  # this deletion fails
+                      l, r = l + 1, r - 1
+                  return True  # the rest is a palindrome
+
+              l, r = 0, len(s) - 1
+              while l < r:
+                  if s[l] != s[r]:
+                      return is_pal(l + 1, r) or is_pal(l, r - 1)
+                  l, r = l + 1, r - 1  # both ends match
+              return True  # no mismatch at all
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why not skip one letter and keep the same loop going?"
+    a: "Because you'd have to guess which side to skip. `abccbxa`-style strings need the right side, others the left; checking both is what makes it correct."
+  - q: "Do the checks repeat work?"
+    a: "Each runs only over the middle part between the mismatch, so the total stays O(n)."
+follow_ups:
+  - q: "What if you may delete up to k characters?"
+    a: "Use DP: the minimum deletions to make s[i..j] a palindrome (n − longest palindromic subsequence), and compare with k. O(n²)."
+key_points:
+  - "Two pointers from both ends, like a normal palindrome check."
+  - "Only the first mismatch matters: one of its two letters must be deleted."
+  - "Check both s[l+1..r] and s[l..r-1]."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {s: "aba"}, tags: [already], visible: true}
+  - {input: {s: "abca"}, tags: [basic], visible: true}
+  - {input: {s: "abc"}, tags: [two-deletions], visible: true}
+  - {input: {s: "cbbcc"}, tags: [skip-right]}
+  - {input: {s: "ccbbc"}, tags: [skip-left]}
+  - {input: {s: "a"}, tags: [single]}
+  - {input: {s: "abbca"}, tags: [two-deletions]}
+  - {input: {s: "aguokepatgbnvfqmgmlcupuufxoohdfpgjdmysgvhmvffcnqxjjxqncffvmhvgsymdjgpfdhooxfuupuculmgmqfvnbgtapekouga"}, tags: [skip-right]}
+  - {generated: {n: 100000, seed: 6, extra: 1, alphabet: 2}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 80}
+
+viz_inputs:
+  - {label: "Example 2", input: {s: "abca"}}
+  - {label: "Skip the right letter", input: {s: "cbbcc"}}
+  - {label: "Not fixable", input: {s: "abbca"}}
+
+common_mistakes:
+  - id: only-skip-left
+    file: mutants/only_skip_left.py
+    tags: [skip-right]
+    message: "At a mismatch you only try deleting the **left** letter. Sometimes the extra letter is on the right (`\"cbbcc\"`)."
+    fix_hint: "Return `is_pal(l + 1, r) or is_pal(l, r - 1)`."
+  - id: skip-and-continue
+    file: mutants/skip_and_continue.py
+    tags: [skip-right]
+    message: "You commit to skipping one side and carry on, without checking whether skipping the other side would work."
+    fix_hint: "At the first mismatch, check both possible deletions completely."

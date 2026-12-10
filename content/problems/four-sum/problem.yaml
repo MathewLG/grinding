@@ -1,0 +1,216 @@
+id: four-sum
+title: 4Sum
+difficulty: medium
+pattern: two-pointers
+subpattern: fix some, scan the rest
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/4sum/
+
+statement: |
+  Return every **distinct** group of four values `[a, b, c, d]`, taken from four different positions of `nums`,
+  with `a + b + c + d == target`. Two groups are the same if they hold the same values. The groups, and the values
+  inside each one, can be in any order.
+examples:
+  - input: {nums: [1, 0, -1, 0, -2, 2], target: 0}
+    output: [[-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]
+  - input: {nums: [2, 2, 2, 2, 2], target: 8}
+    output: [[2, 2, 2, 2]]
+constraints:
+  - "1 ≤ nums.length ≤ 200"
+  - "-10^9 ≤ nums[i], target ≤ 10^9"
+
+signature:
+  fn: fourSum
+  params: [{name: nums, type: "List[int]"}, {name: target, type: int}]
+  returns: "List[List[int]]"
+  compare: unordered_deep
+
+recognition: >
+  **k-Sum with distinct answers**: sort, fix the first k - 2 numbers with loops (skipping repeats), and finish
+  with the two-pointer scan of Two Sum II. It's 3Sum with one more loop.
+
+pattern_quiz:
+  - {pattern: two-pointers, correct: true, why: "After fixing two numbers, the last two come from a sorted two-pointer scan."}
+  - {pattern: arrays-hashing, why: "Pair sums in a hash map work, but removing duplicate groups gets messy; sorting handles it cleanly."}
+  - {pattern: backtracking, why: "Choosing 4 of n by recursion is O(n⁴) unless you add the two-pointer finish anyway."}
+  - {pattern: sliding-window, why: "The four values aren't contiguous."}
+
+approach_quiz:
+  - question: "How do you avoid reporting [-2, 0, 0, 2] twice?"
+    options:
+      - {text: "Skip a value equal to the previous one at each fixed position, and move l past repeats after a match", correct: true, why: "In sorted order equal values are adjacent and would rebuild the same group."}
+      - {text: "Put every group in a set at the end", why: "It works, but you'd still generate all duplicates first; skipping is cleaner and faster."}
+      - {text: "Remove duplicates from nums first", why: "That loses groups like [2, 2, 2, 2] that use a value several times."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(n³)", correct: true, why: "O(n²) pairs (i, j), each with an O(n) scan."}
+      - {text: "O(n²)", why: "That's 3Sum."}
+      - {text: "O(n⁴)", why: "That's trying all quadruples."}
+
+lesson:
+  intuition: |
+    You already know 3Sum: fix one number, then two pointers find the other two. 4Sum is the same with one more
+    fixed number. Fix `nums[i]` and `nums[j]`, and the question becomes "which two numbers to the right add up to
+    `target - nums[i] - nums[j]`?"
+  brute_force: |
+    Try every group of four positions and keep the sorted groups in a set.
+
+    {{brute}}
+  bottleneck: |
+    That's **O(n⁴)** groups: with n = 100, about 4 million, almost all of them useless.
+  key_insight: |
+    **Sorting turns the innermost two loops into one linear scan.** With `l` and `r` at both ends of the rest, a sum
+    that's too small moves `l` right and a sum that's too big moves `r` left, so each `(i, j)` costs O(n), not O(n²).
+    Sorting also puts equal values next to each other, so you skip repeats instead of de-duplicating at the end.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **During a scan, no pair outside `[l, r]` can complete the current `(i, j)`.** A pair with `nums[l]` dropped was
+    too small even with the biggest partner; a pair with `nums[r]` dropped was too big even with the smallest.
+  complexity: |
+    - **Time O(n³):** n²/2 choices of `(i, j)` times an O(n) scan. The sort's O(n log n) is smaller.
+    - **Space O(1)** besides the output and the sort.
+  edge_cases: |
+    - **Same value four times** (`[2, 2, 2, 2, 2]`, target 8): exactly one group.
+    - **Fewer than four numbers:** no groups.
+    - **Big values:** Python ints don't overflow; in Java or C++, add in 64-bit.
+
+hints:
+  - "This is 3Sum plus one more number. How did 3Sum work?"
+  - "Sort. Fix nums[i] and nums[j], then find the last two with l and r moving inward."
+  - "Skip nums[i] equal to nums[i-1], nums[j] equal to nums[j-1] (for j > i+1), and move l past repeats after a match."
+pseudocode: |
+  ```
+  sort nums
+  for i: skip if nums[i] == nums[i-1]
+    for j > i: skip if j > i+1 and nums[j] == nums[j-1]
+      l, r = j + 1, n - 1
+      while l < r:
+        total = nums[i] + nums[j] + nums[l] + nums[r]
+        if total < target: l++
+        elif total > target: r--
+        else: record; l++; skip repeated nums[l]
+  ```
+scaffold: |
+  class Solution:
+      def fourSum(self, nums: List[int], target: int) -> List[List[int]]:
+          nums.sort()
+          n = len(nums)
+          out = []
+          for i in range(n - 3):
+              if i > 0 and nums[i] == nums[i - 1]:
+                  continue  # same first number
+              for j in range(i + 1, n - 2):
+                  if ___:
+                      continue  # same second number
+                  l, r = j + 1, n - 1
+                  while l < r:
+                      total = nums[i] + nums[j] + nums[l] + nums[r]
+                      if total < target:
+                          l += 1
+                      elif total > target:
+                          r -= 1
+                      else:
+                          out.append([nums[i], nums[j], nums[l], nums[r]])
+                          l += 1
+                          while ___:
+                              l += 1  # skip repeated third numbers
+          return out
+scaffold_answers: ["j > i + 1 and nums[j] == nums[j - 1]", "l < r and nums[l] == nums[l - 1]"]
+
+walkthrough:
+  - title: "Sort, then fix two numbers"
+    explain: "Two loops pick nums[i] and nums[j], each skipping a value that was already tried at that position."
+    code: |
+      class Solution:
+          def fourSum(self, nums: List[int], target: int) -> List[List[int]]:
+              nums.sort()
+              n = len(nums)
+              out = []
+              for i in range(n - 3):
+                  if i > 0 and nums[i] == nums[i - 1]:
+                      continue  # same first number
+                  for j in range(i + 1, n - 2):
+                      if j > i + 1 and nums[j] == nums[j - 1]:
+                          continue  # same second number
+  - title: "Two pointers for the last two"
+    explain: "Steer by the sum. After a match, move l past equal values so the same group isn't recorded again."
+    code: |
+      class Solution:
+          def fourSum(self, nums: List[int], target: int) -> List[List[int]]:
+              nums.sort()
+              n = len(nums)
+              out = []
+              for i in range(n - 3):
+                  if i > 0 and nums[i] == nums[i - 1]:
+                      continue  # same first number
+                  for j in range(i + 1, n - 2):
+                      if j > i + 1 and nums[j] == nums[j - 1]:
+                          continue  # same second number
+                      l, r = j + 1, n - 1
+                      while l < r:
+                          total = nums[i] + nums[j] + nums[l] + nums[r]
+                          if total < target:
+                              l += 1
+                          elif total > target:
+                              r -= 1
+                          else:
+                              out.append([nums[i], nums[j], nums[l], nums[r]])
+                              l += 1
+                              while l < r and nums[l] == nums[l - 1]:
+                                  l += 1  # skip repeated third numbers
+              return out
+
+complexity:
+  solution: {time: "O(n³)", space: "O(1)"}
+  brute: {time: "O(n⁴)", space: "O(n)"}
+
+faq:
+  - q: "Why `j > i + 1` and not `j > 0` in the second skip?"
+    a: "The first j after i must always be tried, even if it equals nums[i]: [2, 2, 2, 2] uses the value 2 at both fixed positions."
+  - q: "Do I need to skip repeats of r too?"
+    a: "No. After l moves past its repeats, any match with the old r would need the old nums[l] again, so r's repeats can't create a duplicate."
+follow_ups:
+  - q: "k-Sum for any k?"
+    a: "Recurse: kSum(start, k, target) fixes one number (skipping repeats) and calls (k-1)Sum on the rest, with the two-pointer scan as the base case k = 2. O(n^(k-1))."
+  - q: "Can you prune?"
+    a: "Yes: if the smallest possible sum with nums[i] already exceeds target, break; if the largest is below it, continue."
+key_points:
+  - "Sort; fix two numbers; two pointers for the last two."
+  - "Skip a repeated value at every fixed position (j only after its first try)."
+  - "After a match, move l past repeats."
+  - "O(n³) time, O(1) extra space."
+
+tests:
+  - {input: {nums: [1, 0, -1, 0, -2, 2], target: 0}, tags: [basic, duplicates], visible: true}
+  - {input: {nums: [2, 2, 2, 2, 2], target: 8}, tags: [duplicates], visible: true}
+  - {input: {nums: [1, 2, 3], target: 6}, tags: [short], visible: true}
+  - {input: {nums: [1, 2, 3, 4], target: 100}, tags: [none]}
+  - {input: {nums: [-3, -1, 0, 2, 4, 5], target: 2}, tags: [basic]}
+  - {input: {nums: [0, 0, 0, 0, 0, 0], target: 0}, tags: [duplicates]}
+  - {input: {nums: [-2, -1, -1, 1, 1, 2, 2], target: 0}, tags: [duplicates]}
+  - {input: {nums: [1000000000, 1000000000, 1000000000, 1000000000], target: -294967296}, tags: [big-values]}
+  - {generated: {n: 120, lo: -6, hi: 6, target: 2, seed: 7}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 0, -1, 0, -2, 2], target: 0}}
+  - {label: "All the same", input: {nums: [2, 2, 2, 2, 2], target: 8}}
+
+common_mistakes:
+  - id: duplicate-first
+    file: mutants/duplicate_first.py
+    tags: [duplicates]
+    message: "You don't skip a first number equal to the previous one, so the same group is found again from it."
+    fix_hint: "`if i > 0 and nums[i] == nums[i - 1]: continue`."
+  - id: duplicate-second
+    file: mutants/duplicate_second.py
+    tags: [duplicates]
+    message: "You don't skip a repeated second number, so groups are reported twice."
+    fix_hint: "`if j > i + 1 and nums[j] == nums[j - 1]: continue` (always try the first j)."
+  - id: duplicate-third
+    file: mutants/duplicate_third.py
+    tags: [duplicates]
+    message: "After a match you move l by one but not past equal values, so the same group is recorded again."
+    fix_hint: "After `l += 1`, keep moving while `nums[l] == nums[l - 1]`."
