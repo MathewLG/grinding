@@ -1,0 +1,198 @@
+id: decode-string
+title: Decode String
+difficulty: medium
+pattern: stack
+subpattern: save context on open, restore on close
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/decode-string/
+
+statement: |
+  A string is encoded with the rule `k[text]`, meaning `text` repeated `k` times (`k` is a positive integer, maybe
+  with several digits). Groups can be nested. Decode `s`. The input is always valid, letters are lowercase, and
+  digits only appear as repeat counts.
+examples:
+  - input: {s: "3[a]2[bc]"}
+    output: "aaabcbc"
+  - input: {s: "3[a2[c]]"}
+    output: "accaccacc"
+  - input: {s: "2[abc]3[cd]ef"}
+    output: "abcabccdcdcdef"
+constraints:
+  - "1 ≤ s.length ≤ 30"
+  - "1 ≤ k ≤ 300"
+  - "The decoded string has at most 10^5 characters."
+
+signature:
+  fn: decodeString
+  params: [{name: s, type: str}]
+  returns: str
+
+recognition: >
+  **Nested brackets** where the inside must be finished before the outside can use it: push the outer context on
+  `[`, pop and combine on `]`.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "Each '[' saves the text and count of the enclosing level; each ']' restores it."}
+  - {pattern: backtracking, why: "Recursion works too (it's the call stack), but nothing is being searched or undone."}
+  - {pattern: two-pointers, why: "Matching brackets by scanning from both ends breaks with siblings like 3[a]2[bc]."}
+  - {pattern: sliding-window, why: "The repeats aren't windows of the input."}
+
+approach_quiz:
+  - question: "What do you save when you meet '['?"
+    options:
+      - {text: "The text decoded so far at this level, and the repeat count", correct: true, why: "On ']', the group's text is repeated and appended to that saved text."}
+      - {text: "Only the count", why: "The text before the group would be lost (or repeated by mistake)."}
+      - {text: "The index of '['", why: "Indices alone force re-reading; the decoded prefix is what you need."}
+  - question: "How do you read the count '12' in '12[a]'?"
+    options:
+      - {text: "k = k * 10 + digit, for each digit", correct: true, why: "Counts can have several digits."}
+      - {text: "Take only the last digit", why: "That reads 2 instead of 12."}
+      - {text: "Counts are single digits", why: "The constraints allow up to 300."}
+
+lesson:
+  intuition: |
+    Read left to right. When a group opens, put the current text and its count aside, and start a new piece of text
+    for the inside. When the group closes, repeat the inside and glue it onto the text you put aside. Nested groups
+    put aside several things, in the reverse order they'll be needed: a stack.
+  brute_force: |
+    Repeatedly find an innermost group, expand it in place, and start over.
+
+    {{brute}}
+  bottleneck: |
+    Each expansion rebuilds the whole string, which can grow up to 10^5 characters, and there's one rebuild per
+    group: **O(groups × output)**.
+  key_insight: |
+    **A group's content is complete when its ']' arrives, and it belongs to the most recently opened group's
+    surroundings.** Save `(text so far, k)` on '['; on ']', pop and set `cur = prev + cur * k`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`cur` is the decoded text of the innermost open group so far, and each stack entry is the decoded text of an
+    enclosing level (before the current group) together with that group's count.**
+  complexity: |
+    - **Time O(output size):** each character of the result is built a bounded number of times per nesting level
+      (more precisely O(output × depth) in the worst case).
+    - **Space O(output size):** the strings on the stack and in cur.
+  edge_cases: |
+    - **Multi-digit counts** (`10[a]`).
+    - **Text after the last group** (`2[abc]3[cd]ef`): stays in cur at the top level.
+    - **Nested groups** (`3[a2[c]]`): the inner group closes first.
+
+hints:
+  - "When does a group's content become known?"
+  - "On '[', save the text so far and the count. On ']', you need them back."
+  - "cur = prev + cur * k when popping (prev, k)."
+pseudocode: |
+  ```
+  for ch in s:
+      digit: k = k*10 + digit
+      '[': push (cur, k); cur, k = "", 0
+      ']': (prev, t) = pop; cur = prev + cur * t
+      letter: cur += ch
+  return cur
+  ```
+scaffold: |
+  class Solution:
+      def decodeString(self, s: str) -> str:
+          stack = []
+          cur = ""
+          k = 0
+          for ch in s:
+              if ch.isdigit():
+                  k = k * 10 + int(ch)  # counts can have several digits
+              elif ch == "[":
+                  stack.append((cur, k))  # save what came before this group
+                  cur, k = "", 0
+              elif ch == "]":
+                  prev, times = stack.pop()
+                  cur = ___
+              else:
+                  cur += ch
+          return cur
+scaffold_answers: ["prev + cur * times"]
+
+walkthrough:
+  - title: "Read counts and letters"
+    explain: "Digits build k; letters extend the current text."
+    code: |
+      class Solution:
+          def decodeString(self, s: str) -> str:
+              stack = []
+              cur = ""
+              k = 0
+              for ch in s:
+                  if ch.isdigit():
+                      k = k * 10 + int(ch)  # counts can have several digits
+                  else:
+                      cur += ch
+              return cur
+  - title: "Save on '[', combine on ']'"
+    explain: "Opening a group stashes the outer text and the count; closing it repeats the inner text and glues it back."
+    code: |
+      class Solution:
+          def decodeString(self, s: str) -> str:
+              stack = []
+              cur = ""
+              k = 0
+              for ch in s:
+                  if ch.isdigit():
+                      k = k * 10 + int(ch)  # counts can have several digits
+                  elif ch == "[":
+                      stack.append((cur, k))  # save what came before this group
+                      cur, k = "", 0
+                  elif ch == "]":
+                      prev, times = stack.pop()
+                      cur = prev + cur * times
+                  else:
+                      cur += ch
+              return cur
+
+complexity:
+  solution: {time: "O(output × depth)", space: "O(output)"}
+  brute: {time: "O(groups × output)", space: "O(output)"}
+
+faq:
+  - q: "Why reset k to 0 after '['?"
+    a: "The count belongs to this group only; digits inside the group start a new count for an inner group."
+  - q: "Can I solve it with recursion?"
+    a: "Yes: a function decodes until it meets ']' and returns the text and the position. The call stack plays the role of the explicit stack."
+follow_ups:
+  - q: "Return only the k-th character of the decoded string without building it?"
+    a: "Compute lengths instead of strings (Decoded String at Index): sizes multiply on repeats, then walk backwards using k mod size."
+key_points:
+  - "Push (text so far, count) on '['."
+  - "On ']', cur = prev + cur * count."
+  - "Counts can have several digits: k = k * 10 + d."
+  - "Time proportional to the output."
+
+tests:
+  - {input: {s: "3[a]2[bc]"}, tags: [basic], visible: true}
+  - {input: {s: "3[a2[c]]"}, tags: [nested], visible: true}
+  - {input: {s: "2[abc]3[cd]ef"}, tags: [basic, prefix], visible: true}
+  - {input: {s: "10[a]"}, tags: [multi-digit]}
+  - {input: {s: "ab2[c]"}, tags: [prefix]}
+  - {input: {s: "x2[y3[z]]"}, tags: [nested, prefix]}
+  - {input: {s: "abc"}, tags: [no-groups]}
+  - {input: {s: "2[a12[b]]"}, tags: [nested, multi-digit]}
+  # No perf test: the input is at most 30 characters; time is dominated by the size of the output.
+
+viz_inputs:
+  - {label: "Example 2", input: {s: "3[a2[c]]"}}
+  - {label: "Text around groups", input: {s: "x2[y3[z]]"}}
+
+common_mistakes:
+  - id: single-digit
+    file: mutants/single_digit.py
+    tags: [multi-digit]
+    message: "You read only the last digit of a count, so '10[a]' repeats 0 times."
+    fix_hint: "Accumulate digits: `k = k * 10 + int(ch)`."
+  - id: forgets-prefix
+    file: mutants/forgets_prefix.py
+    tags: [prefix]
+    message: "When a group closes you drop the text that came before it."
+    fix_hint: "`cur = prev + cur * times`, keeping the saved prefix."
+  - id: repeats-prefix
+    file: mutants/repeats_prefix.py
+    tags: [prefix]
+    message: "You repeat the text that came before the group along with the group."
+    fix_hint: "Only the group's own text is repeated: `prev + cur * times`."

@@ -1,0 +1,173 @@
+id: baseball-game
+title: Baseball Game
+difficulty: easy
+pattern: stack
+subpattern: undoable history
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/baseball-game/
+
+statement: |
+  You keep score for a strange game. Each string in `operations` is one of:
+
+  - an integer `x`: record a new score `x`;
+  - `"+"`: record the sum of the previous two scores;
+  - `"D"`: record double the previous score;
+  - `"C"`: cancel the previous score, removing it from the record.
+
+  Every operation is valid (there are always enough scores). Return the sum of the scores left at the end.
+examples:
+  - input: {operations: ["5", "2", "C", "D", "+"]}
+    output: 30
+    explanation: "Scores: 5; 5, 2; 5 (2 cancelled); 5, 10; 5, 10, 15. Total 30."
+  - input: {operations: ["5", "-2", "4", "C", "D", "9", "+", "+"]}
+    output: 27
+constraints:
+  - "1 ≤ operations.length ≤ 1000"
+  - "Integers are between -3·10^4 and 3·10^4."
+
+signature:
+  fn: calPoints
+  params: [{name: operations, type: "List[str]"}]
+  returns: int
+
+recognition: >
+  Operations that only read or **undo the most recent** entries: keep the history on a stack.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "'C' removes the latest score, and '+' and 'D' read the top: last in, first out."}
+  - {pattern: arrays-hashing, why: "No lookups by key are needed."}
+  - {pattern: two-pointers, why: "There's nothing to scan from both ends."}
+  - {pattern: math-geometry, why: "The arithmetic is trivial; the structure is what matters."}
+
+approach_quiz:
+  - question: "After '5', '2', 'C', what does 'D' double?"
+    options:
+      - {text: "5: the cancelled 2 no longer exists", correct: true, why: "Popping it from the stack makes 5 the top again."}
+      - {text: "2", why: "C removed it."}
+      - {text: "Nothing: D follows a C", why: "D looks at the last valid score, whatever came before."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(n)", correct: true, why: "Each operation is O(1) on the stack, plus one final sum."}
+      - {text: "O(n²)", why: "Only if you copy the list every time."}
+      - {text: "O(n log n)", why: "Nothing is sorted."}
+
+lesson:
+  intuition: |
+    Write the scores on a pile of cards. A new score goes on top; "C" throws away the top card; "D" and "+" read
+    the top one or two cards. At the end, add up the pile.
+  brute_force: |
+    Rebuild the list on every operation.
+
+    {{brute}}
+  bottleneck: |
+    `scores + [...]` and `scores[:-1]` copy the whole list each time: **O(n²)** in total. With 1000 operations it's
+    still instant, but it's the wrong habit.
+  key_insight: |
+    **Every operation touches only the top of the history**, so a stack does each in O(1): push for numbers, "D" and
+    "+", pop for "C".
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After each operation, `stack` holds exactly the valid scores so far, oldest at the bottom.**
+  complexity: |
+    - **Time O(n):** O(1) per operation and one O(n) sum.
+    - **Space O(n):** the stack.
+  edge_cases: |
+    - **Negative scores** (`"-2"`): `int()` handles the sign.
+    - **Everything cancelled:** the sum of an empty stack is 0.
+    - **"+" right after a "C":** it uses the two scores now on top.
+
+hints:
+  - "Which scores do '+', 'D' and 'C' look at?"
+  - "Only the most recent ones. Use a stack."
+  - "Push for numbers, D and +; pop for C; return the sum."
+pseudocode: |
+  ```
+  for op in operations:
+      "+": push(top + second)
+      "D": push(2 * top)
+      "C": pop()
+      else: push(int(op))
+  return sum(stack)
+  ```
+scaffold: |
+  class Solution:
+      def calPoints(self, operations: List[str]) -> int:
+          stack = []
+          for op in operations:
+              if op == "+":
+                  stack.append(___)
+              elif op == "D":
+                  stack.append(2 * stack[-1])
+              elif op == "C":
+                  stack.pop()  # cancel the last valid score
+              else:
+                  stack.append(int(op))
+          return sum(stack)
+scaffold_answers: ["stack[-1] + stack[-2]"]
+
+walkthrough:
+  - title: "A stack of valid scores"
+    explain: "Every operation works on its top."
+    code: |
+      class Solution:
+          def calPoints(self, operations: List[str]) -> int:
+              stack = []
+  - title: "Handle each operation"
+    explain: "Push for numbers, D and +; pop for C. The answer is the sum of what's left."
+    code: |
+      class Solution:
+          def calPoints(self, operations: List[str]) -> int:
+              stack = []
+              for op in operations:
+                  if op == "+":
+                      stack.append(stack[-1] + stack[-2])
+                  elif op == "D":
+                      stack.append(2 * stack[-1])
+                  elif op == "C":
+                      stack.pop()  # cancel the last valid score
+                  else:
+                      stack.append(int(op))
+              return sum(stack)
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why not check `op.isdigit()` for numbers?"
+    a: "\"-2\" isn't all digits. Matching the three symbols first and treating everything else as a number avoids that."
+  - q: "Could I keep a running total instead of summing at the end?"
+    a: "Yes: add on every push and subtract on every pop. Same O(n)."
+follow_ups:
+  - q: "Support 'U' to undo the last 'C'?"
+    a: "Push cancelled scores onto a second stack; 'U' pops from it back onto the main stack."
+key_points:
+  - "Operations only touch the latest scores: stack."
+  - "Push for numbers, 'D' and '+'; pop for 'C'."
+  - "O(n) time and space."
+
+tests:
+  - {input: {operations: ["5", "2", "C", "D", "+"]}, tags: [basic, cancel], visible: true}
+  - {input: {operations: ["5", "-2", "4", "C", "D", "9", "+", "+"]}, tags: [basic, negatives], visible: true}
+  - {input: {operations: ["1", "C"]}, tags: [cancel, empty], visible: true}
+  - {input: {operations: ["3", "4", "+"]}, tags: [plus]}
+  - {input: {operations: ["2", "D", "D"]}, tags: [double]}
+  - {input: {operations: ["1", "2", "3", "C", "C", "D"]}, tags: [cancel]}
+  # No perf test: at most 1000 operations, so even the copying version finishes instantly.
+
+viz_inputs:
+  - {label: "Example 1", input: {operations: ["5", "2", "C", "D", "+"]}}
+  - {label: "Example 2", input: {operations: ["5", "-2", "4", "C", "D", "9", "+", "+"]}}
+
+common_mistakes:
+  - id: c-cancels-op
+    file: mutants/c_cancels_op.py
+    tags: [cancel]
+    message: "'C' removes two scores. It should cancel only the latest one."
+    fix_hint: "Pop exactly once."
+  - id: plus-doubles
+    file: mutants/plus_doubles.py
+    tags: [plus]
+    message: "'+' adds the last score to itself instead of to the score before it."
+    fix_hint: "Use `stack[-1] + stack[-2]`."

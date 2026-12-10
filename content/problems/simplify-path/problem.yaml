@@ -1,0 +1,180 @@
+id: simplify-path
+title: Simplify Path
+difficulty: medium
+pattern: stack
+subpattern: path segments
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/simplify-path/
+
+statement: |
+  `path` is an absolute Unix-style path (it starts with `/`). Return its **canonical** form:
+
+  - `.` means the current directory and `..` means the parent (at the root, `..` stays at the root);
+  - several slashes in a row count as one;
+  - any other piece, including `...` or `a.b`, is a directory name.
+
+  The result starts with a single `/`, separates names with single slashes, and has no trailing slash (except for
+  the root itself, `/`).
+examples:
+  - input: {path: "/home/"}
+    output: "/home"
+  - input: {path: "/home//foo/"}
+    output: "/home/foo"
+  - input: {path: "/a/./b/../../c/"}
+    output: "/c"
+  - input: {path: "/../"}
+    output: "/"
+  - input: {path: "/.../a/../b"}
+    output: "/.../b"
+constraints:
+  - "1 ≤ path.length ≤ 3000"
+  - "Letters, digits, '.', '/' and '_'; path starts with '/'."
+
+signature:
+  fn: simplifyPath
+  params: [{name: path, type: str}]
+  returns: str
+
+recognition: >
+  Walking into directories and **backing out of the most recent one** with `..`: the current directory stack.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "Entering a directory pushes; '..' pops the latest one."}
+  - {pattern: two-pointers, why: "You could parse with indices, but the structure is still a stack."}
+  - {pattern: tries, why: "There's a single path, not a set of paths to share prefixes between."}
+  - {pattern: arrays-hashing, why: "No lookups are needed."}
+
+approach_quiz:
+  - question: "How should '...' be treated?"
+    options:
+      - {text: "As a directory name", correct: true, why: "Only exactly '.' and '..' are special."}
+      - {text: "As '..'", why: "Checking a prefix of dots is a classic bug."}
+      - {text: "Ignored", why: "It's a real name and must stay in the result."}
+  - question: "What does '..' do at the root?"
+    options:
+      - {text: "Nothing: the root has no parent", correct: true, why: "So pop only if the stack isn't empty."}
+      - {text: "It's an error", why: "The statement says it stays at the root."}
+      - {text: "It's kept in the output", why: "The canonical path never contains '..'."}
+
+lesson:
+  intuition: |
+    Follow the path like `cd` commands. Keep the list of directories you're currently inside. A name takes you one
+    level deeper; `..` takes you back out of the last one; `.` and empty pieces do nothing.
+  brute_force: |
+    Drop `.` and empty pieces, then repeatedly find the first `..` and delete it together with the name before it.
+
+    {{brute}}
+  bottleneck: |
+    Each deletion rebuilds the list and restarts the search: **O(n²)** for paths with many `..`. It's also easy to
+    get the root case wrong.
+  key_insight: |
+    **`..` always cancels the most recent directory that's still open**, which is the top of a stack. Split on `/`
+    and handle each piece in O(1).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After each piece, `stack` lists the directories from the root to where you are now.**
+  complexity: |
+    - **Time O(n):** splitting and one pass over the pieces; the final join is O(n).
+    - **Space O(n):** the pieces and the stack.
+  edge_cases: |
+    - **Going above the root** (`/../`): stays at `/`.
+    - **Names with dots** (`...`, `.hidden`): ordinary names.
+    - **Everything cancels out:** the empty stack joins to `/`.
+
+hints:
+  - "Split on '/'. Which pieces matter?"
+  - "Keep the directories you're in on a stack."
+  - "'..' pops (if possible), '.' and '' are skipped, anything else is pushed. Join with '/'."
+pseudocode: |
+  ```
+  for part in path.split("/"):
+      if part == "..": pop if not empty
+      elif part not in ("", "."): push part
+  return "/" + "/".join(stack)
+  ```
+scaffold: |
+  class Solution:
+      def simplifyPath(self, path: str) -> str:
+          stack = []
+          for part in path.split("/"):
+              if part == "..":
+                  if stack:
+                      stack.pop()  # go up one directory
+              elif ___:
+                  stack.append(part)
+          return "/" + "/".join(stack)
+scaffold_answers: ["part and part != \".\""]
+
+walkthrough:
+  - title: "Split into pieces"
+    explain: "Splitting on '/' gives names, '.', '..' and empty strings from repeated slashes."
+    code: |
+      class Solution:
+          def simplifyPath(self, path: str) -> str:
+              stack = []
+              for part in path.split("/"):
+                  pass
+  - title: "Apply each piece to a stack"
+    explain: "'..' pops when possible; real names are pushed; the rest is skipped. Join from the root."
+    code: |
+      class Solution:
+          def simplifyPath(self, path: str) -> str:
+              stack = []
+              for part in path.split("/"):
+                  if part == "..":
+                      if stack:
+                          stack.pop()  # go up one directory
+                  elif part and part != ".":
+                      stack.append(part)
+              return "/" + "/".join(stack)
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why does '/' + '/'.join([]) give the root?"
+    a: "Joining an empty list is the empty string, so the result is just '/'."
+  - q: "Where do empty pieces come from?"
+    a: "From the leading '/', a trailing '/', and every '//' in the middle."
+follow_ups:
+  - q: "Resolve a relative path against a current directory?"
+    a: "Start the stack with the current directory's pieces instead of empty, then apply the relative path's pieces the same way."
+key_points:
+  - "Split on '/'."
+  - "Names push, '..' pops (never above the root), '.' and '' are skipped."
+  - "Only exactly '.' and '..' are special."
+  - "O(n) time and space."
+
+tests:
+  - {input: {path: "/home/"}, tags: [basic], visible: true}
+  - {input: {path: "/home//foo/"}, tags: [slashes], visible: true}
+  - {input: {path: "/a/./b/../../c/"}, tags: [basic], visible: true}
+  - {input: {path: "/../"}, tags: [root-up]}
+  - {input: {path: "/.../a/../b"}, tags: [dots]}
+  - {input: {path: "/a/..hidden/.."}, tags: [dots]}
+  - {input: {path: "/a//b////c/d//././/.."}, tags: [slashes]}
+  - {input: {path: "/../../x"}, tags: [root-up]}
+  # No perf test: paths are at most 3000 characters.
+
+viz_inputs:
+  - {label: "Example 3", input: {path: "/a/./b/../../c/"}}
+  - {label: "Dots as names", input: {path: "/.../a/../b"}}
+
+common_mistakes:
+  - id: three-dots-up
+    file: mutants/three_dots_up.py
+    tags: [dots]
+    message: "You treat any piece starting with '..' as 'go up', but '...' and '..hidden' are ordinary names."
+    fix_hint: "Compare with `part == \"..\"` exactly."
+  - id: up-from-root
+    file: mutants/up_from_root.py
+    tags: [root-up]
+    message: "At the root, you keep '..' in the result. The root has no parent, so '..' there does nothing."
+    fix_hint: "Pop only when the stack isn't empty; otherwise ignore '..'."
+  - id: keeps-empty
+    file: mutants/keeps_empty.py
+    tags: [slashes]
+    message: "You push the empty pieces that come from repeated or trailing slashes, which puts '//' in the result."
+    fix_hint: "Skip empty pieces as well as '.'."

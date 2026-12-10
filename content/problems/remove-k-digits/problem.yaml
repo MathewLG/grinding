@@ -1,0 +1,183 @@
+id: remove-k-digits
+title: Remove K Digits
+difficulty: medium
+pattern: stack
+subpattern: monotonic stack, greedy removal
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/remove-k-digits/
+
+statement: |
+  `num` is a non-negative integer written as a string (no leading zeros unless it's `"0"`). Remove exactly `k`
+  digits so that the remaining number is as **small** as possible, and return it as a string without leading
+  zeros (`"0"` if nothing or only zeros remain).
+examples:
+  - input: {num: "1432219", k: 3}
+    output: "1219"
+  - input: {num: "10200", k: 1}
+    output: "200"
+  - input: {num: "10", k: 2}
+    output: "0"
+constraints:
+  - "1 ≤ k ≤ num.length ≤ 10^5"
+
+signature:
+  fn: removeKdigits
+  params: [{name: num, type: str}, {name: k, type: int}]
+  returns: str
+
+recognition: >
+  "Smallest sequence after deleting k items, order kept": a digit should be removed when a **smaller digit comes
+  right after it**. A monotonic (non-decreasing) stack makes each such decision once.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "A non-decreasing stack: pop bigger digits when a smaller one arrives."}
+  - {pattern: greedy, why: "The rule is greedy, and the stack is what makes it O(n). We file it under stack."}
+  - {pattern: dp-2d, why: "A DP over (position, removals) is O(n · k)."}
+  - {pattern: heap, why: "Removing the k largest digits ignores their positions: '1432219' would lose 4, 3, 9, not 4, 3, 2."}
+
+approach_quiz:
+  - question: "Which digit should the first removal take?"
+    options:
+      - {text: "The first digit that's bigger than the digit right after it", correct: true, why: "Removing it puts a smaller digit in that position, the most significant change possible."}
+      - {text: "The largest digit", why: "A large digit at the end matters less than a slightly smaller one at the front."}
+      - {text: "The first digit", why: "Only if it's bigger than the second."}
+  - question: "The digits are already non-decreasing and k > 0 remains. What now?"
+    options:
+      - {text: "Remove the last k digits", correct: true, why: "In a non-decreasing number, the tail holds the largest digits."}
+      - {text: "Remove the first k digits", why: "Those are the smallest."}
+      - {text: "Stop: nothing can be improved", why: "You must remove exactly k digits."}
+
+lesson:
+  intuition: |
+    Compare two numbers of the same length: the first differing digit decides. So you want the first digit as small
+    as possible, then the second, and so on. Whenever a digit is followed by a smaller one, removing it makes that
+    position smaller, which beats anything you could do further right.
+  brute_force: |
+    k times: scan from the left for the first digit bigger than its neighbour, and delete it.
+
+    {{brute}}
+  bottleneck: |
+    Each removal restarts the scan from the left: **O(n · k)**. With n = 10^5 that's up to 10^10 steps.
+  key_insight: |
+    **After a removal, the next candidate is just to the left of where we were.** A stack remembers that left side:
+    push digits, and while the incoming digit is smaller than the top (and removals remain), pop. The stack stays
+    non-decreasing, so leftover removals come off its tail.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The stack is non-decreasing, and it's the smallest number obtainable from the digits read so far using the
+    removals spent so far.**
+  complexity: |
+    - **Time O(n):** every digit is pushed once and popped at most once.
+    - **Space O(n):** the stack.
+  edge_cases: |
+    - **Leading zeros after removal** (`"10200"`, k = 1 → `"0200"`): strip them, giving `"200"`.
+    - **Remove everything** (`"10"`, k = 2): return `"0"`.
+    - **Non-decreasing input** (`"12345"`, k = 2): cut the tail, `"123"`.
+
+hints:
+  - "When is removing a digit clearly good?"
+  - "When the next digit is smaller. Keep a stack and pop while the new digit is smaller than the top."
+  - "After the pass, remove leftover k from the end; strip leading zeros; return '0' if empty."
+pseudocode: |
+  ```
+  for d in num:
+      while k and stack and top > d: pop; k -= 1
+      push d
+  drop the last k digits
+  return stripped of leading zeros, or "0"
+  ```
+scaffold: |
+  class Solution:
+      def removeKdigits(self, num: str, k: int) -> str:
+          stack = []
+          for d in num:
+              while ___:
+                  stack.pop()  # a smaller digit can move left
+                  k -= 1
+              stack.append(d)
+          if k:
+              stack = stack[:-k]  # still removals left: cut the largest tail
+          return ___
+scaffold_answers: ["k and stack and stack[-1] > d", "\"\".join(stack).lstrip(\"0\") or \"0\""]
+
+walkthrough:
+  - title: "Keep the stack non-decreasing"
+    explain: "A smaller incoming digit evicts bigger digits before it, while removals remain."
+    code: |
+      class Solution:
+          def removeKdigits(self, num: str, k: int) -> str:
+              stack = []
+              for d in num:
+                  while k and stack and stack[-1] > d:
+                      stack.pop()  # a smaller digit can move left
+                      k -= 1
+                  stack.append(d)
+  - title: "Spend leftovers and clean up"
+    explain: "Leftover removals take the tail; leading zeros go; an empty result is '0'."
+    code: |
+      class Solution:
+          def removeKdigits(self, num: str, k: int) -> str:
+              stack = []
+              for d in num:
+                  while k and stack and stack[-1] > d:
+                      stack.pop()  # a smaller digit can move left
+                      k -= 1
+                  stack.append(d)
+              if k:
+                  stack = stack[:-k]  # still removals left: cut the largest tail
+              return "".join(stack).lstrip("0") or "0"
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n · k)", space: "O(n)"}
+
+faq:
+  - q: "Why compare digit characters with `>`?"
+    a: "'0' to '9' are ordered the same as their values, so comparing the characters is enough."
+  - q: "Why `if k:` before slicing?"
+    a: "`stack[:-0]` is `stack[:0]`, the empty list. The guard avoids wiping the answer when no removals are left."
+follow_ups:
+  - q: "Make the largest number instead?"
+    a: "Flip the comparison: pop while the top is smaller than the incoming digit."
+  - q: "Smallest subsequence of distinct characters (each letter once)?"
+    a: "Same monotonic stack, but only pop a letter if it appears again later, and skip letters already in the stack."
+key_points:
+  - "Remove a digit when a smaller one follows it."
+  - "Non-decreasing stack: pop while the incoming digit is smaller and k > 0."
+  - "Leftover k comes off the tail."
+  - "Strip leading zeros; return '0' if empty. O(n)."
+
+tests:
+  - {input: {num: "1432219", k: 3}, tags: [basic], visible: true}
+  - {input: {num: "10200", k: 1}, tags: [leading-zeros], visible: true}
+  - {input: {num: "10", k: 2}, tags: [all-removed], visible: true}
+  - {input: {num: "12345", k: 2}, tags: [increasing]}
+  - {input: {num: "9", k: 1}, tags: [all-removed]}
+  - {input: {num: "100", k: 1}, tags: [leading-zeros, all-removed]}
+  - {input: {num: "112", k: 1}, tags: [increasing]}
+  - {input: {num: "54321", k: 2}, tags: [basic]}
+  - {generated: {n: 6000, k: 3000, increasing: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {num: "1432219", k: 3}}
+  - {label: "Leading zeros", input: {num: "10200", k: 1}}
+
+common_mistakes:
+  - id: keeps-zeros
+    file: mutants/keeps_zeros.py
+    tags: [leading-zeros]
+    message: "You return leading zeros like '0200'."
+    fix_hint: "Strip them with `.lstrip(\"0\")`."
+  - id: no-tail-cut
+    file: mutants/no_tail_cut.py
+    tags: [increasing]
+    message: "When the digits never decrease, the loop removes nothing and you forget the leftover k removals."
+    fix_hint: "After the loop, drop the last k digits."
+  - id: empty-string
+    file: mutants/empty_string.py
+    tags: [all-removed]
+    message: "When every digit is removed (or only zeros remain), you return an empty string instead of '0'."
+    fix_hint: "Return `... or \"0\"`."

@@ -1,0 +1,187 @@
+id: asteroid-collision
+title: Asteroid Collision
+difficulty: medium
+pattern: stack
+subpattern: resolve against the top
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/asteroid-collision/
+
+statement: |
+  Asteroids sit in a row, all moving at the same speed. `|asteroids[i]|` is the size, and the sign is the
+  direction: positive moves right, negative moves left. When two meet, the smaller one explodes; if they're the
+  same size, both explode. Asteroids moving the same way never meet. Return the asteroids left after every
+  collision, in their original order.
+examples:
+  - input: {asteroids: [5, 10, -5]}
+    output: [5, 10]
+  - input: {asteroids: [8, -8]}
+    output: []
+  - input: {asteroids: [10, 2, -5]}
+    output: [10]
+constraints:
+  - "2 ≤ asteroids.length ≤ 10^4"
+  - "-1000 ≤ asteroids[i] ≤ 1000, asteroids[i] ≠ 0"
+
+signature:
+  fn: asteroidCollision
+  params: [{name: asteroids, type: "List[int]"}]
+  returns: "List[int]"
+
+recognition: >
+  Each new item may **cancel the most recent survivors, one after another**, until it's stopped: process left to
+  right with a stack of survivors and resolve against the top.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "A left-mover collides with the nearest right-movers first, which are on top of the stack."}
+  - {pattern: two-pointers, why: "Collisions chain at one end, not from both ends."}
+  - {pattern: greedy, why: "There's nothing to choose: physics decides every collision."}
+  - {pattern: heap, why: "Collisions happen by position, not by size order."}
+
+approach_quiz:
+  - question: "When can two asteroids collide?"
+    options:
+      - {text: "Only a right-mover on the left meets a left-mover on the right", correct: true, why: "Moving apart, or in the same direction, they never meet."}
+      - {text: "Whenever their signs differ", why: "[-1, 1] moves apart."}
+      - {text: "Whenever they're adjacent", why: "Same-direction neighbours never meet."}
+  - question: "A left-mover destroys the top of the stack. What next?"
+    options:
+      - {text: "Compare it with the new top, and keep going", correct: true, why: "It may destroy several right-movers in a row (that's why it's a while loop)."}
+      - {text: "Push it", why: "Another right-mover may still be ahead of it."}
+      - {text: "Stop processing", why: "Later asteroids still need to be handled."}
+
+lesson:
+  intuition: |
+    Read the asteroids left to right. Right-movers pile up, waiting. A left-mover smashes into the nearest waiting
+    right-mover, then the next, until it's destroyed or nothing moving right remains ahead of it.
+  brute_force: |
+    Find any adjacent pair moving toward each other, resolve it, and repeat until there are none.
+
+    {{brute}}
+  bottleneck: |
+    Each collision restarts a scan and rebuilds the list: **O(n²)** when many collisions happen.
+  key_insight: |
+    **The asteroid a left-mover meets first is the most recent surviving right-mover**, the top of a stack of
+    survivors. Pop while it wins, stop when it loses or ties, and push it only if it survives.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The stack is the final state of the asteroids seen so far**: no pair in it is moving toward each other
+    (it's some left-movers followed by some right-movers).
+  complexity: |
+    - **Time O(n):** each asteroid is pushed once and popped at most once.
+    - **Space O(n):** the stack.
+  edge_cases: |
+    - **Equal sizes** (`[8, -8]`): both disappear.
+    - **Moving apart** (`[-2, 2]`): no collision.
+    - **A left-mover clears several** (`[1, 2, 3, -10]`): only -10 survives.
+
+hints:
+  - "Which pairs can actually meet?"
+  - "Keep survivors on a stack. A negative asteroid only fights positive ones on top."
+  - "While the top is positive and smaller, pop. On a tie, pop and stop. If the top is bigger, the new one dies."
+pseudocode: |
+  ```
+  for a in asteroids:
+      alive = True
+      while alive and a < 0 and stack and top > 0:
+          if top < -a: pop; continue
+          if top == -a: pop
+          alive = False
+      if alive: push a
+  ```
+scaffold: |
+  class Solution:
+      def asteroidCollision(self, asteroids: List[int]) -> List[int]:
+          stack = []
+          for a in asteroids:
+              alive = True
+              while ___:
+                  if stack[-1] < -a:
+                      stack.pop()  # the right-mover explodes; keep checking
+                      continue
+                  if stack[-1] == -a:
+                      stack.pop()  # both explode
+                  alive = False
+              if alive:
+                  stack.append(a)
+          return stack
+scaffold_answers: ["alive and a < 0 and stack and stack[-1] > 0"]
+
+walkthrough:
+  - title: "A stack of survivors"
+    explain: "Each asteroid is alive until it loses a collision."
+    code: |
+      class Solution:
+          def asteroidCollision(self, asteroids: List[int]) -> List[int]:
+              stack = []
+              for a in asteroids:
+                  alive = True
+  - title: "Fight the top while it moves right"
+    explain: "A smaller right-mover explodes and the fight continues; a tie kills both; a bigger one kills the newcomer."
+    code: |
+      class Solution:
+          def asteroidCollision(self, asteroids: List[int]) -> List[int]:
+              stack = []
+              for a in asteroids:
+                  alive = True
+                  while alive and a < 0 and stack and stack[-1] > 0:
+                      if stack[-1] < -a:
+                          stack.pop()  # the right-mover explodes; keep checking
+                          continue
+                      if stack[-1] == -a:
+                          stack.pop()  # both explode
+                      alive = False
+                  if alive:
+                      stack.append(a)
+              return stack
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why don't positive asteroids ever trigger the loop?"
+    a: "A right-mover can only be hit by something coming from its right, which hasn't been read yet. It waits on the stack."
+  - q: "Is the order of survivors kept?"
+    a: "Yes: the stack only ever adds at the end and removes from the end, so survivors stay in their original order."
+follow_ups:
+  - q: "Different speeds?"
+    a: "Then collision order depends on time, not just position; you'd simulate events by time with a priority queue."
+key_points:
+  - "Only a right-mover followed by a left-mover can collide."
+  - "Stack of survivors; a left-mover fights the top repeatedly."
+  - "Smaller explodes, tie kills both."
+  - "Each asteroid pushed and popped once: O(n)."
+
+tests:
+  - {input: {asteroids: [5, 10, -5]}, tags: [basic], visible: true}
+  - {input: {asteroids: [8, -8]}, tags: [tie], visible: true}
+  - {input: {asteroids: [10, 2, -5]}, tags: [chain], visible: true}
+  - {input: {asteroids: [-2, -1, 1, 2]}, tags: [apart]}
+  - {input: {asteroids: [1, 2, 3, -10]}, tags: [chain]}
+  - {input: {asteroids: [1, -2, -2, -2]}, tags: [basic]}
+  - {input: {asteroids: [5, 5, -5]}, tags: [tie]}
+  - {generated: {n: 8000, pairs: true, seed: 16}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Chain of hits", input: {asteroids: [1, 2, 3, -10, 4, -4]}}
+  - {label: "Example 3", input: {asteroids: [10, 2, -5]}}
+
+common_mistakes:
+  - id: one-collision
+    file: mutants/one_collision.py
+    tags: [chain]
+    message: "A left-mover fights only the top asteroid once. After winning, it must keep fighting the next right-mover."
+    fix_hint: "Use a `while` loop that continues after the top explodes."
+  - id: left-right-collide
+    file: mutants/left_right_collide.py
+    tags: [apart]
+    message: "You let any two opposite signs collide, but a left-mover followed by a right-mover are moving apart."
+    fix_hint: "Collide only when the new asteroid is negative and the top is positive."
+  - id: tie-survives
+    file: mutants/tie_survives.py
+    tags: [tie]
+    message: "On a tie only the newcomer explodes; both should."
+    fix_hint: "When sizes are equal, pop the top too."
