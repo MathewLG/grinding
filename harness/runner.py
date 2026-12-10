@@ -97,7 +97,9 @@ def _design_driver(cls: type, design: Dict) -> Callable:
             raise ValueError("ops and args must have the same length")
         if not ops or ops[0] != cls.__name__:
             raise ValueError(f"the first operation must be {cls.__name__!r} (the constructor)")
-        obj = cls(*args[0])
+        init_types = design.get("init_types") or []
+        obj = cls(*[deserialize(copy.deepcopy(a), init_types[k]) if k < len(init_types) else a
+                    for k, a in enumerate(args[0])])
         out: List[Any] = [None]
         for op, a in zip(ops[1:], args[1:]):
             if op.startswith("_"):

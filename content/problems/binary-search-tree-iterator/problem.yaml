@@ -1,0 +1,187 @@
+id: binary-search-tree-iterator
+title: Binary Search Tree Iterator
+difficulty: medium
+pattern: trees
+subpattern: controlled in-order traversal
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/binary-search-tree-iterator/
+
+statement: |
+  Design `BSTIterator`, which walks a binary search tree **in increasing order**, one value at a time:
+
+  - `BSTIterator(root)` prepares the iterator.
+  - `next()` returns the next smallest value (it's only called when one exists).
+  - `hasNext()` returns whether any values are left.
+
+  Aim for O(1) average time per call and **O(h)** memory, where h is the tree's height.
+
+  **How tests are written:** `ops` lists the calls and `args` their arguments; the constructor's argument is the
+  tree in level order. The expected output lists each call's return value (`null` for the constructor).
+examples:
+  - input: {ops: [BSTIterator, next, next, hasNext, next, hasNext, next, hasNext, next, hasNext], args: [[[7, 3, 15, null, null, 9, 20]], [], [], [], [], [], [], [], [], []]}
+    output: [null, 3, 7, true, 9, true, 15, true, 20, false]
+constraints:
+  - "1 ≤ number of nodes ≤ 10^5"
+  - "At most 10^5 calls; next() is only called when a value remains."
+
+signature:
+  design: BSTIterator
+  methods:
+    - {name: __init__, params: [{name: root, type: "Optional[TreeNode]"}]}
+    - {name: next, params: [], returns: int}
+    - {name: hasNext, params: [], returns: bool}
+
+recognition: >
+  An in-order traversal that must **pause between values**: make the recursion's call stack explicit, holding the
+  path of nodes still waiting to be visited.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "An iterative in-order traversal with an explicit stack."}
+  - {pattern: stack, why: "The stack is the tool; the structure being walked is a tree."}
+  - {pattern: heap, why: "A heap of all values costs O(n) memory; the BST already orders them."}
+  - {pattern: arrays-hashing, why: "Flattening the tree into a list works but uses O(n) memory."}
+
+approach_quiz:
+  - question: "What does the stack hold?"
+    options:
+      - {text: "Nodes whose value hasn't been returned yet, with the smallest on top", correct: true, why: "It's the left path from the current position, like the recursion's call stack."}
+      - {text: "All values in sorted order", why: "That's O(n) memory."}
+      - {text: "Only the root", why: "Then next() would have to search down every time."}
+  - question: "After returning a node's value, where does the next value come from?"
+    options:
+      - {text: "The leftmost node of its right subtree, or (if none) the stack's next node", correct: true, why: "That's the in-order successor."}
+      - {text: "Its parent, always", why: "Only when there's no right subtree."}
+      - {text: "Its left child", why: "Left children are smaller and already returned."}
+
+lesson:
+  intuition: |
+    A recursive in-order walk is easy, but it can't stop halfway and return one value at a time. So do by hand what
+    the recursion does: remember the path of nodes you went left through, and resume from there on each call.
+  brute_force: |
+    Run a full in-order traversal in the constructor and keep the sorted list. Each call is then O(1), but memory is
+    **O(n)**, and the requirement is O(h). The speed is the same, so there's no slower version to time.
+  bottleneck: |
+    The list holds every value at once, even though only the next one is needed.
+  key_insight: |
+    **Keep only the left path.** Push the root's left chain; `next()` pops the top (the smallest unseen value) and
+    pushes the left chain of its right subtree. The stack never holds more than one path: O(h).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The stack holds, bottom to top, the ancestors still to be visited plus the current left chain**, so its top is
+    always the smallest value not yet returned.
+  complexity: |
+    - **Time O(1) average per call:** each node is pushed and popped once over the whole iteration (n pushes for n
+      `next` calls).
+    - **Space O(h):** one root-to-leaf path at most.
+  edge_cases: |
+    - **Single node:** one next(), then hasNext() is False.
+    - **Right-skewed tree:** the stack holds one node at a time.
+    - **Left-skewed tree:** the stack starts with all n nodes (h = n).
+
+hints:
+  - "How would you turn a recursive in-order traversal into an iterative one?"
+  - "Start by pushing the root and all its left descendants."
+  - "next(): pop a node, push the left chain of its right child, return its value. hasNext(): stack not empty."
+pseudocode: |
+  ```
+  init: push_left(root)
+  push_left(node): while node: push node; node = node.left
+  next(): node = pop(); push_left(node.right); return node.val
+  hasNext(): return stack not empty
+  ```
+scaffold: |
+  class BSTIterator:
+      def __init__(self, root: Optional[TreeNode]):
+          self.stack = []
+          self._push_left(root)
+
+      def _push_left(self, node):
+          while node:
+              self.stack.append(node)  # smaller values sit further left
+              node = ___
+
+      def next(self) -> int:
+          node = self.stack.pop()  # the smallest value not returned yet
+          self._push_left(___)  # its successors come from its right subtree
+          return node.val
+
+      def hasNext(self) -> bool:
+          return bool(self.stack)
+scaffold_answers: ["node.left", "node.right"]
+
+walkthrough:
+  - title: "A stack holding the left path"
+    explain: "The smallest value is at the end of the leftmost path."
+    code: |
+      class BSTIterator:
+          def __init__(self, root: Optional[TreeNode]):
+              self.stack = []
+              self._push_left(root)
+
+          def _push_left(self, node):
+              while node:
+                  self.stack.append(node)  # smaller values sit further left
+                  node = node.left
+  - title: "Pop, then descend into the right subtree"
+    explain: "After a node, its right subtree's leftmost path comes next."
+    code: |
+      class BSTIterator:
+          def __init__(self, root: Optional[TreeNode]):
+              self.stack = []
+              self._push_left(root)
+
+          def _push_left(self, node):
+              while node:
+                  self.stack.append(node)  # smaller values sit further left
+                  node = node.left
+
+          def next(self) -> int:
+              node = self.stack.pop()  # the smallest value not returned yet
+              self._push_left(node.right)  # its successors come from its right subtree
+              return node.val
+
+          def hasNext(self) -> bool:
+              return bool(self.stack)
+
+complexity:
+  solution: {time: "O(1) average per call", space: "O(h)"}
+
+faq:
+  - q: "Isn't next() sometimes O(h)?"
+    a: "Yes, when it pushes a long left chain. But each node is pushed once in total, so over n calls the cost averages to O(1)."
+  - q: "How is this related to recursion?"
+    a: "The stack holds exactly what the recursive in-order call stack would hold at the same moment."
+follow_ups:
+  - q: "Add a peek() or a reverse iterator?"
+    a: "peek() returns stack[-1].val. A reverse iterator mirrors everything: push right chains and descend into left subtrees."
+key_points:
+  - "Make the in-order recursion explicit with a stack."
+  - "Push left chains; next() pops and pushes the right child's left chain."
+  - "O(1) average per call, O(h) memory."
+
+tests:
+  - {input: {ops: [BSTIterator, next, next, hasNext, next, hasNext, next, hasNext, next, hasNext], args: [[[7, 3, 15, null, null, 9, 20]], [], [], [], [], [], [], [], [], []]}, tags: [basic, last], visible: true}
+  - {input: {ops: [BSTIterator, hasNext, next, hasNext], args: [[[1]], [], [], []]}, tags: [single, last], visible: true}
+  - {input: {ops: [BSTIterator, next, next, next, next], args: [[[2, 1, 6, null, null, 4, 7, 3, 5]], [], [], [], []]}, tags: [right-subtree], visible: true}
+  - {input: {ops: [BSTIterator, next, next, next, hasNext], args: [[[3, 2, null, 1]], [], [], [], []]}, tags: [left-chain, last]}
+  - {input: {ops: [BSTIterator, next, hasNext, next, hasNext], args: [[[1, null, 3, 2]], [], [], [], []]}, tags: [right-subtree, last]}
+  - {generated: {n: 20000, hi: 1000000, calls: 30000, seed: 38}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [BSTIterator, next, next, hasNext, next, hasNext, next, hasNext, next, hasNext], args: [[[7, 3, 15, null, null, 9, 20]], [], [], [], [], [], [], [], [], []]}}
+  - {label: "Right subtree with a left chain", input: {ops: [BSTIterator, next, next, next, next], args: [[[2, 1, 6, null, null, 4, 7, 3, 5]], [], [], [], []]}}
+
+common_mistakes:
+  - id: only-right-child
+    file: mutants/only_right_child.py
+    tags: [right-subtree]
+    message: "After popping a node you push only its right child, but the next value is the leftmost node of the right subtree."
+    fix_hint: "Push the whole left chain of node.right."
+  - id: off-by-one-has-next
+    file: mutants/off_by_one_has_next.py
+    tags: [last]
+    message: "hasNext() reports False while one value is still on the stack."
+    fix_hint: "Return True whenever the stack isn't empty."

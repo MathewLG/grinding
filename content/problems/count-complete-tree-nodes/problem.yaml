@@ -1,0 +1,178 @@
+id: count-complete-tree-nodes
+title: Count Complete Tree Nodes
+difficulty: easy
+pattern: trees
+subpattern: use the shape to skip work
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/count-complete-tree-nodes/
+
+statement: |
+  `root` is a **complete** binary tree: every level is full except maybe the last, whose nodes are packed to the
+  left. Return the number of nodes, in **less than O(n)** time.
+examples:
+  - input: {root: [1, 2, 3, 4, 5, 6]}
+    output: 6
+  - input: {root: []}
+    output: 0
+  - input: {root: [1]}
+    output: 1
+constraints:
+  - "0 ≤ number of nodes ≤ 5·10^4 (larger in our perf test)"
+  - "The tree is complete."
+
+signature:
+  fn: countNodes
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: int
+
+recognition: >
+  A **complete** tree promises a shape: if a subtree's leftmost and rightmost paths have the same length, it's
+  perfect and holds 2^h - 1 nodes. Use that to skip whole subtrees.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Recursion that counts perfect subtrees by formula."}
+  - {pattern: binary-search, why: "Binary searching the last level's fill also gives O(log² n); the height trick is simpler."}
+  - {pattern: math-geometry, why: "The 2^h - 1 formula is math, but the algorithm is a tree recursion."}
+  - {pattern: graphs, why: "A BFS counts every node: O(n)."}
+
+approach_quiz:
+  - question: "The leftmost and rightmost paths from a node both have length h. What do you know?"
+    options:
+      - {text: "The subtree is perfect, with 2^h - 1 nodes", correct: true, why: "In a complete tree, the last level is filled left to right, so a full rightmost path means a full last level."}
+      - {text: "Nothing: you still have to count", why: "Completeness makes the formula valid."}
+      - {text: "The subtree has h nodes", why: "That's just one path."}
+  - question: "Why is the recursion fast when the paths differ?"
+    options:
+      - {text: "At least one child's subtree is perfect, so only one side keeps recursing", correct: true, why: "That gives O(log n) levels × O(log n) height checks."}
+      - {text: "It isn't; it's O(n)", why: "Perfect subtrees end the recursion immediately."}
+      - {text: "Because the tree is a BST", why: "Values play no role."}
+
+lesson:
+  intuition: |
+    Counting every node works for any tree. A complete tree, though, is mostly perfect triangles. Measuring a
+    triangle's height tells you its size instantly (2^h - 1), without walking inside it.
+  brute_force: |
+    Count recursively: 1 plus the counts of both subtrees.
+
+    {{brute}}
+  bottleneck: |
+    That visits all **n** nodes, ignoring the shape guarantee.
+  key_insight: |
+    **Compare the leftmost and rightmost depths.** Equal → perfect subtree, return 2^h - 1. Different → count the
+    root and recurse into both children; one of them is always perfect, so it returns after a height check.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`countNodes(node)` returns the size of a complete subtree**, and every subtree of a complete tree is complete.
+  complexity: |
+    - **Time O(log² n):** the recursion goes down one path (O(log n) levels), and each level computes two heights
+      (O(log n) each).
+    - **Space O(log n):** recursion depth.
+  edge_cases: |
+    - **Empty tree:** 0.
+    - **Perfect tree:** answered at the root with one formula.
+    - **Last level with a single node.**
+
+hints:
+  - "How many nodes does a perfect tree of height h have?"
+  - "Compare the depth of the leftmost path with the depth of the rightmost path."
+  - "Equal: 2^h - 1. Otherwise: 1 + countNodes(left) + countNodes(right)."
+pseudocode: |
+  ```
+  count(node):
+      if node is None: return 0
+      hl, hr = leftmost depth, rightmost depth
+      if hl == hr: return 2^hl - 1
+      return 1 + count(left) + count(right)
+  ```
+scaffold: |
+  class Solution:
+      def countNodes(self, root: Optional[TreeNode]) -> int:
+          def height(node, go_left):
+              h = 0
+              while node:
+                  h += 1
+                  node = node.left if go_left else node.right
+              return h
+
+          if not root:
+              return 0
+          hl, hr = height(root, True), height(root, False)
+          if hl == hr:
+              return ___  # a perfect tree: 2^h - 1 nodes, no need to look inside
+          return 1 + self.countNodes(root.left) + self.countNodes(root.right)
+scaffold_answers: ["(1 << hl) - 1"]
+
+walkthrough:
+  - title: "Measure the two outer paths"
+    explain: "Walking only left (or only right) gives a depth in O(log n)."
+    code: |
+      class Solution:
+          def countNodes(self, root: Optional[TreeNode]) -> int:
+              def height(node, go_left):
+                  h = 0
+                  while node:
+                      h += 1
+                      node = node.left if go_left else node.right
+                  return h
+  - title: "Formula for perfect subtrees, recursion otherwise"
+    explain: "Equal depths mean a perfect subtree; otherwise count the root and both children."
+    code: |
+      class Solution:
+          def countNodes(self, root: Optional[TreeNode]) -> int:
+              def height(node, go_left):
+                  h = 0
+                  while node:
+                      h += 1
+                      node = node.left if go_left else node.right
+                  return h
+
+              if not root:
+                  return 0
+              hl, hr = height(root, True), height(root, False)
+              if hl == hr:
+                  return (1 << hl) - 1  # a perfect tree: 2^h - 1 nodes, no need to look inside
+              return 1 + self.countNodes(root.left) + self.countNodes(root.right)
+
+complexity:
+  solution: {time: "O(log² n)", space: "O(log n)"}
+  brute: {time: "O(n)", space: "O(log n)"}
+
+faq:
+  - q: "What's `1 << hl`?"
+    a: "2 to the power hl, as a bit shift."
+  - q: "Is the rightmost path enough to detect a perfect tree in any binary tree?"
+    a: "No, only in a complete one, where the last level fills from the left."
+follow_ups:
+  - q: "Find the last node of a complete tree?"
+    a: "Binary search on the last level: the bits of the index tell you left/right turns; check existence in O(log n) per probe."
+key_points:
+  - "Complete tree + equal outer depths = perfect subtree = 2^h - 1 nodes."
+  - "Otherwise recurse; one side always ends immediately."
+  - "O(log² n) time."
+
+tests:
+  - {input: {root: [1, 2, 3, 4, 5, 6]}, tags: [basic, last-level], visible: true}
+  - {input: {root: []}, tags: [empty], visible: true}
+  - {input: {root: [1]}, tags: [single], visible: true}
+  - {input: {root: [1, 2, 3, 4, 5, 6, 7]}, tags: [perfect]}
+  - {input: {root: [1, 2, 3, 4]}, tags: [last-level]}
+  - {input: {root: [1, 2]}, tags: [last-level]}
+  # No perf test: an O(n) count of a 2·10^5-node tree already finishes in about 10 ms, too close to timer noise
+  # to separate it reliably from O(log² n) in the browser. The lesson and quizzes carry the complexity point.
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [1, 2, 3, 4, 5, 6]}}
+  - {label: "Ten nodes", input: {root: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}}
+
+common_mistakes:
+  - id: assumes-perfect
+    file: mutants/assumes_perfect.py
+    tags: [last-level]
+    message: "You use 2^h - 1 for the whole tree, but the last level may be only partly filled."
+    fix_hint: "Use the formula only when the leftmost and rightmost depths are equal."
+  - id: power-off-by-one
+    file: mutants/power_off_by_one.py
+    tags: [perfect]
+    message: "A perfect tree of height h has 2^h - 1 nodes, not 2^h."
+    fix_hint: "Return (1 << h) - 1."

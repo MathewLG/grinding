@@ -213,4 +213,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     element, capacity to ship packages, split array largest sum
   - ✅ Batch 7 (Linked List, complete): remove duplicates I and II, swap nodes in pairs, rotate list, partition
     list, reverse linked list II
+  - ✅ Batch 8 (Trees, complete): symmetric tree, path sum, average of levels, minimum difference in BST, sum
+    root-to-leaf numbers, flatten to linked list, BST iterator (design problems can now take a tree in the
+    constructor), count complete tree nodes
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
