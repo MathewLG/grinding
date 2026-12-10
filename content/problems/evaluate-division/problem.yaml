@@ -1,0 +1,211 @@
+id: evaluate-division
+title: Evaluate Division
+difficulty: medium
+pattern: graphs
+subpattern: weighted paths
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/evaluate-division/
+
+statement: |
+  You are given equations `equations[i] = [a, b]` with `values[i] = k`, each meaning that `a / b = k` (variables
+  are short strings, every value is positive, and the equations never contradict each other). For each query
+  `[x, y]`, return the value of `x / y` if the equations determine it, or `-1.0` if they don't (in particular when
+  `x` or `y` appears in no equation).
+examples:
+  - input: {equations: [["a", "b"], ["b", "c"]], values: [2.0, 4.0], queries: [["a", "c"], ["c", "a"], ["b", "b"], ["a", "z"], ["z", "z"]]}
+    output: [8.0, 0.125, 1.0, -1.0, -1.0]
+    explanation: "a/c = (a/b)·(b/c) = 2 · 4 = 8 and c/a = 1/8. b/b = 1. Nothing is known about z, not even z/z."
+  - input: {equations: [["p", "q"], ["r", "s"]], values: [3.0, 0.5], queries: [["q", "p"], ["p", "r"]]}
+    output: [0.3333333333333333, -1.0]
+    explanation: "p and r are in separate groups: no chain of equations links them."
+  - input: {equations: [["m", "n"]], values: [0.5], queries: [["n", "m"]]}
+    output: [2.0]
+constraints:
+  - "1 ≤ equations.length ≤ 20, 0 < values[i] ≤ 20"
+  - "1 ≤ queries.length ≤ 20"
+  - "Variables are 1 to 5 lowercase letters; equations are consistent"
+
+signature:
+  fn: calcEquation
+  params: [{name: equations, type: "List[List[str]]"}, {name: values, type: "List[float]"}, {name: queries, type: "List[List[str]]"}]
+  returns: "List[float]"
+  compare: float
+
+recognition: >
+  Ratios chain: a/b and b/c give a/c. Draw each variable as a node and each equation as an edge weighted by the
+  ratio (and 1/ratio backwards); a query is a path search, multiplying weights along the way.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Variables are nodes, equations weighted edges; x / y is the product along a path from x to y."}
+  - {pattern: math-geometry, why: "It's arithmetic on ratios, but finding which equations to combine is a path search."}
+  - {pattern: advanced-graphs, why: "Union-find with weights is a valid alternative, but a plain DFS per query is enough here."}
+  - {pattern: dp-2d, why: "Floyd-Warshall-style closure works for small inputs, but nothing needs a table; a search per query is simpler."}
+
+approach_quiz:
+  - question: "Why add an edge b → a with weight 1/k for every equation a / b = k?"
+    options:
+      - {text: "Paths may need to cross an equation backwards: b / a = 1 / k", correct: true, why: "c/a in Example 1 walks c → b → a, both edges backwards."}
+      - {text: "To make the graph undirected for DFS only", why: "The weight matters too: the reverse edge carries 1/k, not k."}
+      - {text: "It isn't needed", why: "Without it, c/a in Example 1 would be -1."}
+  - question: "x appears in no equation. What is x / x?"
+    options:
+      - {text: "-1.0: the equations say nothing about x", correct: true, why: "The problem treats unknown variables as undetermined, even against themselves."}
+      - {text: "1.0", why: "Mathematically tempting, but the rule is that unknown variables give -1."}
+      - {text: "0.0", why: "Nothing makes it 0."}
+
+lesson:
+  intuition: |
+    With a / b = 2 and b / c = 4, a/c = (a/b) · (b/c) = 8: the b's cancel. Any chain of equations that leads from
+    a to c works the same way. So draw a → b (2), b → c (4), and the reverse edges b → a (1/2), c → b (1/4). Asking
+    for x / y is asking for a path from x to y and multiplying its weights.
+  brute_force: |
+    Repeatedly combine pairs of known ratios into new ones until nothing new appears, then look up each query.
+    That builds up to v² ratios for v variables, mostly never asked for.
+  bottleneck: |
+    Each query only needs one path. A DFS from x, carrying the product so far, reaches y if anything connects them,
+    visiting each variable once.
+  key_insight: |
+    Build `graph[a] = [(b, a/b), ...]` with both directions. For a query `(x, y)`:
+    - If x or y is in no equation → -1.0.
+    - DFS from x with `acc = x / node` (1.0 at x). Moving along an edge of weight k = node/nxt gives
+      `x / nxt = acc · k`. Reaching y returns acc; exhausting the search returns -1.0.
+  optimal: |
+    {{solution}}
+
+    - Any path works because the equations are consistent: every path from x to y gives the same product.
+  invariant: |
+    **Every stack entry (node, acc) has acc = x / node**, as implied by the edges along the path that reached node.
+  complexity: |
+    - **Time O(q · (v + e))** for q queries over v variables and e equations: one DFS per query.
+    - **Space O(v + e)** for the graph, plus O(v) per search.
+  edge_cases: |
+    - **x == y and x is known:** 1.0, returned when the search starts.
+    - **x == y and x is unknown:** -1.0.
+    - **x and y in different groups:** -1.0.
+
+hints:
+  - "From a / b and b / c, how do you get a / c? What role does b play?"
+  - "Make variables nodes and equations edges with weights. Which weight does the edge b → a get?"
+  - "DFS from x carrying the product of the weights; return it when you reach y, -1.0 if you never do."
+pseudocode: |
+  ```
+  for (a, b), k: add edge a→b weight k, b→a weight 1/k
+  ratio(x, y):
+    if x or y unknown: return -1
+    DFS from (x, 1.0): at (node, acc), if node == y return acc
+      push (nxt, acc * w) for unvisited neighbours
+    return -1
+  ```
+scaffold: |
+  class Solution:
+      def calcEquation(self, equations: list[list[str]], values: list[float], queries: list[list[str]]) -> list[float]:
+          graph = {}
+          for (a, b), k in zip(equations, values):
+              graph.setdefault(a, []).append((b, k))
+              graph.setdefault(b, []).append((a, ___))
+
+          def ratio(x, y):
+              if x not in graph or y not in graph:
+                  return -1.0
+              seen = {x}
+              stack = [(x, 1.0)]
+              while stack:
+                  node, acc = stack.pop()
+                  if node == y:
+                      return acc
+                  for nxt, k in graph[node]:
+                      if nxt not in seen:
+                          seen.add(nxt)
+                          stack.append((nxt, ___))
+              return -1.0
+
+          return [ratio(x, y) for x, y in queries]
+scaffold_answers: ["1 / k", "acc * k"]
+
+walkthrough:
+  - title: "Equations become weighted edges"
+    explain: "a / b = k gives a → b with weight k and b → a with weight 1/k, so paths can use an equation in either direction."
+    code: |
+      class Solution:
+          def calcEquation(self, equations: list[list[str]], values: list[float], queries: list[list[str]]) -> list[float]:
+              graph = {}  # graph[a] = list of (b, a / b)
+              for (a, b), k in zip(equations, values):
+                  graph.setdefault(a, []).append((b, k))
+                  graph.setdefault(b, []).append((a, 1 / k))  # the reverse edge: b / a = 1 / k
+              # next: answer each query with a path search
+              return []
+  - title: "A query is a path product"
+    explain: "DFS from x carrying acc = x / node. Each edge multiplies in node / nxt. Reaching y gives x / y."
+    code: |
+      class Solution:
+          def calcEquation(self, equations: list[list[str]], values: list[float], queries: list[list[str]]) -> list[float]:
+              graph = {}  # graph[a] = list of (b, a / b)
+              for (a, b), k in zip(equations, values):
+                  graph.setdefault(a, []).append((b, k))
+                  graph.setdefault(b, []).append((a, 1 / k))  # the reverse edge: b / a = 1 / k
+
+              def ratio(x, y):  # x / y, multiplying the edges along a path from x to y
+                  if x not in graph or y not in graph:
+                      return -1.0  # a variable no equation mentions
+                  seen = {x}
+                  stack = [(x, 1.0)]  # (node, x / node)
+                  while stack:
+                      node, acc = stack.pop()
+                      if node == y:
+                          return acc
+                      for nxt, k in graph[node]:
+                          if nxt not in seen:
+                              seen.add(nxt)
+                              stack.append((nxt, acc * k))  # x / nxt = (x / node) · (node / nxt)
+                  return -1.0  # x and y are never linked by the equations
+
+              return [ratio(x, y) for x, y in queries]
+
+complexity:
+  solution: {time: "O(q · (v + e))", space: "O(v + e)"}
+
+faq:
+  - q: "Does it matter which path the DFS finds?"
+    a: "No. The equations are consistent, so every path from x to y multiplies out to the same value."
+  - q: "Why no perf test?"
+    a: "At most 20 equations and 20 queries: every approach is instant."
+follow_ups:
+  - q: "Many more queries than equations."
+    a: "Weighted union-find: store each variable's ratio to its group's root; x / y = ratio(x) / ratio(y) when the roots match. Near O(1) per query."
+  - q: "Equations may contradict each other: detect it."
+    a: "While building union-find (or doing DFS), a new equation between two variables already in one group must match their stored ratio."
+key_points:
+  - "a / b = k → edges a→b (k) and b→a (1/k)."
+  - "x / y = product of weights along any path from x to y."
+  - "Unknown variable or no path → -1.0."
+  - "One DFS per query: O(q · (v + e))."
+
+tests:
+  - {input: {equations: [["a", "b"], ["b", "c"]], values: [2.0, 4.0], queries: [["a", "c"], ["c", "a"], ["b", "b"], ["a", "z"], ["z", "z"]]}, tags: [basic, chain, reverse, unknown], visible: true}
+  - {input: {equations: [["p", "q"], ["r", "s"]], values: [3.0, 0.5], queries: [["q", "p"], ["p", "r"]]}, tags: [reverse, separate], visible: true}
+  - {input: {equations: [["m", "n"]], values: [0.5], queries: [["n", "m"]]}, tags: [reverse], visible: true}
+  - {input: {equations: [["x", "y"], ["y", "z"], ["z", "w"]], values: [2.0, 3.0, 0.5], queries: [["x", "w"], ["w", "x"], ["y", "w"]]}, tags: [chain, reverse]}
+  - {input: {equations: [["a", "b"]], values: [4.0], queries: [["c", "c"], ["a", "a"]]}, tags: [unknown]}
+  - {input: {equations: [["a", "b"], ["c", "b"]], values: [2.0, 8.0], queries: [["a", "c"]]}, tags: [chain, reverse]}
+  # No perf test: at most 20 equations and 20 queries, so every approach is instant.
+
+viz_inputs:
+  - {label: "Example 1", input: {equations: [["a", "b"], ["b", "c"]], values: [2.0, 4.0], queries: [["a", "c"], ["c", "a"], ["b", "b"], ["a", "z"], ["z", "z"]]}}
+  - {label: "Separate groups", input: {equations: [["p", "q"], ["r", "s"]], values: [3.0, 0.5], queries: [["q", "p"], ["p", "r"]]}}
+
+common_mistakes:
+  - id: no-reverse
+    file: mutants/no_reverse.py
+    tags: [reverse]
+    message: "Only the a → b edge is stored, so a query that needs an equation backwards (c / a from a / b and b / c) finds no path."
+    fix_hint: "Also add b → a with weight 1 / k."
+  - id: unknown-self
+    file: mutants/unknown_self.py
+    tags: [unknown]
+    message: "Answering x / x = 1 before checking that x is known gives 1.0 for a variable the equations never mention; it must be -1.0."
+    fix_hint: "Check that both variables appear in the graph first."
+  - id: last-edge-only
+    file: mutants/last_edge_only.py
+    tags: [chain]
+    message: "Pushing only the edge's weight forgets the product so far: a path of several equations returns just its last ratio."
+    fix_hint: "Push acc * k: x / nxt = (x / node) · (node / nxt)."

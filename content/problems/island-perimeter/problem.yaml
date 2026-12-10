@@ -1,0 +1,193 @@
+id: island-perimeter
+title: Island Perimeter
+difficulty: easy
+pattern: graphs
+subpattern: grid counting
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/island-perimeter/
+
+statement: |
+  `grid` is a map of unit squares: `1` is land, `0` is water. The land forms exactly **one island**: all land
+  cells are connected through their sides, and the island has no lakes (no water fully enclosed by land). Water
+  surrounds the grid. Return the length of the island's coastline, the number of unit edges between a land cell
+  and water (or the outside of the grid).
+examples:
+  - input: {grid: [[0, 1, 0, 0], [1, 1, 1, 0], [0, 1, 0, 0], [1, 1, 0, 0]]}
+    output: 16
+    explanation: "7 land cells × 4 = 28 edges; 6 pairs of land cells touch, removing 2 × 6 = 12: 28 − 12 = 16."
+  - input: {grid: [[1]]}
+    output: 4
+  - input: {grid: [[1, 0]]}
+    output: 4
+constraints:
+  - "1 ≤ rows, cols ≤ 100"
+  - "grid[r][c] is 0 or 1; exactly one island, with no lakes"
+
+signature:
+  fn: islandPerimeter
+  params: [{name: grid, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  A grid of land and water and a question about the island's shape. Unlike Number of Islands you don't need to
+  explore anything: each edge's status depends only on the two cells it separates, so one pass that looks at
+  neighbours is enough.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "It's a grid graph problem; the answer is a count over cells and their neighbours (a DFS works too)."}
+  - {pattern: dp-2d, why: "Nothing is built from smaller subproblems; each cell's contribution is local."}
+  - {pattern: math-geometry, why: "There is a counting formula (4 · land − 2 · shared edges), but you get it by reasoning about the grid's cells and neighbours."}
+  - {pattern: sliding-window, why: "No window moves; each cell only looks at its neighbours."}
+
+approach_quiz:
+  - question: "Why subtract 2, not 1, for each pair of touching land cells?"
+    options:
+      - {text: "Both cells counted that edge in their +4, and it's coastline for neither", correct: true, why: "The edge is inside the island, so both of its counts must go."}
+      - {text: "Because there are two dimensions", why: "It's about the two cells that share the edge."}
+      - {text: "It should be 1", why: "Then the inner edge would still count once: [[1, 1]] would give 7 instead of 6."}
+  - question: "Why only check the neighbours above and to the left?"
+    options:
+      - {text: "Each shared edge has exactly one cell on its lower or right side, so it's subtracted exactly once", correct: true, why: "Checking all four directions would see every shared edge twice."}
+      - {text: "The other neighbours might be out of the grid", why: "That's handled by bounds checks; the reason is to avoid double-counting."}
+      - {text: "It's faster but misses some edges", why: "Every shared edge is found, from its lower or right cell."}
+
+lesson:
+  intuition: |
+    Look at a single land cell: 4 edges of coastline. Put a second land cell next to it: 8 edges in total, but the
+    one between them is now inside the island and isn't coastline for either cell, so the perimeter is 6.
+    Every touching pair costs exactly 2.
+  brute_force: |
+    For every land cell, look at its 4 neighbours and add 1 for each that is water or outside the grid. That's
+    already O(rows · cols) and correct; the counting version below is the same idea, phrased as "4 per cell
+    minus 2 per shared edge".
+  bottleneck: |
+    There's no slow part to fix here. The thing to get right is counting each shared edge exactly once, which
+    is easy if each cell only looks up and left.
+  key_insight: |
+    **perimeter = 4 · (land cells) − 2 · (pairs of land cells that share a side).** Scan cells in order; for each
+    land cell add 4, then subtract 2 if the cell above is land and 2 if the cell to the left is land.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After visiting a set of cells in reading order, perimeter equals the coastline of the land among them.** A
+    new cell adds its 4 edges and removes the ones it shares with earlier cells, which can only be above or left.
+  complexity: |
+    - **Time O(rows · cols):** each cell is visited once and checks two neighbours.
+    - **Space O(1):** one counter.
+  edge_cases: |
+    - **One land cell:** 4.
+    - **A thin line of k cells:** 4k − 2(k − 1) = 2k + 2.
+    - **A filled rectangle h × w:** 2(h + w), the formula agrees.
+
+hints:
+  - "What is the perimeter of one land cell? Of two side-by-side cells?"
+  - "Each pair of touching land cells hides one edge from both of them. How much does that pair subtract?"
+  - "Add 4 per land cell; subtract 2 if the cell above is land and 2 if the cell to the left is land."
+pseudocode: |
+  ```
+  perimeter = 0
+  for each cell (r, c) that is land:
+    perimeter += 4
+    if the cell above is land: perimeter -= 2
+    if the cell to the left is land: perimeter -= 2
+  return perimeter
+  ```
+scaffold: |
+  class Solution:
+      def islandPerimeter(self, grid: list[list[int]]) -> int:
+          rows, cols = len(grid), len(grid[0])
+          perimeter = 0
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == 0:
+                      continue
+                  perimeter += ___
+                  if r > 0 and grid[r - 1][c] == 1:
+                      perimeter -= ___
+                  if c > 0 and grid[r][c - 1] == 1:
+                      perimeter -= 2
+          return perimeter
+scaffold_answers: ["4", "2"]
+
+walkthrough:
+  - title: "4 edges per land cell"
+    explain: "Start by counting every land cell's 4 edges. This is right for an island of one cell, and too big as soon as cells touch."
+    code: |
+      class Solution:
+          def islandPerimeter(self, grid: list[list[int]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              perimeter = 0
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == 0:
+                          continue
+                      perimeter += 4  # a lone land cell has 4 edges
+              return perimeter
+  - title: "Remove the shared edges, once each"
+    explain: "A shared edge was counted by both cells, so subtract 2. Looking only up and left finds each shared edge exactly once."
+    code: |
+      class Solution:
+          def islandPerimeter(self, grid: list[list[int]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              perimeter = 0
+              for r in range(rows):
+                  for c in range(cols):
+                      if grid[r][c] == 0:
+                          continue
+                      perimeter += 4  # a lone land cell has 4 edges
+                      if r > 0 and grid[r - 1][c] == 1:
+                          perimeter -= 2  # shared with the cell above: neither side counts it
+                      if c > 0 and grid[r][c - 1] == 1:
+                          perimeter -= 2  # shared with the cell to the left
+              return perimeter
+
+complexity:
+  solution: {time: "O(rows · cols)", space: "O(1)"}
+
+faq:
+  - q: "Would a DFS from one land cell work?"
+    a: "Yes: count, for every visited cell, the neighbours that are water or outside. Same O(rows · cols), more code, and recursion depth up to the island size."
+  - q: "Why does the 'no lakes' rule matter?"
+    a: "A lake's shore is also land next to water. This counting would include it; the problem says there are none, so the coastline is just the outer one."
+follow_ups:
+  - q: "Several islands: return the largest perimeter."
+    a: "Flood each island (as in Number of Islands) and apply the same count per island."
+  - q: "Lakes are allowed and only the outer coast counts."
+    a: "Flood the water from the grid's border first; count only edges between land and that outside water."
+key_points:
+  - "Perimeter = 4 · land − 2 · shared edges."
+  - "Check only up and left so each shared edge is counted once."
+  - "One pass, O(1) extra space."
+
+tests:
+  - {input: {grid: [[0, 1, 0, 0], [1, 1, 1, 0], [0, 1, 0, 0], [1, 1, 0, 0]]}, tags: [basic, touching, vertical], visible: true}
+  - {input: {grid: [[1]]}, tags: [single], visible: true}
+  - {input: {grid: [[1, 0]]}, tags: [single], visible: true}
+  - {input: {grid: [[1, 1]]}, tags: [touching]}
+  - {input: {grid: [[1], [1], [1]]}, tags: [touching, vertical]}
+  - {input: {grid: [[1, 1], [1, 1]]}, tags: [touching, vertical]}
+  - {input: {grid: [[0, 0, 0], [0, 1, 1], [0, 1, 0]]}, tags: [basic, touching, vertical]}
+  - {generated: {rows: 300, cols: 300, fill: 0.5, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 200}
+
+viz_inputs:
+  - {label: "Example 1", input: {grid: [[0, 1, 0, 0], [1, 1, 1, 0], [0, 1, 0, 0], [1, 1, 0, 0]]}}
+  - {label: "A 2 × 2 block", input: {grid: [[1, 1], [1, 1]]}}
+
+common_mistakes:
+  - id: no-subtract
+    file: mutants/no_subtract.py
+    tags: [touching]
+    message: "Counting 4 per land cell and stopping there includes every edge between two land cells, which is inside the island."
+    fix_hint: "Subtract 2 for each land neighbour above or to the left."
+  - id: subtracts-once
+    file: mutants/subtracts_once.py
+    tags: [touching]
+    message: "A shared edge was counted by both of its cells; subtracting 1 leaves it in the total once."
+    fix_hint: "Subtract 2 per shared edge."
+  - id: only-left
+    file: mutants/only_left.py
+    tags: [vertical]
+    message: "Only horizontal neighbours are checked, so edges between a cell and the one above it stay in the count."
+    fix_hint: "Also subtract 2 when grid[r - 1][c] is land."

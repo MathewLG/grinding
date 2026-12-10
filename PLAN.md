@@ -220,4 +220,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     sums, reorganize string, longest happy string, IPO
   - ✅ Batch 10 (Backtracking, complete): sum of all subset XOR totals, combinations, permutations II,
     N-Queens II
+  - ✅ Batch 11 (Graphs, complete): island perimeter, find the town judge, snakes and ladders, minimum genetic
+    mutation, evaluate division
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

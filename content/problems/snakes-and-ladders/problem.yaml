@@ -1,0 +1,229 @@
+id: snakes-and-ladders
+title: Snakes and Ladders
+difficulty: medium
+pattern: graphs
+subpattern: BFS on an implicit graph
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/snakes-and-ladders/
+
+statement: |
+  An `n × n` board has its squares numbered `1..n²` starting at the **bottom-left** cell and going along the bottom
+  row to the right, then along the next row up to the left, and so on, alternating direction each row. You start on
+  square 1. A move is a die roll: from square `s` you go to any of `s + 1 .. min(s + 6, n²)`. If the square you
+  land on has `board[r][c] != -1`, you are moved to square `board[r][c]` (a ladder or a snake), but only once per
+  move: a jump that lands on another snake or ladder doesn't trigger it. Return the fewest moves to reach square
+  `n²`, or -1 if it can't be reached. Squares 1 and `n²` never hold a jump.
+examples:
+  - input: {board: [[-1, -1, -1, -1], [-1, -1, -1, 2], [-1, -1, -1, 15], [-1, -1, -1, -1]]}
+    output: 2
+    explanation: "Squares go 1-4 along the bottom, 5-8 right to left above it. Roll 4 to square 5, climb its ladder to 15, then roll 1."
+  - input: {board: [[-1, -1], [-1, -1]]}
+    output: 1
+    explanation: "Square 4 is 3 steps from square 1: one roll."
+  - input: {board: [[1, -1, -1], [1, 1, 1], [-1, 1, 1]]}
+    output: -1
+    explanation: "Squares 2 to 7 all send you back to 1, and every roll from 1 lands on one of them."
+constraints:
+  - "2 ≤ n ≤ 20"
+  - "board[r][c] is -1 or a square number in 1..n²"
+  - "Squares 1 and n² hold -1"
+
+signature:
+  fn: snakesAndLadders
+  params: [{name: board, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  "Fewest moves" where every move costs the same: shortest path in an unweighted graph, so BFS. The graph isn't
+  given as edges; each square's neighbours are the six squares a die roll can reach (after any jump).
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Squares are nodes, die rolls are edges of cost 1; BFS gives the fewest rolls."}
+  - {pattern: dp-1d, why: "Snakes move you backwards, so square order isn't a valid order to fill a DP table."}
+  - {pattern: greedy, why: "Always rolling 6 or always taking the biggest ladder can be wrong; a smaller roll may hit a better ladder."}
+  - {pattern: advanced-graphs, why: "Dijkstra would work, but with all edges costing 1, plain BFS is simpler and faster."}
+
+approach_quiz:
+  - question: "Why is BFS's first visit of a square its fewest number of rolls?"
+    options:
+      - {text: "BFS processes squares in order of rolls, so every square reached later needs at least as many", correct: true, why: "All edges cost 1: the queue holds squares at distance d before those at d + 1."}
+      - {text: "Because squares are numbered in increasing order", why: "Snakes send you to smaller numbers; numbering isn't distance."}
+      - {text: "It isn't; you must keep updating", why: "That's needed for weighted edges, not here."}
+  - question: "Square 27 on a 6 × 6 board: which row (from the top) and column?"
+    options:
+      - {text: "Row 1, column 2", correct: true, why: "27 − 1 = 26 = 4 · 6 + 2: line 4 from the bottom, which is row 6 − 1 − 4 = 1; line 4 is even, so it runs left to right and the column is 2."}
+      - {text: "Row 4, column 2", why: "4 is the line counted from the bottom; rows are counted from the top, so it's row n − 1 − 4 = 1."}
+      - {text: "Row 1, column 3", why: "That reverses line 4, but only odd lines run right to left."}
+
+lesson:
+  intuition: |
+    Forget the drawing for a moment: from square s you can reach up to six squares in one roll, and some of them
+    redirect you elsewhere. That is a graph with an edge for each roll, all the same cost. "Fewest rolls" is the
+    shortest path in it, and the standard tool for unweighted shortest paths is breadth-first search.
+  brute_force: |
+    Trying every sequence of rolls up to some length grows as 6^k. A DP over square numbers doesn't work either,
+    because snakes jump backwards, so you'd need to repeat it until nothing changes.
+  bottleneck: |
+    Each square only needs its fewest rolls once. BFS assigns that number the first time a square is seen and
+    never revisits it: at most n² squares, six edges each.
+  key_insight: |
+    - **Coordinates:** for square s, `line, k = divmod(s − 1, n)`. The row is `n − 1 − line` (lines count from
+      the bottom) and the column is `k` on even lines, `n − 1 − k` on odd ones.
+    - **BFS:** start from square 1 with 0 rolls. For each face 1..6, land on the square, follow its jump once if it
+      has one, and enqueue the result if it's new. Return as soon as n² is reached.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Squares leave the queue in non-decreasing order of rolls, and moves[s] is the fewest rolls to reach s.**
+  complexity: |
+    - **Time O(n²):** each of the n² squares is dequeued at most once and tries 6 rolls.
+    - **Space O(n²)** for moves and the queue.
+  edge_cases: |
+    - **2 × 2 board:** square 4 is one roll away.
+    - **Six snakes in a row** right after square 1: the queue empties, -1.
+    - **A ladder ending on another ladder's foot:** only the first jump is taken.
+
+hints:
+  - "Every roll costs one move. What kind of shortest path problem is that?"
+  - "Write cell(s) turning a square number into (row, col): which line from the bottom, and which direction does it run?"
+  - "BFS from square 1: for each roll, follow at most one jump, record the move count on first visit, stop at n²."
+pseudocode: |
+  ```
+  moves = {1: 0}; queue = [1]
+  while queue:
+    s = pop front
+    for nxt in s+1 .. min(s+6, n²):
+      if board at cell(nxt) != -1: nxt = that value
+      if nxt == n²: return moves[s] + 1
+      if nxt not in moves: moves[nxt] = moves[s] + 1; push nxt
+  return -1
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def snakesAndLadders(self, board: list[list[int]]) -> int:
+          n = len(board)
+
+          def cell(s):
+              r, c = divmod(s - 1, n)
+              col = c if r % 2 == 0 else ___
+              return ___, col
+
+          target = n * n
+          moves = {1: 0}
+          queue = deque([1])
+          while queue:
+              s = queue.popleft()
+              for nxt in range(s + 1, min(s + 6, target) + 1):
+                  r, c = cell(nxt)
+                  if board[r][c] != -1:
+                      nxt = board[r][c]
+                  if nxt == target:
+                      return moves[s] + 1
+                  if nxt not in moves:
+                      moves[nxt] = moves[s] + 1
+                      queue.append(nxt)
+          return -1
+scaffold_answers: ["n - 1 - c", "n - 1 - r"]
+
+walkthrough:
+  - title: "Square number to cell"
+    explain: "Line r from the bottom is row n − 1 − r. Even lines run left to right, odd lines right to left."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def snakesAndLadders(self, board: list[list[int]]) -> int:
+              n = len(board)
+
+              def cell(s):  # square number s (from 1) -> (row, col) on the board
+                  r, c = divmod(s - 1, n)  # r-th line from the bottom, c-th square along it
+                  col = c if r % 2 == 0 else n - 1 - c  # every other line runs right to left
+                  return n - 1 - r, col
+
+              # next: BFS over square numbers
+              return -1  # the last square can't be reached
+  - title: "BFS over rolls"
+    explain: "Each roll is an edge of cost 1. Follow a landing square's jump once, record new squares with one more roll, and stop at n²."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def snakesAndLadders(self, board: list[list[int]]) -> int:
+              n = len(board)
+
+              def cell(s):  # square number s (from 1) -> (row, col) on the board
+                  r, c = divmod(s - 1, n)  # r-th line from the bottom, c-th square along it
+                  col = c if r % 2 == 0 else n - 1 - c  # every other line runs right to left
+                  return n - 1 - r, col
+
+              target = n * n
+              moves = {1: 0}  # square -> fewest rolls to reach it
+              queue = deque([1])
+              while queue:
+                  s = queue.popleft()
+                  for nxt in range(s + 1, min(s + 6, target) + 1):  # the six faces of the die
+                      r, c = cell(nxt)
+                      if board[r][c] != -1:
+                          nxt = board[r][c]  # take the snake or ladder: one jump only
+                      if nxt == target:
+                          return moves[s] + 1
+                      if nxt not in moves:  # first visit = fewest rolls (BFS)
+                          moves[nxt] = moves[s] + 1
+                          queue.append(nxt)
+              return -1  # the last square can't be reached
+
+complexity:
+  solution: {time: "O(n²)", space: "O(n²)"}
+
+faq:
+  - q: "Why record the square after the jump, not the one rolled onto?"
+    a: "You never stand on a jump's foot at the end of a move; you're immediately moved. The square you actually occupy is the jump's destination."
+  - q: "Could a snake make the BFS loop forever?"
+    a: "No: a square is enqueued only the first time it's seen, so each is processed at most once."
+follow_ups:
+  - q: "Return the actual sequence of rolls."
+    a: "Store the parent square (and roll) of each square when it's first reached, then walk back from n²."
+  - q: "Jumps chain: landing on a jump's end that is another jump's start continues."
+    a: "Follow jumps in a loop when computing the landing square, guarding against cycles."
+key_points:
+  - "Unweighted shortest path → BFS."
+  - "Square s → line (s − 1) // n from the bottom; odd lines are reversed."
+  - "Follow at most one jump per roll."
+  - "O(n²) time and space."
+
+tests:
+  - {input: {board: [[-1, -1, -1, -1], [-1, -1, -1, 2], [-1, -1, -1, 15], [-1, -1, -1, -1]]}, tags: [basic, zigzag], visible: true}
+  - {input: {board: [[-1, -1], [-1, -1]]}, tags: [small], visible: true}
+  - {input: {board: [[1, -1, -1], [1, 1, 1], [-1, 1, 1]]}, tags: [stuck], visible: true}
+  - {input: {board: [[-1, -1, -1, -1], [-1, -1, -1, -1], [16, -1, -1, -1], [-1, 8, -1, -1]]}, tags: [one-jump, zigzag]}
+  - {input: {board: [[-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1]]}, tags: [basic]}
+  - {input: {board: [[-1, -1, -1], [-1, 9, -1], [-1, -1, -1]]}, tags: [basic]}
+  - {generated: {n: 20, density: 0.15, seed: 4}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {board: [[-1, -1, -1, -1], [-1, -1, -1, 2], [-1, -1, -1, 15], [-1, -1, -1, -1]]}}
+  - {label: "One jump per roll", input: {board: [[-1, -1, -1, -1], [-1, -1, -1, -1], [16, -1, -1, -1], [-1, 8, -1, -1]]}}
+
+common_mistakes:
+  - id: no-zigzag
+    file: mutants/no_zigzag.py
+    tags: [zigzag]
+    message: "Every line is read left to right, but every other line actually runs right to left, so jumps are read from the wrong cells."
+    fix_hint: "On odd lines from the bottom, use column n − 1 − c."
+  - id: chains-jumps
+    file: mutants/chains_jumps.py
+    tags: [one-jump]
+    message: "After a jump, the search keeps following jumps from the square it lands on, but a move takes at most one jump."
+    fix_hint: "Replace nxt by board[r][c] once; don't loop."
+  - id: never-stuck
+    file: mutants/never_stuck.py
+    tags: [stuck]
+    message: "When the queue empties without reaching n², the answer must be -1, not 0."
+    fix_hint: "Return -1 after the loop."

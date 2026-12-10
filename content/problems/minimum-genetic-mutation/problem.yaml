@@ -1,0 +1,205 @@
+id: minimum-genetic-mutation
+title: Minimum Genetic Mutation
+difficulty: medium
+pattern: graphs
+subpattern: BFS on an implicit graph
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/minimum-genetic-mutation/
+
+statement: |
+  A gene is a string of 8 letters, each `A`, `C`, `G` or `T`. A **mutation** changes exactly one letter. Starting
+  from `startGene`, every gene you mutate into must appear in `bank` (the start itself doesn't need to). Return the
+  fewest mutations to turn `startGene` into `endGene`, or -1 if it's impossible.
+examples:
+  - input: {startGene: "AACCGGTT", endGene: "AACCGGTA", bank: ["AACCGGTA"]}
+    output: 1
+    explanation: "One letter changes, and the result is in the bank."
+  - input: {startGene: "AAAAAAAA", endGene: "CCAAAAAA", bank: ["CAAAAAAA", "ACAAAAAA", "CCAAAAAA"]}
+    output: 2
+    explanation: "AAAAAAAA → CAAAAAAA → CCAAAAAA (or through ACAAAAAA)."
+  - input: {startGene: "AAAAAAAA", endGene: "AAAAAAAC", bank: []}
+    output: -1
+    explanation: "The end gene isn't in the bank, so no mutation may produce it."
+constraints:
+  - "startGene.length == endGene.length == 8, letters from A, C, G, T"
+  - "0 ≤ bank.length ≤ 10, distinct genes of length 8"
+
+signature:
+  fn: minMutation
+  params: [{name: startGene, type: str}, {name: endGene, type: str}, {name: bank, type: "List[str]"}]
+  returns: int
+
+recognition: >
+  "Fewest single changes to go from one word to another, through allowed words": an unweighted shortest path.
+  The nodes are genes, the edges are one-letter changes that land in the bank. BFS from the start.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Genes are nodes, one-letter mutations into the bank are edges of cost 1: BFS."}
+  - {pattern: backtracking, why: "Trying all mutation sequences works for tiny banks but explores many paths BFS never needs."}
+  - {pattern: dp-1d, why: "There's no natural order over genes to fill a table."}
+  - {pattern: tries, why: "A trie could store the bank, but a set already gives O(1) membership checks."}
+
+approach_quiz:
+  - question: "When is a gene removed from `unused`?"
+    options:
+      - {text: "When it's first queued, because BFS reaches it first with the fewest mutations", correct: true, why: "Removing it then also stops it from being queued twice."}
+      - {text: "When it's dequeued", why: "Works, but the same gene can be queued several times meanwhile."}
+      - {text: "Never: the bank stays as is", why: "Then genes are revisited, and two genes that differ in one letter bounce back and forth forever."}
+  - question: "The end gene is one letter away from a reached gene but isn't in the bank. Answer?"
+    options:
+      - {text: "-1 (unless another route exists): every gene you mutate into must be in the bank", correct: true, why: "The end gene is also something you mutate into."}
+      - {text: "One more than that gene's steps", why: "That ignores the bank rule for the last step."}
+      - {text: "0", why: "0 is only for startGene == endGene."}
+
+lesson:
+  intuition: |
+    Picture each gene as a dot, with a line between two dots when they differ in one letter. In Example 2,
+    AAAAAAAA links to CAAAAAAA and ACAAAAAA, and both link to CCAAAAAA. The fewest mutations is the shortest path:
+    2. With every step costing the same, breadth-first search finds it layer by layer.
+  brute_force: |
+    Depth-first search over every sequence of mutations through the bank, keeping the shortest that ends at
+    endGene, can explore every ordering of bank genes: up to 10! paths.
+  bottleneck: |
+    A gene's distance from the start only needs to be found once. BFS visits genes in order of distance, so the
+    first time it reaches one, that's the answer for it.
+  key_insight: |
+    BFS from `(startGene, 0)`. For a gene, generate its 8 × 4 one-letter variants and enqueue the ones still in
+    `unused` (bank genes not reached yet), removing them as they're queued. Return the steps when endGene is
+    dequeued; -1 if the queue empties.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Genes leave the queue in non-decreasing order of steps, and each bank gene is queued at most once, with its
+    fewest number of mutations.**
+  complexity: |
+    - **Time O(b · 8 · 4 · 8) = O(b)** for b bank genes: each queued gene builds 32 variants of length 8.
+    - **Space O(b)** for the set and the queue.
+  edge_cases: |
+    - **startGene == endGene:** 0, even if the bank is empty.
+    - **endGene not in the bank:** -1 (unless it equals the start).
+    - **startGene not in the bank:** fine; only genes you move into must be in it.
+
+hints:
+  - "Draw genes as dots and connect those that differ in one letter. What is 'fewest mutations' on that drawing?"
+  - "From a gene, you can list all 32 one-letter variants. Which of them are allowed next steps?"
+  - "BFS from the start with a set of unused bank genes; remove a gene from the set when you queue it."
+pseudocode: |
+  ```
+  unused = set(bank); queue = [(start, 0)]
+  while queue:
+    gene, steps = pop front
+    if gene == end: return steps
+    for each position i, each letter ch:
+      nxt = gene with letter i set to ch
+      if nxt in unused: remove it; push (nxt, steps + 1)
+  return -1
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def minMutation(self, startGene: str, endGene: str, bank: list[str]) -> int:
+          unused = set(bank)
+          queue = deque([(startGene, 0)])
+          while queue:
+              gene, steps = queue.popleft()
+              if gene == endGene:
+                  return steps
+              for i in range(len(gene)):
+                  for ch in "ACGT":
+                      nxt = ___
+                      if nxt in unused:
+                          ___
+                          queue.append((nxt, steps + 1))
+          return -1
+scaffold_answers: ["gene[:i] + ch + gene[i + 1:]", "unused.remove(nxt)"]
+
+walkthrough:
+  - title: "BFS skeleton"
+    explain: "Queue genes with their number of mutations; the first time endGene comes out of the queue, that number is the fewest."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def minMutation(self, startGene: str, endGene: str, bank: list[str]) -> int:
+              unused = set(bank)  # bank genes not reached yet
+              queue = deque([(startGene, 0)])
+              while queue:
+                  gene, steps = queue.popleft()
+                  if gene == endGene:
+                      return steps
+                  # next: queue the one-letter mutations that are in the bank
+              return -1  # endGene can't be reached through the bank
+  - title: "Neighbours are one-letter changes in the bank"
+    explain: "Try each position with each letter. Keep a variant only if it's an unused bank gene, and remove it so it's queued once."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def minMutation(self, startGene: str, endGene: str, bank: list[str]) -> int:
+              unused = set(bank)  # bank genes not reached yet
+              queue = deque([(startGene, 0)])
+              while queue:
+                  gene, steps = queue.popleft()
+                  if gene == endGene:
+                      return steps
+                  for i in range(len(gene)):
+                      for ch in "ACGT":
+                          nxt = gene[:i] + ch + gene[i + 1:]  # change one letter
+                          if nxt in unused:
+                              unused.remove(nxt)  # first visit = fewest mutations (BFS)
+                              queue.append((nxt, steps + 1))
+              return -1  # endGene can't be reached through the bank
+
+complexity:
+  solution: {time: "O(b)", space: "O(b)"}
+
+faq:
+  - q: "Why generate 32 variants instead of comparing with every bank gene?"
+    a: "Both work. Comparing with all bank genes costs O(b · 8) per gene, O(b²) total; variants cost O(32 · 8) per gene, independent of the bank's size. With b ≤ 10 either is instant."
+  - q: "Why is there no perf test?"
+    a: "The bank holds at most 10 genes, so every approach finishes instantly."
+follow_ups:
+  - q: "Words of any length and alphabet (Word Ladder)."
+    a: "Same BFS. For big word lists, index words by patterns like h*t so neighbours are found by lookup."
+  - q: "Return the sequence of genes, not just the count."
+    a: "Store each gene's parent when it's queued and walk back from endGene."
+key_points:
+  - "Genes are nodes; one-letter changes into the bank are edges."
+  - "Unweighted shortest path → BFS."
+  - "Remove a gene from the pool when it's queued."
+  - "The end gene must be in the bank (unless it equals the start)."
+
+tests:
+  - {input: {startGene: "AACCGGTT", endGene: "AACCGGTA", bank: ["AACCGGTA"]}, tags: [basic], visible: true}
+  - {input: {startGene: "AAAAAAAA", endGene: "CCAAAAAA", bank: ["CAAAAAAA", "ACAAAAAA", "CCAAAAAA"]}, tags: [basic, start-outside], visible: true}
+  - {input: {startGene: "AAAAAAAA", endGene: "AAAAAAAC", bank: []}, tags: [end-missing], visible: true}
+  - {input: {startGene: "AACCGGTT", endGene: "AACCGGTT", bank: []}, tags: [same, start-outside]}
+  - {input: {startGene: "AACCGGTT", endGene: "AAACGGTA", bank: ["AACCGGTA", "AACCGCTA", "AAACGGTA"]}, tags: [basic, start-outside]}
+  - {input: {startGene: "AAAAACCC", endGene: "AACCCCCC", bank: ["AAAACCCC", "AAACCCCC", "AACCCCCC"]}, tags: [basic, start-outside]}
+  - {input: {startGene: "AACCGGTT", endGene: "AACCGCTA", bank: ["AACCGGTA", "AACCGGTT"]}, tags: [end-missing]}
+  # No perf test: the bank holds at most 10 genes, so every approach finishes instantly.
+
+viz_inputs:
+  - {label: "Example 2", input: {startGene: "AAAAAAAA", endGene: "CCAAAAAA", bank: ["CAAAAAAA", "ACAAAAAA", "CCAAAAAA"]}}
+  - {label: "End not in bank", input: {startGene: "AACCGGTT", endGene: "AACCGCTA", bank: ["AACCGGTA", "AACCGGTT"]}}
+
+common_mistakes:
+  - id: end-outside-bank
+    file: mutants/end_outside_bank.py
+    tags: [end-missing]
+    message: "Stopping as soon as a variant equals endGene skips the bank check for the last step, but the end gene must be in the bank too."
+    fix_hint: "Only queue variants that are in the bank; check for endGene when a gene is dequeued."
+  - id: counts-start
+    file: mutants/counts_start.py
+    tags: [basic, same]
+    message: "Starting the count at 1 counts the start gene as a mutation: every answer is one too big."
+    fix_hint: "Queue (startGene, 0)."
+  - id: start-in-bank
+    file: mutants/start_in_bank.py
+    tags: [start-outside]
+    message: "Requiring startGene to be in the bank rejects valid inputs: only the genes you mutate into must be there."
+    fix_hint: "Don't check the start against the bank."
