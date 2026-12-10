@@ -1,0 +1,183 @@
+id: maximum-depth-of-binary-tree
+title: Maximum Depth of Binary Tree
+difficulty: easy
+pattern: trees
+subpattern: recursive DFS (return a value)
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/maximum-depth-of-binary-tree/
+
+statement: |
+  You get the `root` of a binary tree. Return its **maximum depth**: the number of nodes on the longest path that
+  starts at the root and goes down to a leaf. An empty tree has depth 0.
+
+  Tests write a tree in **level order**, top to bottom and left to right, with `None` for a missing child:
+  `[3, 9, 20]` is 3 with left child 9 and right child 20.
+examples:
+  - input: {root: [3, 9, 20, null, null, 15, 7]}
+    output: 3
+    explanation: "The longest paths are 3 → 20 → 15 and 3 → 20 → 7, with 3 nodes each. The path 3 → 9 has only 2."
+  - input: {root: [1, null, 2]}
+    output: 2
+    explanation: "1 → 2 is the only path, with 2 nodes."
+  - input: {root: []}
+    output: 0
+    explanation: "An empty tree has no nodes, so its depth is 0."
+constraints:
+  - "0 ≤ number of nodes ≤ 10⁴ (the hidden performance test uses more)"
+  - "-100 ≤ Node.val ≤ 100"
+
+signature:
+  fn: maxDepth
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "int"
+
+recognition: >
+  A number about the whole tree (its depth) that you can build from **the same number for each subtree**. When the
+  answer at a node is "combine the children's answers", it's a post-order recursive DFS that returns a value.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "The depth of a tree is 1 plus the larger depth of its two subtrees: a recursive DFS that returns a value."}
+  - {pattern: binary-search, why: "There's no sorted range to halve; you have to look at every node to know the deepest one."}
+  - {pattern: stack, why: "An explicit stack can drive the DFS, but that's an implementation detail of tree traversal."}
+  - {pattern: arrays-hashing, why: "There's nothing to count or look up; the answer comes from the tree's shape."}
+
+approach_quiz:
+  - question: "At node 20 in the example, the left subtree (15) has depth 1 and the right subtree (7) has depth 1. What depth does 20 report to its parent?"
+    options:
+      - {text: "2", correct: true, why: "1 for node 20 itself, plus the deeper of its subtrees, which is 1."}
+      - {text: "1", why: "That forgets to count node 20."}
+      - {text: "3", why: "That adds both sides; a path goes down only one of them."}
+  - question: "Why take max and not min of the two depths?"
+    options:
+      - {text: "We want the longest root-to-leaf path, and it goes through the deeper side", correct: true, why: "Max picks the side with the longest path. Min would give the shortest path (that's Minimum Depth, a different problem)."}
+      - {text: "Min would also work for balanced trees only, so max is safer", why: "Min is simply a different quantity; it's wrong on any tree where the sides differ."}
+      - {text: "It doesn't matter", why: "On [1, 2] the left depth is 1 and the right 0: max gives 2, min gives 1."}
+
+lesson:
+  intuition: |
+    In the example, the root 3 has a short left side (just 9) and a taller right side (20, with 15 and 7 below).
+    The longest path must pick one side, and it picks the taller one. So the depth at 3 is 1 (for 3 itself) plus
+    the depth of the subtree rooted at 20. And the depth at 20 is found the same way. A question about the tree
+    became the same question about a smaller tree: that's recursion.
+  brute_force: |
+    You could list every root-to-leaf path and take the longest. Listing paths is itself a DFS, and copying each
+    path costs up to h per leaf. The recursive answer below needs no lists at all and is already O(n), the
+    minimum (you must look at every node), so there's no slow version to time.
+  bottleneck: |
+    Building paths repeats work: the shared top part of every path is copied again for each leaf. You don't need
+    the paths, only their lengths, and a subtree can report its longest length with a single number.
+  key_insight: |
+    Define `maxDepth(node)` as "the depth of the tree under node". Then:
+    - **Base case:** `node` is None, so the depth is 0.
+    - **Step:** ask both children for their depths, then return `1 + max(left, right)`.
+
+    The children answer first and the node combines them afterwards; that order is called **post-order**.
+  optimal: |
+    {{solution}}
+
+    - The base case returns 0, so a leaf gets 1 + max(0, 0) = 1.
+    - Each call returns a number to its parent; nothing is stored between calls.
+  invariant: |
+    **`maxDepth(node)` returns the number of nodes on the longest downward path that starts at node.** It holds for
+    None (0 nodes). For a real node, the longest path goes through node and then down the deeper child, whose
+    calls already returned the right lengths.
+  complexity: |
+    - **Time O(n):** each node is visited once and does O(1) work after its children return.
+    - **Space O(h):** one call frame per level of the current path, where h is the height: about log₂ n for a
+      balanced tree, and n for a chain.
+  edge_cases: |
+    - **Empty tree:** return 0.
+    - **One node:** depth 1.
+    - **A chain** (every node has one child): the depth is n, and one side is always 0.
+
+hints:
+  - "Suppose you already knew the depth of the left subtree and of the right subtree. What's the depth of the whole tree?"
+  - "It's 1 + the larger of the two. What should an empty subtree report?"
+  - "if not root: return 0. Otherwise return 1 + max(maxDepth(root.left), maxDepth(root.right))."
+pseudocode: |
+  ```
+  depth(node):
+    if node is None: return 0
+    return 1 + max(depth(node.left), depth(node.right))
+  ```
+scaffold: |
+  class Solution:
+      def maxDepth(self, root: Optional[TreeNode]) -> int:
+          if not root:
+              return ___
+          left = self.maxDepth(___)
+          right = self.maxDepth(root.right)
+          return ___
+scaffold_answers: ["0", "root.left", "1 + max(left, right)"]
+
+walkthrough:
+  - title: "Base case: the empty tree"
+    explain: "An empty tree has no nodes on any path, so its depth is 0. This is also what a leaf's missing children report."
+    code: |
+      class Solution:
+          def maxDepth(self, root: Optional[TreeNode]) -> int:
+              if not root:
+                  return 0  # an empty tree has depth 0
+  - title: "Ask both children, then combine"
+    explain: "Get each subtree's depth, then count this node once and add the deeper side."
+    code: |
+      class Solution:
+          def maxDepth(self, root: Optional[TreeNode]) -> int:
+              if not root:
+                  return 0  # an empty tree has depth 0
+              left = self.maxDepth(root.left)
+              right = self.maxDepth(root.right)
+              return 1 + max(left, right)  # this node plus the deeper side
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Can I do it without recursion?"
+    a: "Yes, with BFS: process the tree one level at a time with a queue and count the levels. Same O(n) time; the queue holds up to one level (up to n/2 nodes)."
+  - q: "Is depth counted in nodes or in edges?"
+    a: "Here, in nodes: a single node has depth 1. Some problems (like Diameter) count edges, which is one less."
+  - q: "Could the recursion be too deep?"
+    a: "On a chain of 10⁴ nodes the recursion is 10⁴ levels deep. Python's default limit is 1000, so judges raise it; an iterative BFS avoids the question."
+follow_ups:
+  - q: "Return the minimum depth instead (the shortest path to a leaf)."
+    a: "Careful: a node with one child isn't a leaf, so you can't just use min. If one side is empty, use the other side's depth; BFS that stops at the first leaf is the natural fit."
+key_points:
+  - "Depth of a tree = 1 + max(depth of left, depth of right)."
+  - "Base case: None has depth 0."
+  - "Post-order: the children answer first, the node combines."
+  - "O(n) time, O(h) space for the call stack."
+
+tests:
+  - {input: {root: [3, 9, 20, null, null, 15, 7]}, tags: [basic], visible: true}
+  - {input: {root: [1, null, 2]}, tags: [basic, one-child], visible: true}
+  - {input: {root: []}, tags: [empty], visible: true}
+  - {input: {root: [5]}, tags: [single]}
+  - {input: {root: [1, 2, 3, 4, 5]}, tags: [basic, uneven]}
+  - {input: {root: [1, 2, null, 3, null, 4]}, tags: [chain, one-child, uneven]}
+  - {input: {root: [1, 2, 3, null, null, 4, null, 5]}, tags: [uneven, one-child]}
+  - {input: {root: [1, 2, 3, 4, 5, 6, 7]}, tags: [basic, full]}
+  - {generated: {n: 20000, seed: 7, lo: -100, hi: 100}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [3, 9, 20, null, null, 15, 7]}}
+  - {label: "Uneven", input: {root: [1, 2, 3, null, null, 4, null, 5]}}
+
+common_mistakes:
+  - id: no-plus-one
+    file: mutants/no_plus_one.py
+    tags: [basic]
+    message: "You return `max(left, right)` without counting the current node, so every depth comes out **0**."
+    fix_hint: "Add 1 for the node itself: return 1 + max(left, right)."
+  - id: min-instead-of-max
+    file: mutants/min_instead_of_max.py
+    tags: [uneven]
+    message: "`min` picks the **shorter** side, so you get the shortest path instead of the longest whenever the two sides differ."
+    fix_hint: "The longest path goes down the deeper side: use max."
+  - id: base-case-one
+    file: mutants/base_case_one.py
+    tags: [empty, basic]
+    message: "The empty tree returns 1, so an empty input gives 1 and every leaf counts one node too many."
+    fix_hint: "An empty tree has no nodes: return 0."
