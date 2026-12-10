@@ -1,0 +1,195 @@
+id: split-array-largest-sum
+title: Split Array Largest Sum
+difficulty: hard
+pattern: binary-search
+subpattern: search on the answer
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/split-array-largest-sum/
+
+statement: |
+  Split `nums` into exactly `k` **non-empty contiguous** parts. Among all ways to split, return the smallest
+  possible value of the **largest part sum**.
+examples:
+  - input: {nums: [7, 2, 5, 10, 8], k: 2}
+    output: 18
+    explanation: "[7, 2, 5] and [10, 8] have sums 14 and 18. No split does better than 18."
+  - input: {nums: [1, 2, 3, 4, 5], k: 2}
+    output: 9
+constraints:
+  - "1 ≤ nums.length ≤ 1000"
+  - "0 ≤ nums[i] ≤ 10^6"
+  - "1 ≤ k ≤ min(50, nums.length)"
+
+signature:
+  fn: splitArray
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: int
+
+recognition: >
+  "Minimize the maximum" over contiguous splits: **guess the maximum L** and check greedily whether k parts are
+  enough. Feasibility only improves as L grows, so binary search L.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Binary search on the answer L with a greedy O(n) check."}
+  - {pattern: dp-2d, why: "A DP over (parts, prefix) is correct but O(k · n²)."}
+  - {pattern: greedy, why: "Greedy alone can't pick the cuts; it only answers 'is L enough?'."}
+  - {pattern: heap, why: "The parts must stay contiguous and in order."}
+
+approach_quiz:
+  - question: "The greedy check uses fewer than k parts for some L. Is L achievable with exactly k?"
+    options:
+      - {text: "Yes: split any part further; sums only shrink", correct: true, why: "As long as there are at least k elements, extra cuts never raise the maximum."}
+      - {text: "No: it must use exactly k parts", why: "Splitting more never hurts the maximum."}
+      - {text: "Only if L is the sum", why: "It holds for any feasible L."}
+  - question: "Why is max(nums) the lower bound?"
+    options:
+      - {text: "The biggest value sits in some part, so that part's sum is at least it", correct: true, why: "And sum / k alone can be below it."}
+      - {text: "Because k ≥ 1", why: "That gives the upper bound sum(nums)."}
+      - {text: "It's arbitrary", why: "Below max(nums), the check would be fooled."}
+
+lesson:
+  intuition: |
+    Asking "what's the best split?" is hard. Asking "can I split so that no part exceeds 18?" is easy: walk left to
+    right and cut whenever the next value would overflow. Count the parts. So turn the hard question into a series
+    of easy ones.
+  brute_force: |
+    Dynamic programming: the best largest sum for the first i values in j parts, trying every last cut.
+
+    {{brute}}
+  bottleneck: |
+    Three nested loops: **O(k · n²)**. With n = 1000 and k = 50 that's 5·10^7 steps.
+  key_insight: |
+    **"Largest part ≤ L" is monotonic in L**: if L works, any bigger L works too. And for a fixed L, cutting as late
+    as possible minimizes the number of parts. So binary search L in `[max(nums), sum(nums)]` with an O(n) greedy
+    check.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Every L below l is infeasible and r is feasible**, so when they meet, l is the smallest feasible largest sum.
+  complexity: |
+    - **Time O(n log(sum)):** about 30 checks for sums up to 10^9, each O(n).
+    - **Space O(1).**
+  edge_cases: |
+    - **k = n:** each value alone; the answer is max(nums).
+    - **k = 1:** the whole array; the answer is sum(nums).
+    - **Zeros:** they fit anywhere and don't change the answer's bounds.
+
+hints:
+  - "Can you answer 'is it possible with largest sum ≤ L?' quickly?"
+  - "Greedy: cut only when the next value would push the part past L, then count parts."
+  - "Binary search L between max(nums) and sum(nums); feasible when parts ≤ k."
+pseudocode: |
+  ```
+  parts_needed(L): greedy
+  l, r = max(nums), sum(nums)
+  while l < r:
+      mid = (l + r) // 2
+      if parts_needed(mid) <= k: r = mid
+      else: l = mid + 1
+  return l
+  ```
+scaffold: |
+  class Solution:
+      def splitArray(self, nums: List[int], k: int) -> int:
+          def parts_needed(limit):
+              parts, total = 1, 0
+              for x in nums:
+                  if ___:
+                      parts += 1  # start a new part with x
+                      total = 0
+                  total += x
+              return parts
+
+          l, r = max(nums), sum(nums)
+          while l < r:
+              mid = (l + r) // 2
+              if parts_needed(mid) <= k:
+                  r = mid  # mid is achievable; try smaller
+              else:
+                  l = mid + 1
+          return l
+scaffold_answers: ["total + x > limit"]
+
+walkthrough:
+  - title: "Count parts for a limit"
+    explain: "Greedy: a new part starts only when the next value wouldn't fit."
+    code: |
+      class Solution:
+          def splitArray(self, nums: List[int], k: int) -> int:
+              def parts_needed(limit):
+                  parts, total = 1, 0
+                  for x in nums:
+                      if total + x > limit:
+                          parts += 1  # start a new part with x
+                          total = 0
+                      total += x
+                  return parts
+  - title: "Binary search the limit"
+    explain: "The answer lies between the largest value and the total."
+    code: |
+      class Solution:
+          def splitArray(self, nums: List[int], k: int) -> int:
+              def parts_needed(limit):
+                  parts, total = 1, 0
+                  for x in nums:
+                      if total + x > limit:
+                          parts += 1  # start a new part with x
+                          total = 0
+                      total += x
+                  return parts
+
+              l, r = max(nums), sum(nums)
+              while l < r:
+                  mid = (l + r) // 2
+                  if parts_needed(mid) <= k:
+                      r = mid  # mid is achievable; try smaller
+                  else:
+                      l = mid + 1
+              return l
+
+complexity:
+  solution: {time: "O(n log(sum))", space: "O(1)"}
+  brute: {time: "O(k · n²)", space: "O(k · n)"}
+
+faq:
+  - q: "Why `parts_needed(mid) <= k` and not `== k`?"
+    a: "Fewer parts is fine: you can always cut an existing part further without raising the maximum."
+  - q: "Same as Capacity To Ship Packages?"
+    a: "Yes: days are parts and capacity is the limit."
+follow_ups:
+  - q: "Return the actual split, not just the value?"
+    a: "Run the greedy once more with the final L, recording the cut positions, then add cuts (from the right, say) until there are exactly k parts."
+key_points:
+  - "Minimize-the-maximum → binary search the maximum."
+  - "Greedy check: cut only when the next value doesn't fit."
+  - "Bounds: [max(nums), sum(nums)]."
+  - "O(n log(sum)) beats the O(k · n²) DP."
+
+tests:
+  - {input: {nums: [7, 2, 5, 10, 8], k: 2}, tags: [basic], visible: true}
+  - {input: {nums: [1, 2, 3, 4, 5], k: 2}, tags: [basic], visible: true}
+  - {input: {nums: [1, 4, 4], k: 3}, tags: [k-equals-n], visible: true}
+  - {input: {nums: [9, 1, 1, 1], k: 2}, tags: [big-value]}
+  - {input: {nums: [1, 9], k: 2}, tags: [big-value]}
+  - {input: {nums: [2, 3, 1, 2, 4, 3], k: 1}, tags: [one-part]}
+  - {input: {nums: [0, 0, 5, 0], k: 2}, tags: [zeros]}
+  - {input: {nums: [10, 5, 13, 4, 8, 4, 5, 11, 14, 9, 16, 10, 20, 8], k: 8}, tags: [basic]}
+  - {generated: {n: 450, hi: 1000, k: 50, seed: 30}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [7, 2, 5, 10, 8], k: 2}}
+  - {label: "One big value", input: {nums: [9, 1, 1, 1], k: 2}}
+
+common_mistakes:
+  - id: average-bound
+    file: mutants/average_bound.py
+    tags: [big-value]
+    message: "Your lower bound is sum // k, which can be below the largest value; the greedy check then accepts an impossible limit."
+    fix_hint: "Start l at max(nums)."
+  - id: strict-compare
+    file: mutants/strict_compare.py
+    tags: [basic]
+    message: "You start a new part when the sum would **reach** the limit, but a part may equal it exactly."
+    fix_hint: "Cut only when `total + x > limit`."

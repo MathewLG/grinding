@@ -1,0 +1,175 @@
+id: search-insert-position
+title: Search Insert Position
+difficulty: easy
+pattern: binary-search
+subpattern: lower bound
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/search-insert-position/
+
+statement: |
+  `nums` is sorted in increasing order and has **distinct** values. Return the index of `target` if it's there;
+  otherwise return the index where it would be inserted to keep the list sorted. Your solution must run in
+  **O(log n)** time. The tests count how many elements you read from `nums`.
+examples:
+  - input: {nums: [1, 3, 5, 6], target: 5}
+    output: 2
+  - input: {nums: [1, 3, 5, 6], target: 2}
+    output: 1
+  - input: {nums: [1, 3, 5, 6], target: 7}
+    output: 4
+constraints:
+  - "1 ≤ nums.length ≤ 10^4 (larger in our perf test)"
+  - "-10^4 ≤ nums[i], target ≤ 10^4"
+
+signature:
+  fn: searchInsert
+  params: [{name: nums, type: "List[int]"}, {name: target, type: int}]
+  returns: int
+
+recognition: >
+  "Where would it go in sorted order?" is the **lower bound**: the first index whose value is ≥ target. Binary
+  search with a half-open range `[l, r)` that may end at `len(nums)`.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Sorted input, O(log n): binary search for the first value ≥ target."}
+  - {pattern: two-pointers, why: "Walking pointers is O(n)."}
+  - {pattern: arrays-hashing, why: "A hash map can't tell you where a missing value would go."}
+  - {pattern: heap, why: "The list is already sorted; a heap adds nothing."}
+
+approach_quiz:
+  - question: "Why does r start at len(nums) instead of len(nums) - 1?"
+    options:
+      - {text: "The answer can be len(nums): after every element", correct: true, why: "Example 3 inserts 7 at index 4."}
+      - {text: "To avoid an infinite loop", why: "It's about the range of possible answers."}
+      - {text: "It doesn't matter", why: "With len(nums) - 1, a target bigger than everything gets the wrong index."}
+  - question: "nums[mid] ≥ target. Why `r = mid` and not `r = mid - 1`?"
+    options:
+      - {text: "mid itself might be the answer", correct: true, why: "It's a value ≥ target; only indices after it are ruled out."}
+      - {text: "To make the loop faster", why: "It's about correctness."}
+      - {text: "Because values are distinct", why: "The same rule works with duplicates too."}
+
+lesson:
+  intuition: |
+    Picture the list as a row of values with a gap where target would slide in. Everything left of the gap is
+    smaller than target; everything right of it is ≥ target. Binary search finds the boundary between the two
+    groups.
+  brute_force: |
+    Scan from the left for the first value ≥ target.
+
+    {{brute}}
+  bottleneck: |
+    That reads up to **n** elements. When target is bigger than everything, it reads them all.
+  key_insight: |
+    **"nums[i] ≥ target" is false, false, …, then true, true, …** along the sorted list. Binary search finds the first
+    true. Keep the answer inside `[l, r]`, with r starting at len(nums) for "after everything": if `nums[mid] <
+    target`, the answer is after mid; otherwise it's mid or before.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Every index before l holds a value < target, and the answer is in `[l, r]`.** When l == r, that single index
+    is the answer.
+  complexity: |
+    - **Time O(log n):** the range halves every step.
+    - **Space O(1).**
+  edge_cases: |
+    - **Target smaller than everything:** 0.
+    - **Target bigger than everything:** len(nums).
+    - **Target present:** its own index, since it's the first value ≥ target.
+
+hints:
+  - "Which index are you looking for, in terms of values ≥ target?"
+  - "The first index i with nums[i] >= target. It can be len(nums)."
+  - "l, r = 0, len(nums); while l < r: if nums[mid] < target: l = mid + 1 else: r = mid."
+pseudocode: |
+  ```
+  l, r = 0, n
+  while l < r:
+      mid = (l + r) // 2
+      if nums[mid] < target: l = mid + 1
+      else: r = mid
+  return l
+  ```
+scaffold: |
+  class Solution:
+      def searchInsert(self, nums: List[int], target: int) -> int:
+          l, r = 0, len(nums)  # the answer is somewhere in [l, r]
+          while l < r:
+              mid = (l + r) // 2
+              if nums[mid] < target:
+                  l = ___  # target goes after mid
+              else:
+                  r = ___  # mid could be the answer
+          return l
+scaffold_answers: ["mid + 1", "mid"]
+
+walkthrough:
+  - title: "The answer is in [0, n]"
+    explain: "n means 'after every element'."
+    code: |
+      class Solution:
+          def searchInsert(self, nums: List[int], target: int) -> int:
+              l, r = 0, len(nums)  # the answer is somewhere in [l, r]
+  - title: "Find the first value ≥ target"
+    explain: "Too small → the answer is after mid. Otherwise mid stays a candidate. When l meets r, that's the answer."
+    code: |
+      class Solution:
+          def searchInsert(self, nums: List[int], target: int) -> int:
+              l, r = 0, len(nums)  # the answer is somewhere in [l, r]
+              while l < r:
+                  mid = (l + r) // 2
+                  if nums[mid] < target:
+                      l = mid + 1  # target goes after mid
+                  else:
+                      r = mid  # mid could be the answer
+              return l
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Is this the same as Python's `bisect_left`?"
+    a: "Yes: `bisect.bisect_left(nums, target)` returns exactly this index."
+  - q: "Can the classic `l <= r` search do it?"
+    a: "Yes: when the loop ends without finding target, l is the insert position. The half-open version just returns l in both cases."
+follow_ups:
+  - q: "With duplicates, where should target go to stay after the equal values?"
+    a: "Use the upper bound: change the test to `nums[mid] <= target` (that's `bisect_right`)."
+key_points:
+  - "Insert position = first index with value ≥ target (lower bound)."
+  - "Range [0, n]: n means after everything."
+  - "`<` → l = mid + 1; else r = mid; return l."
+  - "O(log n) time."
+
+tests:
+  - {input: {nums: [1, 3, 5, 6], target: 5}, tags: [found], visible: true}
+  - {input: {nums: [1, 3, 5, 6], target: 2}, tags: [missing], visible: true}
+  - {input: {nums: [1, 3, 5, 6], target: 7}, tags: [past-end], visible: true}
+  - {input: {nums: [1, 3, 5, 6], target: 0}, tags: [before-start]}
+  - {input: {nums: [4], target: 9}, tags: [past-end, single]}
+  - {input: {nums: [4], target: 4}, tags: [found, single]}
+  - {input: {nums: [-5, -1, 2, 8, 13], target: 9}, tags: [missing]}
+  - {generated: {n: 100000, seed: 28, lo: -1000000, hi: 1000000, big: true}, tags: [perf]}
+
+perf: {ratio: 50, floor_ms: 200}
+
+probe:
+  params: [nums]
+  limit: "2 * log2(n) + 4"
+  target: "binary search needs about log₂(n)"
+
+viz_inputs:
+  - {label: "Missing value", input: {nums: [1, 3, 5, 6], target: 2}}
+  - {label: "Past the end", input: {nums: [1, 3, 5, 6, 9, 11], target: 12}}
+
+common_mistakes:
+  - id: right-is-last
+    file: mutants/right_is_last.py
+    tags: [past-end]
+    message: "Your range ends at len(nums) - 1, so a target bigger than every value can never get index len(nums)."
+    fix_hint: "Start with r = len(nums)."
+  - id: returns-minus-one
+    file: mutants/returns_minus_one.py
+    tags: [missing]
+    message: "When target is missing, you return r, the last index before the gap. The insert position is l = r + 1."
+    fix_hint: "Return l after the loop."

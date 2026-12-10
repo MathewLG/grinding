@@ -1,0 +1,195 @@
+id: capacity-to-ship-packages-within-d-days
+title: Capacity To Ship Packages Within D Days
+difficulty: medium
+pattern: binary-search
+subpattern: search on the answer
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/
+
+statement: |
+  Packages must be shipped **in the given order**. `weights[i]` is the weight of package i. Each day, a ship
+  loads packages from the front of the line as long as their total stays within its capacity, then leaves.
+  Return the **smallest capacity** that ships every package within `days` days.
+examples:
+  - input: {weights: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], days: 5}
+    output: 15
+    explanation: "Days: [1..5] = 15, [6, 7] = 13, [8] , [9], [10]. A capacity of 14 would need 6 days."
+  - input: {weights: [3, 2, 2, 4, 1, 4], days: 3}
+    output: 6
+  - input: {weights: [1, 2, 3, 1, 1], days: 4}
+    output: 3
+constraints:
+  - "1 ≤ days ≤ weights.length ≤ 5·10^4"
+  - "1 ≤ weights[i] ≤ 500"
+
+signature:
+  fn: shipWithinDays
+  params: [{name: weights, type: "List[int]"}, {name: days, type: int}]
+  returns: int
+
+recognition: >
+  "Smallest X such that a check passes", where **a bigger X never hurts** and the check is easy (simulate greedily):
+  binary search on X between its lowest and highest possible values.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "Feasibility is monotonic in the capacity; binary search the smallest feasible one."}
+  - {pattern: greedy, why: "The feasibility check is greedy, but finding the capacity needs the search."}
+  - {pattern: dp-2d, why: "A DP over (package, day) is much slower than search + greedy check."}
+  - {pattern: heap, why: "Packages must stay in order, so no priority structure helps."}
+
+approach_quiz:
+  - question: "What's the smallest capacity worth trying?"
+    options:
+      - {text: "max(weights)", correct: true, why: "Below that, the heaviest package can never be loaded."}
+      - {text: "1", why: "Valid as a bound only if the check handles packages that don't fit; max(weights) is the true floor."}
+      - {text: "sum(weights) / days", why: "That's another lower bound, but max(weights) is still needed."}
+  - question: "Why is loading greedily (as much as fits each day) the right check?"
+    options:
+      - {text: "Leaving room on a day never helps later days", correct: true, why: "Moving a package earlier only frees later days."}
+      - {text: "It isn't; you need to try all splits", why: "Greedy is optimal for in-order loading."}
+      - {text: "Because weights are small", why: "Greedy works for any weights."}
+
+lesson:
+  intuition: |
+    Pick a capacity and ask: "Could the ship do it in time?" Simulating that is easy. Bigger ships are never worse,
+    so the answers to that question look like no, no, …, no, yes, yes, …. Find the first yes.
+  brute_force: |
+    Try capacities from max(weights) upward until one works.
+
+    {{brute}}
+  bottleneck: |
+    The answer can be as large as sum(weights), so that's up to **sum × n** steps: with 200 packages of 500, about
+    10^7.
+  key_insight: |
+    **Search the capacity, not the packages.** The check `days_needed(cap) <= days` is monotonic in cap, so binary
+    search `[max(weights), sum(weights)]` with a greedy O(n) check per guess: O(n log(sum)).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Every capacity below l fails, and r always works.** When they meet, l is the smallest capacity that works.
+  complexity: |
+    - **Time O(n · log(sum))**: about 26 checks for a sum of 2.5·10^7, each O(n).
+    - **Space O(1).**
+  edge_cases: |
+    - **days = 1:** the answer is sum(weights).
+    - **days = number of packages:** the answer is max(weights).
+    - **One very heavy package:** it sets the lower bound.
+
+hints:
+  - "If capacity C works, does C + 1 work too?"
+  - "Binary search C between max(weights) and sum(weights)."
+  - "Check C by loading greedily: start a new day when the next package doesn't fit."
+pseudocode: |
+  ```
+  days_needed(C): greedy loading
+  l, r = max(w), sum(w)
+  while l < r:
+      mid = (l + r) // 2
+      if days_needed(mid) <= days: r = mid
+      else: l = mid + 1
+  return l
+  ```
+scaffold: |
+  class Solution:
+      def shipWithinDays(self, weights: List[int], days: int) -> int:
+          def days_needed(cap):
+              used, load = 1, 0
+              for w in weights:
+                  if load + w > cap:
+                      used += 1  # this package starts a new day
+                      load = 0
+                  load += w
+              return used
+
+          l, r = ___  # the heaviest package must fit; one day fits everything
+          while l < r:
+              mid = (l + r) // 2
+              if days_needed(mid) <= days:
+                  r = mid  # mid is enough; try smaller
+              else:
+                  l = mid + 1
+          return l
+scaffold_answers: ["max(weights), sum(weights)"]
+
+walkthrough:
+  - title: "A greedy feasibility check"
+    explain: "Load each day as much as fits, in order; count the days."
+    code: |
+      class Solution:
+          def shipWithinDays(self, weights: List[int], days: int) -> int:
+              def days_needed(cap):
+                  used, load = 1, 0
+                  for w in weights:
+                      if load + w > cap:
+                          used += 1  # this package starts a new day
+                          load = 0
+                      load += w
+                  return used
+  - title: "Binary search the smallest capacity"
+    explain: "Between the heaviest package and the total weight; keep mid when it works."
+    code: |
+      class Solution:
+          def shipWithinDays(self, weights: List[int], days: int) -> int:
+              def days_needed(cap):
+                  used, load = 1, 0
+                  for w in weights:
+                      if load + w > cap:
+                          used += 1  # this package starts a new day
+                          load = 0
+                      load += w
+                  return used
+
+              l, r = max(weights), sum(weights)  # the heaviest package must fit; one day fits everything
+              while l < r:
+                  mid = (l + r) // 2
+                  if days_needed(mid) <= days:
+                      r = mid  # mid is enough; try smaller
+                  else:
+                      l = mid + 1
+              return l
+
+complexity:
+  solution: {time: "O(n log(sum))", space: "O(1)"}
+  brute: {time: "O(n · sum)", space: "O(1)"}
+
+faq:
+  - q: "How is this like Koko Eating Bananas?"
+    a: "Same shape: binary search on a speed/capacity with a monotonic feasibility check. Only the check differs."
+  - q: "Can the check stop early?"
+    a: "Yes: return as soon as used exceeds days. It doesn't change the big-O, but saves time."
+follow_ups:
+  - q: "Split Array Largest Sum?"
+    a: "It's the same problem in different words: split into k contiguous parts minimizing the largest part sum."
+key_points:
+  - "Feasibility is monotonic in the capacity."
+  - "Search [max(weights), sum(weights)]."
+  - "Check greedily in O(n)."
+  - "O(n log(sum)) total."
+
+tests:
+  - {input: {weights: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], days: 5}, tags: [basic], visible: true}
+  - {input: {weights: [3, 2, 2, 4, 1, 4], days: 3}, tags: [basic], visible: true}
+  - {input: {weights: [1, 2, 3, 1, 1], days: 4}, tags: [basic], visible: true}
+  - {input: {weights: [10, 1, 1], days: 3}, tags: [big-package]}
+  - {input: {weights: [5, 5, 5], days: 1}, tags: [one-day]}
+  - {input: {weights: [7], days: 1}, tags: [single]}
+  - {input: {weights: [1, 9, 1, 1], days: 4}, tags: [big-package]}
+  - {generated: {n: 200, hi: 500, days: 1, seed: 29}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {weights: [3, 2, 2, 4, 1, 4], days: 3}}
+  - {label: "Heavy package", input: {weights: [1, 9, 1, 1], days: 3}}
+
+common_mistakes:
+  - id: low-starts-at-one
+    file: mutants/low_starts_at_one.py
+    tags: [big-package]
+    message: "Your search starts at 1, and the greedy check accepts capacities smaller than the heaviest package (it just puts it on its own day, overloaded)."
+    fix_hint: "Start l at max(weights)."
+  - id: days-from-zero
+    file: mutants/days_from_zero.py
+    tags: [basic]
+    message: "Your day counter starts at 0, so every capacity looks one day faster than it is."
+    fix_hint: "The first package already uses day 1: start used at 1."

@@ -1,0 +1,172 @@
+id: find-peak-element
+title: Find Peak Element
+difficulty: medium
+pattern: binary-search
+subpattern: binary search on a slope
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/find-peak-element/
+
+statement: |
+  A **peak** is a value strictly bigger than its neighbours. Imagine `nums[-1]` and `nums[n]` are `-∞`, so the
+  ends count as peaks when they beat their only neighbour. Neighbouring values are never equal. Return the index
+  of **any** peak, in **O(log n)** time. The tests count how many elements you read from `nums`.
+examples:
+  - input: {nums: [1, 2, 3, 1]}
+    output: 2
+  - input: {nums: [1, 2, 1, 3, 5, 6, 4]}
+    output: 5
+    explanation: "Index 1 (value 2) is also a peak; either answer is accepted."
+constraints:
+  - "1 ≤ nums.length ≤ 1000 (larger in our perf test)"
+  - "nums[i] != nums[i + 1]"
+
+signature:
+  fn: findPeakElement
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  The data isn't sorted, but **comparing mid with its right neighbour tells you which side surely has an answer**
+  (walk uphill and you must reach a peak). That's enough for binary search.
+
+pattern_quiz:
+  - {pattern: binary-search, correct: true, why: "The slope at mid shows a half that's guaranteed to contain a peak."}
+  - {pattern: two-pointers, why: "Moving pointers one step at a time is O(n)."}
+  - {pattern: greedy, why: "Climbing uphill is the right idea, but one step at a time is O(n). Halving makes it O(log n)."}
+  - {pattern: heap, why: "Finding the global maximum is overkill and O(n)."}
+
+approach_quiz:
+  - question: "nums[mid] < nums[mid + 1]. Where is a peak guaranteed?"
+    options:
+      - {text: "Somewhere in mid + 1 .. n - 1", correct: true, why: "Going right from an uphill step, values must stop rising before the -∞ at the end."}
+      - {text: "Somewhere left of mid", why: "There might be one, but there might not."}
+      - {text: "At mid + 1", why: "Only if nums[mid + 1] > nums[mid + 2]."}
+  - question: "Why can binary search work on unsorted data here?"
+    options:
+      - {text: "We don't need order, only a test at mid that rules out a half safely", correct: true, why: "Binary search needs a reliable way to discard half, not sortedness."}
+      - {text: "It can't: the problem needs O(n)", why: "The slope test is that reliable rule."}
+      - {text: "Because values are distinct", why: "Only neighbours differ; values can repeat elsewhere."}
+
+lesson:
+  intuition: |
+    Stand anywhere on a mountain range and walk uphill. You can't go up forever: the edges drop to -∞. So you must
+    reach a top. Binary search does the same, but it jumps to the middle of the remaining range each time.
+  brute_force: |
+    Walk from the left until a value is bigger than the next one.
+
+    {{brute}}
+  bottleneck: |
+    On a rising list the peak is at the very end: **O(n)** reads.
+  key_insight: |
+    **The slope at mid points to a peak.** If `nums[mid] < nums[mid + 1]`, a peak exists in `[mid + 1, r]`; otherwise
+    one exists in `[l, mid]`. Keep the range that surely has one: it halves every step.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`nums[l]` is bigger than its left neighbour (or l = 0), and `nums[r]` is bigger than its right neighbour (or
+    r = n - 1).** Such a range always holds a peak, and when l == r, that index is one.
+  complexity: |
+    - **Time O(log n):** the range halves every step, with two reads each.
+    - **Space O(1).**
+  edge_cases: |
+    - **One element:** it's a peak (both neighbours are -∞).
+    - **Strictly rising:** the last index.
+    - **Strictly falling:** index 0.
+
+hints:
+  - "Compare nums[mid] with nums[mid + 1]. What does an uphill step tell you?"
+  - "Uphill to the right means a peak exists to the right. Otherwise mid or something to its left is a peak."
+  - "l < r loop: uphill → l = mid + 1, else r = mid. Return l."
+pseudocode: |
+  ```
+  l, r = 0, n - 1
+  while l < r:
+      mid = (l + r) // 2
+      if nums[mid] < nums[mid + 1]: l = mid + 1
+      else: r = mid
+  return l
+  ```
+scaffold: |
+  class Solution:
+      def findPeakElement(self, nums: List[int]) -> int:
+          l, r = 0, len(nums) - 1  # some peak lies in nums[l..r]
+          while l < r:
+              mid = (l + r) // 2
+              if ___:
+                  l = mid + 1  # uphill to the right: a peak is ahead
+              else:
+                  r = mid  # downhill: mid or something left of it is a peak
+          return l
+scaffold_answers: ["nums[mid] < nums[mid + 1]"]
+
+walkthrough:
+  - title: "A range that holds a peak"
+    explain: "With -∞ beyond both ends, the whole list holds a peak."
+    code: |
+      class Solution:
+          def findPeakElement(self, nums: List[int]) -> int:
+              l, r = 0, len(nums) - 1  # some peak lies in nums[l..r]
+  - title: "Follow the slope"
+    explain: "Uphill at mid: keep the right part. Downhill: keep the left part including mid."
+    code: |
+      class Solution:
+          def findPeakElement(self, nums: List[int]) -> int:
+              l, r = 0, len(nums) - 1  # some peak lies in nums[l..r]
+              while l < r:
+                  mid = (l + r) // 2
+                  if nums[mid] < nums[mid + 1]:
+                      l = mid + 1  # uphill to the right: a peak is ahead
+                  else:
+                      r = mid  # downhill: mid or something left of it is a peak
+              return l
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Is mid + 1 always a valid index?"
+    a: "Yes: inside the loop l < r, so mid = (l + r) // 2 < r ≤ n - 1."
+  - q: "Does it find the highest peak?"
+    a: "No, just some peak. The global maximum needs O(n), since it could be anywhere."
+follow_ups:
+  - q: "Find a peak in a 2D grid?"
+    a: "Binary search over columns: take the max of the middle column, compare with its left and right neighbours, and move toward the bigger one. O(m log n)."
+key_points:
+  - "Binary search needs a safe way to drop half, not sorted data."
+  - "Uphill at mid → a peak is to the right; otherwise at mid or to the left."
+  - "l < r with r = mid keeps mid + 1 in range."
+  - "O(log n) time."
+
+tests:
+  - {input: {nums: [1, 2, 3, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [1, 2, 1, 3, 5, 6, 4]}, tags: [basic, several], visible: true}
+  - {input: {nums: [7]}, tags: [single], visible: true}
+  - {input: {nums: [1, 2, 3, 4, 5]}, tags: [rising]}
+  - {input: {nums: [5, 4, 3, 2, 1]}, tags: [falling]}
+  - {input: {nums: [3, 1, 2]}, tags: [edges]}
+  - {input: {nums: [1, 3, 2, 1, 0]}, tags: [basic]}
+  - {generated: {n: 100000, rising: true}, tags: [perf]}
+
+perf: {ratio: 50, floor_ms: 200}
+
+probe:
+  params: [nums]
+  limit: "2 * log2(n) + 6"
+  target: "binary search needs about 2·log₂(n)"
+
+viz_inputs:
+  - {label: "Example 2", input: {nums: [1, 2, 1, 3, 5, 6, 4]}}
+  - {label: "Rising", input: {nums: [1, 2, 3, 4, 5, 6, 7]}}
+
+common_mistakes:
+  - id: goes-downhill
+    file: mutants/goes_downhill.py
+    tags: [rising]
+    message: "You move toward the lower neighbour. Going downhill doesn't guarantee a peak."
+    fix_hint: "Move toward the bigger neighbour: if nums[mid] < nums[mid + 1], go right."
+  - id: ends-only
+    file: mutants/ends_only.py
+    tags: [basic]
+    message: "You only check the two ends. A peak can be in the middle while both ends are lower than their neighbours."
+    fix_hint: "Binary search on the slope: compare nums[mid] with nums[mid + 1]."
