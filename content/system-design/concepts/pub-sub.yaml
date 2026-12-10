@@ -1,0 +1,62 @@
+id: pub-sub
+title: Publish–subscribe and fan-out
+area: async
+order: 2
+summary: Producers publish events to a topic and every interested subscriber gets a copy, so one action can trigger many independent reactions.
+why: >-
+  When a user posts, several things must happen: followers' feeds update, notifications go out, search indexes the
+  post, analytics counts it. Calling each from the request makes it slow and fragile, and every new consumer means
+  changing the producer. Publishing one event that any number of subscribers consume decouples them.
+how: |
+  A **topic** receives events. Each **subscription** (or consumer group) gets every event independently and keeps its
+  own position, so the feed service, the notifier and the indexer each process the same post at their own pace.
+  Within one subscription, events are spread across workers.
+
+  **Fan-out** is the work of copying one event to many destinations. **Fan-out on write** (push) does it when the event
+  happens: write the post id into each follower's feed. Reads are then cheap. **Fan-out on read** (pull) does nothing
+  on write and assembles the result when someone reads: fetch recent posts from everyone they follow. Writes are cheap.
+
+  The **celebrity problem:** pushing one post to 50 million followers is a huge burst of writes. Hybrid systems push
+  for ordinary accounts and pull for the few accounts with huge followings, merging at read time.
+
+  Delivery is usually **at least once**, so subscribers must be idempotent: processing the same event twice must not
+  double-count or double-send.
+tradeoffs:
+  use_when:
+    - One event has several independent consumers, and new ones will appear.
+    - Producers shouldn't wait for, or know about, the consumers.
+  avoid_when:
+    - The caller needs the result immediately (a synchronous call is simpler).
+    - Strict ordering across all events matters; most systems only order within a partition.
+  alternatives:
+    - {name: "Point-to-point queue", note: "Each message goes to exactly one worker; good for jobs, not broadcasts."}
+    - {name: "Direct calls", note: "Simple for one or two consumers that must succeed before answering."}
+anchors:
+  - Social apps publish a "post created" event that feeds, notifications and search all consume.
+  - Order systems publish "order placed" so billing, shipping and email react independently.
+questions:
+  - q: "Fan-out on write or on read for a social feed?"
+    a: "On write for most users, so reading a feed is one cheap lookup. On read for accounts with millions of followers, whose posts are merged in when a follower opens their feed. That avoids millions of writes per celebrity post."
+  - q: "A subscriber crashes after sending an email but before recording the event as done. What happens?"
+    a: "The event is redelivered and the email may be sent twice. Make the handler idempotent, for example by recording the event id with the send and skipping ids already seen."
+pitfalls:
+  - Assuming exactly-once delivery; design for duplicates.
+  - Fanning out celebrity posts on write and flooding the feed store.
+  - Putting large payloads in events instead of ids that consumers look up.
+quiz:
+  - question: What does fan-out on write make cheap?
+    options:
+      - {text: "Reading a feed", correct: true, why: "The feed is already assembled when the user opens it."}
+      - {text: "Posting", correct: false, why: "Posting is expensive: one write per follower."}
+      - {text: "Both equally", correct: false, why: "It moves work from reads to writes."}
+  - question: Three services each need every "post created" event. What do you set up?
+    options:
+      - {text: "Three subscriptions to one topic", correct: true, why: "Each gets every event and tracks its own progress."}
+      - {text: "One queue shared by all three", correct: false, why: "Each event would go to only one of them."}
+      - {text: "The post service calls all three", correct: false, why: "That couples them and slows posting."}
+  - question: Why must subscribers be idempotent?
+    options:
+      - {text: "Delivery is at least once, so events can arrive twice", correct: true, why: "Retries after crashes redeliver events."}
+      - {text: "Events arrive out of order", correct: false, why: "Ordering is a separate concern."}
+      - {text: "To make them faster", correct: false, why: "It's about correctness."}
+related: [message-queues, caching]

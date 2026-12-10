@@ -1,0 +1,63 @@
+id: realtime
+title: Pushing updates to clients
+area: communication
+order: 2
+summary: Polling, long polling, server-sent events and WebSockets, the ways a server gets new data to a client without being asked each time.
+why: >-
+  HTTP is request–response: the client asks, the server answers. Chat messages, live scores and notifications start
+  on the server, so something has to carry them to the client. The choice decides how fast updates arrive and how many
+  connections and requests your servers must handle.
+how: |
+  **Short polling.** The client asks "anything new?" every few seconds. Simple and works everywhere, but most requests
+  return nothing, and an update waits up to one interval.
+
+  **Long polling.** The client asks, and the server holds the request open until there's news (or a timeout of, say,
+  30 s), then the client asks again. Updates arrive almost at once; each one still costs a new request.
+
+  **Server-sent events (SSE).** One long-lived HTTP response the server keeps writing events into. One direction only
+  (server to client), automatic reconnect, plain HTTP. Great for feeds, notifications and progress.
+
+  **WebSockets.** An HTTP request upgrades to a two-way connection that stays open. Lowest latency in both directions;
+  needed for chat, games and collaborative editing.
+
+  **Scaling connections.** Long-lived connections are mostly idle, so one server can hold tens of thousands, but they
+  pin a user to a server. A **connection registry** (user → server) lets any backend find where to deliver a message,
+  and clients must reconnect and catch up (by last-seen message id) when their server restarts.
+tradeoffs:
+  use_when:
+    - "WebSockets: both sides send often (chat, multiplayer, live editing)."
+    - "SSE: only the server pushes (notifications, tickers, build logs)."
+  avoid_when:
+    - "Persistent connections for data that changes hourly; polling is simpler and cheaper."
+  alternatives:
+    - {name: "Mobile push notifications", note: "Reach apps that aren't open, through the phone platform's push service."}
+    - {name: "Webhooks", note: "Server-to-server push: you call the other system's URL when something happens."}
+anchors:
+  - Chat apps keep a WebSocket open while the app is in the foreground and fall back to push notifications otherwise.
+  - Dashboards and status pages stream updates with server-sent events.
+questions:
+  - q: "A user's WebSocket server restarts. How do they avoid missing messages?"
+    a: "The client reconnects (to any server) and sends the id of the last message it saw. The server reads everything after that id from storage and sends it, then resumes live delivery."
+  - q: "Why not just poll every second?"
+    a: "With a million clients that's a million requests a second, almost all returning nothing, and updates still arrive up to a second late. A held-open connection costs little while idle and delivers immediately."
+pitfalls:
+  - Treating the connection as the source of truth; messages must be stored so reconnecting clients can catch up.
+  - Forgetting load balancers and proxies that close idle connections; send heartbeats.
+  - Sticky routing without a registry, so other servers can't find a user's connection.
+quiz:
+  - question: Which fits a live notifications badge where only the server sends?
+    options:
+      - {text: "Server-sent events", correct: true, why: "One-way push over plain HTTP with automatic reconnect."}
+      - {text: "Short polling every 100 ms", correct: false, why: "Enormous request volume for mostly empty answers."}
+      - {text: "WebSockets are required", correct: false, why: "They work, but two-way isn't needed here."}
+  - question: Why does a chat system need a connection registry?
+    options:
+      - {text: "To find which server holds the recipient's connection", correct: true, why: "The sender's request lands on a different server than the recipient's socket."}
+      - {text: "To store the messages", correct: false, why: "Messages go to a message store; the registry only maps users to servers."}
+      - {text: "To encrypt connections", correct: false, why: "That's TLS, unrelated to routing."}
+  - question: How does long polling deliver an update quickly?
+    options:
+      - {text: "The server holds the request open and answers as soon as there's news", correct: true, why: "No waiting for the next poll interval."}
+      - {text: "It keeps one TCP connection open in both directions", correct: false, why: "That's a WebSocket."}
+      - {text: "It polls more often", correct: false, why: "It polls less often; each request waits."}
+related: [api-design, message-queues, load-balancing]

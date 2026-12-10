@@ -1,0 +1,188 @@
+id: web-crawler
+title: Web crawler
+level: core
+order: 9
+summary: >-
+  Download billions of web pages a month for a search index: start from seed URLs, follow links, skip duplicates,
+  revisit pages that change, and stay polite to every website.
+concepts: [estimation, message-queues, object-storage, sharding, rate-limiting, consistent-hashing]
+
+requirements:
+  functional:
+    - Start from seed URLs, fetch pages, extract links and add new ones to the crawl.
+    - Store each page's content for the indexer.
+    - Revisit pages, more often for pages that change often.
+  non_functional:
+    - About a billion pages a month.
+    - Polite, so it obeys robots.txt and never sends more than about one request per second to a host.
+    - Robust to traps (infinite calendars, huge pages, slow servers) and to our own crashes.
+  out_of_scope:
+    - Running JavaScript to render pages.
+    - Building the search index itself.
+  why: >-
+    Politeness, not bandwidth, is what makes crawling hard: you have millions of URLs ready but each host only allows a
+    trickle. The frontier must spread work across hosts while keeping each host's requests slow.
+
+estimation:
+  inputs:
+    pages_per_month: {value: 1000000000, label: "Pages per month", min: 1000000, max: 100000000000}
+    page_bytes: {value: 500000, label: "Average page size in bytes", min: 10000, max: 5000000}
+    months: {value: 5, label: "Months of pages kept", min: 1, max: 60}
+    fetch_seconds: {value: 2, label: "Seconds per fetch (mostly waiting)", min: 0.1, max: 30}
+  outputs:
+    - {id: fetch_qps, label: "Fetches per second", formula: "pages_per_month / (30 * 86400)", unit: qps, stated: 400}
+    - {id: bandwidth, label: "Download bandwidth", formula: "fetch_qps * page_bytes", unit: bytes_per_s, stated: 190000000,
+       note: "About 200 MB/s, roughly 1.6 Gbit/s."}
+    - {id: storage, label: "Page storage", formula: "pages_per_month * page_bytes * months", unit: bytes, stated: 2500000000000000,
+       note: "2.5 PB: object storage, compressed."}
+    - {id: in_flight, label: "Fetches in flight at once", formula: "fetch_qps * fetch_seconds", unit: count, stated: 800,
+       note: "Fetching is waiting on the network, so a few machines with many concurrent connections suffice."}
+
+api:
+  - method: internal
+    path: frontier.add(urls, priority)
+    response: 'ok'
+    notes: Called by parsers with newly found links, after normalization and the seen-URL check.
+  - method: internal
+    path: frontier.next(worker_id)
+    response: '{"url": "https://example.org/a", "not_before": "12:00:03"}'
+    notes: Returns a URL whose host is allowed to be contacted now.
+
+data_model:
+  entities:
+    - name: url_seen
+      key: url_hash
+      fields:
+        - [url_hash, "64-bit", "of the normalized URL; a Bloom filter in front avoids most lookups"]
+        - [last_fetched, timestamp, ""]
+        - [content_hash, "64-bit", "to detect unchanged pages and duplicate content"]
+    - name: host_queues
+      key: host
+      fields:
+        - [host, string, "one queue per host, so politeness is per host"]
+        - [next_allowed_at, timestamp, "the earliest time this host may be fetched again"]
+        - [robots, "cached rules", "refreshed daily"]
+    - name: pages (object storage)
+      key: "url_hash/fetch_time"
+      fields:
+        - [content, "compressed HTML", ""]
+  why: >-
+    The frontier is the core data structure: per-host FIFO queues plus a priority structure ordering hosts by when
+    they may next be contacted. Page bodies are large immutable blobs, so they go to object storage.
+
+components:
+  - {id: seeds, type: client, at: [0, 1], label: "Seed URLs"}
+  - {id: frontier, type: queue, at: [1, 1], label: "URL frontier"}
+  - {id: fetchers, type: worker, at: [2, 1], label: "Fetchers"}
+  - {id: dns, type: dns, at: [2, 0]}
+  - {id: blobs, type: blob_store, at: [3, 0], label: "Page store"}
+  - {id: parsers, type: worker, at: [3, 1], label: "Parsers"}
+  - {id: seen, type: kv_store, at: [2, 2], label: "Seen URLs"}
+
+edges:
+  - [seeds, frontier]
+  - [frontier, fetchers]
+  - [fetchers, dns]
+  - [fetchers, blobs]
+  - [fetchers, parsers]
+  - [parsers, seen]
+  - [seen, frontier]
+
+stages:
+  - add: [seeds, frontier, fetchers, parsers, blobs]
+    title: A loop of fetch, store, extract
+    say: >-
+      Take a URL from a queue, download it, store the page, extract links and append them to the queue. This is the
+      whole crawler in miniature, and it immediately downloads the same pages again and again.
+  - add: [seen]
+    title: Skip what you've seen
+    trigger: "Half of all fetches are pages already downloaded this week; link-heavy sites loop forever."
+    say: >-
+      Normalize each URL (lowercase host, drop fragments, sort parameters) and check a seen-URL store before adding it.
+      A Bloom filter in memory answers "definitely new" for most URLs without touching the store.
+  - add: [dns]
+    title: Politeness and DNS
+    trigger: "A site owner complained: 300 requests a second from our crawler took their server down."
+    say: >-
+      The frontier keeps one queue per host and hands out a host's next URL only after its delay has passed (about a
+      second, longer if robots.txt says so). Many hosts are crawled in parallel, each slowly. DNS lookups are cached,
+      since resolving every URL would be slow.
+
+flows:
+  - id: crawl
+    title: Crawl one page
+    steps:
+      - {from: frontier, to: fetchers, ms: 1, say: "A fetcher asks for work and gets a URL from a host whose turn has come."}
+      - {from: fetchers, to: dns, ms: 5, say: "Resolve the host, almost always from the DNS cache."}
+      - {from: fetchers, to: blobs, ms: 30, say: "After downloading (about two seconds, mostly waiting), compress and store the page."}
+      - {from: fetchers, to: parsers, ms: 5, say: "Hand the page to a parser."}
+      - {from: parsers, to: seen, ms: 5, say: "For each of its 60 links: normalize, then check the Bloom filter and seen store."}
+      - {from: seen, to: frontier, ms: 2, say: "Only new URLs go into their host's queue in the frontier."}
+
+deep_dives:
+  - title: The frontier
+    body: >-
+      Two layers. Front queues order URLs by priority (important or frequently changing pages first). Back queues hold
+      one host each. A heap keyed by each host's next-allowed time tells fetchers which host may be contacted now. To
+      scale out, partition hosts across crawler machines with consistent hashing, so each host's politeness is enforced
+      in one place.
+  - title: Traps and duplicates
+    body: >-
+      Calendars and session ids create endless distinct URLs. Cap pages per host and URL length, and detect repeating
+      path patterns. Many URLs serve identical content (mirrors, tracking parameters); a content hash (or a similarity
+      hash for near-duplicates) avoids storing and indexing them twice.
+  - title: Recrawling
+    body: >-
+      Track how often each page actually changed across fetches. Pages that change daily get revisited daily; pages
+      unchanged for months back off. Conditional requests (If-Modified-Since) let servers answer "not modified" cheaply.
+
+failures:
+  - kill: [fetchers]
+    title: A fetcher machine dies mid-crawl
+    say: >-
+      URLs it had taken but not finished time out in the frontier and are handed out again. Fetches are idempotent, so
+      repeating a few is harmless.
+  - kill: [seen]
+    title: The seen-URL store is unavailable
+    say: >-
+      Parsers can't check new links. Rather than flood the frontier with duplicates, they buffer links and pause; the
+      Bloom filter still screens most of them. Fetching continues from URLs already queued.
+
+follow_ups:
+  - q: How do you crawl pages that need JavaScript?
+    a: >-
+      Send a small share of URLs (sites known to need it) to a separate pool of headless browsers, which is much more
+      expensive per page, and keep the plain HTTP fetchers for the rest.
+  - q: How would you prioritize what to crawl first?
+    a: >-
+      Score URLs by signals such as how many pages link to them, the site's importance and how often the page changes,
+      and use the scores in the front queues.
+  - q: Why a Bloom filter for seen URLs?
+    a: >-
+      Billions of URLs won't fit in memory as a set, but a Bloom filter answers "definitely not seen" in a few bits per
+      URL. A "maybe seen" answer goes to the real store, so false positives cost a lookup, not a missed page.
+
+rubric:
+  - Identifies politeness as the main constraint and designs per-host queues.
+  - Normalizes URLs and deduplicates with a seen store (and a Bloom filter).
+  - Stores pages in object storage and estimates petabyte scale.
+  - Handles traps and duplicate content.
+  - Plans recrawl frequency by change rate.
+  - Partitions hosts across machines so politeness stays per host.
+
+quiz:
+  - question: What limits how fast you can crawl a single website?
+    options:
+      - {text: "Politeness: about one request per second per host", correct: true, why: "Crawlers must not overload sites."}
+      - {text: "Our bandwidth", correct: false, why: "Total bandwidth is shared across millions of hosts."}
+      - {text: "DNS", correct: false, why: "Cached DNS is cheap."}
+  - question: Why partition hosts (not URLs) across crawler machines?
+    options:
+      - {text: "So each host's request rate is controlled in one place", correct: true, why: "Two machines crawling one host would break the limit."}
+      - {text: "Hosts are smaller than URLs", correct: false, why: "Size isn't the point."}
+      - {text: "To keep URLs sorted", correct: false, why: "Ordering isn't the reason."}
+  - question: The Bloom filter says a URL "might have been seen". What do you do?
+    options:
+      - {text: "Check the seen-URL store to be sure", correct: true, why: "Bloom filters have false positives but no false negatives."}
+      - {text: "Skip it", correct: false, why: "You'd sometimes miss new pages."}
+      - {text: "Crawl it anyway", correct: false, why: "Then the filter saved nothing."}

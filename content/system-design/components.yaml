@@ -107,3 +107,15 @@ analytics:
   role: "Column-oriented storage for counting and aggregating events."
   scaling: "Append-only writes in batches; queries scan only the columns they need."
   failure: "Usually allowed to lag; losing it loses reports, not user data."
+realtime_gateway:
+  label: "Connection servers"
+  shape: "box"
+  role: "Hold long-lived connections (WebSockets or server-sent events) to online clients and push messages down them."
+  scaling: "Each server holds tens of thousands of mostly idle connections; a registry maps each user to their server."
+  failure: "When one dies, its clients reconnect to another server and fetch whatever they missed."
+push_provider:
+  label: "Push provider"
+  shape: "cloud"
+  role: "The phone platform's push service that delivers notifications to apps that aren't running."
+  scaling: "Outside your system; you send it requests and it fans them out to devices."
+  failure: "It can throttle or delay you; retry with backoff and don't assume delivery."

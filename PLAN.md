@@ -162,7 +162,9 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   best worksheet/mock rubric score.
 - ✅ More auto-graded drills: "What happens if…" (pick a failure's outcome) and "Match the concept" (four summaries ↔
   concepts) join the rotation.
-- ⬜ Core case studies: news feed, chat, notifications, web crawler, typeahead, distributed cache, leaderboard
+- ✅ Core case studies: news feed, chat, notification system, web crawler, typeahead, distributed cache, leaderboard
+  (12 cases in total). New concepts: pushing updates to clients (polling/SSE/WebSockets), publish–subscribe and
+  fan-out (17). New catalog types: connection servers, push provider.
 - ⬜ Advanced case studies (14)
 - ⬜ Remaining concept pages from SPEC §12.1
 - ⬜ Remaining simulations: quorum, load balancing, CAP, fan-out, geospatial, probabilistic structures, clocks
