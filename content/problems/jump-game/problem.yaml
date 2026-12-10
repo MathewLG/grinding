@@ -1,0 +1,173 @@
+id: jump-game
+title: Jump Game
+difficulty: medium
+pattern: greedy
+subpattern: farthest reach
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/jump-game/
+
+statement: |
+  You start at index 0 of `nums`. From index `i` you may jump forward by any number of positions from 0 to `nums[i]`.
+  Return `true` if you can reach the last index.
+examples:
+  - input: {nums: [2, 3, 1, 1, 4]}
+    output: true
+    explanation: "Jump 1 to index 1, then 3 to index 4."
+  - input: {nums: [3, 2, 1, 0, 4]}
+    output: false
+    explanation: "Every path lands on index 3, whose value is 0."
+  - input: {nums: [0]}
+    output: true
+    explanation: "You already stand on the last index."
+constraints:
+  - "1 ≤ nums.length ≤ 10⁴, 0 ≤ nums[i] ≤ 10⁵"
+
+signature:
+  fn: canJump
+  params: [{name: nums, type: "List[int]"}]
+  returns: bool
+
+recognition: >
+  **Can you reach the end** with jumps of *up to* k: the set of reachable indices is always a prefix [0, reach], so
+  one number, the farthest reach, describes it.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Track the farthest reachable index in one pass."}
+  - {pattern: dp-1d, why: "dp[i] = reachable works but costs O(n · jump); the reachable set is a prefix, so one number is enough."}
+  - {pattern: graphs, why: "BFS over jumps is correct but does far more work than needed."}
+  - {pattern: backtracking, why: "Trying every jump sequence is exponential."}
+
+approach_quiz:
+  - question: "Why is one number (reach) enough?"
+    options:
+      - {text: "If you can reach index r, you can reach every index before it", correct: true, why: "Jumps of any length up to nums[i] can stop short, so the reachable set has no holes before reach."}
+      - {text: "Because jumps are always maximal", why: "You may jump any distance from 0 to nums[i]."}
+      - {text: "Because nums is sorted", why: "It isn't."}
+  - question: "When do you know the answer is false?"
+    options:
+      - {text: "When the loop reaches an index i > reach", correct: true, why: "No index you can stand on jumps that far, and reach can't grow anymore."}
+      - {text: "When nums[i] is 0", why: "A 0 is fine if you can jump over it."}
+      - {text: "Only at the end of the loop", why: "Without stopping at the gap, unreachable indices would wrongly extend reach."}
+
+lesson:
+  intuition: |
+    nums = [3, 2, 1, 0, 4]. From 0 you can reach up to 3. From 1: up to 3. From 2: up to 3. From 3: up to 3. Index 4
+    is past reach = 3, so it's stuck. With [2, 3, 1, 1, 4], index 1 pushes reach to 4, the last index.
+  brute_force: |
+    Mark every landing spot from every reachable index:
+
+    {{brute}}
+
+    O(n · max jump), up to O(n²).
+  bottleneck: |
+    The marks always form a prefix: if you can land on 5, you can stop short and land on 4. So instead of a boolean
+    per index, keep only where the prefix ends.
+  key_insight: |
+    - reach = farthest index reachable so far.
+    - For i in order: if i > reach, stop with false; else reach = max(reach, i + nums[i]).
+    - Finish the loop ⇒ true.
+  optimal: |
+    {{solution}}
+
+    - You could also stop early with true as soon as reach ≥ n - 1.
+  invariant: |
+    **When the loop is at index i (i ≤ reach), the reachable indices among 0..i are exactly 0..reach clipped to i,
+    and reach is the farthest any of them can jump.**
+  complexity: |
+    - **Time O(n):** one pass.
+    - **Space O(1).**
+  edge_cases: |
+    - **One element:** already at the end, true.
+    - **A 0 that can be jumped over** ([2, 0, 0]): true.
+    - **Landing exactly on the last index:** enough; you don't need to jump past it.
+
+hints:
+  - "If you can reach index 5, can you reach index 4?"
+  - "So the reachable indices form a prefix. Track where it ends."
+  - "reach = max(reach, i + nums[i]) for every i ≤ reach; if some i > reach, return false."
+pseudocode: |
+  ```
+  reach = 0
+  for i, step in enumerate(nums):
+    if i > reach: return false
+    reach = max(reach, i + step)
+  return true
+  ```
+scaffold: |
+  class Solution:
+      def canJump(self, nums: list[int]) -> bool:
+          reach = 0
+          for i, step in enumerate(nums):
+              if ___:
+                  return False
+              reach = ___
+          return True
+scaffold_answers: ["i > reach", "max(reach, i + step)"]
+
+walkthrough:
+  - title: "Track the farthest reach"
+    explain: "Each index you can stand on may push the frontier further."
+    code: |
+      class Solution:
+          def canJump(self, nums: list[int]) -> bool:
+              reach = 0  # the farthest index we know we can stand on
+              for i, step in enumerate(nums):
+                  reach = max(reach, i + step)  # from i we can land anywhere up to i + step
+              return True
+  - title: "Stop at a gap"
+    explain: "If i is beyond reach, i can't be stood on, and nothing after it can either."
+    code: |
+      class Solution:
+          def canJump(self, nums: list[int]) -> bool:
+              reach = 0  # the farthest index we know we can stand on
+              for i, step in enumerate(nums):
+                  if i > reach:
+                      return False  # a gap: no earlier index can jump this far
+                  reach = max(reach, i + step)  # from i we can land anywhere up to i + step
+              return True
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Is going backwards also greedy?"
+    a: "Yes: keep goal = n - 1 and move it to i whenever i + nums[i] ≥ goal; the answer is goal == 0."
+  - q: "Why not BFS?"
+    a: "BFS works, but the reachable set is a prefix, so all that structure collapses into one integer."
+follow_ups:
+  - q: "Fewest jumps to reach the end."
+    a: "Jump Game II: BFS by levels, where each level is a range of indices."
+key_points:
+  - "Reachable indices form a prefix."
+  - "reach = max(reach, i + nums[i])."
+  - "i > reach ⇒ false."
+  - "O(n), O(1)."
+
+tests:
+  - {input: {nums: [2, 3, 1, 1, 4]}, tags: [basic, exact], visible: true}
+  - {input: {nums: [3, 2, 1, 0, 4]}, tags: [gap], visible: true}
+  - {input: {nums: [0]}, tags: [single], visible: true}
+  - {input: {nums: [2, 0, 0]}, tags: [exact]}
+  - {input: {nums: [1, 0, 1, 0]}, tags: [gap]}
+  - {input: {nums: [0, 2, 3]}, tags: [gap]}
+  - {input: {nums: [1, 1, 1, 1]}, tags: [exact]}
+  - {generated: {n: 5000, big: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Reachable", input: {nums: [2, 3, 1, 1, 4]}}
+  - {label: "Stuck on a zero", input: {nums: [3, 2, 1, 0, 4]}}
+
+common_mistakes:
+  - id: no-gap-check
+    file: mutants/no_gap_check.py
+    tags: [gap]
+    message: "Indices beyond reach still extend reach, as if you could stand on them."
+    fix_hint: "Return false as soon as i > reach."
+  - id: past-the-end
+    file: mutants/past_the_end.py
+    tags: [exact, single]
+    message: "Requires reach ≥ n, but landing on index n - 1 is already enough."
+    fix_hint: "Only indices up to n - 1 matter; finishing the loop means success."

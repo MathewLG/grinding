@@ -1,0 +1,196 @@
+id: hand-of-straights
+title: Hand of Straights
+difficulty: medium
+pattern: greedy
+subpattern: smallest card starts a group
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/hand-of-straights/
+
+statement: |
+  You hold cards with values `hand[i]`. Decide whether you can split all of them into groups of exactly `groupSize`
+  cards, where each group is a run of consecutive values (like 4, 5, 6).
+examples:
+  - input: {hand: [1, 2, 3, 6, 2, 3, 4, 7, 8], groupSize: 3}
+    output: true
+    explanation: "[1, 2, 3], [2, 3, 4], [6, 7, 8]."
+  - input: {hand: [1, 2, 3, 4, 5], groupSize: 4}
+    output: false
+    explanation: "5 cards can't form groups of 4."
+  - input: {hand: [1, 1, 2, 2, 3, 3], groupSize: 3}
+    output: true
+constraints:
+  - "1 ≤ hand.length ≤ 10⁴, 0 ≤ hand[i] ≤ 10⁹, 1 ≤ groupSize ≤ hand.length"
+
+signature:
+  fn: isNStraightHand
+  params: [{name: hand, type: "List[int]"}, {name: groupSize, type: int}]
+  returns: bool
+
+recognition: >
+  **Split into runs of consecutive values**: the smallest card can't be in the middle or end of a run (nothing smaller
+  is left), so it must start one. Repeat with counts.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "The smallest remaining card is forced to start a run; take that run."}
+  - {pattern: heap, why: "A min-heap can supply the smallest card, but sorted counts do the same more simply."}
+  - {pattern: backtracking, why: "Trying every grouping is exponential; the smallest card leaves no choice."}
+  - {pattern: arrays-hashing, why: "Counting is part of it, but the key is the greedy order."}
+
+approach_quiz:
+  - question: "Why must the smallest card start a group?"
+    options:
+      - {text: "A run containing it needs smaller values before it unless it is first, and none are left", correct: true, why: "So there's no choice to make: the run is x, x + 1, ..., x + size - 1."}
+      - {text: "Because it appears most often", why: "Frequency doesn't matter."}
+      - {text: "Any card could start a group", why: "A middle card would need a smaller partner that doesn't exist."}
+  - question: "There are k copies of the smallest value x. What happens?"
+    options:
+      - {text: "k runs start at x, so each of x .. x + size - 1 needs at least k copies", correct: true, why: "Subtract k from all of them at once."}
+      - {text: "One run starts at x; the others start later", why: "Every copy of x is a smallest card and must start its own run."}
+      - {text: "The hand is invalid", why: "Duplicates are fine: [1, 1, 2, 2] with size 2 works."}
+
+lesson:
+  intuition: |
+    hand = [1, 2, 3, 6, 2, 3, 4, 7, 8], size 3. The smallest card is 1. It can't follow anything, so it starts
+    [1, 2, 3]. Now the smallest left is 2: [2, 3, 4]. Then 6: [6, 7, 8]. Every card is used: true.
+  brute_force: |
+    Find the smallest card by scanning, then scan for each next card of its run:
+
+    {{brute}}
+
+    O(n²) scanning.
+  bottleneck: |
+    The scans repeat. Counting the cards once and visiting values in sorted order replaces every scan with a lookup.
+  key_insight: |
+    - Count the cards.
+    - For each value x in increasing order with k = count[x] > 0: each of x .. x + size - 1 must have ≥ k copies;
+      subtract k from each.
+    - Any shortage ⇒ false.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **When x is visited, every card smaller than x has been placed in a complete run, so the k copies of x left must
+    each start a run.**
+  complexity: |
+    - **Time O(n log n):** sorting the distinct values. Runs are only built from values that start them, and each
+      run removes size cards, so building them costs O(n) in total.
+    - **Space O(n):** the counts.
+  edge_cases: |
+    - **n not divisible by size:** false at once.
+    - **Duplicates:** several runs start at the same value.
+    - **size = 1:** always true.
+
+hints:
+  - "Look at the smallest card. Where in its run can it be?"
+  - "It must be the first card of its run, so the run is forced."
+  - "Count cards; for values in sorted order, take count[x] runs starting at x."
+pseudocode: |
+  ```
+  if n % size: return false
+  count = counts of hand
+  for x in sorted(count):
+    k = count[x]
+    if k > 0:
+      for y in x..x+size-1:
+        if count[y] < k: return false
+        count[y] -= k
+  return true
+  ```
+scaffold: |
+  from collections import Counter
+
+
+  class Solution:
+      def isNStraightHand(self, hand: list[int], groupSize: int) -> bool:
+          if len(hand) % groupSize:
+              return False
+          count = Counter(hand)
+          for x in ___:
+              k = count[x]
+              if k:
+                  for y in range(x, x + groupSize):
+                      if ___:
+                          return False
+                      count[y] -= k
+          return True
+scaffold_answers: ["sorted(count)", "count[y] < k"]
+
+walkthrough:
+  - title: "Count the cards"
+    explain: "Groups need equal sizes, and counts replace scanning."
+    code: |
+      from collections import Counter
+
+
+      class Solution:
+          def isNStraightHand(self, hand: list[int], groupSize: int) -> bool:
+              if len(hand) % groupSize:
+                  return False  # the cards can't split into groups of equal size
+              count = Counter(hand)
+              # next: build runs from the smallest card up
+              return True
+  - title: "Smallest card starts the runs"
+    explain: "Visit values in increasing order; every copy left of x starts a run there."
+    code: |
+      from collections import Counter
+
+
+      class Solution:
+          def isNStraightHand(self, hand: list[int], groupSize: int) -> bool:
+              if len(hand) % groupSize:
+                  return False  # the cards can't split into groups of equal size
+              count = Counter(hand)
+              for x in sorted(count):  # the smallest card left can only be the start of a group
+                  k = count[x]
+                  if k:
+                      for y in range(x, x + groupSize):  # k groups start at x; each needs x .. x + groupSize - 1
+                          if count[y] < k:
+                              return False
+                          count[y] -= k
+              return True
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why not a min-heap?"
+    a: "It works (pop the smallest, then remove the run), but sorted distinct values with counts do the same in fewer steps."
+  - q: "Is the divisibility check needed?"
+    a: "Not for correctness (a short last run fails anyway), but it answers obvious cases instantly."
+follow_ups:
+  - q: "Divide Array in Sets of K Consecutive Numbers."
+    a: "The same problem with different names."
+key_points:
+  - "The smallest card must start a run."
+  - "Count once, visit values in sorted order."
+  - "k copies ⇒ k runs at once."
+  - "O(n log n)."
+
+tests:
+  - {input: {hand: [1, 2, 3, 6, 2, 3, 4, 7, 8], groupSize: 3}, tags: [basic, unsorted], visible: true}
+  - {input: {hand: [1, 2, 3, 4, 5], groupSize: 4}, tags: [size], visible: true}
+  - {input: {hand: [1, 1, 2, 2, 3, 3], groupSize: 3}, tags: [duplicates], visible: true}
+  - {input: {hand: [3, 2, 1, 2, 3, 4], groupSize: 3}, tags: [unsorted]}
+  - {input: {hand: [1, 1, 2, 2], groupSize: 2}, tags: [duplicates]}
+  - {input: {hand: [1, 2, 4, 5], groupSize: 2}, tags: [basic]}
+  - {input: {hand: [5], groupSize: 1}, tags: [size]}
+  - {input: {hand: [1, 2, 3, 4, 6, 7], groupSize: 3}, tags: [basic]}
+  - {generated: {n: 4500, size: 3, valid: true, spread: 1500}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Three runs", input: {hand: [1, 2, 3, 6, 2, 3, 4, 7, 8], groupSize: 3}}
+  - {label: "A missing card", input: {hand: [1, 2, 3, 4, 6, 7], groupSize: 3}}
+
+common_mistakes:
+  - id: unsorted-starts
+    file: mutants/unsorted_starts.py
+    tags: [unsorted]
+    message: "Visiting values in input order can start a run at a card that belongs in the middle of another."
+    fix_hint: "Visit the values in increasing order."
+  - id: one-group-per-start
+    file: mutants/one_group_per_start.py
+    tags: [duplicates]
+    message: "Starting only one run at x leaves its other copies behind, never to be placed."
+    fix_hint: "Start count[x] runs at x and subtract that many from each card of the run."

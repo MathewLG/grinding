@@ -1,0 +1,173 @@
+id: maximum-subarray
+title: Maximum Subarray
+difficulty: medium
+pattern: greedy
+subpattern: Kadane's running sum
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/maximum-subarray/
+
+statement: |
+  Given an integer array `nums`, return the largest sum of a non-empty contiguous subarray.
+examples:
+  - input: {nums: [-2, 1, -3, 4, -1, 2, 1, -5, 4]}
+    output: 6
+    explanation: "4 + (-1) + 2 + 1 = 6."
+  - input: {nums: [3]}
+    output: 3
+  - input: {nums: [5, 4, -1, 7, 8]}
+    output: 23
+    explanation: "The whole array: crossing the -1 is worth it."
+constraints:
+  - "1 ≤ nums.length ≤ 10⁵, -10⁴ ≤ nums[i] ≤ 10⁴"
+
+signature:
+  fn: maxSubArray
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  **Best contiguous run** in one pass: the best subarray ending here either extends the best one ending at the
+  previous index or starts fresh. A negative running sum is never worth carrying.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Kadane's rule (drop a negative prefix) is a safe local choice, one pass."}
+  - {pattern: dp-1d, why: "It is a 1-D DP too, but each state only needs the previous one, which collapses into the greedy pass."}
+  - {pattern: sliding-window, why: "There's no condition that tells you when to shrink a window from the left."}
+  - {pattern: two-pointers, why: "No sorted order to move pointers by."}
+
+approach_quiz:
+  - question: "When should the running sum be thrown away?"
+    options:
+      - {text: "When it is negative: any subarray does better without that prefix", correct: true, why: "A negative prefix only lowers what comes after."}
+      - {text: "When the current element is negative", why: "[5, -1, 7]: crossing the -1 gives 11."}
+      - {text: "Never", why: "Then [-5, 3] would return -2 instead of 3."}
+  - question: "What should best start at?"
+    options:
+      - {text: "nums[0]", correct: true, why: "The subarray must be non-empty, so an all-negative array returns its largest element."}
+      - {text: "0", why: "That pretends the empty subarray is allowed: [-3, -1] would return 0."}
+      - {text: "-infinity, then skip index 0", why: "Works only if index 0 is still processed; nums[0] is simpler."}
+
+lesson:
+  intuition: |
+    nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]. Walk left to right keeping `cur`, the best sum of a subarray that ends
+    right here. At 1, carrying -2 would only hurt, so start fresh: cur = 1. At -3: cur = -2. At 4, carrying -2 hurts,
+    so restart: cur = 4. Then 3, 5, 6 (best), 1, 5. The best ever seen is 6.
+  brute_force: |
+    Try every start and extend to every end, keeping a running total:
+
+    {{brute}}
+
+    O(n²) pairs: 10¹⁰ steps at n = 10⁵.
+  bottleneck: |
+    For a fixed end j, the best start is whichever makes the prefix before j as large as possible. That's the same
+    question for j - 1, plus one element. So the answer for j comes from the answer for j - 1.
+  key_insight: |
+    - cur = best subarray sum **ending at** the current index.
+    - cur = max(x, cur + x): extend, or start over when the old run is negative.
+    - best = max of every cur.
+  optimal: |
+    {{solution}}
+
+    - **Why it's safe:** if cur < 0, any subarray that includes that prefix gets a bigger sum by dropping it, so no
+      optimal answer keeps it.
+  invariant: |
+    **After index i, cur is the largest sum of a subarray ending at i, and best is the largest sum of any subarray in
+    nums[:i + 1].**
+  complexity: |
+    - **Time O(n):** one pass, constant work per element.
+    - **Space O(1):** two numbers.
+  edge_cases: |
+    - **All negative:** the answer is the largest single element, not 0.
+    - **One element:** that element.
+    - **Negative element inside a good run** ([5, 4, -1, 7, 8]): crossing it is worth it.
+
+hints:
+  - "What's the best subarray that ends exactly at index i?"
+  - "It either extends the best one ending at i - 1 or starts fresh at i."
+  - "cur = max(x, cur + x); best = max(best, cur). Start both at nums[0]."
+pseudocode: |
+  ```
+  best = cur = nums[0]
+  for x in nums[1:]:
+    cur = max(x, cur + x)
+    best = max(best, cur)
+  return best
+  ```
+scaffold: |
+  class Solution:
+      def maxSubArray(self, nums: list[int]) -> int:
+          best = cur = ___
+          for x in nums[1:]:
+              cur = ___
+              best = max(best, cur)
+          return best
+scaffold_answers: ["nums[0]", "max(x, cur + x)"]
+
+walkthrough:
+  - title: "Start with the first element"
+    explain: "The subarray must be non-empty, so the first element is the first candidate."
+    code: |
+      class Solution:
+          def maxSubArray(self, nums: list[int]) -> int:
+              best = cur = nums[0]  # cur: the best sum of a subarray ending at the current index
+              # next: extend or restart at each later element
+              return best
+  - title: "Extend or restart"
+    explain: "A negative running sum only hurts what follows, so drop it."
+    code: |
+      class Solution:
+          def maxSubArray(self, nums: list[int]) -> int:
+              best = cur = nums[0]  # cur: the best sum of a subarray ending at the current index
+              for x in nums[1:]:
+                  cur = max(x, cur + x)  # extend the run, or start fresh at x if the run so far only hurts
+                  best = max(best, cur)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Is this greedy or DP?"
+    a: "Both: dp[i] = max(nums[i], dp[i - 1] + nums[i]) is a 1-D DP whose table collapses to one variable."
+  - q: "How do I return the subarray itself?"
+    a: "Remember the index where cur last restarted, and copy start/end whenever best improves."
+follow_ups:
+  - q: "Solve it with divide and conquer."
+    a: "Best of left half, right half, and the best sum crossing the middle (best suffix of left + best prefix of right): O(n log n)."
+  - q: "The array is circular."
+    a: "Answer = max(normal Kadane, total − minimum subarray), unless every element is negative."
+key_points:
+  - "cur = best sum ending here."
+  - "Drop a negative running sum."
+  - "Start at nums[0], not 0."
+  - "O(n), O(1)."
+
+tests:
+  - {input: {nums: [-2, 1, -3, 4, -1, 2, 1, -5, 4]}, tags: [basic], visible: true}
+  - {input: {nums: [3]}, tags: [single], visible: true}
+  - {input: {nums: [5, 4, -1, 7, 8]}, tags: [cross-negative], visible: true}
+  - {input: {nums: [-3, -1, -2]}, tags: [all-negative]}
+  - {input: {nums: [-7]}, tags: [all-negative, single]}
+  - {input: {nums: [2, -1, 2, -1, 2]}, tags: [cross-negative]}
+  - {input: {nums: [-1, 3, -2, 4, -10, 5]}, tags: [basic]}
+  - {generated: {n: 3000}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Classic example", input: {nums: [-2, 1, -3, 4, -1, 2, 1, -5, 4]}}
+  - {label: "Cross a negative", input: {nums: [5, 4, -1, 7, 8]}}
+  - {label: "All negative", input: {nums: [-3, -1, -2]}}
+
+common_mistakes:
+  - id: zero-start
+    file: mutants/zero_start.py
+    tags: [all-negative]
+    message: "Starting best at 0 allows the empty subarray, so an all-negative array returns 0."
+    fix_hint: "Start best and cur at nums[0]."
+  - id: reset-on-negative-element
+    file: mutants/reset_on_negative_element.py
+    tags: [cross-negative]
+    message: "Restarting whenever an element is negative misses runs that are worth crossing a dip."
+    fix_hint: "Restart only when the running sum itself is worse than starting at x."

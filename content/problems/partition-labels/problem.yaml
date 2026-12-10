@@ -1,0 +1,175 @@
+id: partition-labels
+title: Partition Labels
+difficulty: medium
+pattern: greedy
+subpattern: extend to the last occurrence, then cut
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/partition-labels/
+
+statement: |
+  Split the string `s` into as many consecutive parts as possible so that every letter appears in at most one part.
+  Return the sizes of the parts, in order.
+examples:
+  - input: {s: "ababcbacadefegdehijhklij"}
+    output: [9, 7, 8]
+    explanation: "\"ababcbaca\", \"defegde\", \"hijhklij\": no letter is shared between parts."
+  - input: {s: "eccbbbbdec"}
+    output: [10]
+    explanation: "The first 'e' and the last 'c' tie everything together."
+  - input: {s: "abc"}
+    output: [1, 1, 1]
+constraints:
+  - "1 ≤ s.length ≤ 500, lowercase English letters"
+
+signature:
+  fn: partitionLabels
+  params: [{name: s, type: str}]
+  returns: "List[int]"
+
+recognition: >
+  **Cut a sequence into the most pieces** so that some items never span two pieces: each item stretches the current
+  piece to its last occurrence, and you cut as soon as nothing reaches further.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Extend the current part to the farthest last-occurrence, cut as early as possible."}
+  - {pattern: intervals, why: "Close: each letter is an interval [first, last] and parts are merged intervals; the one-pass version avoids building them."}
+  - {pattern: two-pointers, why: "start and end look like two pointers, but end jumps by last occurrences, not by comparisons."}
+  - {pattern: sliding-window, why: "The part never shrinks; it only grows until a cut."}
+
+approach_quiz:
+  - question: "When can you cut after index i?"
+    options:
+      - {text: "When i equals the farthest last-occurrence of the letters in the current part", correct: true, why: "Then no letter in the part appears again later."}
+      - {text: "When s[i] has its last occurrence at i", why: "Other letters of the part may still appear later ('aba' style)."}
+      - {text: "When s[i] changes", why: "Letters repeat across distant positions."}
+  - question: "Why does cutting as early as possible give the most parts?"
+    options:
+      - {text: "Any valid cut must be at or after that point, and cutting there leaves the most room for later cuts", correct: true, why: "Stays-ahead: greedy's cuts are never later than any valid partition's."}
+      - {text: "Shorter parts are always better", why: "Short parts that split a letter are invalid."}
+      - {text: "It doesn't; you need DP", why: "The earliest valid cut is always safe."}
+
+lesson:
+  intuition: |
+    s = "ababcbacadefegdehijhklij". 'a' last appears at 8, so the first part reaches at least 8. Along the way 'b' ends
+    at 5 and 'c' at 7, both within 8. At i = 8 nothing reaches further: cut, size 9. Then 'd' ends at 14, 'e' at 15:
+    cut at 15, size 7. The rest is size 8.
+  brute_force: |
+    For each index, rescan the rest of the string for the last copy of its letter:
+
+    {{brute}}
+
+    O(n²).
+  bottleneck: |
+    The rescans compute the same "last index of letter c" over and over. One pass beforehand stores it for all 26
+    letters.
+  key_insight: |
+    - last[c] = last index of letter c.
+    - Walk i with end = max(end, last[s[i]]).
+    - When i == end, cut: size end - start + 1, start = i + 1.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **end is the farthest last-occurrence of any letter in s[start..i]; the part can't close before end.**
+  complexity: |
+    - **Time O(n):** two passes.
+    - **Space O(1):** at most 26 entries in last.
+  edge_cases: |
+    - **All letters distinct:** every part has size 1.
+    - **First and last letters equal:** one part.
+    - **One letter:** [1].
+
+hints:
+  - "If a part contains letter c, how far must it reach?"
+  - "Precompute the last index of each letter."
+  - "Walk with end = max(end, last[s[i]]); cut when i == end."
+pseudocode: |
+  ```
+  last = {c: last index of c}
+  start = end = 0
+  for i, c in enumerate(s):
+    end = max(end, last[c])
+    if i == end: output end - start + 1; start = i + 1
+  ```
+scaffold: |
+  class Solution:
+      def partitionLabels(self, s: str) -> list[int]:
+          last = {ch: i for i, ch in enumerate(s)}
+          sizes = []
+          start = end = 0
+          for i, ch in enumerate(s):
+              end = ___
+              if ___:
+                  sizes.append(end - start + 1)
+                  start = i + 1
+          return sizes
+scaffold_answers: ["max(end, last[ch])", "i == end"]
+
+walkthrough:
+  - title: "Last index of each letter"
+    explain: "A part that contains a letter must reach its last copy."
+    code: |
+      class Solution:
+          def partitionLabels(self, s: str) -> list[int]:
+              last = {ch: i for i, ch in enumerate(s)}  # the last index of each letter
+              sizes = []
+              # next: grow parts and cut them
+              return sizes
+  - title: "Grow, then cut"
+    explain: "Stretch end to the farthest last copy; cut the moment i catches up."
+    code: |
+      class Solution:
+          def partitionLabels(self, s: str) -> list[int]:
+              last = {ch: i for i, ch in enumerate(s)}  # the last index of each letter
+              sizes = []
+              start = end = 0
+              for i, ch in enumerate(s):
+                  end = max(end, last[ch])  # this part must reach at least as far as ch's last copy
+                  if i == end:  # every letter seen in this part ends by here: cut
+                      sizes.append(end - start + 1)
+                      start = i + 1
+              return sizes
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Does the dict comprehension really store the last index?"
+    a: "Yes: later assignments to the same key overwrite earlier ones."
+  - q: "How is this related to Merge Intervals?"
+    a: "Each letter spans [first, last]; parts are the merged groups of overlapping spans."
+follow_ups:
+  - q: "Return the parts as strings."
+    a: "Slice s[start:end + 1] at each cut."
+key_points:
+  - "last[c] once."
+  - "end = max(end, last[s[i]])."
+  - "Cut when i == end."
+  - "O(n), O(1)."
+
+tests:
+  - {input: {s: "ababcbacadefegdehijhklij"}, tags: [basic], visible: true}
+  - {input: {s: "eccbbbbdec"}, tags: [repeat], visible: true}
+  - {input: {s: "abc"}, tags: [distinct], visible: true}
+  - {input: {s: "aba"}, tags: [repeat, basic]}
+  - {input: {s: "z"}, tags: [distinct]}
+  - {input: {s: "abacdc"}, tags: [basic, repeat]}
+  - {generated: {n: 3000, k: 26}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Three parts", input: {s: "ababcbacadefegdehijhklij"}}
+  - {label: "Two parts", input: {s: "abacdc"}}
+
+common_mistakes:
+  - id: cut-at-own-last
+    file: mutants/cut_at_own_last.py
+    tags: [basic]
+    message: "Cuts when the current letter ends, even though other letters of the part reach further."
+    fix_hint: "Track end, the farthest last index of any letter in the part, and cut only at i == end."
+  - id: first-index
+    file: mutants/first_index.py
+    tags: [repeat]
+    message: "Stores each letter's first index, so parts are cut before the letter's later copies."
+    fix_hint: "Overwrite as you go so each letter keeps its last index."

@@ -1,0 +1,175 @@
+id: merge-triplets-to-form-target-triplet
+title: Merge Triplets to Form Target Triplet
+difficulty: medium
+pattern: greedy
+subpattern: keep only safe items
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/merge-triplets-to-form-target-triplet/
+
+statement: |
+  You have a list of `triplets` of integers. Merging two triplets keeps the larger value at each of the three
+  positions: merging `[2, 5, 3]` with `[1, 7, 4]` gives `[2, 7, 4]`. You may merge any of them, any number of times,
+  into one. Return `true` if you can end up with exactly `target`.
+examples:
+  - input: {triplets: [[2, 5, 3], [1, 8, 4], [1, 7, 5]], target: [2, 7, 5]}
+    output: true
+    explanation: "Merge [2, 5, 3] and [1, 7, 5]; [1, 8, 4] would overshoot the middle."
+  - input: {triplets: [[3, 4, 5], [4, 5, 6]], target: [3, 2, 5]}
+    output: false
+  - input: {triplets: [[2, 5, 3], [2, 3, 4], [1, 2, 5], [5, 2, 3]], target: [5, 5, 5]}
+    output: true
+constraints:
+  - "1 ≤ triplets.length ≤ 10⁵, 1 ≤ values ≤ 1000"
+
+signature:
+  fn: mergeTriplets
+  params: [{name: triplets, type: "List[List[int]]"}, {name: target, type: "List[int]"}]
+  returns: bool
+
+recognition: >
+  **Combine items with max**: values only go up, so any item that exceeds the target anywhere is poison and the rest
+  are harmless. Merge every harmless item and check that each target value is hit.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Taking every safe triplet never hurts, so the answer is a single filter pass."}
+  - {pattern: backtracking, why: "Trying subsets is exponential; including a safe triplet can't hurt, so there's nothing to choose."}
+  - {pattern: dp-1d, why: "No subproblems; one pass decides it."}
+  - {pattern: arrays-hashing, why: "A set is used, but the idea is the safe-item argument."}
+
+approach_quiz:
+  - question: "Which triplets can be part of the answer?"
+    options:
+      - {text: "Those with every value ≤ the target's", correct: true, why: "A larger value can never come back down under max."}
+      - {text: "Those with at least one value equal to the target's", why: "[1, 8, 4] matches nothing but is still dangerous: 8 > 7."}
+      - {text: "All of them", why: "One overshooting value ruins the result."}
+  - question: "Why can you merge every safe triplet at once?"
+    options:
+      - {text: "Adding a safe triplet never pushes any position past the target", correct: true, why: "So the merge of all safe triplets is the best possible; check it hits target."}
+      - {text: "Because merging is commutative", why: "True, but it's the 'never overshoots' part that makes it safe."}
+      - {text: "You can't; you must pick a subset", why: "A subset can only reach less than all safe triplets together."}
+
+lesson:
+  intuition: |
+    target [2, 7, 5]. [1, 8, 4] has 8 > 7: once merged, the middle is stuck at ≥ 8. Drop it. [2, 5, 3] and [1, 7, 5]
+    are safe. Together they reach 2 (from the first), 7 and 5 (from the second): every position hits the target.
+  brute_force: |
+    Try every subset and merge it:
+
+    {{brute}}
+
+    O(2ⁿ · n).
+  bottleneck: |
+    Including a safe triplet can only raise values up to, never past, the target. So the best subset is simply
+    "all safe triplets", and no search is needed.
+  key_insight: |
+    - Skip triplets with any value above the target.
+    - From the rest, record which positions k have t[k] == target[k].
+    - Answer: all three positions recorded.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The merge of the safe triplets seen so far is ≤ target everywhere, and equals it exactly at the positions in
+    good.**
+  complexity: |
+    - **Time O(n):** constant work per triplet.
+    - **Space O(1):** good has at most 3 entries.
+  edge_cases: |
+    - **The target itself is in the list:** true.
+    - **Every triplet overshoots somewhere:** false.
+    - **A position no safe triplet reaches:** false.
+
+hints:
+  - "Merging uses max. Can a value ever go back down?"
+  - "So any triplet with a value above the target can't be used. What about the others?"
+  - "Merge all safe triplets: check each position reaches the target exactly."
+pseudocode: |
+  ```
+  good = {}
+  for t in triplets:
+    if any t[k] > target[k]: skip
+    for k in 0..2: if t[k] == target[k]: good.add(k)
+  return |good| == 3
+  ```
+scaffold: |
+  class Solution:
+      def mergeTriplets(self, triplets: list[list[int]], target: list[int]) -> bool:
+          good = set()
+          for t in triplets:
+              if ___:
+                  continue
+              for k in range(3):
+                  if ___:
+                      good.add(k)
+          return len(good) == 3
+scaffold_answers: ["t[0] > target[0] or t[1] > target[1] or t[2] > target[2]", "t[k] == target[k]"]
+
+walkthrough:
+  - title: "Drop the dangerous triplets"
+    explain: "Any value above the target can never be undone by max."
+    code: |
+      class Solution:
+          def mergeTriplets(self, triplets: list[list[int]], target: list[int]) -> bool:
+              good = set()  # positions k where some usable triplet already equals target[k]
+              for t in triplets:
+                  if t[0] > target[0] or t[1] > target[1] or t[2] > target[2]:
+                      continue  # merging it would push a value past the target, and values never go down
+                  # next: note which positions it matches
+              return len(good) == 3
+  - title: "Collect matched positions"
+    explain: "Merging every safe triplet is the best you can do; check each position is hit."
+    code: |
+      class Solution:
+          def mergeTriplets(self, triplets: list[list[int]], target: list[int]) -> bool:
+              good = set()  # positions k where some usable triplet already equals target[k]
+              for t in triplets:
+                  if t[0] > target[0] or t[1] > target[1] or t[2] > target[2]:
+                      continue  # merging it would push a value past the target, and values never go down
+                  for k in range(3):
+                      if t[k] == target[k]:
+                          good.add(k)
+              return len(good) == 3
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(2ⁿ · n)", space: "O(1)"}
+
+faq:
+  - q: "Do I need to actually merge?"
+    a: "No: positions are independent, so remembering which ones were hit exactly is enough."
+  - q: "Why is it greedy?"
+    a: "The choice 'include every safe triplet' is always at least as good as any other subset."
+follow_ups:
+  - q: "Return the fewest triplets needed."
+    a: "At most 3 (one per position); a small set cover over 3 positions."
+key_points:
+  - "max never decreases."
+  - "Skip any triplet that overshoots anywhere."
+  - "Each position needs one exact match."
+  - "O(n), O(1)."
+
+tests:
+  - {input: {triplets: [[2, 5, 3], [1, 8, 4], [1, 7, 5]], target: [2, 7, 5]}, tags: [basic, combine, too-big], visible: true}
+  - {input: {triplets: [[3, 4, 5], [4, 5, 6]], target: [3, 2, 5]}, tags: [too-big], visible: true}
+  - {input: {triplets: [[2, 5, 3], [2, 3, 4], [1, 2, 5], [5, 2, 3]], target: [5, 5, 5]}, tags: [combine], visible: true}
+  - {input: {triplets: [[3, 5, 1], [1, 9, 5], [3, 1, 1]], target: [3, 5, 5]}, tags: [too-big]}
+  - {input: {triplets: [[1, 2, 3]], target: [1, 2, 3]}, tags: [basic]}
+  - {input: {triplets: [[1, 1, 1], [2, 2, 2]], target: [2, 1, 2]}, tags: [too-big]}
+  - {generated: {n: 16, trap: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Merge two", input: {triplets: [[2, 5, 3], [1, 8, 4], [1, 7, 5]], target: [2, 7, 5]}}
+  - {label: "Overshoot", input: {triplets: [[3, 5, 1], [1, 9, 5], [3, 1, 1]], target: [3, 5, 5]}}
+
+common_mistakes:
+  - id: keep-too-big
+    file: mutants/keep_too_big.py
+    tags: [too-big]
+    message: "Counts matches from triplets that overshoot elsewhere; merging them would ruin the result."
+    fix_hint: "Skip any triplet with a value above the target's."
+  - id: single-triplet
+    file: mutants/single_triplet.py
+    tags: [combine]
+    message: "Looks for one triplet equal to the target, but several can be merged to build it."
+    fix_hint: "Collect matched positions from every safe triplet."
