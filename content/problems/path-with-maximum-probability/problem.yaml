@@ -1,0 +1,215 @@
+id: path-with-maximum-probability
+title: Path with Maximum Probability
+difficulty: medium
+pattern: advanced-graphs
+subpattern: Dijkstra (max product)
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/path-with-maximum-probability/
+
+statement: |
+  An undirected graph has `n` nodes `0..n-1`. Edge `edges[i] = [a, b]` can be crossed successfully with
+  probability `succProb[i]` (between 0 and 1), independently of the others, so a path succeeds with the
+  **product** of its edges' probabilities. Return the highest success probability of any path from `start_node`
+  to `end_node`, or 0 if there is no path. Answers within 10⁻⁵ are accepted.
+examples:
+  - input: {n: 3, edges: [[0, 1], [1, 2], [0, 2]], succProb: [0.5, 0.5, 0.2], start_node: 0, end_node: 2}
+    output: 0.25
+    explanation: "Directly: 0.2. Through node 1: 0.5 · 0.5 = 0.25, which is better."
+  - input: {n: 3, edges: [[0, 1], [1, 2], [0, 2]], succProb: [0.5, 0.5, 0.3], start_node: 0, end_node: 2}
+    output: 0.3
+  - input: {n: 3, edges: [[0, 1]], succProb: [0.5], start_node: 0, end_node: 2}
+    output: 0.0
+    explanation: "No edge reaches node 2."
+constraints:
+  - "2 ≤ n ≤ 10^4"
+  - "0 ≤ edges.length ≤ 2·10^4, no repeated edges, a ≠ b"
+  - "0 ≤ succProb[i] ≤ 1; start_node ≠ end_node"
+
+signature:
+  fn: maxProbability
+  params: [{name: n, type: int}, {name: edges, type: "List[List[int]]"}, {name: succProb, type: "List[float]"}, {name: start_node, type: int}, {name: end_node, type: int}]
+  returns: float
+  compare: float
+
+recognition: >
+  "Best path" in a weighted graph where extending a path can only make it worse (multiplying by p ≤ 1, like adding
+  a non-negative length): that's exactly the condition for Dijkstra. Pop the most likely route first.
+
+pattern_quiz:
+  - {pattern: advanced-graphs, correct: true, why: "Dijkstra with a max-heap on probability: extending a route never makes it more likely."}
+  - {pattern: graphs, why: "Plain BFS counts edges; here edges have different probabilities."}
+  - {pattern: dp-1d, why: "The graph can have cycles, so there's no order to fill a table in."}
+  - {pattern: greedy, why: "Taking the most likely edge at each step can lead into a poor path; Dijkstra's greedy choice is over whole routes."}
+
+approach_quiz:
+  - question: "Why is Dijkstra correct for products of probabilities?"
+    options:
+      - {text: "Every p ≤ 1, so extending a route never increases its probability, just as adding non-negative lengths never shortens a path", correct: true, why: "So when a node is popped with the highest pending probability, nothing later can beat it."}
+      - {text: "Products are the same as sums", why: "They're different; what matters is that both only get worse as a path grows."}
+      - {text: "It isn't; you need Bellman-Ford", why: "Bellman-Ford is needed when an edge can improve a path (negative lengths, here p > 1), which can't happen."}
+  - question: "Python's heapq pops the smallest item. How do you pop the largest probability first?"
+    options:
+      - {text: "Push −probability", correct: true, why: "The smallest negated value is the largest probability."}
+      - {text: "Push 1 − probability", why: "Products don't map to 1 − p consistently: 1 − 0.5·0.5 isn't (1 − 0.5)·(1 − 0.5)."}
+      - {text: "Pop and reverse the heap", why: "That breaks the heap's O(log n) operations."}
+
+lesson:
+  intuition: |
+    In Example 1 the direct edge 0 → 2 succeeds with 0.2, but going through node 1 succeeds with 0.5 · 0.5 = 0.25.
+    So the best path isn't the one with fewest edges. It's a shortest-path problem with a twist: we multiply
+    instead of add, and we want the largest value, not the smallest.
+  brute_force: |
+    Bellman-Ford style: start with best[start] = 1, and keep sweeping all edges, improving best[b] to best[a] · p
+    whenever that's bigger, until nothing changes. Up to n − 1 sweeps over all edges: O(n · E).
+  bottleneck: |
+    Sweeps update nodes many times over. Dijkstra fixes each node once: since probabilities only shrink along a
+    path, the most likely pending route to any node is already final when it's popped.
+  key_insight: |
+    Dijkstra with a **max-heap on probability** (push −p into heapq). Pop the most likely node; if it's new,
+    record it (and stop if it's end_node), then push each neighbour with probability (popped) · p.
+  optimal: |
+    {{solution}}
+
+    - Return as soon as end_node is popped; if the heap runs dry first, the answer is 0.
+  invariant: |
+    **When a node is popped for the first time, its probability is the highest possible**, because every pending
+    route has probability at most the popped one, and extending it can only lower it further.
+  complexity: |
+    - **Time O(E log E):** each edge pushes at most two heap entries.
+    - **Space O(n + E)** for the adjacency lists and heap.
+  edge_cases: |
+    - **No path:** 0.0.
+    - **An edge with probability 0:** it can be crossed only with probability 0; it never helps.
+    - **Probability 1 edges:** a product of 1s stays 1.
+
+hints:
+  - "Is the most direct path always the most likely? Try Example 1."
+  - "Extending a path multiplies by p ≤ 1. Which classic algorithm relies on paths never improving as they grow?"
+  - "Dijkstra with a max-heap (store −probability); multiply when relaxing; return when end_node is popped."
+pseudocode: |
+  ```
+  heap = [(-1.0, start)]
+  while heap:
+    neg, node = pop
+    if node seen: continue
+    mark node; if node == end: return -neg
+    for nxt, p in adj[node]: push (neg * p, nxt)
+  return 0.0
+  ```
+scaffold: |
+  import heapq
+
+
+  class Solution:
+      def maxProbability(self, n: int, edges: list[list[int]], succProb: list[float], start_node: int, end_node: int) -> float:
+          adj = [[] for _ in range(n)]
+          for (a, b), p in zip(edges, succProb):
+              adj[a].append((b, p))
+              adj[b].append((a, p))
+          best = {}
+          heap = [(___, start_node)]
+          while heap:
+              neg, node = heapq.heappop(heap)
+              if node in best:
+                  continue
+              best[node] = -neg
+              if node == end_node:
+                  return -neg
+              for nxt, p in adj[node]:
+                  if nxt not in best:
+                      heapq.heappush(heap, (___, nxt))
+          return 0.0
+scaffold_answers: ["-1.0", "neg * p"]
+
+walkthrough:
+  - title: "Undirected adjacency lists"
+    explain: "Each edge can be crossed both ways with the same probability."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def maxProbability(self, n: int, edges: list[list[int]], succProb: list[float], start_node: int, end_node: int) -> float:
+              adj = [[] for _ in range(n)]
+              for (a, b), p in zip(edges, succProb):
+                  adj[a].append((b, p))
+                  adj[b].append((a, p))  # edges work in both directions
+              # next: Dijkstra, most likely route first
+              return 0.0  # end_node can't be reached
+  - title: "Dijkstra on the largest probability"
+    explain: "Negate probabilities so heapq pops the most likely route. A node's first pop is final; stop at end_node."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def maxProbability(self, n: int, edges: list[list[int]], succProb: list[float], start_node: int, end_node: int) -> float:
+              adj = [[] for _ in range(n)]
+              for (a, b), p in zip(edges, succProb):
+                  adj[a].append((b, p))
+                  adj[b].append((a, p))  # edges work in both directions
+              best = {}  # node -> highest success probability, final once popped
+              heap = [(-1.0, start_node)]  # negated, so heapq pops the most likely route first
+              while heap:
+                  neg, node = heapq.heappop(heap)
+                  if node in best:
+                      continue  # already reached by a more likely route
+                  best[node] = -neg
+                  if node == end_node:
+                      return -neg
+                  for nxt, p in adj[node]:
+                      if nxt not in best:
+                          heapq.heappush(heap, (neg * p, nxt))  # probabilities multiply along a path
+              return 0.0  # end_node can't be reached
+
+complexity:
+  solution: {time: "O(E log E)", space: "O(n + E)"}
+
+faq:
+  - q: "Could I take logarithms and run ordinary Dijkstra?"
+    a: "Yes: maximizing a product of p's is minimizing the sum of −log p, all non-negative. It's the same algorithm; working with products directly avoids log(0)."
+  - q: "Why stop when end_node is popped rather than when it's pushed?"
+    a: "A push is only a candidate; a more likely route may still be in the heap. The pop is when it's guaranteed best."
+follow_ups:
+  - q: "Return the path itself."
+    a: "Record each node's parent when it's popped, then walk back from end_node."
+  - q: "Some edges have probability above 1 (bonuses)."
+    a: "Then routes can improve as they grow and Dijkstra breaks; use Bellman-Ford, and watch for cycles that improve forever."
+key_points:
+  - "Products of p ≤ 1 only shrink: Dijkstra applies."
+  - "Max-heap via negated probabilities."
+  - "First pop of a node is final; return at end_node."
+  - "O(E log E)."
+
+tests:
+  - {input: {n: 3, edges: [[0, 1], [1, 2], [0, 2]], succProb: [0.5, 0.5, 0.2], start_node: 0, end_node: 2}, tags: [basic, detour], visible: true}
+  - {input: {n: 3, edges: [[0, 1], [1, 2], [0, 2]], succProb: [0.5, 0.5, 0.3], start_node: 0, end_node: 2}, tags: [basic], visible: true}
+  - {input: {n: 3, edges: [[0, 1]], succProb: [0.5], start_node: 0, end_node: 2}, tags: [unreachable], visible: true}
+  - {input: {n: 4, edges: [[1, 0], [2, 1], [3, 2], [0, 3]], succProb: [0.9, 0.9, 0.9, 0.5], start_node: 0, end_node: 3}, tags: [detour, direction]}
+  - {input: {n: 5, edges: [[0, 1], [1, 4], [0, 2], [2, 3], [3, 4]], succProb: [0.3, 0.9, 0.9, 0.9, 0.9], start_node: 0, end_node: 4}, tags: [detour]}
+  - {input: {n: 2, edges: [[1, 0]], succProb: [0.7], start_node: 0, end_node: 1}, tags: [direction]}
+  - {input: {n: 4, edges: [[0, 1], [1, 2], [2, 3], [0, 3]], succProb: [1.0, 1.0, 0.0, 0.4], start_node: 0, end_node: 3}, tags: [basic]}
+  - {generated: {n: 1500, chain: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {n: 3, edges: [[0, 1], [1, 2], [0, 2]], succProb: [0.5, 0.5, 0.2], start_node: 0, end_node: 2}}
+  - {label: "Five nodes", input: {n: 5, edges: [[0, 1], [1, 4], [0, 2], [2, 3], [3, 4]], succProb: [0.3, 0.9, 0.9, 0.9, 0.9], start_node: 0, end_node: 4}}
+
+common_mistakes:
+  - id: settles-on-push
+    file: mutants/settles_on_push.py
+    tags: [detour]
+    message: "A node's probability is fixed the first time it's reached, so a more likely route through more edges is ignored."
+    fix_hint: "Fix a node when it's popped, not when it's pushed."
+  - id: least-likely-first
+    file: mutants/least_likely_first.py
+    tags: [detour]
+    message: "Without negating, heapq pops the least likely route first, so the first route to reach a node is the worst, not the best."
+    fix_hint: "Push −probability so the largest one is popped first."
+  - id: one-direction
+    file: mutants/one_direction.py
+    tags: [direction]
+    message: "Edges are only stored from a to b, but the graph is undirected: routes that cross an edge from b to a are lost."
+    fix_hint: "Also add (a, p) to adj[b]."

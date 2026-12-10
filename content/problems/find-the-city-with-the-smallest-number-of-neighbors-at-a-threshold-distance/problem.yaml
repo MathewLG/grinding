@@ -1,0 +1,209 @@
+id: find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance
+title: Find the City With the Smallest Number of Neighbors at a Threshold Distance
+difficulty: medium
+pattern: advanced-graphs
+subpattern: all-pairs shortest paths
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/
+
+statement: |
+  There are `n` cities `0..n-1`. `edges[i] = [a, b, w]` is a two-way road of length `w` between cities `a` and `b`.
+  For each city, count the other cities whose shortest distance from it is at most `distanceThreshold`. Return the
+  city with the **smallest** count; if several cities tie, return the one with the **largest** number.
+examples:
+  - input: {n: 4, edges: [[0, 1, 2], [1, 2, 2], [2, 3, 5]], distanceThreshold: 4}
+    output: 3
+    explanation: "Within 4: city 0 reaches {1, 2}, city 1 reaches {0, 2}, city 2 reaches {0, 1}, city 3 reaches none (its only road is 5 long)."
+  - input: {n: 3, edges: [[0, 1, 1], [1, 2, 1]], distanceThreshold: 1}
+    output: 2
+    explanation: "Cities 0 and 2 each reach one city; the tie goes to the larger, 2."
+  - input: {n: 3, edges: [[0, 1, 2], [1, 2, 1]], distanceThreshold: 2}
+    output: 2
+    explanation: "Distance exactly 2 counts. City 0 reaches {1}, city 1 reaches {0, 2}, city 2 reaches {1} (0 is 3 away)."
+constraints:
+  - "2 ≤ n ≤ 100"
+  - "0 ≤ edges.length ≤ n·(n − 1)/2, 1 ≤ w ≤ 10^4, no repeated roads"
+  - "1 ≤ distanceThreshold ≤ 10^4"
+
+signature:
+  fn: findTheCity
+  params: [{name: n, type: int}, {name: edges, type: "List[List[int]]"}, {name: distanceThreshold, type: int}]
+  returns: int
+
+recognition: >
+  Every city needs its shortest distance to every other city: all-pairs shortest paths. With n ≤ 100,
+  Floyd-Warshall's O(n³) triple loop is the simplest tool (Dijkstra from each city also works).
+
+pattern_quiz:
+  - {pattern: advanced-graphs, correct: true, why: "All-pairs shortest paths with Floyd-Warshall (or Dijkstra from every city)."}
+  - {pattern: graphs, why: "BFS counts edges; roads have different lengths."}
+  - {pattern: dp-2d, why: "Floyd-Warshall is a DP over a 2-D table, but the problem is recognized as a shortest-path question on a graph."}
+  - {pattern: greedy, why: "Nothing to choose: you need exact distances."}
+
+approach_quiz:
+  - question: "In Floyd-Warshall, why must k (the stop in between) be the outermost loop?"
+    options:
+      - {text: "After round k, dist[i][j] is the best route using only stops 0..k; each round builds on the previous one", correct: true, why: "With k inside, some dist[i][k] values aren't final yet when they're used."}
+      - {text: "It's just a convention", why: "Putting k innermost gives wrong answers on some graphs."}
+      - {text: "To make it O(n³)", why: "Any loop order is O(n³); only k-outermost is correct."}
+  - question: "Two cities tie for the smallest count. Which is returned?"
+    options:
+      - {text: "The one with the larger number", correct: true, why: "Scanning in order and replacing on ≤ makes later cities win ties."}
+      - {text: "The one with the smaller number", why: "The statement asks for the larger."}
+      - {text: "Either", why: "The answer must be unique."}
+
+lesson:
+  intuition: |
+    In Example 1, city 3's only road is 5 long, longer than the threshold 4, so it reaches nobody: count 0, the
+    answer. In general, though, the shortest distance may go through several roads (0 → 1 → 2 is 4), so first
+    compute every pairwise shortest distance, then count.
+  brute_force: |
+    Run a shortest-path search from every city (Bellman-Ford: O(n · E) each), O(n² · E) in total: for a dense
+    100-city map, about 5·10^7 relaxations.
+  bottleneck: |
+    The searches from different cities repeat the same work. Floyd-Warshall shares it: one n × n table, improved
+    by allowing one more intermediate city per round, O(n³) = 10^6 for n = 100.
+  key_insight: |
+    - Fill `dist` with direct roads (both directions), 0 on the diagonal, ∞ elsewhere.
+    - **For k in 0..n−1** (outermost), for every i, j: `dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])`.
+    - Count, for each i, the j ≠ i with `dist[i][j] ≤ threshold`; keep the smallest count, **replacing on ties**
+      so the larger index wins.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the round for k, dist[i][j] is the shortest route from i to j whose stops in between all lie in 0..k.**
+    After the last round, every city is allowed, so these are the true distances.
+  complexity: |
+    - **Time O(n³)** for the triple loop, plus O(n²) to count.
+    - **Space O(n²)** for the table.
+  edge_cases: |
+    - **No roads:** every count is 0, so the answer is n − 1.
+    - **Distance exactly equal to the threshold:** it counts (≤).
+    - **A long direct road with a shorter detour:** Floyd-Warshall finds the detour.
+
+hints:
+  - "Which distances do you need to answer the question for every city at once?"
+  - "Floyd-Warshall: allow intermediate cities one at a time; what's the update rule?"
+  - "Then count per city with ≤ threshold, and update the best on ≤ so ties go to the larger index."
+pseudocode: |
+  ```
+  dist = ∞ everywhere, 0 on the diagonal, w for each road (both ways)
+  for k: for i: for j: dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])
+  for i in 0..n-1:
+    count = number of j != i with dist[i][j] <= threshold
+    if count <= best_count: best = i
+  return best
+  ```
+scaffold: |
+  class Solution:
+      def findTheCity(self, n: int, edges: list[list[int]], distanceThreshold: int) -> int:
+          INF = float("inf")
+          dist = [[INF] * n for _ in range(n)]
+          for i in range(n):
+              dist[i][i] = 0
+          for a, b, w in edges:
+              dist[a][b] = dist[b][a] = min(dist[a][b], w)
+          for k in range(n):
+              for i in range(n):
+                  for j in range(n):
+                      if ___ < dist[i][j]:
+                          dist[i][j] = dist[i][k] + dist[k][j]
+          best, best_count = -1, n + 1
+          for i in range(n):
+              count = sum(1 for j in range(n) if j != i and dist[i][j] <= distanceThreshold)
+              if count ___ best_count:
+                  best, best_count = i, count
+          return best
+scaffold_answers: ["dist[i][k] + dist[k][j]", "<="]
+
+walkthrough:
+  - title: "All-pairs distances with Floyd-Warshall"
+    explain: "Start from direct roads; then let each city k serve as a stop in between, keeping shorter routes."
+    code: |
+      class Solution:
+          def findTheCity(self, n: int, edges: list[list[int]], distanceThreshold: int) -> int:
+              INF = float("inf")
+              dist = [[INF] * n for _ in range(n)]
+              for i in range(n):
+                  dist[i][i] = 0
+              for a, b, w in edges:
+                  dist[a][b] = dist[b][a] = min(dist[a][b], w)  # roads go both ways
+              for k in range(n):  # now allow city k as a stop in between
+                  for i in range(n):
+                      for j in range(n):
+                          if dist[i][k] + dist[k][j] < dist[i][j]:
+                              dist[i][j] = dist[i][k] + dist[k][j]  # going through k is shorter
+              # next: count the cities within the threshold
+              return -1
+  - title: "Count, and let ties go to the larger city"
+    explain: "Scan cities in order; replace the best on ≤ so the last of the tied cities wins."
+    code: |
+      class Solution:
+          def findTheCity(self, n: int, edges: list[list[int]], distanceThreshold: int) -> int:
+              INF = float("inf")
+              dist = [[INF] * n for _ in range(n)]
+              for i in range(n):
+                  dist[i][i] = 0
+              for a, b, w in edges:
+                  dist[a][b] = dist[b][a] = min(dist[a][b], w)  # roads go both ways
+              for k in range(n):  # now allow city k as a stop in between
+                  for i in range(n):
+                      for j in range(n):
+                          if dist[i][k] + dist[k][j] < dist[i][j]:
+                              dist[i][j] = dist[i][k] + dist[k][j]  # going through k is shorter
+              best, best_count = -1, n + 1
+              for i in range(n):
+                  count = sum(1 for j in range(n) if j != i and dist[i][j] <= distanceThreshold)
+                  if count <= best_count:  # <= so that on a tie the larger index wins
+                      best, best_count = i, count
+              return best
+
+complexity:
+  solution: {time: "O(n³)", space: "O(n²)"}
+
+faq:
+  - q: "Would Dijkstra from every city be faster?"
+    a: "On sparse maps, yes: O(n · E log n). For n ≤ 100 Floyd-Warshall's three loops are simpler and fast enough."
+  - q: "Why no perf test?"
+    a: "n ≤ 100, and O(n³) is the intended complexity; there's no slower approach worth catching."
+follow_ups:
+  - q: "Answer many threshold queries."
+    a: "Compute dist once; for each city sort its distances, then each query is a binary search per city."
+  - q: "Roads are one-way."
+    a: "Fill only dist[a][b]; Floyd-Warshall works unchanged on directed graphs."
+key_points:
+  - "All-pairs shortest paths: Floyd-Warshall, k outermost."
+  - "Roads are two-way: fill both dist[a][b] and dist[b][a]."
+  - "Count with ≤ threshold; update the best on ≤ so ties pick the larger city."
+  - "O(n³) time, O(n²) space."
+
+tests:
+  - {input: {n: 4, edges: [[0, 1, 2], [1, 2, 2], [2, 3, 5]], distanceThreshold: 4}, tags: [basic], visible: true}
+  - {input: {n: 3, edges: [[0, 1, 1], [1, 2, 1]], distanceThreshold: 1}, tags: [tie], visible: true}
+  - {input: {n: 3, edges: [[0, 1, 2], [1, 2, 1]], distanceThreshold: 2}, tags: [threshold, tie], visible: true}
+  - {input: {n: 2, edges: [], distanceThreshold: 3}, tags: [tie, no-roads]}
+  - {input: {n: 5, edges: [[0, 1, 3], [1, 2, 3], [2, 3, 3], [3, 4, 3], [0, 4, 10]], distanceThreshold: 6}, tags: [tie]}
+  - {input: {n: 4, edges: [[1, 0, 2], [2, 1, 2], [3, 2, 2]], distanceThreshold: 2}, tags: [direction, tie]}
+  - {input: {n: 4, edges: [[0, 1, 5], [0, 2, 1], [2, 1, 1], [1, 3, 1]], distanceThreshold: 3}, tags: [detour]}
+  # No perf test: n ≤ 100 and O(n³) is the intended complexity.
+
+viz_inputs:
+  - {label: "Example 1", input: {n: 4, edges: [[0, 1, 2], [1, 2, 2], [2, 3, 5]], distanceThreshold: 4}}
+  - {label: "A shorter detour", input: {n: 4, edges: [[0, 1, 5], [0, 2, 1], [2, 1, 1], [1, 3, 1]], distanceThreshold: 3}}
+
+common_mistakes:
+  - id: first-on-tie
+    file: mutants/first_on_tie.py
+    tags: [tie]
+    message: "Updating only on a strictly smaller count keeps the first tied city, but ties must go to the larger number."
+    fix_hint: "Update on count <= best_count."
+  - id: one-way
+    file: mutants/one_way.py
+    tags: [direction]
+    message: "Roads are stored in one direction only, so cities can't travel back along them."
+    fix_hint: "Set both dist[a][b] and dist[b][a]."
+  - id: strict-threshold
+    file: mutants/strict_threshold.py
+    tags: [threshold]
+    message: "A city exactly at the threshold distance counts as reachable; < leaves it out."
+    fix_hint: "Use dist[i][j] <= distanceThreshold."
