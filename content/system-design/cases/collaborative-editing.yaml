@@ -165,3 +165,14 @@ quiz:
       - {text: "Merging edits in any order without a central server", correct: true, why: "Useful offline and peer to peer."}
       - {text: "Smaller documents", correct: false, why: "They usually carry more metadata."}
       - {text: "Strong consistency", correct: false, why: "They converge eventually."}
+
+bottleneck:
+  unit: "ops/s"
+  scenario: >-
+    A company all-hands has 300 people editing one document, each sending 5 operations per second.
+    One document session server orders all operations for a document and broadcasts each to every editor.
+  load: {gw: [450000, 1000000], doc: [1500, 1000], oplog: [1500, 50000]}
+  why: >-
+    300 × 5 = 1,500 operations per second must be ordered by the single session for that document, which handles 1,000 (150%). Broadcast
+    volume (450,000) is spread across gateways.
+  fix: "Batch keystrokes into fewer operations (every 100 ms), limit live editors per document, and let viewers watch read-only."

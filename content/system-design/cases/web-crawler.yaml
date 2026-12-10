@@ -186,3 +186,14 @@ quiz:
       - {text: "Check the seen-URL store to be sure", correct: true, why: "Bloom filters have false positives but no false negatives."}
       - {text: "Skip it", correct: false, why: "You'd sometimes miss new pages."}
       - {text: "Crawl it anyway", correct: false, why: "Then the filter saved nothing."}
+
+bottleneck:
+  unit: "pages/s"
+  scenario: >-
+    The crawler targets 5,000 pages per second. Each page needs one DNS lookup (80% are cached in the
+    fetchers), one "seen?" check per extracted link (about 40 links per page) and one blob write.
+  load: {fetchers: [5000, 8000], dns: [1000, 2000], seen: [200000, 150000], blobs: [5000, 20000]}
+  why: >-
+    40 links × 5,000 pages = 200,000 lookups per second in the seen store, sized for 150,000 (133%). DNS misses are 1,000 per
+    second (50%).
+  fix: "Put a Bloom filter in front of the seen store so most new-URL checks never reach it."

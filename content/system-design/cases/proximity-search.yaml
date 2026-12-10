@@ -176,3 +176,13 @@ quiz:
       - {text: "Search, from the in-memory index", correct: true, why: "Search never reads the database."}
       - {text: "Nothing", correct: false, why: "Search is independent."}
       - {text: "Only edits", correct: false, why: "Edits need the database."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    A travel app sends 30,000 "restaurants near me" searches per second. Each search returns 20 places,
+    whose details are cached at a 95% hit ratio; misses read the database.
+  load: {lb: [30000, 500000], search: [30000, 60000], details: [30000, 60000], cache: [600000, 1000000], db: [30000, 20000]}
+  why: >-
+    20 details × 30,000 searches = 600,000 cache reads (60%); 5% miss, so 30,000 database reads per second against 20,000 (150%).
+  fix: "Cache whole result pages per area, raise the hit ratio by caching longer, or add read replicas."

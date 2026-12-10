@@ -213,3 +213,14 @@ quiz:
       - {text: "New posts show up in feeds late; nothing is lost", correct: true, why: "Events wait in the queue and posts are already stored."}
       - {text: "Posting fails", correct: false, why: "Posting only enqueues an event."}
       - {text: "Feeds go blank", correct: false, why: "Existing cached feeds still serve."}
+
+bottleneck:
+  unit: "writes/s"
+  scenario: >-
+    A celebrity with 30 million followers posts. With pure push fan-out, the workers write the post id into each
+    follower's cached timeline within 60 seconds. Normal traffic is 20,000 feed reads per second.
+  load: {fanout: [500000, 2000000], feeds: [520000, 300000], posts: [20000, 200000], app: [20000, 100000]}
+  why: >-
+    30 million writes in 60 seconds is 500,000 per second; with the 20,000 reads, the timeline cache handles 520,000 operations
+    against 300,000 (173%).
+  fix: "Hybrid fan-out: don't push for accounts above a follower threshold; merge their posts in at read time."

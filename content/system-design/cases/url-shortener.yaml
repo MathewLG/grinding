@@ -247,3 +247,14 @@ quiz:
       - {text: "Nothing; redirects still work and counts catch up later", correct: true, why: "Clicks were queued, not counted inline, so only the counts lag."}
       - {text: "Redirects fail", correct: false, why: "Redirects only enqueue an event; they don't wait for workers."}
       - {text: "Clicks during the outage are lost", correct: false, why: "They wait in the queue, as long as it keeps events longer than the outage."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    A campaign link goes viral: 120,000 redirects per second. The cache hits 90% of lookups; misses read the
+    database. Every redirect also sends one click event to the queue.
+  load: {lb: [120000, 1000000], app: [120000, 200000], cache: [108000, 500000], db: [12000, 8000], queue: [120000, 500000]}
+  why: >-
+    Misses are 10% of 120,000 = 12,000 reads per second against a database that handles 8,000 (150%). Everything else stays
+    below 60%.
+  fix: "Raise the hit ratio for hot links (longer TTLs, an in-process cache for the top keys) or add read replicas."

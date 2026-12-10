@@ -3,6 +3,8 @@ import { Button, cx } from "../../components/ui";
 import {
   allowedCount, assignModN, assignRing, fixedWindow, hash01, hitRatio, keyNames, loadSpread, movedFraction, ringPoints,
   shardLoad, simulateCache, simulateQueue, simulateReplication, slidingWindow, tokenBucket, zipfStream,
+  quorumFresh, quorumGroups, simulateLb, simulateCap, fanoutCost, cityPoints, quadtree, gridCounts, bloomTrial, clockRace,
+  type LbPolicy, type CapMode, type FanoutMode,
 } from "./logic";
 
 const COLORS = ["#38bdf8", "#f472b6", "#a3e635", "#fbbf24", "#c084fc", "#fb7185", "#34d399", "#f97316"];
@@ -20,6 +22,13 @@ export function Simulation({ sim }: { sim: SimSpec }) {
     case "rate-limiter": return <RateLimiterSim p={p} />;
     case "sharding": return <ShardingSim p={p} />;
     case "queue": return <QueueSim p={p} />;
+    case "quorum": return <QuorumSim p={p} />;
+    case "load-balancer": return <LbSim p={p} />;
+    case "cap": return <CapSim />;
+    case "fanout": return <FanoutSim p={p} />;
+    case "geo": return <GeoSim p={p} />;
+    case "bloom": return <BloomSim p={p} />;
+    case "clocks": return <ClocksSim p={p} />;
     default: return null;
   }
 }
@@ -298,6 +307,208 @@ function QueueSim({ p }: { p: Record<string, number> }) {
             points={ticks.map((t) => `${30 + (t.t / 30) * (W - 30)},${H - (t.lag / maxLag) * (H - 6)}`).join(" ")} />
         </svg>
       </div>
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- quorums
+function QuorumSim({ p }: { p: Record<string, number> }) {
+  const [n, setN] = useState(p.n ?? 3);
+  const [w, setW] = useState(p.w ?? 2);
+  const [r, setR] = useState(p.r ?? 2);
+  const [down, setDown] = useState(0);
+  const W = Math.min(w, n), R = Math.min(r, n);
+  const groups = quorumGroups(n, W, R);
+  const fresh = quorumFresh(n, W, R);
+  const alive = n - Math.min(down, n);
+  return (
+    <Frame title="quorums"
+      controls={<>
+        <Slider label="N replicas" value={n} min={1} max={5} onChange={setN} />
+        <Slider label="W acks" value={W} min={1} max={n} onChange={setW} />
+        <Slider label="R replies" value={R} min={1} max={n} onChange={setR} />
+        <Slider label="Down" value={down} min={0} max={n} onChange={setDown} />
+      </>}
+      stats={<>W + R = {W + R} {W + R > n ? ">" : "≤"} N = {n}: <b className={fresh === 1 ? "text-ok" : "text-bad"}>{pct(fresh)}</b> of possible read groups include a replica with the latest write.
+        {" "}With {Math.min(down, n)} replica{down === 1 ? "" : "s"} down, writes {alive >= W ? <b className="text-ok">still succeed</b> : <b className="text-bad">fail</b>} and reads {alive >= R ? <b className="text-ok">still succeed</b> : <b className="text-bad">fail</b>}.</>}>
+      <div className="flex flex-col gap-3">
+        <div className="flex gap-2" role="img" aria-label={`Replicas 1 to ${W} have the new value; the rest still have the old one`}>
+          {Array.from({ length: n }, (_, i) => (
+            <div key={i} className={cx("flex w-16 flex-col items-center rounded-lg border px-2 py-1 font-mono text-xs",
+              i >= n - down ? "border-line opacity-40" : i < W ? "border-ok/60 bg-ok/10" : "border-line-strong bg-raised")}>
+              <span className="text-faint">r{i + 1}</span><span>{i < W ? "v2" : "v1"}</span>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {groups.slice(0, 20).map((g, i) => (
+            <span key={i} className={cx("rounded border px-1.5 py-0.5 font-mono text-[11px]", g.fresh ? "border-ok/50 text-ok" : "border-bad/50 text-bad")}>
+              {`{${g.group.map((x) => `r${x + 1}`).join(",")}}`} {g.fresh ? "v2" : "v1"}
+            </span>
+          ))}
+        </div>
+      </div>
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- load balancing
+function LbSim({ p }: { p: Record<string, number> }) {
+  const [policy, setPolicy] = useState<LbPolicy>("round robin");
+  const [slow, setSlow] = useState(Math.round((p.slow ?? 0.1) * 100));
+  const [gap, setGap] = useState(p.gap ?? 10);
+  const servers = p.servers ?? 4;
+  const res = useMemo(() => (["round robin", "random", "least connections"] as LbPolicy[]).map((pol) => ({ pol, ...simulateLb(pol, servers, 2000, gap, slow / 100, p.seed ?? 7) })), [gap, slow, servers, p.seed]);
+  const cur = res.find((x) => x.pol === policy)!;
+  const max = Math.max(...res.map((x) => x.p99), 1);
+  return (
+    <Frame title="load balancing"
+      controls={<>
+        <Seg label="Algorithm" value={policy} options={["round robin", "random", "least connections"] as LbPolicy[]} onChange={setPolicy} />
+        <Slider label="Slow requests" value={slow} min={0} max={30} onChange={setSlow} unit="%" />
+        <Slider label="Arrival gap" value={gap} min={8} max={20} onChange={setGap} unit=" ms" />
+      </>}
+      stats={<>{servers} servers, one request at a time each. Fast requests take 10 ms, slow ones 200 ms. With <b>{policy}</b>, the 99th-percentile wait is <b className={cur.p99 > 300 ? "text-bad" : "text-ok"}>{cur.p99} ms</b> (mean {cur.mean.toFixed(0)} ms).
+        {policy !== "least connections" && cur.p99 > res[2].p99 * 1.5 && " Requests keep landing behind slow ones; least connections steers around busy servers."}</>}>
+      <div className="flex flex-col gap-1.5" role="img" aria-label={res.map((x) => `${x.pol}: p99 ${x.p99} ms`).join("; ")}>
+        {res.map((x) => (
+          <div key={x.pol} className="flex items-center gap-2 text-xs">
+            <span className={cx("w-32", x.pol === policy ? "text-ink" : "text-muted")}>{x.pol}</span>
+            <div className={cx("h-3 rounded", x.pol === policy ? "bg-accent/70" : "bg-line-strong")} style={{ width: Math.max(3, (x.p99 / max) * 260) }} />
+            <span className="font-mono text-muted">{x.p99} ms</span>
+          </div>
+        ))}
+      </div>
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- CAP
+function CapSim() {
+  const [mode, setMode] = useState<CapMode>("CP");
+  const [partitioned, setPartitioned] = useState(true);
+  const ops = simulateCap(mode, partitioned);
+  const read = ops[ops.length - 1];
+  return (
+    <Frame title="CAP during a partition"
+      controls={<>
+        <Seg label="Network" value={partitioned ? "partitioned" : "healthy"} options={["healthy", "partitioned"]} onChange={(v) => setPartitioned(v === "partitioned")} />
+        <Seg label="Choice" value={mode} options={["CP", "AP"] as CapMode[]} onChange={setMode} />
+      </>}
+      stats={!partitioned ? <>No partition: B received both writes, so the read is <b className="text-ok">consistent and available</b>. CAP only forces a choice when the network splits.</>
+        : mode === "CP" ? <>Consistency first: B can't confirm it has the latest value, so it <b className="text-bad">refuses</b>. Nobody reads stale data, but this side is unavailable.</>
+        : <>Availability first: B answers with what it has, <b className="text-bad">a stale {read.result.replace("returns ", "")}</b>. Every request gets a reply, and the replicas reconcile after the partition heals.</>}>
+      <div className="flex items-center gap-4 font-mono text-xs" role="img" aria-label={`Replica A and replica B, ${partitioned ? "partitioned" : "connected"}`}>
+        <div className="rounded-lg border border-line-strong bg-raised px-3 py-2">A</div>
+        <div className={cx("h-0.5 w-24", partitioned ? "border-t-2 border-dashed border-bad" : "bg-ok")} />
+        <div className="rounded-lg border border-line-strong bg-raised px-3 py-2">B</div>
+        <ol className="ml-4 flex flex-col gap-0.5">
+          {ops.map((o, i) => <li key={i} className={o.ok ? (o.stale ? "text-bad" : "text-ink") : "text-bad"}>{o.op} {o.value ?? ""} on {o.node}: {o.result}</li>)}
+        </ol>
+      </div>
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- fan-out
+function FanoutSim({ p }: { p: Record<string, number> }) {
+  const [mode, setMode] = useState<FanoutMode>("push");
+  const [followers, setFollowers] = useState(3);
+  const th = p.threshold ?? 10_000;
+  const sizes = [200, 2_000, 50_000, 1_000_000, 50_000_000];
+  const f = sizes[followers];
+  const following = p.following ?? 300, celebs = p.celebs ?? 3;
+  const c = fanoutCost(mode, f, following, celebs, th);
+  return (
+    <Frame title="feed fan-out"
+      controls={<>
+        <Seg label="Strategy" value={mode} options={["push", "pull", "hybrid"] as FanoutMode[]} onChange={setMode} />
+        <Seg label="Author's followers" value={followers} options={[0, 1, 2, 3, 4]} onChange={setFollowers} show={(i) => sizes[i].toLocaleString()} />
+      </>}
+      stats={<>One post costs <b className={c.writes > 100_000 ? "text-bad" : "text-ok"}>{c.writes.toLocaleString()}</b> timeline write{c.writes === 1 ? "" : "s"}; one feed load (following {following}, {celebs} of them celebrities) reads <b className={c.reads > 50 ? "text-bad" : "text-ok"}>{c.reads.toLocaleString()}</b> place{c.reads === 1 ? "" : "s"}.
+        {mode === "hybrid" && ` Authors over ${th.toLocaleString()} followers aren't pushed; their posts are merged in at read time.`}</>}>
+      <div className="flex flex-col gap-1.5 text-xs" role="img" aria-label={`Writes ${c.writes}, reads ${c.reads}`}>
+        {[["writes per post", c.writes], ["reads per feed load", c.reads]].map(([l, v]) => (
+          <div key={l as string} className="flex items-center gap-2">
+            <span className="w-32 text-muted">{l}</span>
+            <div className="h-3 rounded bg-accent/60" style={{ width: Math.max(3, (Math.log10(Number(v) + 1) / 8) * 260) }} />
+            <span className="font-mono">{Number(v).toLocaleString()}</span>
+          </div>
+        ))}
+        <span className="text-faint">Bars use a log scale.</span>
+      </div>
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- geospatial
+function GeoSim({ p }: { p: Record<string, number> }) {
+  const [index, setIndex] = useState<"grid" | "quadtree">("grid");
+  const [cap, setCap] = useState(p.capacity ?? 8);
+  const pts = useMemo(() => cityPoints(p.points ?? 400, p.dense ?? 0.5, p.seed ?? 5), [p.points, p.dense, p.seed]);
+  const cells = p.cells ?? 8;
+  const grid = gridCounts(pts, cells);
+  const leaves = quadtree(pts, cap);
+  const S = 240;
+  const worst = index === "grid" ? Math.max(...grid) : Math.max(...leaves.map((l) => l.count));
+  return (
+    <Frame title="geospatial indexing"
+      controls={<>
+        <Seg label="Index" value={index} options={["grid", "quadtree"] as ("grid" | "quadtree")[]} onChange={setIndex} />
+        {index === "quadtree" && <Slider label="Max per cell" value={cap} min={2} max={40} onChange={setCap} />}
+      </>}
+      stats={index === "grid" ? <>A fixed {cells}×{cells} grid (like geohash at one precision): the downtown cell holds <b className="text-bad">{worst}</b> drivers while most cells hold a handful, so a nearby search there scans far too many.</>
+        : <>The quadtree splits any cell with more than {cap} points: {leaves.length} leaves, none holding more than <b className="text-ok">{worst}</b>. Dense areas get small cells, empty areas stay coarse.</>}>
+      <svg width={S} height={S} role="img" aria-label={`${pts.length} points indexed by a ${index}; busiest cell holds ${worst}`} className="rounded border border-line">
+        {index === "grid"
+          ? grid.map((c, i) => <rect key={i} x={(i % cells) * (S / cells)} y={Math.floor(i / cells) * (S / cells)} width={S / cells} height={S / cells} className="stroke-line" fill={c === worst ? "rgba(248,113,113,0.25)" : "transparent"} />)
+          : leaves.map((l, i) => <rect key={i} x={l.x * S} y={l.y * S} width={l.size * S} height={l.size * S} className="stroke-line" fill="transparent" />)}
+        {pts.map((q, i) => <circle key={i} cx={q.x * S} cy={q.y * S} r={1.6} fill="#38bdf8" />)}
+      </svg>
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- Bloom filter
+function BloomSim({ p }: { p: Record<string, number> }) {
+  const [bpi, setBpi] = useState(p.bits_per_item ?? 10);
+  const [k, setK] = useState(p.k ?? 7);
+  const n = p.items ?? 200;
+  const t = useMemo(() => bloomTrial(bpi * n, k, n), [bpi, k, n]);
+  const shown = Array.from(t.bits.slice(0, 400));
+  return (
+    <Frame title="Bloom filter"
+      controls={<>
+        <Slider label="Bits per item" value={bpi} min={1} max={20} onChange={setBpi} />
+        <Slider label="Hash functions" value={k} min={1} max={12} onChange={setK} />
+      </>}
+      stats={<>{n} items in {(bpi * n).toLocaleString()} bits ({pct(t.fill)} set). Testing 2,000 items that were never added: <b className={t.fpRate > 0.05 ? "text-bad" : "text-ok"}>{(t.fpRate * 100).toFixed(1)}%</b> wrongly say "maybe present" (theory: {(t.expected * 100).toFixed(1)}%). Items that were added always say "present".</>}>
+      <div className="grid w-fit gap-px" style={{ gridTemplateColumns: "repeat(40, 6px)" }} role="img" aria-label={`First 400 bits, ${pct(t.fill)} set`}>
+        {shown.map((b, i) => <div key={i} className={cx("h-1.5 w-1.5", b ? "bg-accent" : "bg-line")} />)}
+      </div>
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- clocks
+function ClocksSim({ p }: { p: Record<string, number> }) {
+  const [skew, setSkew] = useState(p.skew ?? 200);
+  const [gap, setGap] = useState(p.gap ?? 50);
+  const c = clockRace(skew, gap);
+  return (
+    <Frame title="clocks and ordering"
+      controls={<>
+        <Slider label="Node 2 clock behind by" value={skew} min={0} max={500} step={10} onChange={setSkew} unit=" ms" />
+        <Slider label="Real gap A → B" value={gap} min={10} max={500} step={10} onChange={setGap} unit=" ms" />
+      </>}
+      stats={<>B really happened after A (node 2 had already seen A). Last write wins by wall clock keeps <b className={c.wallWinner === "B" ? "text-ok" : "text-bad"}>{c.wallWinner}</b>{c.wallWinner === "A" && ", silently dropping the newer write, because the skew is larger than the gap"}. Lamport clocks keep <b className="text-ok">{c.lamportWinner}</b>: receiving A pushed node 2's counter past it.</>}>
+      <table className="font-mono text-xs">
+        <thead><tr className="text-faint"><th className="pr-4 text-left">write</th><th className="pr-4 text-left">node</th><th className="pr-4 text-right">wall clock</th><th className="text-right">Lamport</th></tr></thead>
+        <tbody>
+          <tr><td className="pr-4">A</td><td className="pr-4">1</td><td className="pr-4 text-right">{c.wallA}</td><td className="text-right">{c.lamportA}</td></tr>
+          <tr><td className="pr-4">B</td><td className="pr-4">2</td><td className={cx("pr-4 text-right", c.wallB < c.wallA && "text-bad")}>{c.wallB}</td><td className="text-right">{c.lamportB}</td></tr>
+        </tbody>
+      </table>
     </Frame>
   );
 }

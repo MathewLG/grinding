@@ -182,3 +182,14 @@ quiz:
       - {text: "The same idempotency key hits a unique index and returns the first reservation", correct: true, why: "Retries become lookups."}
       - {text: "Disabling the button", correct: false, why: "Helps, but retries also come from networks."}
       - {text: "The payment provider", correct: false, why: "The reservation would already exist."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    A flash sale makes 50,000 people browse one hotel per second, and 500 of them try to book its last
+    rooms each second. Search reads come from replicas after a 70% cache hit ratio.
+  load: {search: [50000, 80000], cache: [50000, 200000], replica: [15000, 30000], booking: [500, 5000], db: [500, 300]}
+  why: >-
+    Bookings for one hotel all lock the same few inventory rows: 500 per second against about 300 serialized transactions per
+    second on those rows (167%). Browsing is fine.
+  fix: "Queue bookings for the hot hotel, or keep a fast counter of remaining rooms and reject early when it hits zero."

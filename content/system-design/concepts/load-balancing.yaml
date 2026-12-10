@@ -58,4 +58,13 @@ quiz:
       - {text: "So any server can handle any request", correct: true, why: "Then the balancer can pick freely, and losing a server loses no user state."}
       - {text: "Stateless code runs faster", correct: false, why: "Speed isn't the point; flexibility in routing and failure is."}
       - {text: "Load balancers can't forward cookies", correct: false, why: "They can; the issue is where the session data lives."}
+sim:
+  type: load-balancer
+  intro: >-
+    Four servers each work one request at a time; most requests take 10 ms but some take 200 ms. Compare how long
+    requests wait under each algorithm, and raise the share of slow requests.
+  params: {servers: 4, gap: 10, slow: 0.1, seed: 7}
+  checks:
+    - {run: compare, metric: least_p99, between: [0, 400], say: "least connections keeps the p99 wait low"}
+    - {run: compare, metric: rr_p99, between: [500, 100000], say: "round robin queues requests behind slow ones"}
 related: [consistent-hashing, estimation]

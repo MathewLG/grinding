@@ -5,10 +5,10 @@ import { isDue, dueAt } from "../lib/srs";
 import type { SdContent } from "./types";
 
 export type SdKind = "concept" | "case";
-export type SdFormat = "decision" | "flashcard" | "estimate" | "order-flow" | "what-if" | "match";
+export type SdFormat = "decision" | "flashcard" | "estimate" | "order-flow" | "what-if" | "match" | "bottleneck";
 export const SD_FORMAT_LABEL: Record<SdFormat | "study", string> = {
   decision: "Decision quiz", flashcard: "Flashcard", estimate: "Estimation drill", "order-flow": "Order the flow",
-  "what-if": "What happens if…", match: "Match the concept", study: "Studied",
+  "what-if": "What happens if…", match: "Match the concept", bottleneck: "Spot the bottleneck", study: "Studied",
 };
 export const sdId = (kind: SdKind, id: string) => `sd:${kind}:${id}`;
 export function parseSdId(key: string): { kind: SdKind; id: string } | null {
@@ -22,6 +22,7 @@ export function sdFormatsFor(sd: SdContent, kind: SdKind, id: string): SdFormat[
   const out: SdFormat[] = ["estimate"];
   if (c?.flows.some((f) => f.steps.length >= 3)) out.push("order-flow");
   if ((c?.failures.length ?? 0) >= 2) out.push("what-if");
+  if (c?.bottleneck) out.push("bottleneck");
   out.push("decision");
   return out;
 }

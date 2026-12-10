@@ -210,3 +210,14 @@ quiz:
       - {text: "Object first, then the row", correct: true, why: "If the second write fails, you have an orphaned object (harmless), not a row pointing at nothing."}
       - {text: "Row first, then the object", correct: false, why: "A crash in between leaves a link that errors on read."}
       - {text: "It doesn't matter", correct: false, why: "One failure mode is invisible, the other breaks links."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    A paste is shared on a big forum: 40,000 views per second. The CDN serves 95% of views; the rest reach the
+    app servers, which read the paste body from the blob store (the metadata cache absorbs the database reads).
+  load: {cdn: [40000, 1000000], lb: [2000, 200000], app: [2000, 20000], blobs: [2000, 1500], cache: [2000, 300000]}
+  why: >-
+    5% of 40,000 = 2,000 requests per second miss the CDN, and each reads the blob store, whose per-object read rate for one
+    hot key is about 1,500 per second (133%).
+  fix: "Cache small paste bodies in the cache too, and give hot pastes longer CDN TTLs so misses drop."

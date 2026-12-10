@@ -174,3 +174,14 @@ quiz:
       - {text: "To recount exactly after bugs and to audit invoices", correct: true, why: "Aggregates are derived and can be rebuilt."}
       - {text: "To serve the reporting API", correct: false, why: "That reads aggregates."}
       - {text: "Regulations require deleting them", correct: false, why: "The opposite reason to keep them."}
+
+bottleneck:
+  unit: "clicks/s"
+  scenario: >-
+    A Super Bowl ad takes 25% of 50,000 clicks per second. Clicks are partitioned by ad id across
+    20 aggregators that each process 8,000 clicks per second.
+  load: {redirect: [50000, 200000], log: [50000, 500000], agg: [12500, 8000], counts: [400, 5000]}
+  why: >-
+    25% of 50,000 = 12,500 clicks per second for one ad, all on one aggregator that handles 8,000 (156%). Counts writes are one row
+    per window, tiny.
+  fix: "Partition hot ads by (ad id, salt) and add a second step that sums the partial counts."

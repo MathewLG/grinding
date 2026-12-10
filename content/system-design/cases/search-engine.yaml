@@ -174,3 +174,14 @@ quiz:
       - {text: "Only that very new pages don't show up yet", correct: true, why: "Serving uses the existing index."}
       - {text: "Search is down", correct: false, why: "Serving is separate."}
       - {text: "Results are random", correct: false, why: "No."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    A news event drives 50,000 searches per second. The results cache hits 40% (queries vary a lot); every miss
+    queries all 3 index shards in parallel. Each shard serves 25,000 queries per second.
+  load: {lb: [50000, 500000], frontend: [50000, 100000], cache: [50000, 300000], s1: [30000, 25000]}
+  why: >-
+    Misses are 60% of 50,000 = 30,000, and each one hits every shard: 30,000 per shard against 25,000 (120%). More shards don't
+    help, since every query goes to all of them.
+  fix: "Add replicas of each shard (replicas add query capacity; shards add data capacity)."

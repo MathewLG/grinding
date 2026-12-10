@@ -57,4 +57,13 @@ quiz:
       - {text: "A read that finds an outdated replica writes the newer value back to it", correct: true, why: "Replicas heal as they're read."}
       - {text: "Retrying a failed read", correct: false, why: "That's a retry."}
       - {text: "Rebuilding the index", correct: false, why: "Unrelated."}
+sim:
+  type: quorum
+  intro: >-
+    A write of v2 reached the first W replicas; the rest still hold v1. Change N, W and R and see which read groups
+    are guaranteed to see v2, then take replicas down to see when reads or writes stop working.
+  params: {n: 3, w: 2, r: 2}
+  checks:
+    - {run: overlap, metric: fresh, between: [1, 1], say: "with W + R > N every read group overlaps the write"}
+    - {run: one_one, metric: fresh, between: [0.3, 0.34], say: "W = R = 1 on 3 replicas sees the write only a third of the time"}
 related: [replication, consistency, clocks]

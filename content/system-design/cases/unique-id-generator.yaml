@@ -178,3 +178,14 @@ quiz:
       - {text: "To use the timestamp bits' whole 69-year range from now on", correct: true, why: "Starting at 1970 wastes the 55 years already past."}
       - {text: "Computers can't represent 1970", correct: false, why: "They can; it just wastes range."}
       - {text: "To hide the real time", correct: false, why: "The offset is no secret; it's about lifetime."}
+
+bottleneck:
+  unit: "ids/s"
+  scenario: >-
+    Services ask for 2 million ids per second in total. Each generator node issues up to 4,000 ids per
+    millisecond from its own clock and sequence; there are 3 nodes. Nodes talk to the coordinator only at startup.
+  load: {idgen: [2000000, 12000000], coord: [0.01, 1000], db: [2000000, 3000000], service: [2000000, 1500000]}
+  why: >-
+    The generators can make 12 million per second (17% busy) and the coordinator is idle. The calling service tier, sized for 1.5
+    million inserts a second, is the part that saturates at 133%.
+  fix: "Scale the calling service; the id path is not the problem. Generators batch ids locally if needed."

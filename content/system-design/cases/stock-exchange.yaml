@@ -172,3 +172,14 @@ quiz:
       - {text: "No locks or hand-offs, so latency is low and predictable", correct: true, why: "Jitter matters as much as speed."}
       - {text: "Multi-threading isn't possible in exchanges", correct: false, why: "It is; it just hurts here."}
       - {text: "It uses less memory", correct: false, why: "Memory isn't the constraint."}
+
+bottleneck:
+  unit: "orders/s"
+  scenario: >-
+    At the market open, one popular symbol receives 300,000 orders per second. Gateways spread connections
+    across 8 machines; the sequencer handles 2 million messages per second; one engine thread matches one symbol.
+  load: {gateway: [300000, 800000], risk: [300000, 1000000], sequencer: [300000, 2000000], engine: [300000, 200000]}
+  why: >-
+    Everything scales out except the single thread that owns this symbol's book: 300,000 orders against about 200,000 per second
+    (150%).
+  fix: "Optimize the matching loop (no allocation, cache-friendly book), or move other symbols off that core; one symbol can't be split."

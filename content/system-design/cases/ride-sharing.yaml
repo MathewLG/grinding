@@ -184,3 +184,14 @@ quiz:
       - {text: "About one update interval, since drivers resend positions every few seconds", correct: true, why: "The data refreshes itself."}
       - {text: "Hours, restoring from backups", correct: false, why: "There's nothing to restore."}
       - {text: "It can't be rebuilt", correct: false, why: "Positions arrive continuously."}
+
+bottleneck:
+  unit: "ops/s"
+  scenario: >-
+    500,000 active drivers send their location every 4 seconds. Each update writes the geo index; 2,000 ride
+    requests per second each search it once.
+  load: {gw: [125000, 500000], location: [125000, 200000], geo: [127000, 100000], matching: [2000, 20000], rides: [2000, 10000]}
+  why: >-
+    Location updates are 500,000 / 4 = 125,000 writes per second, plus 2,000 searches, against a geo index node that handles
+    100,000 (127%).
+  fix: "Shard the geo index by city or region, or send updates less often when a driver isn't moving."

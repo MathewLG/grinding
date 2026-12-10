@@ -183,3 +183,14 @@ quiz:
       - {text: "Disk for 7 days of replicated data", correct: true, why: "180 brokers for disk vs 20 for write throughput."}
       - {text: "Write throughput", correct: false, why: "That needs far fewer."}
       - {text: "The number of consumers", correct: false, why: "Consumers don't drive broker count here."}
+
+bottleneck:
+  unit: "MB/s"
+  scenario: >-
+    Producers write 600 MB/s to a topic with 3 partitions keyed by tenant, one partition per broker. The largest tenant
+    sends 60% of the traffic, and its partition lives on broker 1. Each broker's disks sustain 300 MB/s.
+  load: {b1: [360, 300], b2: [120, 300], b3: [120, 300], producers: [600, 3000], consumers: [600, 2000]}
+  why: >-
+    60% of 600 = 360 MB/s lands on broker 1 (120%); the other two brokers get 120 MB/s each (40%). The keying, not the total
+    volume, is the problem.
+  fix: "Split the big tenant's key (tenant + sub-key) across more partitions, or give that tenant its own topic with more partitions."

@@ -201,3 +201,14 @@ quiz:
       - {text: "Fail open with a rough local limit, and alert", correct: true, why: "A limiter problem shouldn't become a full outage."}
       - {text: "Reject every request", correct: false, why: "That turns a limiter failure into an API outage; reserve it for sensitive endpoints."}
       - {text: "Stop counting and never limit again", correct: false, why: "A local fallback keeps abuse in check until the store returns."}
+
+bottleneck:
+  unit: "ops/s"
+  scenario: >-
+    Peak traffic is 300,000 requests per second. Each request does one counter update in the shared counter
+    store; rules are cached in the gateway's memory and refreshed once a minute.
+  load: {lb: [300000, 1000000], gateway: [300000, 400000], counters: [300000, 200000], rules: [1, 1000]}
+  why: >-
+    Every request is a counter write: 300,000 per second against a counter cluster sized for 200,000 (150%). The gateway is at
+    75% and the rules database is idle.
+  fix: "Shard the counters by client key across more nodes, or batch: each gateway counts locally and syncs every 100 ms."

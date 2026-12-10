@@ -62,4 +62,14 @@ quiz:
       - {text: "The like count on a post", correct: true, why: "A count a few seconds behind changes no decision."}
       - {text: "The remaining stock of a limited product", correct: false, why: "Stale reads lead to overselling."}
       - {text: "Whether a username is taken", correct: false, why: "Two users could register the same name."}
+sim:
+  type: cap
+  intro: >-
+    Two replicas, A and B. A client writes 1 and then 2 to A, then reads from B. Cut the network and choose what B
+    should do.
+  params: {}
+  checks:
+    - {run: partition_cp, metric: errors, between: [1, 1], say: "choosing consistency, B refuses during a partition"}
+    - {run: partition_ap, metric: stale, between: [1, 1], say: "choosing availability, B answers with stale data"}
+    - {run: healthy, metric: stale, between: [0, 0], say: "without a partition there's nothing to choose"}
 related: [replication, sharding]

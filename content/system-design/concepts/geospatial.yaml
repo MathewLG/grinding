@@ -58,4 +58,13 @@ quiz:
       - {text: "It splits busy areas into smaller cells, so each leaf holds a similar number of points", correct: true, why: "Search work stays even."}
       - {text: "It uses less memory than any grid", correct: false, why: "Not necessarily; balance is the benefit."}
       - {text: "It never needs updating", correct: false, why: "Moving points require updates."}
+sim:
+  type: geo
+  intro: >-
+    Drivers are spread over a city with a dense downtown. Compare a fixed grid (one geohash precision) with a
+    quadtree that splits busy cells.
+  params: {points: 400, dense: 0.5, cells: 8, capacity: 8, seed: 5}
+  checks:
+    - {run: dense, metric: grid_max, between: [30, 400], say: "a fixed grid overloads the downtown cell"}
+    - {run: dense, metric: quad_max, between: [0, 8], say: "a quadtree caps points per cell"}
 related: [indexing, sharding]

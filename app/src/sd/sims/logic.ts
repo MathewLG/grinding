@@ -178,6 +178,123 @@ export function simulateQueue(rate: number, partitions: number, consumers: numbe
   return out;
 }
 
+// ---------------------------------------------------------------- quorums
+const choose = (n: number, k: number): number => { if (k < 0 || k > n) return 0; let c = 1; for (let i = 0; i < k; i++) c = (c * (n - i)) / (i + 1); return c; };
+/** A write reached W of N replicas; a read asks R replicas chosen at random. Chance the read includes one that has the write. */
+export const quorumFresh = (n: number, w: number, r: number) => 1 - choose(n - w, r) / choose(n, r);
+/** Every R-replica read group, and whether it overlaps the W replicas that acknowledged the write (replicas 0..W-1). */
+export function quorumGroups(n: number, w: number, r: number): { group: number[]; fresh: boolean }[] {
+  const out: { group: number[]; fresh: boolean }[] = [];
+  const rec = (start: number, acc: number[]) => {
+    if (acc.length === r) { out.push({ group: [...acc], fresh: acc.some((x) => x < w) }); return; }
+    for (let i = start; i < n; i++) rec(i + 1, [...acc, i]);
+  };
+  rec(0, []);
+  return out;
+}
+
+// ---------------------------------------------------------------- load balancing
+export type LbPolicy = "round robin" | "random" | "least connections";
+/** Requests arrive every `gapMs`; a share of them are slow. Each server works one request at a time, FIFO.
+ * Returns each request's wait before service starts, and each server's busy time. */
+export function simulateLb(policy: LbPolicy, servers: number, requests: number, gapMs: number, slowShare: number, seed: number) {
+  const r = rng(seed), pick = rng(seed + 1);
+  const freeAt = Array(servers).fill(0);
+  const queues: number[][] = Array.from({ length: servers }, () => []); // finish times of accepted requests
+  const waits: number[] = [];
+  for (let i = 0; i < requests; i++) {
+    const t = i * gapMs;
+    const dur = r() < slowShare ? 200 : 10;
+    for (const q of queues) while (q.length && q[0] <= t) q.shift();
+    let s: number;
+    if (policy === "round robin") s = i % servers;
+    else if (policy === "random") s = Math.floor(pick() * servers);
+    else { s = 0; for (let k = 1; k < servers; k++) if (queues[k].length < queues[s].length) s = k; }
+    const start = Math.max(t, freeAt[s]);
+    freeAt[s] = start + dur;
+    queues[s].push(freeAt[s]);
+    waits.push(start - t);
+  }
+  const sorted = [...waits].sort((a, b) => a - b);
+  return { waits, p99: sorted[Math.floor(sorted.length * 0.99)] ?? 0, mean: waits.reduce((a, b) => a + b, 0) / Math.max(1, waits.length) };
+}
+
+// ---------------------------------------------------------------- CAP
+export type CapMode = "CP" | "AP";
+export interface CapOp { node: "A" | "B"; op: "write" | "read"; value?: number; result: string; ok: boolean; stale: boolean }
+/** Two replicas A and B. A client writes 1 then 2 to A, then reads from B. During a partition, CP refuses
+ * operations on the side without the majority witness (B); AP answers with what B has. */
+export function simulateCap(mode: CapMode, partitioned: boolean): CapOp[] {
+  let a = 0, b = 0;
+  const ops: CapOp[] = [];
+  const write = (v: number) => { a = v; if (!partitioned) b = v; ops.push({ node: "A", op: "write", value: v, result: "ok", ok: true, stale: false }); };
+  write(1); write(2);
+  if (partitioned && mode === "CP") ops.push({ node: "B", op: "read", result: "error: can't reach A, refusing", ok: false, stale: false });
+  else ops.push({ node: "B", op: "read", result: `returns ${b}`, ok: true, stale: b !== a });
+  return ops;
+}
+
+// ---------------------------------------------------------------- feed fan-out
+export type FanoutMode = "push" | "pull" | "hybrid";
+/** Writes when an author with `followers` posts, and reads when a user following `following` accounts (of which
+ * `celebs` are above the threshold) loads the feed. */
+export function fanoutCost(mode: FanoutMode, followers: number, following: number, celebs: number, threshold: number) {
+  if (mode === "push") return { writes: followers, reads: 1 };
+  if (mode === "pull") return { writes: 1, reads: following };
+  return { writes: followers >= threshold ? 1 : followers, reads: 1 + celebs };
+}
+
+// ---------------------------------------------------------------- geospatial
+export interface Pt { x: number; y: number }
+/** Seeded points in the unit square: a uniform background plus a dense "downtown" cluster. */
+export function cityPoints(n: number, dense: number, seed: number): Pt[] {
+  const r = rng(seed);
+  return Array.from({ length: n }, (_, i) => i < n * dense ? { x: 0.62 + (r() - 0.5) * 0.12, y: 0.38 + (r() - 0.5) * 0.12 } : { x: r(), y: r() });
+}
+export interface QuadCell { x: number; y: number; size: number; count: number }
+/** Leaves of a quadtree that splits any cell holding more than `capacity` points (down to a minimum size). */
+export function quadtree(points: Pt[], capacity: number): QuadCell[] {
+  const out: QuadCell[] = [];
+  const rec = (x: number, y: number, size: number, pts: Pt[]) => {
+    if (pts.length <= capacity || size < 1 / 64) { out.push({ x, y, size, count: pts.length }); return; }
+    const h = size / 2;
+    for (const [dx, dy] of [[0, 0], [h, 0], [0, h], [h, h]])
+      rec(x + dx, y + dy, h, pts.filter((p) => p.x >= x + dx && p.x < x + dx + h && p.y >= y + dy && p.y < y + dy + h));
+  };
+  rec(0, 0, 1, points);
+  return out;
+}
+/** Points per cell of a fixed grid (like geohash cells of one precision). */
+export function gridCounts(points: Pt[], cells: number): number[] {
+  const c = Array(cells * cells).fill(0);
+  for (const p of points) c[Math.min(cells - 1, Math.floor(p.y * cells)) * cells + Math.min(cells - 1, Math.floor(p.x * cells))]++;
+  return c;
+}
+
+// ---------------------------------------------------------------- Bloom filter
+export function bloomPositions(item: string, m: number, k: number): number[] {
+  const h1 = Math.floor(hash01(item) * 2 ** 32), h2 = Math.floor(hash01(`${item}~`) * 2 ** 32) | 1;
+  return Array.from({ length: k }, (_, i) => (((h1 + i * h2) % m) + m) % m);
+}
+/** Insert `n` items into an m-bit filter with k hashes, then test `probes` items that were never added. */
+export function bloomTrial(m: number, k: number, n: number, probes = 2000) {
+  const bits = new Uint8Array(m);
+  for (let i = 0; i < n; i++) for (const b of bloomPositions(`in-${i}`, m, k)) bits[b] = 1;
+  let fp = 0;
+  for (let i = 0; i < probes; i++) if (bloomPositions(`out-${i}`, m, k).every((b) => bits[b])) fp++;
+  const set = bits.reduce((a, b) => a + b, 0);
+  return { bits, fpRate: fp / probes, expected: (1 - Math.exp((-k * n) / m)) ** k, fill: set / m };
+}
+
+// ---------------------------------------------------------------- clocks
+/** Node 1 writes "A"; `gapMs` later node 2, having seen A, writes "B". Node 2's clock runs `skewMs` behind.
+ * Last-write-wins by wall clock keeps whichever timestamp is larger; Lamport clocks order B after A. */
+export function clockRace(skewMs: number, gapMs: number) {
+  const tA = 10_000, tB = 10_000 + gapMs - skewMs; // wall timestamps as each node reads its own clock
+  const lA = 1, lB = Math.max(0, lA) + 1; // node 2 received A (Lamport 1), so its next event is 2
+  return { wallA: tA, wallB: tB, wallWinner: tB > tA ? "B" : "A", lamportA: lA, lamportB: lB, lamportWinner: lB > lA ? "B" : "A" };
+}
+
 // ---------------------------------------------------------------- scripted checks (CI)
 export type Metrics = Record<string, number>;
 /** Runs a named scenario of a simulation and returns its metrics, for `checks` in concept YAML. */
@@ -224,6 +341,40 @@ export function scenario(type: string, p: Record<string, number>, run: string): 
       const ticks = simulateQueue(p.rate ?? 100, p.partitions ?? 4, run === "too_few" ? 1 : run === "too_many" ? (p.partitions ?? 4) + 2 : p.partitions ?? 4, p.per_consumer ?? 40, p.seconds ?? 30);
       const last = ticks[ticks.length - 1];
       return { final_lag: last.lag, idle: last.idle };
+    }
+    case "quorum": {
+      const n = p.n ?? 3;
+      if (run === "overlap") return { fresh: quorumFresh(n, p.w ?? 2, p.r ?? 2) };
+      if (run === "one_one") return { fresh: quorumFresh(n, 1, 1) };
+      break;
+    }
+    case "load-balancer": {
+      const args = [p.servers ?? 4, p.requests ?? 2000, p.gap ?? 10, p.slow ?? 0.1, p.seed ?? 7] as const;
+      return { rr_p99: simulateLb("round robin", ...args).p99, least_p99: simulateLb("least connections", ...args).p99, random_p99: simulateLb("random", ...args).p99 };
+    }
+    case "cap": {
+      const ops = simulateCap(run === "partition_cp" ? "CP" : "AP", run !== "healthy");
+      const read = ops[ops.length - 1];
+      return { errors: read.ok ? 0 : 1, stale: read.stale ? 1 : 0 };
+    }
+    case "fanout": {
+      const big = p.celebrity ?? 5_000_000, th = p.threshold ?? 10_000;
+      return { push_writes: fanoutCost("push", big, 0, 0, th).writes, hybrid_writes: fanoutCost("hybrid", big, 0, 0, th).writes, pull_reads: fanoutCost("pull", 0, p.following ?? 300, 0, th).reads, hybrid_reads: fanoutCost("hybrid", 0, p.following ?? 300, p.celebs ?? 3, th).reads };
+    }
+    case "geo": {
+      const pts = cityPoints(p.points ?? 400, p.dense ?? 0.5, p.seed ?? 5);
+      const cap = p.capacity ?? 8;
+      return { grid_max: Math.max(...gridCounts(pts, p.cells ?? 8)), quad_max: Math.max(...quadtree(pts, cap).map((c) => c.count)) };
+    }
+    case "bloom": {
+      const n = p.items ?? 200, k = p.k ?? 7;
+      const m = (run === "small" ? 2 : p.bits_per_item ?? 10) * n;
+      const t = bloomTrial(m, k, n);
+      return { fp_rate: t.fpRate, expected: t.expected };
+    }
+    case "clocks": {
+      const c = clockRace(p.skew ?? 200, p.gap ?? 50);
+      return { wall_correct: c.wallWinner === "B" ? 1 : 0, lamport_correct: c.lamportWinner === "B" ? 1 : 0 };
     }
   }
   throw new Error(`No scenario ${type}/${run}`);

@@ -193,3 +193,13 @@ quiz:
       - {text: "The event is published if and only if the payment change committed", correct: true, why: "Both are written in one transaction; a relay publishes later."}
       - {text: "Events are delivered exactly once", correct: false, why: "At least once; consumers deduplicate."}
       - {text: "Payments are faster", correct: false, why: "It's about consistency."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    Black Friday brings 3,000 payments per second. Each payment writes 3 ledger rows and one outbox row in
+    one transaction, then calls the external processor, which allows 2,000 requests per second for our account.
+  load: {pay: [3000, 10000], db: [12000, 20000], processor: [3000, 2000], outbox: [3000, 50000]}
+  why: >-
+    Database writes are 4 × 3,000 = 12,000 per second (60%). The processor allows 2,000 calls per second against 3,000 needed (150%).
+  fix: "Negotiate a higher limit or add a second processor, and queue payments with backoff on 429s instead of failing checkouts."

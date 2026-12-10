@@ -150,7 +150,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   5 case studies: URL shortener, paste bin, rate limiter, unique ID generator, distributed key-value store. Case
   components can override their catalog label (e.g. "Node 1").
 
-## M6 — System design depth 🚧
+## M6 — System design depth ✅
 - ✅ Design worksheet (`#/design/worksheet/<case>`, desktop): 40-minute timer, the six framework sections as text
   saved to the device (and synced, via the code table), a diagram builder (pick a component, click a grid cell; click
   two components to connect), then a side-by-side comparison with the reference (requirements, estimates, API, data
@@ -175,8 +175,11 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   proxies and API gateways, cache invalidation/stampedes/hot keys, quorums, consensus, retries/backpressure/DLQ/outbox,
   pagination and webhooks, monolith vs microservices, event-driven, CQRS/event sourcing, sagas, service discovery,
   observability, SLIs/SLOs, availability/failover/multi-region, security basics
-- ⬜ Remaining simulations: quorum, load balancing, CAP, fan-out, geospatial, probabilistic structures, clocks
-- ⬜ "Spot the bottleneck" drill (needs authored traffic numbers per case)
+- ✅ Remaining simulations: quorums (N/W/R), load balancing (round robin vs random vs least connections), CAP
+  during a partition, feed fan-out (push/pull/hybrid), geospatial (fixed grid vs quadtree), Bloom filter, clocks
+  (wall clock vs Lamport); 13 simulations, each with scripted checks in CI
+- ✅ "Spot the bottleneck" drill: every case has a traffic scenario with demand and capacity per component; verify
+  checks that exactly one component clearly saturates first. Joins the case drill rotation.
 
 ## M7 — Extended tier & polish ⬜
 - Extended problems, PWA/offline service worker, mock interviews, stats, accessibility pass

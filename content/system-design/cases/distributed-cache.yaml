@@ -173,3 +173,15 @@ quiz:
       - {text: "About 4%", correct: true, why: "Each node owns about 1/25 of the ring."}
       - {text: "All of them", correct: false, why: "That's what hash mod N would do on a resize, not consistent hashing."}
       - {text: "None", correct: false, why: "Without replication, that node's keys are gone."}
+
+bottleneck:
+  unit: "ops/s"
+  scenario: >-
+    The app does 750,000 cache reads per second. 600,000 of them spread evenly by consistent hashing over 3 nodes; the
+    other 150,000 are for one trending product, whose key lives on node 2. Each node serves 250,000 reads per second,
+    and 2% of all reads miss and go to the database.
+  load: {n1: [200000, 250000], n2: [350000, 250000], n3: [200000, 250000], db: [15000, 40000]}
+  why: >-
+    Even traffic gives each node 200,000 (80%), but node 2 also serves the hot key: 350,000 against 250,000 (140%). Adding
+    nodes wouldn't help, since one key always lives on one node.
+  fix: "Replicate the hot key under several names (key#1..key#4) or keep it in a small in-process cache on the app servers."
