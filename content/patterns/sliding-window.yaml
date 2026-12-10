@@ -1,0 +1,34 @@
+summary: "A contiguous range [l, r] that grows on the right and shrinks on the left, updating its summary in O(1) per move."
+idea: |
+  Many questions ask about the **best contiguous subarray or substring**: longest, shortest, or "does one exist".
+  Checking every range is O(n²) or worse. A sliding window keeps one range `[l, r]` and a running **summary** of it
+  (a sum, letter counts, a set). Each step extends `r` by one and, while the window breaks the rule, shrinks it from `l`.
+
+  Both pointers only move right, so each element enters and leaves the window at most once: **O(n)** in total.
+
+  Two flavours:
+  - **Variable size:** grow until the window becomes invalid, then shrink until it's valid again (longest/shortest substring problems).
+  - **Fixed size k:** add `a[r]`, remove `a[r − k]` (anagram/permutation in a string, moving averages).
+signals:
+  - "Longest / shortest / count of contiguous subarrays or substrings."
+  - "'At most k distinct', 'without repeating', 'containing all of …'."
+  - "A fixed window length k sliding across the input."
+  - "Validity is monotonic: if a window is valid, its sub-windows are too (or the reverse)."
+template: |
+  l = 0
+  state = empty summary
+  for r, x in enumerate(a):
+      add x to state
+      while window [l, r] is invalid:
+          remove a[l] from state
+          l += 1
+      best = max(best, r - l + 1)    # [l, r] is the longest valid window ending at r
+complexity: "O(n) time (each index enters and leaves once) with O(k) or O(alphabet) space for the summary."
+pitfalls:
+  - "Recomputing the summary from scratch for every window: that's O(n·k), not O(n)."
+  - "Off-by-one window length: it's r − l + 1."
+  - "Shrinking with `if` when a `while` is needed (one removal may not be enough)."
+  - "Using a sliding window when values can be negative and you need a sum target: validity isn't monotonic, use prefix sums instead."
+related:
+  - "Two Pointers: a window is two pointers moving in the same direction."
+  - "Monotonic deque: sliding-window maximum keeps candidates in decreasing order."

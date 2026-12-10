@@ -1,0 +1,189 @@
+id: best-time-to-buy-and-sell-stock
+title: Best Time to Buy and Sell Stock
+difficulty: easy
+pattern: sliding-window
+subpattern: running minimum (buy pointer)
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/best-time-to-buy-and-sell-stock/
+
+statement: |
+  `prices[i]` is a stock's price on day i. You may buy **one** share on one day and sell it on a **later** day.
+  Return the largest profit you can make. If no trade makes money, return 0.
+examples:
+  - input: {prices: [7, 1, 5, 3, 6, 4]}
+    output: 5
+    explanation: "Buy on day 1 at 1 and sell on day 4 at 6: profit 5. Selling on day 0 at 7 isn't allowed: you must buy first."
+  - input: {prices: [7, 6, 4, 3, 1]}
+    output: 0
+    explanation: "Prices only fall, so the best plan is not to trade."
+constraints:
+  - "1 ≤ prices.length ≤ 10^5"
+  - "0 ≤ prices[i] ≤ 10^4"
+
+signature:
+  fn: maxProfit
+  params: [{name: prices, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  You want the best pair (buy at l, sell at r) with **l < r**. For each selling day, the best buying day is simply
+  the cheapest day before it, so keep that one pointer (a running minimum) instead of trying every pair.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "The window [l, r] has l at the cheapest day so far and r scanning forward. When r finds a cheaper price, the window restarts there."}
+  - {pattern: two-pointers, why: "There are two indices, but both move forward like a window. They don't converge from opposite ends."}
+  - {pattern: dp-1d, why: "You can phrase it as DP (best profit selling by day i), but it collapses to tracking one running minimum."}
+  - {pattern: arrays-hashing, why: "Nothing needs to be looked up by value."}
+
+approach_quiz:
+  - question: "Selling on day r, which buying day is best?"
+    options:
+      - {text: "The cheapest day before r", correct: true, why: "Profit = prices[r] − buy price, so the lowest earlier price maximises it."}
+      - {text: "The day right before r", why: "A much cheaper day might come earlier. Only the minimum matters."}
+      - {text: "The globally cheapest day", why: "It might come after r, and you can't sell before you buy."}
+  - question: "What happens when prices[r] is lower than prices[l]?"
+    options:
+      - {text: "Move l to r: any future sale is more profitable buying at r", correct: true, why: "For every later day, buying at the lower price gives a bigger profit."}
+      - {text: "Record a negative profit", why: "Profit is never negative: you can always choose not to trade, which gives 0."}
+      - {text: "Stop: the answer can't improve", why: "Prices may rise again later, and buying at this new low may be the best trade of all."}
+
+lesson:
+  intuition: |
+    Imagine you're selling today. Your profit is today's price minus what you paid, so you'd have wanted to buy on the
+    **cheapest day so far**. For `[7, 1, 5, 3, 6, 4]`: by day 4 (price 6) the cheapest earlier price is 1, so the best
+    sale on day 4 makes 5. Do that for every day and keep the best.
+  brute_force: |
+    Try every buy day i and every later sell day j.
+
+    {{brute}}
+  bottleneck: |
+    For each sell day, the brute force rescans all earlier days to find the cheapest one: O(n²) overall, 5 · 10⁹
+    pairs for n = 10⁵. But "cheapest day so far" only changes when we see a new lower price, so one variable can track it.
+  key_insight: |
+    Keep `l` = **index of the cheapest day so far**. Scan `r` forward:
+    - if `prices[r] < prices[l]`, this is a better day to buy for every future sale: `l = r`;
+    - otherwise, selling at r after buying at l is the best sale on day r: update `best`.
+
+    This is a window `[l, r]` whose left edge jumps forward whenever a new minimum appears.
+  optimal: |
+    {{solution}}
+
+    - `best` starts at 0: not trading is always allowed.
+    - `l < r` always holds when we compute a profit, so we never sell before buying.
+  invariant: |
+    **At the top of iteration r, `prices[l]` = min(prices[0..r−1]) and `best` = the best profit from any sale on days 1..r−1.**
+    The profit for selling on day r is maximised by the cheapest earlier day, which is `l`, so after the iteration
+    `best` covers day r too.
+  complexity: |
+    - **Time O(n):** one pass.
+    - **Space O(1):** two indices and a number.
+  edge_cases: |
+    - **One day:** you can't trade, so 0.
+    - **Falling prices:** l keeps moving and no profit is ever positive, so 0.
+    - **The global minimum is the last day:** it can't be used to buy, and the loop simply never sells after it.
+
+hints:
+  - "If you sell on day r, which earlier day should you have bought on?"
+  - "Track the cheapest price seen so far as you scan. You don't need to look back."
+  - "l = index of the cheapest day so far. If prices[r] < prices[l], set l = r; otherwise update best with prices[r] − prices[l]."
+pseudocode: |
+  ```
+  l = 0; best = 0
+  for r in 1 .. n-1:
+      if prices[r] < prices[l]: l = r
+      else: best = max(best, prices[r] - prices[l])
+  return best
+  ```
+scaffold: |
+  class Solution:
+      def maxProfit(self, prices: List[int]) -> int:
+          l = 0
+          best = 0
+          for r in range(1, len(prices)):
+              if ___:
+                  l = r
+              else:
+                  best = ___
+          return best
+scaffold_answers: ["prices[r] < prices[l]", "max(best, prices[r] - prices[l])"]
+
+walkthrough:
+  - title: "Remember the cheapest day so far"
+    explain: "l is our buy day. At the start, day 0 is the only option. best = 0 because not trading is allowed."
+    code: |
+      class Solution:
+          def maxProfit(self, prices: List[int]) -> int:
+              l = 0  # buy day: the cheapest day so far
+              best = 0
+  - title: "Scan sell days; move the buy day on a new low"
+    explain: "A lower price is a better buy for every future sale, so jump l there. Otherwise, try selling today."
+    code: |
+      class Solution:
+          def maxProfit(self, prices: List[int]) -> int:
+              l = 0  # buy day: the cheapest day so far
+              best = 0
+              for r in range(1, len(prices)):
+                  if prices[r] < prices[l]:
+                      l = r  # a cheaper day to buy
+                  else:
+                      best = max(best, prices[r] - prices[l])
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why not just max(prices) − min(prices)?"
+    a: "The maximum might come before the minimum, and you can't sell before you buy. In [7, 1] that formula gives 6, but the answer is 0."
+  - q: "Is this really a sliding window?"
+    a: "It's the simplest one: the window [l, r] is 'buy at l, sell at r', and the left edge jumps whenever buying later is better. Many people just call it a running minimum, and both views are correct."
+follow_ups:
+  - q: "Unlimited transactions (Stock II)."
+    a: "Add every positive day-to-day difference: sum(max(0, p[i] − p[i−1]))."
+  - q: "At most two transactions, or k transactions."
+    a: "Dynamic programming over (day, transactions used, holding or not)."
+  - q: "With a cooldown day after each sale."
+    a: "A DP with three states: holding, just sold, resting."
+key_points:
+  - "For each sell day, the best buy day is the cheapest earlier day."
+  - "Track the cheapest day so far (l) in one pass."
+  - "Start best at 0: not trading is allowed."
+  - "max − min ignores the order of days and is wrong."
+
+tests:
+  - {input: {prices: [7, 1, 5, 3, 6, 4]}, tags: [basic], visible: true}
+  - {input: {prices: [7, 6, 4, 3, 1]}, tags: [falling], visible: true}
+  - {input: {prices: [5]}, tags: [single], visible: true}
+  - {input: {prices: [1, 2]}, tags: [basic]}
+  - {input: {prices: [2, 1]}, tags: [falling]}
+  - {input: {prices: [3, 3, 3]}, tags: [flat]}
+  - {input: {prices: [2, 4, 1]}, tags: [late-minimum]}
+  - {input: {prices: [3, 2, 6, 5, 0, 3]}, tags: [late-minimum]}
+  - {input: {prices: [1, 3, 2, 8, 4, 9]}, tags: [non-adjacent]}
+  - {input: {prices: [2, 5, 1, 3]}, tags: [late-minimum, non-adjacent]}
+  - {generated: {n: 3000, seed: 14, hi: 10000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {prices: [7, 1, 5, 3, 6, 4]}}
+  - {label: "Falling market", input: {prices: [7, 6, 4, 3, 1]}}
+  - {label: "New low after a gain", input: {prices: [3, 2, 6, 5, 0, 3]}}
+
+common_mistakes:
+  - id: sell-before-buy
+    file: mutants/sell_before_buy.py
+    tags: [falling, late-minimum]
+    message: "You're taking max − min, but the maximum may come **before** the minimum. You can't sell before you buy."
+    fix_hint: "Only compare each day with the cheapest day *before* it."
+  - id: negative-profit
+    file: mutants/negative_profit.py
+    tags: [falling]
+    message: "When prices only fall you return a **negative** profit. You can always skip trading, which makes 0."
+    fix_hint: "Start `best = 0`."
+  - id: adjacent-days
+    file: mutants/adjacent_days.py
+    tags: [non-adjacent]
+    message: "You only compare **consecutive** days, but you can hold the stock for as long as you like: buy at 1 and sell at 9 several days later."
+    fix_hint: "Compare each day with the cheapest day so far, not just the previous day."

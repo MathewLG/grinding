@@ -1,0 +1,205 @@
+id: longest-substring-without-repeating-characters
+title: Longest Substring Without Repeating Characters
+difficulty: medium
+pattern: sliding-window
+subpattern: variable window, jump on repeat
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/longest-substring-without-repeating-characters/
+
+statement: |
+  Given a string `s`, return the length of the longest **substring** (a contiguous run of characters)
+  in which no character appears twice.
+examples:
+  - input: {s: "abcabcbb"}
+    output: 3
+    explanation: "'abc' has 3 distinct characters. Every longer substring repeats something."
+  - input: {s: "bbbbb"}
+    output: 1
+  - input: {s: "pwwkew"}
+    output: 3
+    explanation: "'wke' works. 'pwke' isn't a substring: its letters aren't contiguous in s."
+constraints:
+  - "0 ≤ s.length ≤ 5 · 10^4"
+  - "s contains English letters, digits, symbols and spaces."
+
+signature:
+  fn: lengthOfLongestSubstring
+  params: [{name: s, type: str}]
+  returns: int
+
+recognition: >
+  **Longest contiguous substring with a property** ("no repeats") where breaking the property can be fixed by
+  dropping characters from the left: a variable-size sliding window. Track what's inside the window with a hash map.
+
+pattern_quiz:
+  - {pattern: sliding-window, correct: true, why: "Extend r one character at a time. When a repeat appears, move l just past the earlier copy. Each index enters and leaves once."}
+  - {pattern: two-pointers, why: "There are two pointers, but both move rightwards around a window. That's the sliding-window shape specifically."}
+  - {pattern: dp-1d, why: "A DP can be written, but it's the same window logic in disguise."}
+  - {pattern: stack, why: "Order of resolution isn't last-in-first-out here."}
+
+approach_quiz:
+  - question: "s[r] already appears at index j inside the window [l, r−1]. Where should l go?"
+    options:
+      - {text: "To j + 1, just past the earlier copy", correct: true, why: "Any window that still contains index j has two copies of s[r]. Every start up to j is invalid, and j + 1 is the first valid one."}
+      - {text: "To l + 1", why: "One step may not be enough: the earlier copy can be far to the right of l."}
+      - {text: "To r", why: "That throws away valid characters between j and r, so you'd underestimate the length."}
+  - question: "last[ch] is an index smaller than l. What does that mean?"
+    options:
+      - {text: "That copy is outside the window, so there's no conflict", correct: true, why: "The window only contains indices l..r−1. Without this check, l could jump backwards."}
+      - {text: "The window must restart at r", why: "Nothing in the current window repeats ch."}
+      - {text: "It can't happen", why: "It happens all the time, e.g. 'abba': when the last 'a' arrives, the first 'a' is already left of l."}
+
+lesson:
+  intuition: |
+    Read the string left to right, holding a **window** of characters with no repeats. Add each new character on the
+    right. If it's already in the window, the window is broken, and the only fix is to drop characters from the left
+    until the old copy is gone. For `"abcabcbb"`: the window `abc` meets another `a`, so drop the first `a` → `bca`, and so on.
+  brute_force: |
+    Check every substring and keep the longest one whose characters are all distinct.
+
+    {{brute}}
+  bottleneck: |
+    There are n²/2 substrings, and checking one costs up to its length: O(n³). Overlapping substrings get checked
+    again and again: if `s[i..j]` has no repeats, `s[i..j-1]` certainly doesn't, but the brute force rechecks it.
+  key_insight: |
+    For each right end `r`, the best window is the **longest valid one ending at r**, and its left end never moves
+    backwards as r grows. So keep `l` and move it forward only when forced. Store the **last index** of every
+    character: when `s[r]` was last seen at `j ≥ l`, jump straight to `l = j + 1` instead of stepping one at a time.
+  optimal: |
+    {{solution}}
+
+    - `last[ch] >= l` checks that the earlier copy is **inside** the window. Copies left of l are irrelevant.
+    - The window length is `r - l + 1`.
+  invariant: |
+    **After processing r, s[l..r] has no repeated characters and is the longest such substring ending at r.**
+    If s[r] repeated inside the window at j, any start ≤ j would contain both copies, so j + 1 is the smallest valid start.
+    Otherwise the window simply grows. The answer is the longest of these windows over all r.
+  complexity: |
+    - **Time O(n):** one pass, with O(1) map operations per character, and l only moves forward.
+    - **Space O(min(n, alphabet)):** the map has one entry per distinct character.
+  edge_cases: |
+    - **Empty string:** 0.
+    - **All the same character:** 1.
+    - **A stale copy left of the window** (`"abba"`): when the last `a` arrives, its earlier copy at 0 is already
+      outside the window [2, 2], so l must stay put (answer 2).
+    - **Spaces and symbols** count as characters too.
+
+hints:
+  - "Keep a window of characters with no repeats. When adding s[r] creates a repeat, what must you drop?"
+  - "Remember where each character was last seen. If that position is inside the window, move l just past it."
+  - "for r, ch in enumerate(s): if ch in last and last[ch] >= l: l = last[ch] + 1; last[ch] = r; best = max(best, r − l + 1)."
+pseudocode: |
+  ```
+  last = {}; l = 0; best = 0
+  for r, ch in enumerate(s):
+      if ch in last and last[ch] >= l:
+          l = last[ch] + 1
+      last[ch] = r
+      best = max(best, r - l + 1)
+  return best
+  ```
+scaffold: |
+  class Solution:
+      def lengthOfLongestSubstring(self, s: str) -> int:
+          last = {}
+          l = 0
+          best = 0
+          for r, ch in enumerate(s):
+              if ___:
+                  l = ___
+              last[ch] = r
+              best = max(best, ___)
+          return best
+scaffold_answers: ["ch in last and last[ch] >= l", "last[ch] + 1", "r - l + 1"]
+
+walkthrough:
+  - title: "A window and a memory of positions"
+    explain: "l is the window's left edge. last maps each character to the index where we most recently saw it."
+    code: |
+      class Solution:
+          def lengthOfLongestSubstring(self, s: str) -> int:
+              last = {}  # char -> index where we last saw it
+              l = 0
+              best = 0
+  - title: "On a repeat inside the window, jump l"
+    explain: "If s[r] was seen at index ≥ l, the window holds two copies. Every start up to that index is invalid, so jump just past it."
+    code: |
+      class Solution:
+          def lengthOfLongestSubstring(self, s: str) -> int:
+              last = {}  # char -> index where we last saw it
+              l = 0
+              best = 0
+              for r, ch in enumerate(s):
+                  if ch in last and last[ch] >= l:
+                      l = last[ch] + 1  # jump past the earlier copy
+  - title: "Record the position and measure the window"
+    explain: "Update last[ch] to r, then the valid window s[l..r] has length r − l + 1."
+    code: |
+      class Solution:
+          def lengthOfLongestSubstring(self, s: str) -> int:
+              last = {}  # char -> index where we last saw it
+              l = 0
+              best = 0
+              for r, ch in enumerate(s):
+                  if ch in last and last[ch] >= l:
+                      l = last[ch] + 1  # jump past the earlier copy
+                  last[ch] = r
+                  best = max(best, r - l + 1)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(min(n, alphabet))"}
+  brute: {time: "O(n³)", space: "O(n)"}
+
+faq:
+  - q: "Can I use a set and a while loop instead?"
+    a: "Yes: while s[r] is in the window set, remove s[l] and do l += 1. It's also O(n), because each character is removed at most once. The last-index map just jumps directly."
+  - q: "Why `last[ch] >= l` and not just `ch in last`?"
+    a: "The map remembers characters that have already left the window. Without the check, l can jump backwards, as in 'abba', and the window would include repeats."
+follow_ups:
+  - q: "At most k distinct characters."
+    a: "Keep counts in the window. While the number of distinct characters exceeds k, decrement s[l]'s count (deleting it at 0) and move l."
+  - q: "Return the substring itself."
+    a: "Record (l, r) when best improves and return s[l:r + 1]."
+key_points:
+  - "Longest valid contiguous substring → variable sliding window."
+  - "On a repeat inside the window, jump l just past the earlier copy."
+  - "Check that the earlier copy is inside the window (last[ch] ≥ l)."
+  - "O(n) time: l and r only move forward."
+
+tests:
+  - {input: {s: "abcabcbb"}, tags: [basic], visible: true}
+  - {input: {s: "bbbbb"}, tags: [same], visible: true}
+  - {input: {s: "pwwkew"}, tags: [basic], visible: true}
+  - {input: {s: ""}, tags: [empty]}
+  - {input: {s: " "}, tags: [single]}
+  - {input: {s: "abba"}, tags: [jump-back]}
+  - {input: {s: "tmmzuxt"}, tags: [jump-back]}
+  - {input: {s: "dvdf"}, tags: [shrink-more]}
+  - {input: {s: "abcbdef"}, tags: [shrink-more]}
+  - {input: {s: "a b!c"}, tags: [symbols]}
+  - {generated: {n: 1000, seed: 15, alphabet: 80}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {s: "abcabcbb"}}
+  - {label: "Stale copy (abba)", input: {s: "abba"}}
+  - {label: "Example 3", input: {s: "pwwkew"}}
+
+common_mistakes:
+  - id: l-moves-back
+    file: mutants/l_moves_back.py
+    tags: [jump-back]
+    message: "Your left edge can **move backwards**. In 'abba', when the last 'a' arrives its earlier copy is already outside the window, but you still jump to just after it."
+    fix_hint: "Only move l when the earlier copy is inside the window: `if ch in last and last[ch] >= l`."
+  - id: shrink-once
+    file: mutants/shrink_once.py
+    tags: [shrink-more]
+    message: "On a repeat you drop only **one** character from the left, but the earlier copy may be several positions in. The window still contains a duplicate."
+    fix_hint: "Shrink with a `while` loop until the copy is gone, or jump l to `last[ch] + 1`."
+  - id: off-by-one
+    file: mutants/off_by_one.py
+    tags: [basic, same, single]
+    message: "Your window lengths are **one short**: s[l..r] contains r − l + 1 characters."
+    fix_hint: "Use `r - l + 1`."

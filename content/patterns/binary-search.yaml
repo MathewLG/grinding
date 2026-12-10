@@ -1,0 +1,34 @@
+summary: "Halve the search space each step by asking a yes/no question whose answer is monotonic."
+idea: |
+  Binary search isn't only "find x in a sorted array". It works whenever you can ask a **yes/no question about a
+  position or a value** whose answers look like `no, no, …, no, yes, yes, …, yes`. Check the middle: if the answer is
+  yes, the boundary is at mid or to its left, otherwise it's to the right. Each check halves the range: O(log n).
+
+  Three common forms:
+  - **Find a value** in a sorted array (or report that it's missing).
+  - **Find a boundary:** the first index where a condition becomes true (lower bound, rotated array minimum).
+  - **Binary search on the answer:** the answer is a number in [lo, hi], and "can we do it with x?" is monotonic in x
+    (Koko Eating Bananas, shipping capacity).
+signals:
+  - "The input is sorted, or sorted and rotated."
+  - "'Find the minimum x such that …' where larger x only makes it easier."
+  - "An O(log n) requirement."
+  - "A huge numeric range for the answer, with a cheap check for a candidate."
+template: |
+  lo, hi = 0, len(a) - 1            # or the answer range
+  while lo < hi:
+      mid = (lo + hi) // 2
+      if condition(mid):            # true for mid and everything after it
+          hi = mid                  # the boundary is at mid or to its left
+      else:
+          lo = mid + 1              # the boundary is strictly to the right
+  return lo                         # first index where condition is true
+complexity: "O(log n) checks. Total O(log n × cost of one check), e.g. O(n log M) for binary search on the answer."
+pitfalls:
+  - "Infinite loops: with `lo = mid` you must round mid up, (lo + hi + 1) // 2."
+  - "Mixing templates: `while lo <= hi` with `hi = mid - 1` vs `while lo < hi` with `hi = mid`. Pick one and keep it consistent."
+  - "The condition must be monotonic. Check that before coding."
+  - "Off-by-one in the answer range (is hi itself a valid answer?)."
+related:
+  - "Two Pointers on sorted data is often an alternative for pair problems."
+  - "bisect_left / bisect_right in Python implement the boundary search."
