@@ -90,6 +90,19 @@ test("after a failure, the smallest failing input is shown and can be reused", a
   await expect(page.getByRole("button", { name: "Custom input", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("visualize your own failing run and jump to where it diverges", async ({ page }) => {
+  await page.goto("/#/problem/two-sum");
+  await setCode(page, mutant("two-sum", "insert_before_check"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await page.getByRole("button", { name: "Visualize your run" }).click({ timeout: 60_000 });
+  const run = page.getByRole("region", { name: "Your run, step by step" });
+  const note = run.getByRole("note", { name: "First difference from the reference" });
+  await expect(note).toContainText("Your code returned [0, 0] here, but the reference wasn't done");
+  await note.getByRole("button", { name: /Jump to step/ }).click();
+  await expect(note).toContainText("This step");
+  await expect(run.locator("[aria-live=polite]")).toContainText("twoSum returns [0, 0].");
+});
+
 test("class-design problems run operation sequences and diagnose mistakes", async ({ page }) => {
   await page.goto("/#/problem/min-stack");
   await expect(page.locator(".cm-content").first()).toContainText("class MinStack");

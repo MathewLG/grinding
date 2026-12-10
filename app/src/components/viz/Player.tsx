@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Problem, VizFrame } from "../../types";
+import type { Divergence, OwnTrace, Problem, VizFrame } from "../../types";
 import { python } from "../../py/client";
 import { Button, Chip, Kbd, Spinner, cx } from "../ui";
 import { InlineMarkdown } from "../Markdown";
@@ -16,10 +16,13 @@ type Answer = { ok: boolean; pick: string | number };
  * you answer. `recall` is the visual-recall review: the first half plays freely, the rest is all predictions, and
  * `onScore` reports how it's going.
  */
-export function Player({ problem, active = true, recall = false, onScore }: {
+export function Player({ problem, active = true, recall = false, onScore, own }: {
   problem: Problem; active?: boolean; recall?: boolean; onScore?: (right: number, answered: number, total: number) => void;
+  /** Play the learner's own traced run instead of the reference visualizations. */
+  own?: OwnTrace;
 }) {
-  const runs = problem.viz;
+  const runs = useMemo(() => (own ? [{ label: "Your code", input: {}, frames: own.frames, result: own.result }] : problem.viz), [own, problem.viz]);
+  const bare = recall || !!own;
   const [sel, setSel] = useState<number | "custom">(0);
   const [custom, setCustom] = useState<{ frames: VizFrame[]; result: unknown } | null>(null);
   const frames = sel === "custom" ? custom?.frames ?? [] : runs[sel]?.frames ?? [];
@@ -78,6 +81,9 @@ export function Player({ problem, active = true, recall = false, onScore }: {
 
   const touch = useRef<number | null>(null);
 
+  if (own && own.frames.length === 0) {
+    return <p className="text-sm text-muted">Your code didn't run any lines on this input.</p>;
+  }
   if (runs.length === 0) {
     return <p className="text-sm text-muted">A visualization for this problem hasn't been written yet.</p>;
   }
@@ -94,7 +100,7 @@ export function Player({ problem, active = true, recall = false, onScore }: {
 
   return (
     <div className="flex flex-col gap-3">
-      {!recall && (
+      {!bare && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex overflow-hidden rounded-lg border border-line" role="radiogroup" aria-label="Mode">
             {(problem.brute ? ["watch", "predict", "compare"] as const : ["watch", "predict"] as const).map((m) => (
@@ -108,7 +114,7 @@ export function Player({ problem, active = true, recall = false, onScore }: {
         </div>
       )}
       {mode === "compare" && <Compare problem={problem} />}
-      {!recall && mode !== "compare" && <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Visualization input">
+      {!bare && mode !== "compare" && <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Visualization input">
         {runs.map((r, i) => (
           <button key={r.label} role="radio" aria-checked={sel === i} onClick={() => setSel(i)}
             className={cx("rounded-full border px-2.5 py-1 text-xs transition-colors", sel === i ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-ink")}>
@@ -143,8 +149,11 @@ export function Player({ problem, active = true, recall = false, onScore }: {
 
           <div aria-live="polite" className="min-h-[3.5rem] rounded-lg border border-accent/30 bg-accent/5 px-4 py-3 text-[0.95rem] leading-relaxed">
             <span className="mr-2 font-mono text-xs text-accent">{step + 1}/{frames.length}</span>
-            {frame.say}
+            {own ? <InlineMarkdown text={frame.say} /> : frame.say}
           </div>
+
+          {own?.divergence && <DivergenceNote d={own.divergence} at={step} errored={!!own.error_at} onJump={(n) => { setPlaying(false); go(n); }} />}
+          {own?.truncated && step === last && <p className="text-xs text-faint">The drawing stops after {frames.length} steps. A smaller input shows the whole run.</p>}
 
           {question && <PredictCard q={question} mine={mine || undefined} onAnswer={answer} />}
 
@@ -166,7 +175,7 @@ export function Player({ problem, active = true, recall = false, onScore }: {
           <p className="hidden text-xs text-faint md:block"><Kbd>←</Kbd> <Kbd>→</Kbd> step · <Kbd>Space</Kbd> play/pause · swipe on touch screens</p>
 
           <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
-            <CodePanel code={problem.solution} line={frame.line} />
+            <CodePanel code={own?.code ?? problem.solution} line={frame.line} />
             <div className="min-w-[10rem] rounded-lg border border-line bg-surface p-3">
               <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-faint">Variables</div>
               {Object.keys(frame.vars).length === 0 && <span className="text-xs italic text-faint">none yet</span>}
@@ -182,6 +191,36 @@ export function Player({ problem, active = true, recall = false, onScore }: {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function DivergenceNote({ d, at, errored, onJump }: { d: Divergence; at: number; errored: boolean; onJump: (n: number) => void }) {
+  if (d.index === null) return null;
+  const show = (v: unknown) => <code className="font-mono">{fmt(v)}</code>;
+  const did = (what: string | undefined, v: unknown) => (what ? <code className="font-mono">{what}</code> : show(v));
+  const matched = d.same_before === 0 ? "" : ` The ${d.same_before} value${d.same_before === 1 ? "" : "s"} produced before that matched.`;
+  const here = d.frame !== undefined && at === d.frame;
+  let text;
+  if (d.mine_final && d.reference_final) {
+    text = <>Every value along the way matched the reference; the difference is the answer itself: yours is {show(d.mine)}, the reference's is {show(d.reference)}.</>;
+  } else if (d.mine_final) {
+    text = <>Your code returned {show(d.mine)} here, but the reference wasn't done: next it did {did(d.reference_what, d.reference)}.{matched}</>;
+  } else if (d.reference_final) {
+    text = <>The reference would return {show(d.reference)} at this point, but your code kept going and did {did(d.mine_what, d.mine)}.{matched}</>;
+  } else if (d.mine === null || d.mine === undefined) {
+    text = <>Your code {errored ? "raised an error" : "stopped"} where the reference went on to do {did(d.reference_what, d.reference)}.{matched}</>;
+  } else if (d.reference === null || d.reference === undefined) {
+    text = <>Your code did {did(d.mine_what, d.mine)} after the reference had finished.{matched}</>;
+  } else {
+    text = <>First difference{d.line ? ` (line ${d.line})` : ""}: your code did {did(d.mine_what, d.mine)} where the reference did {did(d.reference_what, d.reference)}.{matched}</>;
+  }
+  return (
+    <div role="note" aria-label="First difference from the reference"
+      className={cx("flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2 text-sm", here ? "border-bad bg-bad/10" : "border-bad/40 bg-bad/5")}>
+      <span className="font-semibold text-bad">{here ? "This step" : "Divergence"}</span>
+      <span className="flex-1">{text}</span>
+      {d.frame !== undefined && !here && <Button variant="secondary" onClick={() => onJump(d.frame!)}>Jump to step {d.frame + 1}</Button>}
     </div>
   );
 }

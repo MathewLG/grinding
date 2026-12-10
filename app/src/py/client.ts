@@ -1,6 +1,6 @@
 // Main-thread client for the Python worker: lazy start, request/response, timeouts with respawn.
 import { content } from "../content";
-import type { Growth, Problem, RunResult, SmallFailure, VizFrame } from "../types";
+import type { Growth, OwnTrace, Problem, RunResult, SmallFailure, VizFrame } from "../types";
 
 type Pending = { resolve: (json: string) => void; reject: (e: Error) => void; onProgress?: (t: string) => void };
 export type PyState = "idle" | "loading" | "ready" | "error";
@@ -113,7 +113,8 @@ class PythonClient {
     if (!problem.spec.generator) return null;
     try {
       const json = await this.request({ type: "shrink", spec: JSON.stringify(problem.spec), code }, 6_000);
-      return JSON.parse(json) as SmallFailure | null;
+      const f = JSON.parse(json) as SmallFailure | null;
+      return f && { ...f, code };
     } catch {
       return null;
     }
@@ -127,6 +128,18 @@ class PythonClient {
       return JSON.parse(json);
     } catch (e) {
       if (e instanceof TimeoutError) return { error: "The comparison took too long on this device." };
+      return { error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /** Run the learner's code with the tracer on one input, and find where it first differs from the reference. */
+  async traceOwn(problem: Problem, code: string, input: Record<string, unknown>): Promise<OwnTrace | { error: string }> {
+    try {
+      const json = await this.request({ type: "trace", spec: JSON.stringify(problem.spec), code, input: JSON.stringify(input) }, RUN_TIMEOUT_MS);
+      const out = JSON.parse(json);
+      return "error" in out ? out : { ...out, code };
+    } catch (e) {
+      if (e instanceof TimeoutError) return { error: "Your code ran too long to draw. Does it loop forever on this input?" };
       return { error: e instanceof Error ? e.message : String(e) };
     }
   }

@@ -6,7 +6,8 @@ type InMsg =
   | { type: "run"; id: number; spec: string; code: string; mode: string; custom: string }
   | { type: "viz"; id: number; vizCode: string; solution: string; params: string; input: string; returns: string }
   | { type: "shrink"; id: number; spec: string; code: string }
-  | { type: "race"; id: number; spec: string; brute: string };
+  | { type: "race"; id: number; spec: string; brute: string }
+  | { type: "trace"; id: number; spec: string; code: string; input: string };
 
 interface PyodideLike {
   FS: { mkdirTree(path: string): void; writeFile(path: string, data: string): void };
@@ -19,6 +20,7 @@ let runJson: ((...args: unknown[]) => string) | null = null;
 let vizJson: ((...args: unknown[]) => string) | null = null;
 let shrinkJson: ((...args: unknown[]) => string) | null = null;
 let raceJson: ((...args: unknown[]) => string) | null = null;
+let traceJson: ((...args: unknown[]) => string) | null = null;
 
 const post = (msg: unknown) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(msg);
 
@@ -36,6 +38,7 @@ from harness.runner import run_json as _run_json
 from harness.viz import run_viz_json as _viz_json
 from harness.runner import shrink_json as _shrink_json
 from harness.race import race_json as _race_json
+from harness.trace import trace_json as _trace_json
 
 def grinding_run(spec, code, mode, custom, js_progress):
     return _run_json(spec, code, mode, custom, lambda d: js_progress(d["test"]))
@@ -44,6 +47,7 @@ def grinding_run(spec, code, mode, custom, js_progress):
   vizJson = pyodide.globals.get("_viz_json");
   shrinkJson = pyodide.globals.get("_shrink_json");
   raceJson = pyodide.globals.get("_race_json");
+  traceJson = pyodide.globals.get("_trace_json");
   post({ type: "ready" });
 }
 
@@ -67,6 +71,9 @@ self.onmessage = async (event: MessageEvent<InMsg>) => {
     } else if (msg.type === "race") {
       if (!raceJson) throw new Error("Python is not ready yet");
       post({ type: "result", id: msg.id, json: raceJson(msg.spec, msg.brute) });
+    } else if (msg.type === "trace") {
+      if (!traceJson) throw new Error("Python is not ready yet");
+      post({ type: "result", id: msg.id, json: traceJson(msg.spec, msg.code, msg.input) });
     }
   } catch (err) {
     const id = "id" in msg ? msg.id : undefined;

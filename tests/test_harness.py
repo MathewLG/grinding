@@ -406,3 +406,41 @@ def test_race_times_brute_and_reference_on_the_same_sizes():
     assert r["exponent"] > 1.5 and r["ms"][-1] > r["ref_ms"][-1]
     assert race.scaled({"n": 100, "dup": 100, "k": 3}, 25) == {"n": 25, "dup": 25, "k": 3}
     assert "error" in json.loads(race.race_json(json.dumps({**SPEC, "generator": None}), SPEC["reference"]))
+
+
+def _problem(pid):
+    from content_lib import build_spec, load_problem
+    meta = load_problem(ROOT / "content" / "problems" / pid)
+    return build_spec(meta), meta
+
+
+def test_trace_draws_the_learners_code_with_inferred_pointers():
+    from harness.trace import trace
+    spec, meta = _problem("two-sum")
+    out = trace(spec, meta["_files"]["solution"], {"nums": [2, 7, 11, 15], "target": 9})
+    assert out["result"] == [0, 1] and not out["truncated"]
+    kinds = {s["name"]: s["kind"] for s in out["frames"][-1]["structs"]}
+    assert kinds == {"nums": "array", "seen": "map"}
+    assert any(s.get("pointers") == {"i": 1} for f in out["frames"] for s in f["structs"])  # enumerate(nums) -> i
+    assert any("`seen[2]` became 0" in f["say"] for f in out["frames"])
+
+
+def test_trace_draws_linked_lists_and_pointers_to_nodes():
+    from harness.trace import trace
+    spec, meta = _problem("reverse-linked-list")
+    out = trace(spec, meta["_files"]["solution"], {"head": [1, 2, 3]})
+    assert out["result"] == [3, 2, 1]
+    last = [s for s in out["frames"][-1]["structs"] if s["kind"] == "linked"][0]
+    assert last["value"] == [[1, None], [2, 0], [3, 1]] and last["pointers"]["prev"] == 2
+
+
+def test_divergence_points_at_the_first_differing_value():
+    from harness.trace import divergence, trace_json
+    spec, meta = _problem("two-sum")
+    bad = (ROOT / "content" / "problems" / "two-sum" / "mutants" / "insert_before_check.py").read_text()
+    d = divergence(spec, bad, {"nums": [2, 1, 3], "target": 4})
+    assert d["mine"] == [0, 0] and d["mine_final"] and not d["reference_final"] and d["same_before"] == 1
+    assert divergence(spec, meta["_files"]["solution"], {"nums": [2, 1, 3], "target": 4})["index"] is None
+    out = json.loads(trace_json(json.dumps(spec), "class Solution:\n    def twoSum(self, nums, target):\n"
+                                "        x = float('inf')\n        return [0, 1]\n", json.dumps({"nums": [1, 2], "target": 3})))
+    assert any(f["vars"].get("x") == "inf" for f in out["frames"])  # JSON.parse can't read Infinity
