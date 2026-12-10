@@ -8,10 +8,11 @@
     "predev": "npm run copy-pyodide",
     "dev": "vite",
     "prebuild": "npm run copy-pyodide",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && tsc -p worker && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:worker": "node --experimental-strip-types --no-warnings worker/worker.test.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -34,6 +35,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"

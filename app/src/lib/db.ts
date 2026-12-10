@@ -39,7 +39,12 @@ export function emptyProgress(id: string): ProblemProgress {
 // Tiny change bus so React views re-read after writes (avoids pulling in dexie-react-hooks).
 const listeners = new Set<() => void>();
 export const onDbChange = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
-const notify = () => listeners.forEach((fn) => fn());
+export const notify = () => listeners.forEach((fn) => fn());
+
+// Local writes (not data pulled in by sync) also tell the sync module there is something to upload.
+const writeListeners = new Set<() => void>();
+export const onLocalWrite = (fn: () => void) => { writeListeners.add(fn); return () => { writeListeners.delete(fn); }; };
+const wrote = () => writeListeners.forEach((fn) => fn());
 
 export async function getProgress(id: string): Promise<ProblemProgress> {
   return (await db.progress.get(id)) ?? emptyProgress(id);
@@ -49,6 +54,7 @@ export async function updateProgress(id: string, patch: (p: ProblemProgress) => 
   const current = await getProgress(id);
   await db.progress.put({ ...current, ...patch(current), updatedAt: Date.now() });
   notify();
+  wrote();
 }
 
 /** Climb the support ladder; never goes down within an attempt cycle. */
@@ -58,7 +64,7 @@ export function climbTo(id: string, rung: number) {
 
 export async function recordAttempt(a: Omit<Attempt, "id">, accepted: boolean) {
   await db.attempts.add(a);
-  if (a.mode !== "submit") return notify();
+  if (a.mode !== "submit") { notify(); return wrote(); }
   await updateProgress(a.problemId, (p) => {
     if (!accepted) return { attempts: p.attempts + 1, status: p.status === "new" ? "attempted" : p.status };
     const unaided = p.rung === 0;
@@ -112,8 +118,9 @@ export async function loadCode(id: string): Promise<string | undefined> {
   return (await db.code.get(id))?.code;
 }
 
-export function saveCode(id: string, code: string) {
-  return db.code.put({ id, code, updatedAt: Date.now() });
+export async function saveCode(id: string, code: string) {
+  await db.code.put({ id, code, updatedAt: Date.now() });
+  wrote();
 }
 
 export async function exportData(): Promise<string> {
@@ -131,4 +138,5 @@ export async function importData(json: string) {
     await db.attempts.bulkPut(data.attempts ?? []);
   });
   notify();
+  wrote();
 }

@@ -630,10 +630,10 @@ Devices: JSON export/import in v1; optional private GitHub Gist sync later.
 | Topic | Decision |
 |---|---|
 | Language | Python only |
-| Users | Single user (you); no accounts |
+| Users | Single user (you); sign in with GitHub to sync across devices |
 | AI | **None at runtime.** All guidance is precomputed in Claude Code sessions; questions are handled asynchronously via the inbox (§11.2) |
-| Architecture | Static PWA, no backend, local storage, fully offline |
-| Hosting | Cloudflare Pages |
+| Architecture | Static PWA, offline-first local storage (IndexedDB); a tiny Worker + KV syncs progress across devices |
+| Hosting | Cloudflare Workers (static assets + `/api/sync`) |
 | Daily budget | 30 minutes (§9.2) |
 | Problem list | Core: **NeetCode 150** (includes the Blind 75). Extended: NeetCode 250 additions + Top Interview 150 extras. Stretch: open-ended |
 | System design | Full second track: ~60 concept pages, ~25 case studies, interactive diagrams and simulations, auto-graded drills (§12) |

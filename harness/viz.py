@@ -15,10 +15,23 @@ interesting moments. Each step snapshots every registered structure plus highlig
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any, Dict, List, Optional
 
 MAX_FRAMES = 400
 
+
+
+def _mark_order(entry: Any) -> Any:
+    k = entry[0]
+    if isinstance(k, (int, float)) and not isinstance(k, bool):
+        return (0, k, "")
+    return (1, 0, json.dumps(k, sort_keys=True, default=str))
+
+
+def _sorted_marks(entries: Any) -> List[Any]:
+    """Marks in a stable order: viz scripts often build them from sets, whose order changes between runs."""
+    return sorted(entries, key=_mark_order)
 
 class VizError(Exception):
     pass
@@ -77,6 +90,46 @@ class Viz:
         directly: pointers={"list": {"curr": node, "prev": None}}."""
         return self._register("linked", name, nodes, rows=rows, **opts)
 
+    def tree(self, name: str, root: Any, **opts: Any) -> Any:
+        """A binary tree (nodes with .val, .left, .right). Pass the root, or a function returning the current root
+        when it changes (e.g. while building a tree). Pointers and marks name nodes directly:
+        pointers={"tree": {"node": node}}, marks={"tree": {node: "hit"}}."""
+        getter = root if callable(root) else (lambda r=root: r)
+        return self._register("tree", name, getter, ids={}, **opts)
+
+    def _tree_snapshot(self, s: Dict[str, Any], pointers: Optional[Dict[str, Any]],
+                       marks: Optional[Dict[Any, str]]) -> Dict[str, Any]:
+        ids: Dict[int, int] = s["opts"]["ids"]  # stable ids per node object, so drawings stay put between frames
+        keep: List[Any] = []  # hold references so id() values aren't reused while the viz runs
+
+        def nid(n: Any) -> int:
+            if id(n) not in ids:
+                ids[id(n)] = len(ids)
+            keep.append(n)
+            return ids[id(n)]
+        root = s["obj"]()
+        nodes, seen, stack = [], set(), [root] if root is not None else []
+        while stack:
+            n = stack.pop()
+            if id(n) in seen:
+                raise VizError(f"{s['name']}: the tree has a cycle")
+            seen.add(id(n))
+            left, right = getattr(n, "left", None), getattr(n, "right", None)
+            nodes.append([nid(n), _jsonable(n.val), None if left is None else nid(left), None if right is None else nid(right)])
+            for child in (right, left):
+                if child is not None:
+                    stack.append(child)
+        s["opts"].setdefault("_alive", []).extend(keep)
+        entry: Dict[str, Any] = {"value": {"root": None if root is None else nid(root), "nodes": nodes}}
+
+        def at(x: Any) -> int:
+            return -1 if x is None else nid(x)
+        if pointers:
+            entry["pointers"] = {k: at(x) for k, x in pointers.items()}
+        if marks:
+            entry["marks"] = _sorted_marks([at(k), m] for k, m in marks.items())
+        return entry
+
     def _linked_snapshot(self, s: Dict[str, Any], pointers: Optional[Dict[str, Any]],
                          marks: Optional[Dict[Any, str]]) -> Dict[str, Any]:
         nodes = list(s["obj"])
@@ -107,7 +160,7 @@ class Viz:
         if pointers:
             entry["pointers"] = {k: at(x) for k, x in pointers.items()}
         if marks:
-            entry["marks"] = [[at(k), m] for k, m in marks.items()]
+            entry["marks"] = _sorted_marks([at(k), m] for k, m in marks.items())
         return entry
 
     # -- frames -------------------------------------------------------------------------------
@@ -121,6 +174,10 @@ class Viz:
         for s in self.structs:
             name = s["name"]
             value = s["obj"]
+            if s["kind"] == "tree":
+                structs.append({"name": name, "kind": "tree",
+                                **self._tree_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
+                continue
             if s["kind"] == "linked":
                 structs.append({"name": name, "kind": "linked",
                                 **self._linked_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
@@ -134,7 +191,7 @@ class Viz:
             if pointers and name in pointers:
                 entry["pointers"] = dict(pointers[name])
             if marks and name in marks:
-                entry["marks"] = [[_jsonable(k), v] for k, v in marks[name].items()]
+                entry["marks"] = _sorted_marks([_jsonable(k), v] for k, v in marks[name].items())
             if ranges and name in ranges:
                 entry["range"] = list(ranges[name])
             structs.append(entry)

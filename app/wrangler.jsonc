@@ -1,7 +1,18 @@
-// Cloudflare Workers deployment: serve the static build in dist/ (no server code).
-// _headers in dist/ is applied by Workers static assets.
+// Cloudflare Workers deployment: the static build in dist/ plus a small sync API (worker/index.ts).
+// _headers in dist/ is applied to static assets. Only /api/* runs the Worker code.
 {
   "name": "grinding",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Created automatically on the first deploy.
+  "kv_namespaces": [{ "binding": "SYNC" }],
+  // Who may sign in (comma-separated GitHub usernames).
+  "vars": { "ALLOWED_GITHUB_USERS": "MathewLG" },
+  // GITHUB_CLIENT_ID and the GITHUB_CLIENT_SECRET secret are set in the dashboard (Settings → Variables and
+  // Secrets); keep them across deploys.
+  "keep_vars": true,
+  // Branch builds run `wrangler preview`, which needs its own settings. Previews get no GitHub secrets, so sign-in
+  // and sync stay off there (the API answers 503) and previews never touch your real progress.
+  "previews": { "vars": { "ALLOWED_GITHUB_USERS": "MathewLG" } }
 }

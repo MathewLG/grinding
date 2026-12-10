@@ -239,7 +239,7 @@ export function GridView({ s }: { s: VizStruct }) {
 const SVG_MARK: Record<string, string> = {
   match: "fill-ok/20 stroke-ok", hit: "fill-ok/20 stroke-ok", mismatch: "fill-bad/20 stroke-bad", miss: "fill-bad/15 stroke-bad",
   insert: "fill-accent/20 stroke-accent", push: "fill-accent/20 stroke-accent", active: "fill-ptr/15 stroke-ptr",
-  skip: "fill-transparent stroke-line opacity-50", done: "fill-raised stroke-line-strong opacity-70",
+  skip: "fill-transparent stroke-line opacity-50", done: "fill-ok/10 stroke-ok/60",
 };
 
 export function LinkedView({ s }: { s: VizStruct }) {
@@ -358,6 +358,84 @@ export function LinkedView({ s }: { s: VizStruct }) {
   );
 }
 
+interface TreeValue { root: number | null; nodes: [number, unknown, number | null, number | null][] }
+
+export function TreeView({ s }: { s: VizStruct }) {
+  const tv = (s.value as TreeValue) ?? { root: null, nodes: [] };
+  const byId = new Map(tv.nodes.map((n) => [n[0], n]));
+  const marks = marksMap(s);
+  const R = 16, DX = 40, DY = 58, LBL = 17;
+  // In-order position gives x, depth gives y: a tidy layout where no two nodes overlap.
+  const pos = new Map<number, { x: number; d: number }>();
+  let order = 0, maxDepth = 0;
+  const walk = (id: number | null, d: number) => {
+    if (id === null || !byId.has(id) || pos.has(id)) return;
+    const [, , l, r] = byId.get(id)!;
+    walk(l, d + 1);
+    pos.set(id, { x: order++, d });
+    maxDepth = Math.max(maxDepth, d);
+    walk(r, d + 1);
+  };
+  walk(tv.root, 0);
+  const pointers = Object.entries(s.pointers ?? {});
+  const levels = new Map<number, number>();
+  const placed = pointers.filter(([, id]) => id >= 0 && pos.has(id)).map(([label, id]) => {
+    const level = levels.get(id) ?? 0;
+    levels.set(id, level + 1);
+    return { label, id, level };
+  });
+  const nullLabels = pointers.filter(([, id]) => id < 0 || !pos.has(id)).map(([l]) => l);
+  const top = Math.max(1, ...placed.map((p) => p.level + 1)) * LBL + 6;
+  const cx = (id: number) => 8 + R + pos.get(id)!.x * DX;
+  const cy = (id: number) => top + R + pos.get(id)!.d * DY;
+  const width = 16 + 2 * R + Math.max(0, order - 1) * DX;
+  const height = top + 2 * R + maxDepth * DY + 6;
+  return (
+    <div>
+      <Title s={s} extra="binary tree" />
+      {nullLabels.length > 0 && (
+        <div className="mb-1 font-mono text-[11px] text-faint">{nullLabels.join(", ")} = None</div>
+      )}
+      <div className="overflow-x-auto scrollbar-thin pb-1">
+        {tv.root === null ? (
+          <div className="flex h-11 items-center px-2 text-xs italic text-faint">empty tree (None)</div>
+        ) : (
+          <svg width={width} height={height} className="mx-auto block" role="img" aria-label={`${s.name}: binary tree`}>
+            {tv.nodes.flatMap(([id, , l, r]) =>
+              [l, r].filter((c): c is number => c !== null && pos.has(c) && pos.has(id)).map((c) => (
+                <line key={`${id}-${c}`} x1={cx(id)} y1={cy(id) + R} x2={cx(c)} y2={cy(c) - R} strokeWidth={1.5} className="viz-anim stroke-line-strong" />
+              )),
+            )}
+            {tv.nodes.filter(([id]) => pos.has(id)).map(([id, val]) => {
+              const m = marks.get(key(id));
+              const pointed = placed.some((p) => p.id === id);
+              return (
+                <g key={id} className="viz-anim">
+                  <circle cx={cx(id)} cy={cy(id)} r={R} strokeWidth={1.5}
+                    className={m ? SVG_MARK[m] : pointed ? "fill-ptr/10 stroke-ptr" : "fill-raised stroke-line-strong"}>
+                    {m && <title>{MARK_LABEL[m] ?? m}</title>}
+                  </circle>
+                  <text x={cx(id)} y={cy(id) + 4} textAnchor="middle" className="fill-ink font-mono text-xs">{fmt(val, false)}</text>
+                </g>
+              );
+            })}
+            {placed.map((p) => {
+              const w = Math.max(18, p.label.length * 7 + 8);
+              const y0 = cy(p.id) - R - 4 - (p.level + 1) * LBL;
+              return (
+                <g key={p.label}>
+                  <rect x={cx(p.id) - w / 2} y={y0} width={w} height={LBL - 2} rx={3} className="fill-ptr" />
+                  <text x={cx(p.id)} y={y0 + LBL - 6} textAnchor="middle" className="fill-[#1a1200] font-mono text-[11px] font-bold">{p.label}</text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function StructView({ s }: { s: VizStruct }) {
   switch (s.kind) {
     case "array": return <ArrayView s={s} />;
@@ -366,6 +444,7 @@ export function StructView({ s }: { s: VizStruct }) {
     case "stack": return <StackView s={s} />;
     case "grid": return <GridView s={s} />;
     case "linked": return <LinkedView s={s} />;
+    case "tree": return <TreeView s={s} />;
     default: return null;
   }
 }

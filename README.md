@@ -41,15 +41,37 @@ npm run dev                               # http://localhost:5173
 npm run build && npm run test:e2e         # production build + Playwright end-to-end tests
 ```
 
-## Deploy (Cloudflare Pages, free)
+## Deploy (Cloudflare Workers, free)
 
-1. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, then pick this repository.
-2. Build settings:
-   - **Root directory:** `app`
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - Environment variable `NODE_VERSION` = `22`
-3. Save and deploy. Every push to the production branch redeploys.
+`app/wrangler.jsonc` serves the static build plus a tiny sync API (`app/worker/index.ts`, only `/api/*` runs code).
+
+1. **Workers & Pages → Create → Import a repository**, pick this repository. Build command `npm run build`,
+   deploy command `npx wrangler deploy`, path `app`. Every push to `main` redeploys. The first deploy creates the
+   KV namespace that stores synced progress.
+
+### Sign in with GitHub and cross-device sync (optional, ~3 minutes, free, no card)
+
+You sign in with your GitHub account; only the usernames in `ALLOWED_GITHUB_USERS` (`app/wrangler.jsonc`) get in.
+The Worker keeps a session in an HttpOnly cookie for 90 days and stores one JSON document per user in KV.
+Without these steps the app still works, with progress kept only in the browser.
+
+1. **Register a GitHub OAuth app:** github.com → Settings → Developer settings → OAuth Apps → **New OAuth App**.
+   - Application name: `Grinding`
+   - Homepage URL: your site, e.g. `https://grinding.<you>.workers.dev`
+   - Authorization callback URL: the same site + `/api/callback`, e.g. `https://grinding.<you>.workers.dev/api/callback`
+
+   Register, copy the **Client ID**, then **Generate a new client secret** and copy it.
+2. **Give them to the Worker:** Cloudflare → Workers & Pages → `grinding` → Settings → Variables and Secrets:
+   - `GITHUB_CLIENT_ID` = the Client ID (type: Text)
+   - `GITHUB_CLIENT_SECRET` = the client secret (type: **Secret**)
+
+   Deploy (or just save; variables apply right away).
+3. Open the site → **Settings → Sign in with GitHub**. Do this once on each device.
+
+Sync is offline-first: the app reads and writes IndexedDB, and uploads/merges with your account a few seconds after
+changes, when the tab regains focus, and when you come back online. Per problem, the newest change wins; attempts
+from all devices are combined. "Delete everything" in Settings deletes both the local and the account copy. Sign-in only reads your public
+GitHub profile (no repository access).
 
 The generated `content.json` is committed, so the build needs only Node and no Python.
 `app/public/_headers` sets security and caching headers; the page also carries a strict Content-Security-Policy (no third-party origins).

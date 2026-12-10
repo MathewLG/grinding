@@ -1,5 +1,17 @@
+import { useSyncState } from "../lib/sync";
 import type { ReactNode } from "react";
 import { href } from "../lib/router";
+
+/** A small dot beside Settings: green synced, pulsing while syncing, red when it failed. */
+function SyncDot() {
+  const s = useSyncState();
+  if (s.kind === "idle" || s.kind === "unavailable" || s.kind === "signed-out") return null;
+  const [cls, label] =
+    s.kind === "ok" ? ["bg-ok", `Synced as @${s.user}`]
+    : s.kind === "syncing" ? ["bg-accent animate-pulse", "Syncing…"]
+    : ["bg-bad", `Sync failed: ${s.message}`];
+  return <span role="img" aria-label={label} title={label} className={`inline-block h-2 w-2 rounded-full ${cls}`} />;
+}
 
 export function TopBar({ children }: { children?: ReactNode }) {
   return (
@@ -10,7 +22,10 @@ export function TopBar({ children }: { children?: ReactNode }) {
           Grinding
         </a>
         <div className="ml-auto flex items-center gap-1">{children}</div>
-        <a href={href.settings()} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">Settings</a>
+        <a href={href.settings()} className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">
+          <SyncDot />
+          Settings
+        </a>
       </div>
     </header>
   );
