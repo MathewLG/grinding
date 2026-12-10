@@ -123,7 +123,7 @@ class PythonClient {
     if (!problem.viz_code) return { error: "This problem has no visualization yet." };
     try {
       const json = await this.request(
-        { type: "viz", vizCode: problem.viz_code, solution: problem.solution, params: JSON.stringify(problem.spec.params), input: JSON.stringify(input) },
+        { type: "viz", vizCode: problem.viz_code, solution: problem.solution, params: JSON.stringify(problem.spec.params), input: JSON.stringify(input), returns: problem.spec.returns ?? "" },
         RUN_TIMEOUT_MS,
       );
       return JSON.parse(json);

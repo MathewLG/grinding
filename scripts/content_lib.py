@@ -129,7 +129,7 @@ def build_viz(meta: Dict[str, Any], spec: Dict[str, Any]) -> List[Dict[str, Any]
     ref = runner.load_entry(spec, files["solution"], "<reference>")
     out = []
     for item in viz_inputs(meta):
-        res = run_viz(files["viz"], files["solution"], spec["params"], item["input"])
+        res = run_viz(files["viz"], files["solution"], spec["params"], item["input"], spec.get("returns"))
         expected = runner.call(ref, spec, item["input"])
         if not runner.outputs_equal(spec, item["input"], expected, res["result"]):
             raise ValueError(f"{meta['id']}: viz result {res['result']} != reference {expected} for {item['label']}")

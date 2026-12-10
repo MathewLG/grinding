@@ -207,3 +207,22 @@ def test_read_counter_charges_concatenation():
     assert a + b == [1, 2, 3] and c.reads == 3
     c.reads = 0
     assert [0] + a == [0, 1, 2] and c.reads == 2
+
+
+def test_linked_viz_snapshots_next_pointers_and_node_pointers():
+    from harness.structures import ListNode, list_to_linked
+    from harness.viz import Viz
+    head = list_to_linked([1, 2, 3])
+    nodes = [head, head.next, head.next.next]
+    v = Viz()
+    v.linked("list", nodes)
+    head.next.next = head  # 2 -> 1 (a backward link)
+    v.step(at="x", say="s", pointers={"list": {"curr": nodes[1], "prev": None}}, marks={"list": {nodes[2]: "done"}})
+    st = v.frames[0]["structs"][0]
+    assert st["value"] == [[1, 1], [2, 0], [3, None]]
+    assert st["pointers"] == {"curr": 1, "prev": -1} and st["marks"] == [[2, "done"]]
+    stray = ListNode(9)
+    head.next = stray
+    import pytest
+    with pytest.raises(Exception):
+        v.step(at="x", say="s")

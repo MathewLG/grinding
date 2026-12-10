@@ -1,0 +1,212 @@
+id: merge-two-sorted-lists
+title: Merge Two Sorted Lists
+difficulty: easy
+pattern: linked-list
+subpattern: dummy head + tail pointer
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/merge-two-sorted-lists/
+
+statement: |
+  You get the heads of two linked lists, `list1` and `list2`, each sorted in non-decreasing order.
+  Combine them into **one sorted list** by relinking their nodes (no new value nodes needed), and return its head.
+
+  Tests write a list as its values in order: `[1, 3, 5]` means 1 → 3 → 5 → None.
+examples:
+  - input: {list1: [1, 3, 5], list2: [2, 3, 8]}
+    output: [1, 2, 3, 3, 5, 8]
+    explanation: "Repeatedly take the smaller of the two front nodes: 1, 2, 3, 3, 5, then list1 is used up and 8 follows."
+  - input: {list1: [], list2: [4]}
+    output: [4]
+    explanation: "Merging with an empty list gives the other list unchanged."
+constraints:
+  - "0 ≤ length of each list ≤ 5000"
+  - "-100 ≤ Node.val ≤ 100"
+  - "Both lists are sorted in non-decreasing order."
+
+signature:
+  fn: mergeTwoLists
+  params: [{name: list1, type: "Optional[ListNode]"}, {name: list2, type: "Optional[ListNode]"}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  Two **sorted** sequences to combine: the next output is always one of the two fronts. Build the result by
+  appending to a `tail` pointer, and start from a **dummy node** so the first append isn't a special case.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "It's relinking nodes with a dummy head and a tail pointer, the core linked-list building pattern."}
+  - {pattern: two-pointers, why: "There are two front pointers, like merging arrays, but the real work is relinking nodes; this belongs with linked lists."}
+  - {pattern: heap, why: "A heap merges k lists. For two, comparing the two fronts directly is simpler and O(1) per step."}
+  - {pattern: arrays-hashing, why: "Copying into an array and sorting is O(n log n) and ignores that both inputs are already sorted."}
+
+approach_quiz:
+  - question: "What is the dummy node for?"
+    options:
+      - {text: "It gives `tail` a node to start from, so the first real node is attached like every other", correct: true, why: "Without it you'd need an `if head is None` branch for the very first node. The answer is dummy.next."}
+      - {text: "It stores the smallest value", why: "Its value is never used."}
+      - {text: "It marks the end of the list", why: "None marks the end. The dummy sits in front."}
+  - question: "When one list runs out, what do you do with the other?"
+    options:
+      - {text: "Link its remaining nodes in one step: tail.next = list1 or list2", correct: true, why: "They're already sorted and all ≥ what's been merged, so no more comparisons are needed."}
+      - {text: "Copy its nodes one by one", why: "That works but is unnecessary: the rest is already a correctly linked, sorted chain."}
+      - {text: "Nothing: they're already attached", why: "They aren't. Forgetting this drops the tail of the longer list."}
+
+lesson:
+  intuition: |
+    Merge [1, 3, 5] and [2, 3, 8] by hand: compare the fronts, 1 vs 2, take 1. Then 3 vs 2, take 2. Then 3 vs 3,
+    take either. You only ever look at **the two front nodes**, because each list is sorted: nothing behind a front
+    can be smaller than it. The output is built left to right, so keep a pointer to its last node and append there.
+  brute_force: |
+    Insert each node of list2 into list1 at the right place, walking list1 from the start every time.
+
+    {{brute}}
+  bottleneck: |
+    Each insertion rescans list1 from the front: up to **n · m steps**, 12.5 million for two 5,000-node lists
+    with interleaved values. But list2 is sorted too: the next insertion point is never before the previous one.
+    Walking both lists once, side by side, is enough.
+  key_insight: |
+    Keep two fronts and one `tail`. Link the smaller front after `tail`, advance that list, advance `tail`.
+    A **dummy** node in front of the result means `tail` always exists, so there's no special case for the first
+    node. When either list runs out, the other's remainder is already sorted: attach it whole.
+  optimal: |
+    {{solution}}
+
+    - `<=` takes from list1 on ties. Either choice is correct; this one keeps equal values in their original order.
+    - `list1 or list2` is whichever list still has nodes (or None if both are empty).
+    - Return `dummy.next`: the dummy itself isn't part of the answer.
+  invariant: |
+    **`dummy.next … tail` is a sorted list of every node taken so far, and each is ≤ both current fronts.** Taking
+    the smaller front keeps this true. When one list is empty, the other's nodes are all ≥ tail and sorted, so
+    attaching them completes the merge.
+  complexity: |
+    - **Time O(n + m):** each loop step moves one node into the result.
+    - **Space O(1):** the nodes are relinked; only the dummy and a few pointers are new.
+  edge_cases: |
+    - **One or both lists empty:** the loop is skipped and `tail.next = list1 or list2` returns the other (or None).
+    - **Equal values across lists:** taken one at a time, in either order.
+    - **One list entirely smaller:** it's used up first, then the other is attached in one step.
+
+hints:
+  - "You only ever need to compare the two front nodes. Why?"
+  - "Build the result by appending at a `tail` pointer. A dummy node in front saves you a special case for the first node."
+  - "While both lists have nodes, link the smaller front after tail and advance. Then attach whatever remains: tail.next = list1 or list2."
+pseudocode: |
+  ```
+  dummy = new node; tail = dummy
+  while list1 and list2:
+    take the smaller front, link it at tail.next, advance that list
+    tail = tail.next
+  tail.next = list1 or list2
+  return dummy.next
+  ```
+scaffold: |
+  class Solution:
+      def mergeTwoLists(self, list1: Optional[ListNode], list2: Optional[ListNode]) -> Optional[ListNode]:
+          dummy = ListNode()
+          tail = dummy
+          while list1 and list2:
+              if list1.val <= list2.val:
+                  tail.next = list1
+                  list1 = list1.next
+              else:
+                  tail.next = list2
+                  list2 = list2.next
+              tail = ___
+          tail.next = ___
+          return ___
+scaffold_answers: ["tail.next", "list1 or list2", "dummy.next"]
+
+walkthrough:
+  - title: "Dummy head and a tail pointer"
+    explain: "The dummy gives `tail` something to start from; the real result will begin at dummy.next."
+    code: |
+      class Solution:
+          def mergeTwoLists(self, list1: Optional[ListNode], list2: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode()  # placeholder in front of the result, so the first node isn't a special case
+              tail = dummy
+  - title: "Take the smaller front"
+    explain: "Compare the two fronts, link the smaller one after tail, and advance that list and tail."
+    code: |
+      class Solution:
+          def mergeTwoLists(self, list1: Optional[ListNode], list2: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode()  # placeholder in front of the result, so the first node isn't a special case
+              tail = dummy
+              while list1 and list2:
+                  if list1.val <= list2.val:
+                      tail.next = list1  # take the smaller head
+                      list1 = list1.next
+                  else:
+                      tail.next = list2
+                      list2 = list2.next
+                  tail = tail.next
+  - title: "Attach the rest"
+    explain: "One list ran out. The other's remainder is sorted and ≥ everything merged, so link it whole."
+    code: |
+      class Solution:
+          def mergeTwoLists(self, list1: Optional[ListNode], list2: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode()  # placeholder in front of the result, so the first node isn't a special case
+              tail = dummy
+              while list1 and list2:
+                  if list1.val <= list2.val:
+                      tail.next = list1  # take the smaller head
+                      list1 = list1.next
+                  else:
+                      tail.next = list2
+                      list2 = list2.next
+                  tail = tail.next
+              tail.next = list1 or list2  # one list is used up; the other is already sorted
+              return dummy.next
+
+complexity:
+  solution: {time: "O(n + m)", space: "O(1)"}
+  brute: {time: "O(n · m)", space: "O(1)"}
+
+faq:
+  - q: "Is there a recursive version?"
+    a: "Yes: return the smaller head after setting its next to the merge of the rest. It's short, but uses O(n + m) stack and can hit Python's recursion limit on long lists."
+  - q: "Do I have to reuse the nodes?"
+    a: "Reusing them is what's asked and uses O(1) space. Creating new nodes also gives a correct list, using O(n + m) extra space."
+  - q: "Why not build a Python list and sort it?"
+    a: "It's O((n + m) log(n + m)) and ignores that the inputs are sorted, which is the whole point of the problem."
+follow_ups:
+  - q: "Merge k sorted lists."
+    a: "Keep the k fronts in a min-heap and pop the smallest each time: O(N log k) (Merge K Sorted Lists)."
+  - q: "Sort a linked list."
+    a: "Merge sort: split at the middle with slow/fast pointers, sort both halves, merge them with this function."
+key_points:
+  - "Only the two fronts can be next."
+  - "Dummy head + tail pointer: no special case for the first node."
+  - "When one list ends, attach the other's rest in one step."
+  - "Return dummy.next."
+
+tests:
+  - {input: {list1: [1, 3, 5], list2: [2, 3, 8]}, tags: [basic, leftover], visible: true}
+  - {input: {list1: [], list2: [4]}, tags: [empty, leftover], visible: true}
+  - {input: {list1: [], list2: []}, tags: [empty], visible: true}
+  - {input: {list1: [1, 2, 3], list2: [7, 8, 9]}, tags: [leftover, disjoint]}
+  - {input: {list1: [5], list2: [1, 2, 6]}, tags: [basic, leftover]}
+  - {input: {list1: [2, 2, 2], list2: [2, 2]}, tags: [duplicates]}
+  - {input: {list1: [-5, 0, 10, 20], list2: [-7, 1, 2, 30, 40]}, tags: [basic, leftover]}
+  - {generated: {n: 8000, seed: 2, perf: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {list1: [1, 3, 5], list2: [2, 3, 8]}}
+  - {label: "One list runs out early", input: {list1: [4, 9], list2: [1, 2, 3, 5]}}
+
+common_mistakes:
+  - id: no-leftover
+    file: mutants/no_leftover.py
+    tags: [leftover]
+    message: "When one list runs out you stop, so **the rest of the other list is dropped**: merging [1, 3, 5] with [2, 3, 8] loses the 8."
+    fix_hint: "After the loop, attach the remainder: tail.next = list1 or list2."
+  - id: return-dummy
+    file: mutants/return_dummy.py
+    tags: [basic, empty]
+    message: "You return the **dummy node itself**, so the answer starts with an extra 0."
+    fix_hint: "Return dummy.next."
+  - id: no-tail-advance
+    file: mutants/no_tail_advance.py
+    tags: [basic]
+    message: "`tail` never moves, so each new node **replaces** the previous one at dummy.next instead of following it."
+    fix_hint: "After linking a node, move tail forward: tail = tail.next."

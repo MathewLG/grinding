@@ -4,7 +4,7 @@
 type InMsg =
   | { type: "init"; base: string; harness: Record<string, string> }
   | { type: "run"; id: number; spec: string; code: string; mode: string; custom: string }
-  | { type: "viz"; id: number; vizCode: string; solution: string; params: string; input: string }
+  | { type: "viz"; id: number; vizCode: string; solution: string; params: string; input: string; returns: string }
   | { type: "shrink"; id: number; spec: string; code: string };
 
 interface PyodideLike {
@@ -56,7 +56,7 @@ self.onmessage = async (event: MessageEvent<InMsg>) => {
       post({ type: "result", id: msg.id, json });
     } else if (msg.type === "viz") {
       if (!vizJson) throw new Error("Python is not ready yet");
-      post({ type: "result", id: msg.id, json: vizJson(msg.vizCode, msg.solution, msg.params, msg.input) });
+      post({ type: "result", id: msg.id, json: vizJson(msg.vizCode, msg.solution, msg.params, msg.input, msg.returns) });
     } else if (msg.type === "shrink") {
       if (!shrinkJson) throw new Error("Python is not ready yet");
       post({ type: "result", id: msg.id, json: shrinkJson(msg.spec, msg.code) });

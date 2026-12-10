@@ -33,15 +33,16 @@ def list_to_linked(values: Optional[List[Any]]) -> Optional[ListNode]:
     return dummy.next
 
 
-def linked_to_list(head: Optional[ListNode], limit: int = 10_000) -> List[Any]:
+def linked_to_list(head: Optional[ListNode]) -> List[Any]:
     out = []
-    seen = 0
+    seen = set()
     while head is not None:
+        if id(head) in seen:
+            raise ValueError(f"The returned linked list has a cycle: the node with value {head.val!r} is reached twice "
+                             "(some node's .next points back into the list)")
+        seen.add(id(head))
         out.append(head.val)
         head = head.next
-        seen += 1
-        if seen > limit:
-            raise ValueError("Linked list looks cyclic (more than 10,000 nodes)")
     return out
 
 
@@ -102,8 +103,11 @@ def deserialize(value: Any, type_str: str) -> Any:
     return value
 
 
-def serialize(value: Any) -> Any:
-    """Python object -> JSON-friendly value (used for actual outputs)."""
+def serialize(value: Any, type_str: Optional[str] = None) -> Any:
+    """Python object -> JSON-friendly value (used for actual outputs). With the declared return type, an empty
+    linked list or tree (None) becomes []."""
+    if value is None and type_str and _base(type_str) in ("ListNode", "TreeNode"):
+        return []
     if isinstance(value, ListNode):
         return linked_to_list(value)
     if isinstance(value, TreeNode):

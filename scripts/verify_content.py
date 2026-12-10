@@ -89,7 +89,7 @@ def check_problem(meta) -> list[str]:
                 for k in range(60):
                     raw = runner.generate_input(files["gen"], {**(meta.get("small_inputs") or {}),
                                                               "n": rng.randint(2, 7), "seed": k})
-                    out = run_viz(files["viz"], files["solution"], spec["params"], raw)
+                    out = run_viz(files["viz"], files["solution"], spec["params"], raw, spec.get("returns"))
                     exp = runner.call(ref, spec, raw)
                     if not runner.outputs_equal(spec, raw, exp, out["result"]):
                         errs.append(f"viz disagrees with reference on {raw}: {out['result']} vs {exp}")

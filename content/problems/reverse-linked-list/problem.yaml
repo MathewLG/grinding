@@ -1,0 +1,182 @@
+id: reverse-linked-list
+title: Reverse Linked List
+difficulty: easy
+pattern: linked-list
+subpattern: pointer reversal
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/reverse-linked-list/
+
+statement: |
+  You get the `head` of a singly linked list. Reverse the list **in place** and return the new head.
+
+  Each node is a `ListNode` with a value `val` and a pointer `next` to the following node (`None` at the end).
+  Tests write a list as its values in order: `[1, 2, 3]` means 1 → 2 → 3 → None.
+examples:
+  - input: {head: [1, 2, 3, 4]}
+    output: [4, 3, 2, 1]
+    explanation: "Every arrow flips direction: 4 → 3 → 2 → 1 → None. The old tail (4) is the new head."
+  - input: {head: []}
+    output: []
+    explanation: "An empty list reversed is still empty: return None."
+constraints:
+  - "0 ≤ number of nodes ≤ 5000"
+  - "-5000 ≤ Node.val ≤ 5000"
+
+signature:
+  fn: reverseList
+  params: [{name: head, type: "Optional[ListNode]"}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  Linked-list problems are about **rewiring `next` pointers without losing your place**. To reverse, each node's
+  arrow must point to the node before it, so you need to remember the previous node, and save the next one before
+  you overwrite the link.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "It's the core linked-list skill: walk with prev/curr pointers and rewire each next."}
+  - {pattern: stack, why: "Pushing every node and popping them works, but it uses O(n) extra space for something pointers do in O(1)."}
+  - {pattern: two-pointers, why: "prev and curr are two pointers, but they move together; nothing converges or slides like in two-pointer problems."}
+  - {pattern: arrays-hashing, why: "Copying values into an array and back ignores the point: rewire the nodes in place."}
+
+approach_quiz:
+  - question: "Why must you save curr.next before setting curr.next = prev?"
+    options:
+      - {text: "After the assignment, curr.next no longer leads to the rest of the list", correct: true, why: "curr.next was the only reference to the remaining nodes. Overwrite it first and they're unreachable."}
+      - {text: "Python requires it", why: "Python lets you overwrite it; you'd just lose the rest of the list."}
+      - {text: "To make it faster", why: "It's about correctness, not speed."}
+  - question: "When the loop ends, which node is the new head?"
+    options:
+      - {text: "prev", correct: true, why: "curr has fallen off the end (None), and prev is the last node visited: the old tail."}
+      - {text: "curr", why: "curr is None when the loop stops."}
+      - {text: "head", why: "The old head is now the tail; its next is None."}
+
+lesson:
+  intuition: |
+    Take 1 → 2 → 3 → None. Reversed, it's 3 → 2 → 1 → None. The nodes don't move: **only the arrows flip**.
+    Node 1 must point to None, node 2 to node 1, node 3 to node 2. So when you're at a node, you need to know the
+    node *before* it (`prev`), which a singly linked list doesn't give you; you have to carry it along.
+  brute_force: |
+    Repeatedly walk to the end of the list, detach the last node, and append it to a new list.
+
+    {{brute}}
+  bottleneck: |
+    Each detach walks the whole remaining list: n + (n − 1) + … + 1 ≈ **n²/2 steps**, about 12.5 million for
+    5,000 nodes. But every node is visited many times just to find its predecessor, which we passed a moment ago.
+  key_insight: |
+    Walk the list once and remember where you came from. At each node `curr`: **save** `nxt = curr.next`,
+    **flip** `curr.next = prev`, then **advance** `prev, curr = curr, nxt`. Everything behind `curr` is already
+    reversed, with `prev` as its head; everything from `curr` on is untouched.
+  optimal: |
+    {{solution}}
+
+    - The order of the three lines matters: save before flip, flip before advance.
+    - `prev` starts as None, which is exactly what the old head's next must become.
+    - An empty list skips the loop and returns None.
+  invariant: |
+    **At the top of the loop, `prev` heads the reversed list of every node before `curr`, and `curr` heads the
+    untouched rest.** One iteration moves one node from the second list to the front of the first. When `curr` is
+    None, the first list holds every node in reverse.
+  complexity: |
+    - **Time O(n):** each node is visited once, with three pointer assignments.
+    - **Space O(1):** just three pointers. (The recursive version uses O(n) call stack.)
+  edge_cases: |
+    - **Empty list:** return None.
+    - **One node:** its next becomes None (it already was); return it.
+    - **Two nodes:** the classic place to catch a forgotten `head.next = None`, which leaves a 2-cycle.
+
+hints:
+  - "Draw 1 → 2 → 3 and flip the arrows by hand. What do you need to know at each node?"
+  - "Keep `prev` (the reversed part) and `curr` (the node you're on). What do you lose when you set curr.next = prev?"
+  - "Loop: nxt = curr.next; curr.next = prev; prev, curr = curr, nxt. Return prev."
+pseudocode: |
+  ```
+  prev, curr = None, head
+  while curr:
+    nxt = curr.next
+    curr.next = prev
+    prev, curr = curr, nxt
+  return prev
+  ```
+scaffold: |
+  class Solution:
+      def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+          prev, curr = None, head
+          while curr:
+              nxt = ___
+              curr.next = ___
+              prev, curr = ___
+          return ___
+scaffold_answers: ["curr.next", "prev", "curr, nxt", "prev"]
+
+walkthrough:
+  - title: "Two pointers: done and to do"
+    explain: "`prev` heads the reversed part (empty at first); `curr` is the next node to flip."
+    code: |
+      class Solution:
+          def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              prev, curr = None, head
+  - title: "Save, flip, advance"
+    explain: "Save the rest of the list, point this node backwards, then move both pointers one step. Return prev."
+    code: |
+      class Solution:
+          def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+              prev, curr = None, head
+              while curr:
+                  nxt = curr.next  # save the rest of the list before breaking the link
+                  curr.next = prev  # point this node backwards
+                  prev, curr = curr, nxt  # step both pointers forward
+              return prev  # the old tail is the new head
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "What does the recursive version look like?"
+    a: "`if not head or not head.next: return head`; `new_head = self.reverseList(head.next)`; `head.next.next = head`; `head.next = None`; `return new_head`. It's elegant but uses O(n) stack and can hit Python's recursion limit around 1000 nodes."
+  - q: "Can I swap values instead of nodes?"
+    a: "Collecting values and writing them back reversed works, but uses O(n) space and interviewers want pointer manipulation."
+  - q: "Why `prev, curr = curr, nxt` on one line?"
+    a: "Python evaluates the right side first, so both get their new values at once. Two separate lines in that order (prev = curr, then curr = nxt) also work."
+follow_ups:
+  - q: "Reverse only the nodes from position left to right."
+    a: "Walk to the node before `left`, reverse right − left + 1 nodes with the same loop, then reconnect both ends (Reverse Linked List II)."
+  - q: "Reverse in groups of k."
+    a: "Repeat the same loop on each k-node block and stitch the blocks together (Reverse Nodes in K-Group)."
+key_points:
+  - "Only the arrows change; carry `prev` because a node can't see its predecessor."
+  - "Save next, flip, advance: in that order."
+  - "Return prev: curr is None at the end."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {head: [1, 2, 3, 4]}, tags: [basic], visible: true}
+  - {input: {head: []}, tags: [empty], visible: true}
+  - {input: {head: [7]}, tags: [single], visible: true}
+  - {input: {head: [1, 2]}, tags: [two]}
+  - {input: {head: [5, 5, 3, 5]}, tags: [basic, duplicates]}
+  - {input: {head: [-1, 0, 1, -2, 2, 9, 8]}, tags: [basic]}
+  - {generated: {n: 4000, seed: 3, lo: -5000, hi: 5000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [1, 2, 3, 4]}}
+  - {label: "Two nodes", input: {head: [8, 9]}}
+
+common_mistakes:
+  - id: no-save
+    file: mutants/no_save.py
+    tags: [basic, two]
+    message: "After `curr.next = prev`, you move on with `curr = curr.next`, but curr.next **now points backwards**, so the loop stops after one node and the rest of the list is lost."
+    fix_hint: "Save `nxt = curr.next` before flipping, then advance with curr = nxt."
+  - id: return-curr
+    file: mutants/return_curr.py
+    tags: [basic, single]
+    message: "You return `curr`, but the loop only ends when curr is **None**. The new head is `prev`."
+    fix_hint: "Return prev."
+  - id: head-keeps-next
+    file: mutants/head_keeps_next.py
+    tags: [two, basic]
+    message: "The old head keeps pointing at the second node, so the first two nodes **point at each other**: a cycle. Starting with prev = head skips setting head.next = None."
+    fix_hint: "Start with prev = None and curr = head so the old head's next becomes None."

@@ -70,6 +70,42 @@ class Viz:
         every 3 rows/columns (e.g. Sudoku boxes)."""
         return self._register("grid", name, obj, blocks=blocks, **opts)
 
+    def linked(self, name: str, nodes: Any, rows: Any = None, **opts: Any) -> Any:
+        """Linked-list nodes (any objects with .val and .next), drawn as boxes with arrows for `next`. `nodes` is a
+        list you may append to (e.g. a dummy node); every node a `next` can reach must be in it. Optional `rows`
+        (a list or dict node -> row) lays several lists out on separate rows. Pointers and marks may name nodes
+        directly: pointers={"list": {"curr": node, "prev": None}}."""
+        return self._register("linked", name, nodes, rows=rows, **opts)
+
+    def _linked_snapshot(self, s: Dict[str, Any], pointers: Optional[Dict[str, Any]],
+                         marks: Optional[Dict[Any, str]]) -> Dict[str, Any]:
+        nodes = list(s["obj"])
+        index = {id(n): i for i, n in enumerate(nodes)}
+        value = []
+        for n in nodes:
+            nxt = getattr(n, "next", None)
+            if nxt is not None and id(nxt) not in index:
+                raise VizError(f"{s['name']}: a node's next points to a node that isn't registered")
+            value.append([_jsonable(n.val), None if nxt is None else index[id(nxt)]])
+        entry: Dict[str, Any] = {"value": value}
+        rows = s["opts"].get("rows")
+        if rows is not None:
+            entry["rows"] = [rows.get(id(n), 0) if isinstance(rows, dict) else rows[i] for i, n in enumerate(nodes)]
+
+        def at(x: Any) -> int:
+            if x is None:
+                return -1
+            if isinstance(x, int):
+                return x
+            if id(x) not in index:
+                raise VizError(f"{s['name']}: pointer to an unregistered node")
+            return index[id(x)]
+        if pointers:
+            entry["pointers"] = {k: at(x) for k, x in pointers.items()}
+        if marks:
+            entry["marks"] = [[at(k), m] for k, m in marks.items()]
+        return entry
+
     # -- frames -------------------------------------------------------------------------------
     def step(self, at: str, say: str, pointers: Optional[Dict[str, Dict[str, int]]] = None,
              marks: Optional[Dict[str, Dict[Any, str]]] = None,
@@ -81,6 +117,10 @@ class Viz:
         for s in self.structs:
             name = s["name"]
             value = s["obj"]
+            if s["kind"] == "linked":
+                structs.append({"name": name, "kind": "linked",
+                                **self._linked_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
+                continue
             entry: Dict[str, Any] = {"name": name, "kind": s["kind"], "value": _jsonable(
                 list(value) if isinstance(value, str) else copy.copy(value))}
             if s["kind"] == "grid":
@@ -117,20 +157,23 @@ def resolve_lines(frames: List[Dict[str, Any]], solution_code: str) -> List[Dict
     return frames
 
 
-def run_viz(viz_code: str, solution_code: str, params: List[Dict[str, str]], raw_input: Dict[str, Any]) -> Dict:
+def run_viz(viz_code: str, solution_code: str, params: List[Dict[str, str]], raw_input: Dict[str, Any],
+            returns: Optional[str] = None) -> Dict:
     from .structures import deserialize, serialize
 
-    ns: Dict[str, Any] = {"__name__": "viz"}
+    from .runner import base_namespace
+
+    ns: Dict[str, Any] = {**base_namespace(), "__name__": "viz"}
     exec(compile(viz_code, "<viz>", "exec"), ns)
     v = Viz()
     args = [deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in params]
     result = ns["visualize"](v, *args)
-    return {"frames": resolve_lines(v.frames, solution_code), "result": serialize(result)}
+    return {"frames": resolve_lines(v.frames, solution_code), "result": serialize(result, returns)}
 
 
-def run_viz_json(viz_code: str, solution_code: str, params_json: str, input_json: str) -> str:
+def run_viz_json(viz_code: str, solution_code: str, params_json: str, input_json: str, returns: str = "") -> str:
     import json
     try:
-        return json.dumps(run_viz(viz_code, solution_code, json.loads(params_json), json.loads(input_json)))
+        return json.dumps(run_viz(viz_code, solution_code, json.loads(params_json), json.loads(input_json), returns or None))
     except BaseException as exc:  # noqa: BLE001
         return json.dumps({"error": f"{type(exc).__name__}: {exc}"})

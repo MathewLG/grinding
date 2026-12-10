@@ -236,6 +236,115 @@ export function GridView({ s }: { s: VizStruct }) {
   );
 }
 
+const SVG_MARK: Record<string, string> = {
+  match: "fill-ok/20 stroke-ok", hit: "fill-ok/20 stroke-ok", mismatch: "fill-bad/20 stroke-bad", miss: "fill-bad/15 stroke-bad",
+  insert: "fill-accent/20 stroke-accent", push: "fill-accent/20 stroke-accent", active: "fill-ptr/15 stroke-ptr",
+  skip: "fill-transparent stroke-line opacity-50", done: "fill-raised stroke-line-strong opacity-70",
+};
+
+export function LinkedView({ s }: { s: VizStruct }) {
+  const nodes = (s.value as [unknown, number | null][]) ?? [];
+  const marks = marksMap(s);
+  const rowOf = (i: number) => s.rows?.[i] ?? 0;
+  const NW = 44, NH = 34, STEP = 76, ARC = 46, LBL = 17;
+  // Column of each node within its row, in registration order.
+  const col: number[] = [];
+  const perRow = new Map<number, number>();
+  nodes.forEach((_, i) => { const r = rowOf(i); col.push(perRow.get(r) ?? 0); perRow.set(r, (perRow.get(r) ?? 0) + 1); });
+  const rowIds = [...new Set(nodes.map((_, i) => rowOf(i)))].sort((a, b) => a - b);
+  if (rowIds.length === 0) rowIds.push(0);
+  const rowIndex = new Map(rowIds.map((r, k) => [r, k]));
+  const pointers = Object.entries(s.pointers ?? {});
+  const nullCol = perRow.get(rowIds[0]) ?? 0;
+  const slot = (idx: number) => (idx < 0 ? { r: 0, c: nullCol } : { r: rowIndex.get(rowOf(idx)) ?? 0, c: col[idx] });
+  const levels = new Map<string, number>();
+  const placed = pointers.map(([label, idx]) => {
+    const { r, c } = slot(idx);
+    const k = `${r}:${c}`;
+    const level = levels.get(k) ?? 0;
+    levels.set(k, level + 1);
+    return { label, r, c, level };
+  });
+  const maxLevel = Math.max(1, ...placed.map((p) => p.level + 1));
+  const PTR = maxLevel * LBL + 8;
+  const ROW_H = PTR + NH + ARC;
+  const x = (c: number) => 4 + c * STEP;
+  const yTop = (r: number) => r * ROW_H + PTR;
+  const maxCols = Math.max(nullCol + 1, ...[...perRow.values()]);
+  const width = x(maxCols) + 10;
+  const height = rowIds.length * ROW_H - ARC + 34;
+  const showNull = placed.some((p) => pointers.find(([l]) => l === p.label)?.[1] === -1);
+  const arrows = nodes.map(([, next], i) => {
+    const r = rowIndex.get(rowOf(i)) ?? 0, xi = x(col[i]), yi = yTop(r);
+    if (next === null || next === undefined) {
+      return (
+        <g key={i} className="text-faint">
+          <line x1={xi + NW} y1={yi + NH / 2} x2={xi + NW + 12} y2={yi + NH / 2} stroke="currentColor" strokeWidth={1.5} />
+          <text x={xi + NW + 20} y={yi + NH / 2 + 4} textAnchor="middle" className="fill-faint font-mono text-[11px]">∅</text>
+        </g>
+      );
+    }
+    const rj = rowIndex.get(rowOf(next)) ?? 0, xj = x(col[next]), yj = yTop(rj);
+    let d: string;
+    if (rj === r && col[next] === col[i] + 1) d = `M ${xi + NW} ${yi + NH / 2} L ${xj - 3} ${yj + NH / 2}`;
+    else if (rj === r) {
+      const h = Math.min(ARC - 8, 14 + 7 * Math.abs(col[next] - col[i]));
+      const a = xi + NW / 2 + (col[next] > col[i] ? 6 : -6), b = xj + NW / 2 + (col[next] > col[i] ? -6 : 6);
+      d = `M ${a} ${yi + NH} C ${a} ${yi + NH + h}, ${b} ${yi + NH + h}, ${b} ${yj + NH + 3}`;
+    } else {
+      const down = rj > r;
+      d = `M ${xi + NW / 2} ${down ? yi + NH : yi} L ${xj + NW / 2} ${down ? yj - 3 : yj + NH + 3}`;
+    }
+    const back = rj === r && col[next] <= col[i];
+    return <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} markerEnd={`url(#ah-${s.name})`} className={back ? "text-ptr" : "text-muted"} />;
+  });
+  return (
+    <div>
+      <Title s={s} extra="linked list" />
+      <div className="overflow-x-auto scrollbar-thin pb-1">
+        {nodes.length === 0 && !showNull ? (
+          <div className="flex h-11 items-center px-2 text-xs italic text-faint">empty</div>
+        ) : (
+          <svg width={width} height={height} role="img" aria-label={`${s.name}: linked list`}>
+            <defs>
+              <marker id={`ah-${s.name}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+              </marker>
+            </defs>
+            {arrows}
+            {nodes.map(([val], i) => {
+              const r = rowIndex.get(rowOf(i)) ?? 0, m = marks.get(key(i));
+              const pointed = placed.some((p) => p.r === r && p.c === col[i]);
+              return (
+                <g key={i} className="viz-anim">
+                  <rect x={x(col[i])} y={yTop(r)} width={NW} height={NH} rx={6} strokeWidth={1.5}
+                    className={m ? SVG_MARK[m] : pointed ? "fill-ptr/10 stroke-ptr" : "fill-raised stroke-line-strong"}>
+                    {m && <title>{MARK_LABEL[m] ?? m}</title>}
+                  </rect>
+                  <text x={x(col[i]) + NW / 2} y={yTop(r) + NH / 2 + 5} textAnchor="middle" className="fill-ink font-mono text-sm">{fmt(val, false)}</text>
+                </g>
+              );
+            })}
+            {showNull && (
+              <text x={x(nullCol) + NW / 2} y={yTop(0) + NH / 2 + 5} textAnchor="middle" className="fill-faint font-mono text-xs">None</text>
+            )}
+            {placed.map((p) => {
+              const w = Math.max(18, p.label.length * 7 + 8);
+              const cx0 = x(p.c) + NW / 2, y0 = p.r * ROW_H + PTR - 6 - (p.level + 1) * LBL;
+              return (
+                <g key={p.label}>
+                  <rect x={cx0 - w / 2} y={y0} width={w} height={LBL - 2} rx={3} className="fill-ptr" />
+                  <text x={cx0} y={y0 + LBL - 6} textAnchor="middle" className="fill-[#1a1200] font-mono text-[11px] font-bold">{p.label}</text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function StructView({ s }: { s: VizStruct }) {
   switch (s.kind) {
     case "array": return <ArrayView s={s} />;
@@ -243,6 +352,7 @@ export function StructView({ s }: { s: VizStruct }) {
     case "set": return <SetView s={s} />;
     case "stack": return <StackView s={s} />;
     case "grid": return <GridView s={s} />;
+    case "linked": return <LinkedView s={s} />;
     default: return null;
   }
 }

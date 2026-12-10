@@ -136,7 +136,7 @@ def call(func: Callable, spec: Dict, raw_input: Dict[str, Any], clock: Optional[
     if mutated:
         idx = [p["name"] for p in spec["params"]].index(mutated)
         out = args[idx]
-    return serialize(out)
+    return serialize(out, spec.get("returns"))
 
 
 def outputs_equal(spec: Dict, raw_input: Dict, expected: Any, actual: Any) -> bool:
