@@ -369,7 +369,7 @@ function SplitPane({ left, right }: { left: React.ReactNode; right: React.ReactN
   return (
     <div ref={box} className="flex min-h-0 flex-1">
       <div style={{ width: `${pct}%` }} className="min-w-0">{left}</div>
-      <div role="separator" aria-orientation="vertical" aria-label="Resize panes" tabIndex={0} onPointerDown={drag}
+      <div role="separator" aria-orientation="vertical" aria-label="Resize panes" aria-valuenow={Math.round(pct)} aria-valuemin={28} aria-valuemax={70} tabIndex={0} onPointerDown={drag}
         onKeyDown={(e) => { if (e.key === "ArrowLeft") setPct((p) => Math.max(28, p - 2)); if (e.key === "ArrowRight") setPct((p) => Math.min(70, p + 2)); }}
         className="w-1.5 shrink-0 cursor-col-resize bg-line/60 transition-colors hover:bg-accent/60" />
       <div className="min-w-0 flex-1">{right}</div>

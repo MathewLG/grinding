@@ -42,11 +42,11 @@ export function DiagramPlayer({ c, catalog, frames, label }: { c: Case; catalog:
         <InlineMarkdown text={f.say} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" aria-label="Previous step" onClick={() => { setPlaying(false); setI(Math.max(0, i - 1)); }} disabled={i === 0}>◀ Prev</Button>
+        <Button variant="secondary" onClick={() => { setPlaying(false); setI(Math.max(0, i - 1)); }} disabled={i === 0}><span aria-hidden="true">◀ </span>Prev<span className="sr-only">ious step</span></Button>
         <Button variant="primary" className="min-w-[5.5rem]" onClick={() => { if (i >= last) setI(0); setPlaying((p) => !p); }}>
           {playing ? "❚❚ Pause" : i >= last ? "↺ Replay" : "▶ Play"}
         </Button>
-        <Button variant="secondary" aria-label="Next step" onClick={() => { setPlaying(false); setI(Math.min(last, i + 1)); }} disabled={i >= last}>Next ▶</Button>
+        <Button variant="secondary" onClick={() => { setPlaying(false); setI(Math.min(last, i + 1)); }} disabled={i >= last}>Next<span className="sr-only"> step</span><span aria-hidden="true"> ▶</span></Button>
         <input type="range" min={0} max={last} value={i} aria-label="Scrub steps" onChange={(e) => { setPlaying(false); setI(Number(e.target.value)); }}
           className="mx-1 min-w-24 flex-1 accent-sky-400" />
       </div>

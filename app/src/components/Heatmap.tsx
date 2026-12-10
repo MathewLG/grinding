@@ -24,15 +24,15 @@ export function Heatmap({ progress, attempts }: { progress: Record<string, Probl
           const body = (
             <>
               <div className="truncate text-[11px] font-medium">{p.title}</div>
-              <div className="font-mono text-[10px] text-muted">{avg.toFixed(1)}{a ? ` · ID ${Math.round((a.right / a.total) * 100)}%` : ""}</div>
+              <div className="font-mono text-[10px] text-muted"><span className="sr-only">mastery </span>{avg.toFixed(1)}<span className="sr-only"> of 5</span>{a ? <> · <span className="sr-only">pattern </span>ID {Math.round((a.right / a.total) * 100)}%</> : ""}</div>
             </>
           );
           const style = { backgroundColor: `color-mix(in srgb, var(--color-ok) ${Math.round((avg / 5) * 70)}%, var(--color-surface))` };
           return playable ? (
-            <a key={p.id} href={href.drill(p.id)} title={label} aria-label={label} style={style}
+            <a key={p.id} href={href.drill(p.id)} title={label} style={style}
               className="rounded-md border border-line p-2 hover:border-line-strong">{body}</a>
           ) : (
-            <div key={p.id} title={label} aria-label={label} style={style} className="rounded-md border border-line p-2 opacity-60">{body}</div>
+            <div key={p.id} title={label} style={style} className="rounded-md border border-line p-2 opacity-60">{body}</div>
           );
         })}
       </div>

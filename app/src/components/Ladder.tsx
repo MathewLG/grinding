@@ -106,7 +106,7 @@ function highlightNew(code: string, prev: string): string {
 
 export function RungMeter({ rung }: { rung: number }) {
   return (
-    <div className="flex items-center gap-1" title={rung === 0 ? "No help used" : `Help used: rung ${rung} of 6`} aria-label={`Help used: rung ${rung} of 6`}>
+    <div className="flex items-center gap-1" title={rung === 0 ? "No help used" : `Help used: rung ${rung} of 6`} role="img" aria-label={`Help used: rung ${rung} of 6`}>
       {[1, 2, 3, 4, 5, 6].map((n) => (
         <span key={n} className={cx("h-1.5 w-3 rounded-full", n <= rung ? (n >= 5 ? "bg-warn" : "bg-accent") : "bg-line")} />
       ))}
