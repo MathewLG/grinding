@@ -1,0 +1,275 @@
+id: design-twitter
+title: Design Twitter
+difficulty: medium
+pattern: heap
+subpattern: merge k sorted lists
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/design-twitter/
+
+statement: |
+  Build a tiny social network `Twitter`:
+  - `Twitter()` starts empty;
+  - `postTweet(userId, tweetId)` posts a new tweet (every `tweetId` is unique);
+  - `getNewsFeed(userId)` returns the IDs of the **10 most recent** tweets posted by the user or by anyone they
+    follow, newest first (fewer if there aren't 10);
+  - `follow(followerId, followeeId)` and `unfollow(followerId, followeeId)` change who follows whom. Unfollowing
+    someone you don't follow does nothing.
+
+  Tests give a list of operations `ops` and their arguments `args`; the output lists each operation's return value.
+examples:
+  - input: {ops: [Twitter, postTweet, getNewsFeed, follow, postTweet, getNewsFeed, unfollow, getNewsFeed], args: [[], [1, 5], [1], [1, 2], [2, 6], [1], [1, 2], [1]]}
+    output: [null, null, [5], null, null, [6, 5], null, [5]]
+    explanation: "User 1 sees their own tweet 5. After following user 2, tweet 6 (newer) comes first. After unfollowing, only 5 again."
+  - input: {ops: [Twitter, unfollow, getNewsFeed], args: [[], [1, 2], [1]]}
+    output: [null, null, []]
+    explanation: "Unfollowing someone you don't follow is harmless; an empty feed is []."
+  - input: {ops: [Twitter, postTweet, postTweet, postTweet, getNewsFeed], args: [[], [1, 11], [1, 12], [1, 13], [1]]}
+    output: [null, null, null, null, [13, 12, 11]]
+    explanation: "Newest first."
+constraints:
+  - "1 ≤ userId, followerId, followeeId ≤ 500; tweet IDs are unique"
+  - "At most 3 · 10⁴ calls in total"
+
+signature:
+  design: Twitter
+  methods:
+    - {name: __init__, params: []}
+    - {name: postTweet, params: [{name: userId, type: int}, {name: tweetId, type: int}], returns: None}
+    - {name: getNewsFeed, params: [{name: userId, type: int}], returns: "List[int]"}
+    - {name: follow, params: [{name: followerId, type: int}, {name: followeeId, type: int}], returns: None}
+    - {name: unfollow, params: [{name: followerId, type: int}, {name: followeeId, type: int}], returns: None}
+
+recognition: >
+  Each user's tweets are already **sorted by time** (they're appended in order). A feed is the top 10 of the
+  **merge of several sorted lists**. Merging k sorted lists while only taking a few items is a job for a heap
+  holding one "front" item per list.
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "A max-heap of each source's newest unread tweet: pop the newest, push that source's next one, stop at 10."}
+  - {pattern: arrays-hashing, why: "Dicts store tweets per user and follow sets, but they don't pick the 10 newest across users by themselves."}
+  - {pattern: linked-list, why: "Each user's tweets could be a linked list, but merging them still needs a heap (as in Merge k Sorted Lists)."}
+  - {pattern: graphs, why: "Follows form a graph, but the feed only looks one step away; no traversal is needed."}
+
+approach_quiz:
+  - question: "User 1 follows 20 people who each have 1000 tweets. How many tweets must getNewsFeed look at?"
+    options:
+      - {text: "About 21 + 10: one front tweet per source, plus one replacement per popped tweet", correct: true, why: "The heap starts with one tweet per source and grows by at most one per pop."}
+      - {text: "All 21 000, sorted", why: "That's the brute force; most of those tweets can never make the top 10."}
+      - {text: "Only 10", why: "You need each source's newest tweet to know which is newest overall."}
+  - question: "Why store a global counter with each tweet?"
+    options:
+      - {text: "To compare tweets from different users by when they were posted", correct: true, why: "Each list is ordered internally; the counter orders them across lists."}
+      - {text: "To make tweet IDs unique", why: "IDs are already unique, and they don't say when a tweet was posted."}
+      - {text: "To limit the feed to 10", why: "That's the loop condition, not the counter."}
+
+lesson:
+  intuition: |
+    User 1 follows user 2. User 1's tweets are [5] (time 1), user 2's are [6] (time 2). The feed is "the newest
+    tweets among both lists". Each list is already in time order, so the newest overall is the newest of the
+    lists' last items. Take it, then that list's previous item becomes its new candidate. That's merging sorted
+    lists from the end, and we stop after 10.
+  brute_force: |
+    Scan every tweet ever posted, keep those of the user's sources, sort by time, take 10:
+
+    {{brute}}
+
+    Each feed costs O(N log N) for N tweets in total, even though only 10 are returned.
+  bottleneck: |
+    The brute force looks at every tweet. But in each source's list only the newest unread tweet can be next in the
+    feed. A heap of those "fronts" (one per source) finds the newest in O(log k), and only grows by one per pop.
+  key_insight: |
+    - `tweets[user]` is a list of `(time, tweetId)` in posting order; `following[user]` is a set.
+    - getNewsFeed: push `(-time, tweetId, user, index)` of each source's **last** tweet into a heap.
+    - Pop the newest, add it to the feed, and push the same user's previous tweet (`index - 1`). Stop at 10.
+  optimal: |
+    {{solution}}
+
+    - The user's own tweets count: the sources are `following[userId] | {userId}`.
+    - `discard` instead of `remove` makes unfollowing a non-followee harmless.
+  invariant: |
+    **The heap holds, for every source that still has unread tweets, exactly its newest unread tweet.** So the top
+    of the heap is the newest unread tweet of all sources, which is the next tweet of the feed.
+  complexity: |
+    - **postTweet, follow, unfollow: O(1).**
+    - **getNewsFeed: O(k + 10 log k)** for k sources: heapify the k fronts, then at most 10 pops and pushes.
+    - **Space O(total tweets + follow pairs).**
+  edge_cases: |
+    - **No tweets at all:** the feed is [].
+    - **Unfollow without following:** nothing happens (no KeyError).
+    - **Fewer than 10 tweets:** return them all, newest first.
+    - **Your own tweets** are in your feed even though you don't "follow" yourself.
+
+hints:
+  - "Each user's tweets are already in time order. What is the feed, in terms of those lists?"
+  - "To merge sorted lists and take only the first 10, which item of each list do you need to look at?"
+  - "Heap of (−time, id, user, index) for each source's last tweet; pop 10 times, pushing that user's previous tweet after each pop."
+pseudocode: |
+  ```
+  post: time += 1; tweets[u].append((time, id))
+  feed(u):
+    heap = [(-t, id, v, i) for the last tweet of each v in following[u] ∪ {u}]
+    while heap and len(feed) < 10:
+      pop (t, id, v, i); feed.append(id)
+      if i > 0: push v's tweet i - 1
+  follow: following[a].add(b); unfollow: following[a].discard(b)
+  ```
+scaffold: |
+  import heapq
+  from collections import defaultdict
+
+
+  class Twitter:
+      def __init__(self):
+          self.time = 0
+          self.tweets = defaultdict(list)
+          self.following = defaultdict(set)
+
+      def postTweet(self, userId: int, tweetId: int) -> None:
+          self.time += 1
+          self.tweets[userId].append((self.time, tweetId))
+
+      def getNewsFeed(self, userId: int) -> list[int]:
+          heap = []
+          for u in ___:
+              if self.tweets[u]:
+                  i = len(self.tweets[u]) - 1
+                  t, tid = self.tweets[u][i]
+                  heap.append((-t, tid, u, i))
+          heapq.heapify(heap)
+          feed = []
+          while heap and len(feed) < 10:
+              _, tid, u, i = heapq.heappop(heap)
+              feed.append(tid)
+              if i > 0:
+                  t, nxt = self.tweets[u][i - 1]
+                  ___
+          return feed
+
+      def follow(self, followerId: int, followeeId: int) -> None:
+          self.following[followerId].add(followeeId)
+
+      def unfollow(self, followerId: int, followeeId: int) -> None:
+          self.following[followerId].discard(followeeId)
+scaffold_answers: ["self.following[userId] | {userId}", "heapq.heappush(heap, (-t, nxt, u, i - 1))"]
+
+walkthrough:
+  - title: "Store tweets per user, with a global clock"
+    explain: "Lists stay in time order because tweets are appended as they're posted. Follows are sets; discard makes unfollow safe."
+    code: |
+      import heapq
+      from collections import defaultdict
+
+
+      class Twitter:
+          def __init__(self):
+              self.time = 0
+              self.tweets = defaultdict(list)  # user -> [(time, tweetId)], oldest first
+              self.following = defaultdict(set)  # user -> the users they follow
+
+          def postTweet(self, userId: int, tweetId: int) -> None:
+              self.time += 1
+              self.tweets[userId].append((self.time, tweetId))
+
+          def follow(self, followerId: int, followeeId: int) -> None:
+              self.following[followerId].add(followeeId)
+
+          def unfollow(self, followerId: int, followeeId: int) -> None:
+              self.following[followerId].discard(followeeId)
+  - title: "The feed merges the sources from their newest end"
+    explain: "One candidate per source in a max-heap by time; pop the newest, push that source's previous tweet, stop at 10."
+    code: |
+      import heapq
+      from collections import defaultdict
+
+
+      class Twitter:
+          def __init__(self):
+              self.time = 0
+              self.tweets = defaultdict(list)  # user -> [(time, tweetId)], oldest first
+              self.following = defaultdict(set)  # user -> the users they follow
+
+          def postTweet(self, userId: int, tweetId: int) -> None:
+              self.time += 1
+              self.tweets[userId].append((self.time, tweetId))
+
+          def getNewsFeed(self, userId: int) -> list[int]:
+              heap = []  # each source's newest tweet not yet in the feed, newest overall on top
+              for u in self.following[userId] | {userId}:
+                  if self.tweets[u]:
+                      i = len(self.tweets[u]) - 1
+                      t, tid = self.tweets[u][i]
+                      heap.append((-t, tid, u, i))
+              heapq.heapify(heap)
+              feed = []
+              while heap and len(feed) < 10:
+                  _, tid, u, i = heapq.heappop(heap)  # the newest remaining tweet of all sources
+                  feed.append(tid)
+                  if i > 0:
+                      t, nxt = self.tweets[u][i - 1]
+                      heapq.heappush(heap, (-t, nxt, u, i - 1))  # that user's next-newest tweet joins the race
+              return feed
+
+          def follow(self, followerId: int, followeeId: int) -> None:
+              self.following[followerId].add(followeeId)
+
+          def unfollow(self, followerId: int, followeeId: int) -> None:
+              self.following[followerId].discard(followeeId)
+
+complexity:
+  solution: {time: "O(1) post/follow/unfollow; O(k + 10 log k) per feed", space: "O(tweets + follows)"}
+  brute: {time: "O(N log N) per feed", space: "O(N)"}
+
+faq:
+  - q: "Why put the index in the heap tuple?"
+    a: "After popping a tweet we need that user's previous one, so we need to know which list and where in it we were."
+  - q: "Could two heap entries tie on −time and compare user/index?"
+    a: "No: the clock gives every tweet a different time, so the first field already decides."
+follow_ups:
+  - q: "Users have millions of tweets."
+    a: "Only the last 10 per user can ever appear in a feed, so you could keep just those (a deque with maxlen=10)."
+  - q: "Precompute feeds instead (fan-out on write)."
+    a: "On each post, push the tweet to every follower's feed. Feeds become O(1) to read, posts cost O(followers): the classic trade-off in real systems."
+key_points:
+  - "Each user's tweets are a sorted list; the feed merges k sorted lists."
+  - "Heap of one front item per source; pop, then push that source's next item."
+  - "Include the user's own tweets; unfollow with discard."
+  - "O(k + 10 log k) per feed instead of sorting every tweet."
+
+tests:
+  - {input: {ops: [Twitter, postTweet, getNewsFeed, follow, postTweet, getNewsFeed, unfollow, getNewsFeed], args: [[], [1, 5], [1], [1, 2], [2, 6], [1], [1, 2], [1]]}, tags: [basic, own-tweets, order], visible: true}
+  - {input: {ops: [Twitter, unfollow, getNewsFeed], args: [[], [1, 2], [1]]}, tags: [unfollow-missing, empty], visible: true}
+  - {input: {ops: [Twitter, postTweet, postTweet, postTweet, getNewsFeed], args: [[], [1, 11], [1, 12], [1, 13], [1]]}, tags: [order, own-tweets], visible: true}
+  - {input: {ops: [Twitter, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, getNewsFeed], args: [[], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [1, 9], [1, 10], [1, 11], [1]]}, tags: [limit, order]}
+  - {input: {ops: [Twitter, follow, postTweet, postTweet, postTweet, getNewsFeed, getNewsFeed], args: [[], [1, 2], [2, 20], [1, 10], [2, 21], [1], [2]]}, tags: [basic, order]}
+  - {input: {ops: [Twitter, follow, unfollow, unfollow, postTweet, getNewsFeed], args: [[], [3, 4], [3, 4], [3, 4], [4, 9], [3]]}, tags: [unfollow-missing]}
+  - {input: {ops: [Twitter, postTweet, follow, getNewsFeed], args: [[], [7, 70], [8, 7], [7]]}, tags: [own-tweets]}
+  - {input: {ops: [Twitter, follow, follow, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, getNewsFeed], args: [[], [1, 2], [1, 3], [2, 1], [3, 2], [1, 3], [2, 4], [3, 5], [1, 6], [2, 7], [3, 8], [1, 9], [2, 10], [3, 11], [1, 12], [1]]}, tags: [limit, order]}
+  - {generated: {n: 700, heavy: true, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [Twitter, postTweet, getNewsFeed, follow, postTweet, getNewsFeed, unfollow, getNewsFeed], args: [[], [1, 5], [1], [1, 2], [2, 6], [1], [1, 2], [1]]}}
+  - {label: "Merging three users", input: {ops: [Twitter, follow, follow, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, getNewsFeed], args: [[], [1, 2], [1, 3], [2, 21], [3, 31], [1, 11], [2, 22], [3, 32], [2, 23], [1]]}}
+
+common_mistakes:
+  - id: unfollow-crash
+    file: mutants/unfollow_crash.py
+    tags: [unfollow-missing]
+    message: "set.remove raises KeyError when the user wasn't following; unfollowing a non-followee must do nothing."
+    fix_hint: "Use discard instead of remove."
+  - id: no-own-tweets
+    file: mutants/no_own_tweets.py
+    tags: [own-tweets]
+    message: "The feed only reads followees, so the user's own tweets are missing."
+    fix_hint: "Use following[userId] | {userId} as the sources."
+  - id: oldest-first
+    file: mutants/oldest_first.py
+    tags: [order]
+    message: "Without negating the time, the min-heap pops the **oldest** front tweet first and the feed comes out in the wrong order."
+    fix_hint: "Push (-time, ...) so the newest tweet is on top."
+  - id: no-limit
+    file: mutants/no_limit.py
+    tags: [limit]
+    message: "The feed returns every tweet instead of stopping at 10."
+    fix_hint: "Loop while heap and len(feed) < 10."

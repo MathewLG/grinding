@@ -1,0 +1,237 @@
+id: find-median-from-data-stream
+title: Find Median from Data Stream
+difficulty: hard
+pattern: heap
+subpattern: two heaps
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/find-median-from-data-stream/
+
+statement: |
+  Build a class `MedianFinder` for a stream of integers:
+  - `MedianFinder()` starts empty;
+  - `addNum(num)` adds an integer;
+  - `findMedian()` returns the median of all numbers so far: the middle value of the sorted numbers, or the
+    average of the two middle values when the count is even.
+
+  Tests give a list of operations `ops` and their arguments `args`; the output lists each operation's return value.
+  `findMedian` is only called after at least one number was added.
+examples:
+  - input: {ops: [MedianFinder, addNum, addNum, findMedian, addNum, findMedian], args: [[], [1], [2], [], [3], []]}
+    output: [null, null, null, 1.5, null, 2.0]
+    explanation: "[1, 2] has median (1 + 2) / 2 = 1.5; [1, 2, 3] has median 2."
+  - input: {ops: [MedianFinder, addNum, findMedian, addNum, findMedian], args: [[], [-4], [], [-1], []]}
+    output: [null, null, -4.0, null, -2.5]
+    explanation: "(−4 + −1) / 2 = −2.5."
+  - input: {ops: [MedianFinder, addNum, addNum, addNum, findMedian], args: [[], [5], [1], [9], []]}
+    output: [null, null, null, null, 5.0]
+    explanation: "Arrival order doesn't matter: sorted, it's 1, 5, 9."
+constraints:
+  - "-10⁵ ≤ num ≤ 10⁵"
+  - "At most 5 · 10⁴ calls in total"
+
+signature:
+  design: MedianFinder
+  methods:
+    - {name: __init__, params: []}
+    - {name: addNum, params: [{name: num, type: int}], returns: None}
+    - {name: findMedian, params: [], returns: float}
+
+recognition: >
+  Numbers keep arriving and you need the **middle** after each. The median only depends on the largest value of
+  the smaller half and the smallest value of the larger half. **Two heaps** (a max-heap for the lower half and a
+  min-heap for the upper half) keep exactly those two values on top.
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "A max-heap of the lower half and a min-heap of the upper half, balanced in size: the median is on the tops."}
+  - {pattern: binary-search, why: "Binary search finds where to insert in a sorted list, but inserting still shifts O(n) items."}
+  - {pattern: sliding-window, why: "There's no window: every number ever added counts."}
+  - {pattern: arrays-hashing, why: "Counts per value help only if the value range is tiny (then walk the counts); in general you need order."}
+
+approach_quiz:
+  - question: "Low half (max-heap) holds 1, 2; high half (min-heap) holds 3. Which is the median?"
+    options:
+      - {text: "2, the top of the low half, since low has one extra", correct: true, why: "With an odd count, the extra element lives in low, and its top is the middle."}
+      - {text: "3, the top of the high half", why: "3 is above the middle: there are two numbers below it and none above."}
+      - {text: "(2 + 3) / 2", why: "That's for an even count."}
+  - question: "Why push the new number into low and then move low's top to high?"
+    options:
+      - {text: "It guarantees every number in low is ≤ every number in high, whichever half the new number belongs to", correct: true, why: "After the move, high receives the largest of (low ∪ {num}), keeping the halves ordered."}
+      - {text: "To keep the heaps the same size", why: "The size fix is the separate rebalance step."}
+      - {text: "Because low is a max-heap", why: "The type of heap isn't the reason; ordering the halves is."}
+
+lesson:
+  intuition: |
+    Stream 1, 2, 3. Imagine the sorted numbers cut in the middle. For [1, 2] the cut is between 1 and 2, and the
+    median is the average of the values next to the cut. For [1, 2, 3], the middle value is 2. We never need the
+    other values in order: only the largest number left of the cut and the smallest one right of it.
+  brute_force: |
+    Keep all numbers and sort when asked:
+
+    {{brute}}
+
+    Each findMedian costs O(n log n) (O(n) for an almost sorted list), so a stream of n queries is quadratic.
+  bottleneck: |
+    Sorting orders everything, but the median needs only the two values next to the cut. "Largest of the lower
+    half" is a max-heap's top; "smallest of the upper half" is a min-heap's top. Each insertion moves at most one
+    value across the cut.
+  key_insight: |
+    - `low`: max-heap (negated) of the smaller half; `high`: min-heap of the larger half.
+    - **Order:** every value in low ≤ every value in high. Push the new number into low, then move low's top to
+      high. Whichever half it belongs to, it ends up on the correct side.
+    - **Size:** low has as many as high, or one more. If high gets bigger, move its top back.
+    - **Median:** low's top if low is bigger, otherwise the average of both tops.
+  optimal: |
+    {{solution}}
+
+    - `/ 2` (not `//`) gives the .5 for even counts and handles negatives correctly.
+  invariant: |
+    **After every addNum: max(low) ≤ min(high), and len(low) − len(high) is 0 or 1.** Then low holds exactly the
+    first ⌈n/2⌉ sorted values, so its top is the middle (odd n) or the left middle (even n), and high's top is
+    the right middle.
+  complexity: |
+    - **addNum: O(log n):** at most three heap pushes/pops.
+    - **findMedian: O(1):** read the tops.
+    - **Space O(n).**
+  edge_cases: |
+    - **One number:** low has it, high is empty; the median is that number.
+    - **Even count:** average the tops; the result can be x.5.
+    - **Negative numbers:** −2.5 for −4 and −1; floor division would give −3.
+    - **Duplicates:** equal values may sit on both sides of the cut, which is fine.
+
+hints:
+  - "The median only depends on the values right next to the middle. Which two?"
+  - "Keep the smaller half in one heap and the larger half in another. Which kind of heap for each, so the middle values are on top?"
+  - "Push into low, move low's top to high, and if high is larger, move high's top back. The median is low's top (odd) or the average of the tops (even)."
+pseudocode: |
+  ```
+  addNum(x):
+    push -x into low
+    push -(pop low) into high        # keep low ≤ high
+    if len(high) > len(low): push -(pop high) into low
+  findMedian():
+    if len(low) > len(high): return -low[0]
+    return (-low[0] + high[0]) / 2
+  ```
+scaffold: |
+  import heapq
+
+
+  class MedianFinder:
+      def __init__(self):
+          self.low = []
+          self.high = []
+
+      def addNum(self, num: int) -> None:
+          heapq.heappush(self.low, -num)
+          heapq.heappush(self.high, ___)
+          if len(self.high) > len(self.low):
+              heapq.heappush(self.low, ___)
+
+      def findMedian(self) -> float:
+          if len(self.low) > len(self.high):
+              return float(-self.low[0])
+          return (-self.low[0] + self.high[0]) / 2
+scaffold_answers: ["-heapq.heappop(self.low)", "-heapq.heappop(self.high)"]
+
+walkthrough:
+  - title: "Two halves, two heaps"
+    explain: "A max-heap (negated values) for the smaller half and a min-heap for the larger half."
+    code: |
+      import heapq
+
+
+      class MedianFinder:
+          def __init__(self):
+              self.low = []  # max-heap (negated) of the smaller half
+              self.high = []  # min-heap of the larger half
+  - title: "addNum keeps the halves ordered and balanced"
+    explain: "Push into low, move low's largest to high (ordering), then move high's smallest back if high is bigger (size)."
+    code: |
+      import heapq
+
+
+      class MedianFinder:
+          def __init__(self):
+              self.low = []  # max-heap (negated) of the smaller half
+              self.high = []  # min-heap of the larger half
+
+          def addNum(self, num: int) -> None:
+              heapq.heappush(self.low, -num)
+              heapq.heappush(self.high, -heapq.heappop(self.low))  # the largest of the low half moves up
+              if len(self.high) > len(self.low):
+                  heapq.heappush(self.low, -heapq.heappop(self.high))  # rebalance: low keeps the extra one
+  - title: "The median sits on the tops"
+    explain: "Odd count: low's top. Even count: average both tops, with true division."
+    code: |
+      import heapq
+
+
+      class MedianFinder:
+          def __init__(self):
+              self.low = []  # max-heap (negated) of the smaller half
+              self.high = []  # min-heap of the larger half
+
+          def addNum(self, num: int) -> None:
+              heapq.heappush(self.low, -num)
+              heapq.heappush(self.high, -heapq.heappop(self.low))  # the largest of the low half moves up
+              if len(self.high) > len(self.low):
+                  heapq.heappush(self.low, -heapq.heappop(self.high))  # rebalance: low keeps the extra one
+
+          def findMedian(self) -> float:
+              if len(self.low) > len(self.high):
+                  return float(-self.low[0])  # odd count: the middle is the top of the low half
+              return (-self.low[0] + self.high[0]) / 2  # even count: average the two middle values
+
+complexity:
+  solution: {time: "O(log n) per addNum, O(1) per findMedian", space: "O(n)"}
+  brute: {time: "O(n log n) per findMedian", space: "O(n)"}
+
+faq:
+  - q: "Why always route the new number through low?"
+    a: "It's the simplest way to keep the halves ordered without comparing against both tops: whatever the number is, the largest of low ∪ {num} ends up in high."
+  - q: "Could high hold the extra element instead?"
+    a: "Yes, as long as you're consistent: then the odd-count median is high's top."
+follow_ups:
+  - q: "All numbers are between 0 and 100."
+    a: "Keep 101 counters; the median is found by walking the counts, O(100) per query and O(1) per add."
+  - q: "Median of a sliding window of size k."
+    a: "Two heaps plus lazy deletion (remember values that left the window and discard them when they reach a top), or a sorted container."
+key_points:
+  - "The median needs only the two values next to the middle."
+  - "Max-heap for the lower half, min-heap for the upper half."
+  - "Keep max(low) ≤ min(high) and len(low) − len(high) ∈ {0, 1}."
+  - "O(log n) add, O(1) median."
+
+tests:
+  - {input: {ops: [MedianFinder, addNum, addNum, findMedian, addNum, findMedian], args: [[], [1], [2], [], [3], []]}, tags: [basic, even, odd], visible: true}
+  - {input: {ops: [MedianFinder, addNum, findMedian, addNum, findMedian], args: [[], [-4], [], [-1], []]}, tags: [negatives, even, single], visible: true}
+  - {input: {ops: [MedianFinder, addNum, addNum, addNum, findMedian], args: [[], [5], [1], [9], []]}, tags: [odd, order], visible: true}
+  - {input: {ops: [MedianFinder, addNum, findMedian], args: [[], [7], []]}, tags: [single, odd]}
+  - {input: {ops: [MedianFinder, addNum, addNum, addNum, findMedian, addNum, findMedian], args: [[], [1], [2], [10], [], [20], []]}, tags: [order, even]}
+  - {input: {ops: [MedianFinder, addNum, addNum, findMedian], args: [[], [2], [3], []]}, tags: [even]}
+  - {input: {ops: [MedianFinder, addNum, addNum, addNum, addNum, findMedian], args: [[], [3], [3], [3], [3], []]}, tags: [duplicates, even]}
+  - {input: {ops: [MedianFinder, addNum, addNum, addNum, addNum, addNum, findMedian], args: [[], [6], [-2], [8], [0], [5], []]}, tags: [odd, order, negatives]}
+  - {generated: {n: 20000, lo: -100000, hi: 100000, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [MedianFinder, addNum, addNum, findMedian, addNum, findMedian], args: [[], [1], [2], [], [3], []]}}
+  - {label: "Out-of-order stream", input: {ops: [MedianFinder, addNum, addNum, addNum, addNum, findMedian, addNum, findMedian], args: [[], [6], [-2], [8], [0], [], [5], []]}}
+
+common_mistakes:
+  - id: no-rebalance
+    file: mutants/no_rebalance.py
+    tags: [single, odd]
+    message: "Every number ends up in the high half because nothing moves back, so low is empty and its top doesn't exist (or isn't the middle)."
+    fix_hint: "If len(high) > len(low), move high's smallest back to low."
+  - id: floor-division
+    file: mutants/floor_division.py
+    tags: [even, negatives]
+    message: "// floors: (1 + 2) // 2 is 1, not 1.5, and (−4 + −1) // 2 is −3, not −2.5."
+    fix_hint: "Use / 2."
+  - id: halves-unordered
+    file: mutants/halves_unordered.py
+    tags: [order]
+    message: "Only the sizes are balanced: a large number can stay in the low half, so the tops are no longer the middle values."
+    fix_hint: "Route every number through low and move low's top to high before fixing the sizes."

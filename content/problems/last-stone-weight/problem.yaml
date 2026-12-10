@@ -1,0 +1,197 @@
+id: last-stone-weight
+title: Last Stone Weight
+difficulty: easy
+pattern: heap
+subpattern: max-heap simulation
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/last-stone-weight/
+
+statement: |
+  You have stones with positive integer weights `stones`. Each round, take the **two heaviest** stones, with
+  weights `y ≥ x`, and smash them together:
+  - if `x == y`, both are destroyed;
+  - otherwise the lighter one is destroyed and the heavier one now weighs `y - x`.
+
+  Repeat until at most one stone is left. Return its weight, or `0` if no stone is left.
+examples:
+  - input: {stones: [2, 7, 4, 1, 8, 1]}
+    output: 1
+    explanation: "8 and 7 → 1, leaving 2, 4, 1, 1, 1. Then 4 and 2 → 2; 2 and 1 → 1; 1 and 1 → nothing; one stone of 1 is left."
+  - input: {stones: [3]}
+    output: 3
+    explanation: "One stone: no round happens."
+  - input: {stones: [5, 5]}
+    output: 0
+    explanation: "Equal weights destroy each other."
+constraints:
+  - "1 ≤ stones.length ≤ 2 · 10⁴"
+  - "1 ≤ stones[i] ≤ 10⁶"
+
+signature:
+  fn: lastStoneWeight
+  params: [{name: stones, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  A simulation that repeatedly takes **the largest items**, changes them and puts a result back. Re-sorting
+  every round is wasteful; a **max-heap** hands over the largest in O(log n) and accepts the leftover in O(log n).
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "Every round needs the two heaviest of a changing collection: pop twice, maybe push once."}
+  - {pattern: greedy, why: "The rule is fixed (always the two heaviest); there's no choice to be greedy about. The work is finding them fast."}
+  - {pattern: stack, why: "A stack gives the most recent item, not the heaviest."}
+  - {pattern: binary-search, why: "A sorted list finds the heaviest, but inserting the leftover costs O(n) each round."}
+
+approach_quiz:
+  - question: "heapq is a min-heap. How do you pop the heaviest stone?"
+    options:
+      - {text: "Store negated weights; the smallest negative is the heaviest stone", correct: true, why: "−8 < −7, so −8 comes out first; negate it back to 8."}
+      - {text: "Pop from the end of the heap list", why: "heap[-1] is just some leaf, not the maximum."}
+      - {text: "Use heapq.nlargest(2, heap) each round", why: "That scans the whole heap: O(n) per round."}
+  - question: "Smashing y = 8 and x = 7: what goes back into the heap?"
+    options:
+      - {text: "A stone of 1 (stored as −1)", correct: true, why: "The heavier stone survives with weight y − x."}
+      - {text: "Nothing", why: "Only equal stones disappear completely."}
+      - {text: "Both stones, minus 1 each", why: "The lighter one is destroyed."}
+
+lesson:
+  intuition: |
+    With [2, 7, 4, 1, 8, 1], the first round needs 8 and 7. The leftover 1 goes back. Now the heaviest are 4 and 2,
+    then 2 and 1, then 1 and 1. Each round asks "which two are heaviest right now?" of a collection that just
+    changed, which is exactly the question a max-heap answers.
+  brute_force: |
+    Sort every round and take the last two:
+
+    {{brute}}
+
+    n rounds of sorting: O(n² log n) (O(n²) for nearly sorted lists, which is still quadratic).
+  bottleneck: |
+    Each sort orders all the stones, but a round only needs the top two. A heap keeps just enough order to
+    give the largest item in O(log n).
+  key_insight: |
+    Put the stones in a **max-heap** (negated values in `heapq`). Each round: pop y, pop x, and push y − x if it's
+    positive. Stop when at most one stone remains.
+  optimal: |
+    {{solution}}
+
+    - `heapify` builds the heap in O(n).
+    - Negate on the way in and on the way out; the comparisons stay those of a min-heap.
+  invariant: |
+    **The heap always holds exactly the stones still in play** (as negatives), so its top is the heaviest. Each
+    round removes two stones and adds at most one, so the loop ends after at most n − 1 rounds.
+  complexity: |
+    - **Time O(n log n):** at most n − 1 rounds, each with two pops and a push of O(log n).
+    - **Space O(n)** for the heap.
+  edge_cases: |
+    - **One stone:** no round; return it.
+    - **Everything destroyed** ([5, 5]): the heap ends empty, so return 0.
+    - **Many equal stones:** pairs cancel; an odd count leaves one.
+
+hints:
+  - "Each round needs the two heaviest stones of a collection that keeps changing. Which structure gives the largest quickly?"
+  - "Python's heapq is a min-heap. How can you make it hand out the largest value first?"
+  - "Push negatives. Loop while len > 1: pop y and x, push −(y − x) if y > x. Return the last stone or 0."
+pseudocode: |
+  ```
+  heap = negatives of stones; heapify
+  while len(heap) > 1:
+    y = -pop; x = -pop
+    if y > x: push -(y - x)
+  return -heap[0] if heap else 0
+  ```
+scaffold: |
+  import heapq
+
+
+  class Solution:
+      def lastStoneWeight(self, stones: list[int]) -> int:
+          heap = ___
+          heapq.heapify(heap)
+          while len(heap) > 1:
+              y = -heapq.heappop(heap)
+              x = -heapq.heappop(heap)
+              if y > x:
+                  ___
+          return -heap[0] if heap else 0
+scaffold_answers: ["[-s for s in stones]", "heapq.heappush(heap, -(y - x))"]
+
+walkthrough:
+  - title: "A max-heap from negatives"
+    explain: "heapq only does min-heaps; negating every weight turns the heaviest stone into the smallest number."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def lastStoneWeight(self, stones: list[int]) -> int:
+              heap = [-s for s in stones]  # heapq is a min-heap: store negatives so the heaviest comes out first
+              heapq.heapify(heap)
+              # next: smash the two heaviest, round after round
+  - title: "Smash the two heaviest until one is left"
+    explain: "Pop twice, push the difference if the stones weren't equal. Return the survivor, or 0."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def lastStoneWeight(self, stones: list[int]) -> int:
+              heap = [-s for s in stones]  # heapq is a min-heap: store negatives so the heaviest comes out first
+              heapq.heapify(heap)
+              while len(heap) > 1:
+                  y = -heapq.heappop(heap)  # the heaviest stone
+                  x = -heapq.heappop(heap)  # the second heaviest
+                  if y > x:
+                      heapq.heappush(heap, -(y - x))  # x is destroyed; a stone of weight y - x goes back
+              return -heap[0] if heap else 0  # one stone left, or none
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n² log n)", space: "O(n)"}
+
+faq:
+  - q: "Why negate instead of writing a max-heap?"
+    a: "heapq has no max-heap API for plain numbers. Negating is the standard trick; just remember to negate back."
+  - q: "Does the order of x and y matter?"
+    a: "The first pop is the heaviest, so y ≥ x always; y − x is never negative."
+follow_ups:
+  - q: "You may choose any two stones each round; minimize the final weight."
+    a: "That's Last Stone Weight II, a different problem: split the stones into two groups with sums as close as possible (a 0/1 knapsack)."
+key_points:
+  - "Repeatedly needing the largest item of a changing collection → max-heap."
+  - "heapq is a min-heap: store negatives."
+  - "Pop twice, push the difference if positive."
+  - "O(n log n)."
+
+tests:
+  - {input: {stones: [2, 7, 4, 1, 8, 1]}, tags: [basic, remainder], visible: true}
+  - {input: {stones: [3]}, tags: [single], visible: true}
+  - {input: {stones: [5, 5]}, tags: [all-destroyed], visible: true}
+  - {input: {stones: [1, 3]}, tags: [remainder]}
+  - {input: {stones: [10, 4, 3]}, tags: [remainder, basic]}
+  - {input: {stones: [9, 3, 2, 10]}, tags: [basic, all-destroyed]}
+  - {input: {stones: [1, 1, 1]}, tags: [basic]}
+  - {input: {stones: [7, 6, 2]}, tags: [basic, remainder]}
+  - {generated: {n: 15000, hi: 1000000, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {stones: [2, 7, 4, 1, 8, 1]}}
+  - {label: "Everything destroyed", input: {stones: [9, 3, 2, 10]}}
+
+common_mistakes:
+  - id: lightest-first
+    file: mutants/lightest_first.py
+    tags: [basic]
+    message: "The weights aren't negated, so the min-heap hands out the **lightest** stones instead of the heaviest."
+    fix_hint: "Push -s for every stone, and negate again when popping."
+  - id: empty-crash
+    file: mutants/empty_crash.py
+    tags: [all-destroyed]
+    message: "When every stone is destroyed the heap is empty, and heap[0] raises IndexError."
+    fix_hint: "Return 0 when the heap is empty."
+  - id: drops-remainder
+    file: mutants/drops_remainder.py
+    tags: [remainder]
+    message: "The leftover stone y − x is never put back, so unequal smashes lose the heavier stone."
+    fix_hint: "If y > x, push -(y - x)."

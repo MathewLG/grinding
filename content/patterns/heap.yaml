@@ -1,0 +1,42 @@
+summary: "Keep a collection where the smallest (or largest) item is always one step away: O(log n) to add or remove, O(1) to peek."
+idea: |
+  A **heap** is a list arranged as a complete binary tree in which every parent is ≤ its children (a *min-heap*).
+  The smallest item sits at index 0; the children of index i are at 2i + 1 and 2i + 2. Adding or removing an item
+  only moves it along one root-to-leaf path, so both cost **O(log n)**. Python's `heapq` works on a plain list and
+  is a min-heap; for a max-heap, push negated values.
+
+  Use it whenever you repeatedly need "the current smallest/largest" while items keep arriving or leaving:
+
+  - **Top k / kth largest:** keep a *min*-heap of size k. Its root is the kth largest; anything smaller than the
+    root can be thrown away (Kth Largest in a Stream, K Closest Points, Kth Largest in an Array).
+  - **Simulation by priority:** always process the biggest/next item (Last Stone Weight, Task Scheduler).
+  - **Merging sorted streams:** a heap of the front item of each stream (Design Twitter, Merge k Sorted Lists).
+  - **Two heaps:** a max-heap of the lower half and a min-heap of the upper half keep the median at the tops
+    (Find Median from Data Stream).
+signals:
+  - "'k largest', 'k smallest', 'kth', 'top k', 'k closest'."
+  - "Repeatedly take the largest/smallest item, change it, and put it back."
+  - "Items arrive over time and you need the current min, max or median after each one."
+  - "Merge several sorted lists or feeds."
+template: |
+  import heapq
+
+  heap = []
+  for x in items:
+      heapq.heappush(heap, x)        # O(log n)
+      if len(heap) > k:
+          heapq.heappop(heap)        # drop the smallest: keep the k largest
+  kth_largest = heap[0]              # O(1) peek
+
+  # max-heap: push -x, and negate again when you pop
+complexity: "Push and pop O(log n), peek O(1), heapify a list O(n). Keeping only k items makes it O(n log k) for n items."
+pitfalls:
+  - "Using a max-heap for 'k largest': a min-heap of size k is what lets you discard the small ones."
+  - "Forgetting that heapq is a min-heap: negate for a max-heap, and negate back when reading."
+  - "heap[0] is the minimum, but heap[-1] is NOT the maximum; the rest of the list is only partially ordered."
+  - "Pushing tuples whose first fields tie and whose next fields can't be compared (add a counter as a tie-breaker)."
+related:
+  - "Arrays & Hashing: Top K Frequent can also be solved with buckets in O(n)."
+  - "Binary Search: Find Median from Data Stream could keep a sorted list, but each insert costs O(n)."
+  - "Linked List: Merge k Sorted Lists is the classic 'heap of stream heads'."
+  - "Greedy: many greedy algorithms pick the best option each step with a heap."

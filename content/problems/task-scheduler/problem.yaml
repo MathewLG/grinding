@@ -1,0 +1,226 @@
+id: task-scheduler
+title: Task Scheduler
+difficulty: medium
+pattern: heap
+subpattern: greedy scheduling with a max-heap
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/task-scheduler/
+
+statement: |
+  A CPU must run a list of `tasks`, each an uppercase letter naming its type. Each time slot it either runs one
+  task or stays idle. Two tasks of the **same type** must be at least `n` slots apart: after running an `A` at
+  slot t, the next `A` can run at slot t + n + 1 at the earliest. Tasks may run in any order.
+
+  Return the minimum number of slots needed to run all the tasks.
+examples:
+  - input: {tasks: [A, A, A, B, B, B], n: 2}
+    output: 8
+    explanation: "A B idle A B idle A B: each A is 3 slots after the previous one, and so is each B."
+  - input: {tasks: [A, C, A, B, D, B], n: 1}
+    output: 6
+    explanation: "A B A B C D needs no idle slot."
+  - input: {tasks: [A, A, A, B], n: 2}
+    output: 7
+    explanation: "A B idle A idle idle A. The three A's force the length."
+constraints:
+  - "1 ≤ tasks.length ≤ 10⁵, tasks[i] is an uppercase letter"
+  - "0 ≤ n ≤ 100"
+
+signature:
+  fn: leastInterval
+  params: [{name: tasks, type: "List[str]"}, {name: n, type: int}]
+  returns: int
+
+recognition: >
+  A schedule built **one slot at a time**, where each slot should go to the most "urgent" item: the task type
+  with the most copies left (it's the one that will force idle time). Items leave for a cooldown and come back.
+  A **max-heap** of remaining counts plus a **queue** of cooling types simulates it directly.
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "Each slot runs the available type with the most copies left: a max-heap. Cooling types wait in a queue and are pushed back when ready."}
+  - {pattern: greedy, why: "The choice is greedy (most copies first), and there's even a closed formula; the heap is how you carry out the greedy choice each slot."}
+  - {pattern: sliding-window, why: "The cooldown looks like a window of n slots, but nothing slides over a fixed array here."}
+  - {pattern: arrays-hashing, why: "Counting tasks per type is the first step, but counts alone don't build the schedule (unless you derive the formula)."}
+
+approach_quiz:
+  - question: "Tasks A A A B and n = 2. Which type should run first?"
+    options:
+      - {text: "A: it has the most copies left, and every A needs 2 slots of gap", correct: true, why: "Delaying the most frequent type only pushes its last copy later. A B idle A idle idle A = 7."}
+      - {text: "B: get the rare one out of the way", why: "B A idle idle A idle idle A takes 8 slots."}
+      - {text: "It doesn't matter", why: "Here the order changes the answer from 7 to 8."}
+  - question: "Every type in the heap is cooling down. What should the simulation do?"
+    options:
+      - {text: "Idle until the first cooling type is ready (jump the clock)", correct: true, why: "No task can run before that; jumping skips the idle slots in one step."}
+      - {text: "Run a cooling task anyway", why: "That breaks the n-slot gap rule."}
+      - {text: "Stop: the answer is the current time", why: "Tasks remain; they're just not ready yet."}
+
+lesson:
+  intuition: |
+    Take A A A B with n = 2. The three A's need two gaps of at least 2 slots between them: A _ _ A _ _ A, which is
+    already 7 slots. B can fill one of the gaps, but nothing can shorten the A chain. So the most frequent type
+    sets the pace, and it should run **as early and as often as allowed**. That suggests: at every slot, run the
+    available type with the most copies left.
+  brute_force: |
+    Trying every order of the tasks is factorial. A slot-by-slot simulation that scans all 26 types for the best
+    available one is O(time · 26), which is fine; the heap version is the same idea with the scan replaced by a
+    max-heap, and it generalizes to any number of types.
+  bottleneck: |
+    Each slot needs "the available type with the most copies left", and types become unavailable and available
+    again. A heap answers the first question in O(log k); a queue holds cooling types in the order they'll come
+    back (they cool for the same n slots, so first in is first ready).
+  key_insight: |
+    - **Max-heap** of remaining counts (negated for heapq).
+    - Each slot: pop the largest, run one copy, and if copies remain, put it in a **cooling queue** with the time
+      it becomes ready, `time + n`.
+    - When the front of the queue is ready, push it back into the heap.
+    - If the heap is empty but the queue isn't, the CPU idles: jump the clock to the queue's front.
+  optimal: |
+    {{solution}}
+
+    - The queue stays sorted by ready time because every type cools for the same n slots.
+    - There's also a formula: with `top` the highest count and `ties` how many types have it, the answer is
+      `max(len(tasks), (top − 1) · (n + 1) + ties)`.
+  invariant: |
+    **At every slot, the heap holds exactly the types that may run now, and the queue holds the cooling types in
+    order of when they become ready.** Running the type with the most copies left never makes the schedule
+    longer than any other choice would (an exchange argument: swapping it in can only shorten its chain).
+  complexity: |
+    - **Time O(T log k)** for T tasks and k ≤ 26 types (O(T) in practice): each task causes one pop and at most
+      one push. Idle stretches are skipped in one step.
+    - **Space O(k)** for the heap and the queue.
+  edge_cases: |
+    - **n = 0:** no cooldown; the answer is len(tasks).
+    - **Many types** (A C A B D B, n = 1): the gaps are filled and there's no idle slot at all.
+    - **A single type** (A A A, n = 3): A + 3 idle + A + 3 idle + A = 9.
+
+hints:
+  - "Which task type dictates how long the schedule must be?"
+  - "At each slot, run the available type with the most copies left. Which structure gives that? Where do types wait while cooling down?"
+  - "Max-heap of counts, a deque of (ready time, count). Each slot: pop, run, append to the deque if copies remain; push back from the deque when ready; jump the clock when only cooling types remain."
+pseudocode: |
+  ```
+  heap = negated counts; cooling = deque(); time = 0
+  while heap or cooling:
+    time += 1
+    if heap:
+      left = pop + 1
+      if left: cooling.append((time + n, left))
+    else:
+      time = cooling[0].ready
+    if cooling and cooling[0].ready == time: push cooling.popleft().left
+  return time
+  ```
+scaffold: |
+  import heapq
+  from collections import Counter, deque
+
+
+  class Solution:
+      def leastInterval(self, tasks: list[str], n: int) -> int:
+          heap = [-c for c in Counter(tasks).values()]
+          heapq.heapify(heap)
+          cooling = deque()
+          time = 0
+          while heap or cooling:
+              time += 1
+              if heap:
+                  left = heapq.heappop(heap) + 1
+                  if left:
+                      cooling.append(___)
+              else:
+                  time = ___
+              if cooling and cooling[0][0] == time:
+                  heapq.heappush(heap, cooling.popleft()[1])
+          return time
+scaffold_answers: ["(time + n, left)", "cooling[0][0]"]
+
+walkthrough:
+  - title: "A max-heap of remaining counts"
+    explain: "Count each type and store the counts negated, so heapq pops the type with the most copies left."
+    code: |
+      import heapq
+      from collections import Counter, deque
+
+
+      class Solution:
+          def leastInterval(self, tasks: list[str], n: int) -> int:
+              heap = [-c for c in Counter(tasks).values()]  # max-heap of how many copies each task type has left
+              heapq.heapify(heap)
+              # next: simulate the slots
+  - title: "Simulate slot by slot, with a cooldown queue"
+    explain: "Run the top type, park it in the queue until time + n, and bring it back when its cooldown ends. If only cooling types remain, jump the clock."
+    code: |
+      import heapq
+      from collections import Counter, deque
+
+
+      class Solution:
+          def leastInterval(self, tasks: list[str], n: int) -> int:
+              heap = [-c for c in Counter(tasks).values()]  # max-heap of how many copies each task type has left
+              heapq.heapify(heap)
+              cooling = deque()  # (time it may run again, -copies left), in the order they ran
+              time = 0
+              while heap or cooling:
+                  time += 1
+                  if heap:
+                      left = heapq.heappop(heap) + 1  # run one copy of the type with the most copies left
+                      if left:
+                          cooling.append((time + n, left))
+                  else:
+                      time = cooling[0][0]  # nothing is ready: idle until the first cooldown ends
+                  if cooling and cooling[0][0] == time:
+                      heapq.heappush(heap, cooling.popleft()[1])  # its cooldown is over: it may run next
+              return time
+
+complexity:
+  solution: {time: "O(T log k)", space: "O(k)"}
+
+faq:
+  - q: "Why does the most frequent type go first?"
+    a: "Its copies need the most gaps. Running anything else when it's available only delays its chain; an exchange argument shows the greedy choice is never worse."
+  - q: "What's the formula, and why the max with len(tasks)?"
+    a: "(top − 1) · (n + 1) + ties counts the frame built by the most frequent types. If there are many other tasks, they overflow the gaps and no idle is needed, so the answer is just len(tasks)."
+follow_ups:
+  - q: "Return the schedule itself."
+    a: "Record the type run at each slot (and 'idle' for skipped slots) during the simulation; store the letter next to its count in the heap."
+  - q: "Tasks must run in the given order."
+    a: "That's Task Scheduler II: walk the list and keep, per type, the earliest slot it may run next."
+key_points:
+  - "The most frequent type sets the pace; run it as early as allowed."
+  - "Max-heap of counts + FIFO queue of cooling types."
+  - "Jump the clock over idle stretches."
+  - "Formula check: max(len(tasks), (top − 1)(n + 1) + ties)."
+
+tests:
+  - {input: {tasks: [A, A, A, B, B, B], n: 2}, tags: [basic, idle], visible: true}
+  - {input: {tasks: [A, C, A, B, D, B], n: 1}, tags: [many-types], visible: true}
+  - {input: {tasks: [A, A, A, B], n: 2}, tags: [order, idle], visible: true}
+  - {input: {tasks: [A, A, A], n: 3}, tags: [single-type, idle, cooldown]}
+  - {input: {tasks: [A, B, A], n: 0}, tags: [no-cooldown]}
+  - {input: {tasks: [A, A, B, B, C, C, D, D, E], n: 1}, tags: [many-types]}
+  - {input: {tasks: [A, A, A, A, B, B, C], n: 1}, tags: [order, cooldown]}
+  - {input: {tasks: [A, A, B, B], n: 3}, tags: [idle, cooldown]}
+  - {generated: {n: 100000, types: 26, cool: 50, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {tasks: [A, A, A, B, B, B], n: 2}}
+  - {label: "Most copies first", input: {tasks: [A, A, A, B], n: 2}}
+
+common_mistakes:
+  - id: fewest-first
+    file: mutants/fewest_first.py
+    tags: [order]
+    message: "Without negation, heapq runs the type with the **fewest** copies first; the most frequent type is delayed and the schedule gets longer (8 instead of 7 for A A A B, n = 2)."
+    fix_hint: "Store negated counts so the largest count pops first."
+  - id: short-cooldown
+    file: mutants/short_cooldown.py
+    tags: [cooldown]
+    message: "The type comes back after n − 1 slots instead of n: two copies end up closer than the rule allows, and the answer is too small."
+    fix_hint: "A task run at time t is ready again after time t + n."
+  - id: formula-no-max
+    file: mutants/formula_no_max.py
+    tags: [many-types, no-cooldown]
+    message: "The formula (top − 1)(n + 1) + ties assumes there are idle slots. With many types (or n = 0) the tasks overflow the frame and the answer is len(tasks)."
+    fix_hint: "Return max(len(tasks), (top − 1) * (n + 1) + ties)."

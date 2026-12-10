@@ -1,0 +1,189 @@
+id: kth-largest-element-in-an-array
+title: Kth Largest Element in an Array
+difficulty: medium
+pattern: heap
+subpattern: top k with a min-heap
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/kth-largest-element-in-an-array/
+
+statement: |
+  Given an integer list `nums` and an integer `k`, return the `k`-th largest value in sorted order (counting
+  duplicates separately). For example, the 2nd largest of [3, 3, 1] is 3.
+examples:
+  - input: {nums: [3, 2, 1, 5, 6, 4], k: 2}
+    output: 5
+    explanation: "Sorted from largest: 6, 5, 4, 3, 2, 1. The 2nd is 5."
+  - input: {nums: [3, 2, 3, 1, 2, 4, 5, 5, 6], k: 4}
+    output: 4
+    explanation: "From largest: 6, 5, 5, 4, ... Duplicates count, so the 4th is 4."
+  - input: {nums: [7], k: 1}
+    output: 7
+constraints:
+  - "1 ≤ k ≤ nums.length ≤ 10⁵"
+  - "-10⁴ ≤ nums[i] ≤ 10⁴"
+
+signature:
+  fn: findKthLargest
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: int
+
+recognition: >
+  "The **kth largest**" without needing the rest in order. Sorting everything is O(n log n); a **min-heap of
+  size k** keeps only the k largest and gives the answer at its root in O(n log k). (Quickselect does it in O(n)
+  on average.)
+
+pattern_quiz:
+  - {pattern: heap, correct: true, why: "A min-heap of the k largest values seen so far; its root is the kth largest."}
+  - {pattern: arrays-hashing, why: "Counting values only helps when the range is small (a counting sort); it doesn't pick the kth largest by itself."}
+  - {pattern: binary-search, why: "You could binary search on the answer's value and count elements ≥ it, at O(n) per step: O(n log range). Valid but indirect."}
+  - {pattern: two-pointers, why: "The partition step of Quickselect uses two pointers, but the tool that keeps 'the top k' directly is a heap."}
+
+approach_quiz:
+  - question: "k = 2, the heap holds 5 and 6, and the next value is 4. What happens?"
+    options:
+      - {text: "Push 4, then pop it (it's the smallest of 4, 5, 6)", correct: true, why: "Two values beat 4, so it can't be the 2nd largest."}
+      - {text: "Pop 6 and push 4", why: "6 is the largest; it's definitely in the top 2."}
+      - {text: "Push 4 and keep 3 values", why: "The heap must stay at size k for its root to be the answer."}
+  - question: "Why is the root of the size-k min-heap the answer?"
+    options:
+      - {text: "The heap holds the k largest values, and the root is the smallest of them", correct: true, why: "The smallest of the top k is, by definition, the kth largest."}
+      - {text: "The root is the largest value", why: "In a min-heap the root is the smallest."}
+      - {text: "The root is the most recent value", why: "Heaps order by value, not by arrival."}
+
+lesson:
+  intuition: |
+    For [3, 2, 1, 5, 6, 4] with k = 2, picture keeping a "top 2" list while you read. After 3, 2: {3, 2}. Then 1
+    doesn't beat the weaker member (2), 5 replaces 2, 6 replaces 3, and 4 doesn't beat 5. The top 2 are {5, 6}
+    and the weaker one, 5, is the answer. The only question we keep asking is "who is the weakest of the top k?".
+  brute_force: |
+    Sort and index: `sorted(nums)[-k]`, O(n log n). Perfectly fine in practice; the point here is to need only
+    O(n log k) and O(k) memory, which matters when k is small or the data streams in.
+  bottleneck: |
+    Sorting orders all n values; we only need to know which k are largest and the smallest of those. A min-heap
+    keeps exactly "the weakest of the top k" at its root.
+  key_insight: |
+    Keep a **min-heap of size k**. Push each value; if the heap has k + 1 values, pop the root (the smallest).
+    At the end the heap holds the k largest values and `heap[0]` is the kth largest.
+  optimal: |
+    {{solution}}
+
+    - Duplicates are separate heap entries, so they count separately, as required.
+  invariant: |
+    **After reading a prefix of nums, the heap holds the k largest values of that prefix** (all of them, while
+    fewer than k have been read). A popped value has k values ≥ it, so it can never be the kth largest.
+  complexity: |
+    - **Time O(n log k):** one push and at most one pop per value, on a heap of at most k + 1 items.
+    - **Space O(k).**
+    - Quickselect: O(n) average, O(n²) worst case, O(1) extra space.
+  edge_cases: |
+    - **k = 1:** the maximum. **k = n:** the minimum.
+    - **Duplicates:** [3, 3, 1] with k = 2 is 3, not 1; don't deduplicate.
+    - **Negative values:** compared normally.
+
+hints:
+  - "You don't need the whole list sorted. Which values could possibly be the kth largest?"
+  - "Keep the k largest values seen so far. Which of them do you need quick access to, to answer and to replace?"
+  - "Min-heap of size k: push each x, pop when len > k, return heap[0]."
+pseudocode: |
+  ```
+  heap = []
+  for x in nums:
+    push x
+    if len(heap) > k: pop
+  return heap[0]
+  ```
+scaffold: |
+  import heapq
+
+
+  class Solution:
+      def findKthLargest(self, nums: list[int], k: int) -> int:
+          heap = []
+          for x in nums:
+              heapq.heappush(heap, x)
+              if ___:
+                  heapq.heappop(heap)
+          return ___
+scaffold_answers: ["len(heap) > k", "heap[0]"]
+
+walkthrough:
+  - title: "A min-heap of the top k"
+    explain: "Push every value; whenever the heap holds k + 1, drop the smallest."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def findKthLargest(self, nums: list[int], k: int) -> int:
+              heap = []  # a min-heap of the k largest values so far
+              for x in nums:
+                  heapq.heappush(heap, x)
+                  if len(heap) > k:
+                      heapq.heappop(heap)  # the smallest of k + 1 values can't be the kth largest
+  - title: "The root is the answer"
+    explain: "The heap ends with the k largest values; the smallest of them is the kth largest."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def findKthLargest(self, nums: list[int], k: int) -> int:
+              heap = []  # a min-heap of the k largest values so far
+              for x in nums:
+                  heapq.heappush(heap, x)
+                  if len(heap) > k:
+                      heapq.heappop(heap)  # the smallest of k + 1 values can't be the kth largest
+              return heap[0]  # the smallest of the k largest is the kth largest
+
+complexity:
+  solution: {time: "O(n log k)", space: "O(k)"}
+
+faq:
+  - q: "Is sorting acceptable in an interview?"
+    a: "Mention it first (O(n log n)), then offer the heap (O(n log k)) or Quickselect (O(n) average) as the improvement."
+  - q: "Why not heapify all of nums and pop n − k times?"
+    a: "That's O(n + (n − k) log n) and O(n) memory. The size-k heap uses O(k) memory and works on streams."
+follow_ups:
+  - q: "Do it in O(n) average time."
+    a: "Quickselect: partition around a random pivot and recurse only into the side that contains position n − k."
+  - q: "The kth largest after every new value."
+    a: "That's Kth Largest Element in a Stream: the same heap, kept between calls."
+key_points:
+  - "kth largest → min-heap of size k; the root is the answer."
+  - "Push, pop if size > k."
+  - "Duplicates count separately."
+  - "O(n log k) time, O(k) space; Quickselect is O(n) on average."
+
+tests:
+  - {input: {nums: [3, 2, 1, 5, 6, 4], k: 2}, tags: [basic], visible: true}
+  - {input: {nums: [3, 2, 3, 1, 2, 4, 5, 5, 6], k: 4}, tags: [duplicates], visible: true}
+  - {input: {nums: [7], k: 1}, tags: [single, k-one], visible: true}
+  - {input: {nums: [3, 3, 1], k: 2}, tags: [duplicates]}
+  - {input: {nums: [-1, -5, -3], k: 3}, tags: [negatives, k-n]}
+  - {input: {nums: [2, 9, 4], k: 1}, tags: [k-one, basic]}
+  - {input: {nums: [5, 5, 5, 5], k: 3}, tags: [duplicates]}
+  - {input: {nums: [10, 1, 8, 3, 7], k: 2}, tags: [basic]}
+  - {generated: {n: 60000, k: 20, seed: 2}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [3, 2, 1, 5, 6, 4], k: 2}}
+  - {label: "Duplicates count", input: {nums: [3, 2, 3, 1, 2, 4, 5, 5, 6], k: 4}}
+
+common_mistakes:
+  - id: keeps-all
+    file: mutants/keeps_all.py
+    tags: [basic]
+    message: "Nothing is ever popped, so the root is the minimum of all values, not the kth largest."
+    fix_hint: "Pop whenever len(heap) > k."
+  - id: keeps-k-minus-one
+    file: mutants/keeps_k_minus_one.py
+    tags: [k-one, basic]
+    message: "Popping at size ≥ k keeps only k − 1 values: the root is the (k − 1)th largest, and with k = 1 the heap is empty."
+    fix_hint: "Pop only when len(heap) > k."
+  - id: distinct-only
+    file: mutants/distinct_only.py
+    tags: [duplicates]
+    message: "Iterating over set(nums) drops duplicates, but duplicates count: the 2nd largest of [3, 3, 1] is 3."
+    fix_hint: "Iterate over nums itself."
