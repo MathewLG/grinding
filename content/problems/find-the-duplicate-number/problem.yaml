@@ -1,0 +1,200 @@
+id: find-the-duplicate-number
+title: Find the Duplicate Number
+difficulty: medium
+pattern: linked-list
+subpattern: cycle detection on i → nums[i]
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/find-the-duplicate-number/
+
+statement: |
+  You get a list `nums` of **n + 1** integers, each between 1 and n. Since there are more slots than possible
+  values, at least one value repeats. Exactly one value repeats (possibly several times). Return it.
+
+  Do it **without modifying `nums`** and with **O(1) extra space**.
+examples:
+  - input: {nums: [1, 3, 4, 2, 2]}
+    output: 2
+    explanation: "Five numbers from 1..4: 2 appears twice."
+  - input: {nums: [3, 3, 3, 3]}
+    output: 3
+    explanation: "The repeated value can appear more than twice."
+constraints:
+  - "1 ≤ n ≤ 10^5, len(nums) = n + 1"
+  - "1 ≤ nums[i] ≤ n"
+  - "Exactly one value appears two or more times."
+
+signature:
+  fn: findDuplicate
+  params: [{name: nums, type: "list[int]"}]
+  returns: int
+
+recognition: >
+  Values 1..n in an array of n + 1 slots: every value is also a **valid index**. Read `i → nums[i]` as a linked
+  list: two indexes point to the duplicate value, so the list has a **cycle whose entrance is the duplicate**.
+  O(1) space and no modification rules out sets and sorting, which points to Floyd's cycle detection.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Treat i → nums[i] as next pointers; Floyd's fast/slow pointers find the cycle entrance, which is the duplicate."}
+  - {pattern: arrays-hashing, why: "A set finds it in O(n) time, but uses O(n) extra space, which the problem forbids."}
+  - {pattern: binary-search, why: "Binary search on the value (counting how many are ≤ mid) works in O(n log n) with O(1) space; a good fallback, but not the O(n) answer."}
+  - {pattern: two-pointers, why: "Sorting then scanning neighbors works but modifies the array (or copies it)."}
+
+approach_quiz:
+  - question: "Why does following i → nums[i] from index 0 always end in a cycle?"
+    options:
+      - {text: "There are finitely many indexes and you never reach an end, so you must revisit one", correct: true, why: "Every value is a valid index 1..n, so there's always a next step; with n + 1 indexes you eventually repeat."}
+      - {text: "Because nums is sorted", why: "It isn't sorted."}
+      - {text: "Because index 0 points to itself", why: "No value is 0, so nothing points to index 0 and it can't be on the cycle."}
+  - question: "Why is the cycle's entrance the duplicate value?"
+    options:
+      - {text: "The entrance is reached from two different indexes, i.e. two indexes hold its value", correct: true, why: "One arrow comes from the path leading in, one from the end of the loop: two slots with the same value."}
+      - {text: "It's where fast and slow meet", why: "They meet somewhere inside the cycle, not necessarily at the entrance. That's why phase 2 is needed."}
+      - {text: "It's the largest value", why: "Values have nothing to do with it beyond being indexes."}
+
+lesson:
+  intuition: |
+    Look at [1, 3, 4, 2, 2] as arrows: index 0 → 1, 1 → 3, 3 → 2, 2 → 4, 4 → 2. Following them from 0:
+    0, 1, 3, **2**, 4, **2**, 4, … a cycle. Who points to 2? Indexes 3 and 4, both holding the value 2. A value that
+    two indexes hold has **two arrows coming into it**, which is exactly what the start of a cycle looks like.
+    So "find the duplicate" becomes "find where the cycle begins", the Linked List Cycle II problem.
+  brute_force: |
+    For each possible value, count how often it appears.
+
+    {{brute}}
+  bottleneck: |
+    That's n counts of n elements: **O(n²)**, 10¹⁰ operations at n = 10^5. A set gets O(n) but uses O(n) memory, and
+    sorting modifies the array. We need O(n) time with O(1) extra space and a read-only array.
+  key_insight: |
+    **Phase 1:** run slow (one step: `nums[slow]`) and fast (two steps: `nums[nums[fast]]`) from index 0 until they
+    meet; they're now inside the cycle. **Phase 2:** start a new pointer at 0 and move it and slow one step at a time.
+    They meet **at the cycle's entrance**: if the path into the cycle has length a and the cycle length c, the
+    meeting point is a steps (mod c) before the entrance, the same distance as from index 0.
+  optimal: |
+    {{solution}}
+
+    - Start at index 0: no value is 0, so 0 is never on the cycle and the walk has a "tail" leading in.
+    - Phase 1 alone isn't enough: the meeting point is generally not the entrance.
+  invariant: |
+    **Phase 2: start and slow are always the same number of steps from the entrance** (counting slow's position
+    around the cycle). Floyd's argument: when they met, slow had walked a + b steps and fast 2(a + b), the extra
+    a + b being whole laps, so a + b ≡ 0 (mod c) and the meeting point is a steps short of the entrance (mod c).
+  complexity: |
+    - **Time O(n):** phase 1 ends within a + c steps, phase 2 within a steps; both are ≤ n + 1.
+    - **Space O(1):** three integers. nums is only read.
+  edge_cases: |
+    - **The duplicate appears many times** ([3, 3, 3, 3]): still one cycle entrance; sum-based formulas break.
+    - **n = 1** ([1, 1]): 0 → 1 → 1: entrance 1.
+    - **The duplicate is n:** no special case.
+
+hints:
+  - "Every value is between 1 and n, and there are n + 1 indexes. What if you treat each value as a pointer to an index?"
+  - "Following i → nums[i] from 0 must eventually loop. Which node do two arrows enter?"
+  - "Floyd: slow = nums[slow], fast = nums[nums[fast]] until they meet; then move a pointer from 0 and slow one step at a time until they meet: that index is the duplicate."
+pseudocode: |
+  ```
+  slow = fast = 0
+  repeat: slow = nums[slow]; fast = nums[nums[fast]] until slow == fast
+  start = 0
+  while start != slow: start = nums[start]; slow = nums[slow]
+  return slow
+  ```
+scaffold: |
+  class Solution:
+      def findDuplicate(self, nums: list[int]) -> int:
+          slow = fast = 0
+          while True:
+              slow = ___
+              fast = ___
+              if slow == fast:
+                  break
+          start = 0
+          while start != slow:
+              start = nums[start]
+              slow = nums[slow]
+          return ___
+scaffold_answers: ["nums[slow]", "nums[nums[fast]]", "slow"]
+
+walkthrough:
+  - title: "Phase 1: find the cycle"
+    explain: "Treat nums as next pointers. Fast moves twice as fast; they must meet inside the cycle."
+    code: |
+      class Solution:
+          def findDuplicate(self, nums: list[int]) -> int:
+              slow = fast = 0  # follow i -> nums[i] from index 0, like a linked list
+              while True:
+                  slow = nums[slow]  # one step
+                  fast = nums[nums[fast]]  # two steps
+                  if slow == fast:
+  - title: "Phase 2: find its entrance"
+    explain: "A pointer from index 0 and slow, both one step at a time, meet at the entrance: the duplicate."
+    code: |
+      class Solution:
+          def findDuplicate(self, nums: list[int]) -> int:
+              slow = fast = 0  # follow i -> nums[i] from index 0, like a linked list
+              while True:
+                  slow = nums[slow]  # one step
+                  fast = nums[nums[fast]]  # two steps
+                  if slow == fast:
+                      break  # they met somewhere inside the cycle
+              start = 0
+              while start != slow:  # both move one step; they meet where the cycle begins
+                  start = nums[start]
+                  slow = nums[slow]  # phase 2 step
+              return slow  # the cycle's entrance is the value two indexes point to
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why doesn't sum(nums) − n(n + 1)/2 work?"
+    a: "Only when the duplicate appears exactly twice and every other value exactly once. Here the duplicate may replace missing values: [3, 3, 3, 3] sums to 12, but 1 + 2 + 3 = 6."
+  - q: "Is binary search acceptable?"
+    a: "Yes as a fallback: count values ≤ mid; if the count exceeds mid, the duplicate is ≤ mid. It's O(n log n) time, O(1) space, read-only."
+  - q: "Why start at index 0?"
+    a: "Nothing points to index 0 (no value is 0), so it's outside the cycle and acts like the head of a linked list."
+follow_ups:
+  - q: "Return the start of a cycle in a real linked list."
+    a: "Exactly phase 1 + phase 2 on nodes (Linked List Cycle II)."
+  - q: "Find all duplicates where each value appears at most twice, allowing modification."
+    a: "Mark visits by negating nums[abs(x) − 1]; a value whose slot is already negative is a duplicate."
+key_points:
+  - "Values 1..n are valid indexes: read i → nums[i] as a linked list."
+  - "Two indexes holding the same value = two arrows into one node = the cycle's entrance."
+  - "Floyd phase 1 finds a meeting point; phase 2 (from 0) finds the entrance."
+  - "O(n) time, O(1) space, nums untouched."
+
+tests:
+  - {input: {nums: [1, 3, 4, 2, 2]}, tags: [basic, entrance], visible: true}
+  - {input: {nums: [3, 3, 3, 3]}, tags: [many-copies], visible: true}
+  - {input: {nums: [1, 1]}, tags: [smallest], visible: true}
+  - {input: {nums: [3, 1, 3, 4, 2]}, tags: [basic, entrance]}
+  - {input: {nums: [2, 2, 2, 2, 2]}, tags: [many-copies]}
+  - {input: {nums: [4, 3, 1, 4, 2]}, tags: [entrance]}
+  - {input: {nums: [2, 5, 9, 6, 9, 3, 8, 9, 7, 1]}, tags: [many-copies, basic]}
+  - {input: {nums: [7, 9, 7, 4, 2, 8, 7, 7, 1, 5]}, tags: [many-copies, basic]}
+  - {input: {nums: [1, 1, 2]}, tags: [basic]}
+  - {generated: {n: 20000, seed: 7, copies: 2, dup: 20000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 3, 4, 2, 2]}}
+  - {label: "Longer path in", input: {nums: [4, 3, 1, 4, 2]}}
+
+common_mistakes:
+  - id: meeting-point
+    file: mutants/meeting_point.py
+    tags: [entrance]
+    message: "You return where slow and fast **meet**. That's somewhere inside the cycle, not necessarily its entrance, which is the duplicate."
+    fix_hint: "After they meet, start a pointer at index 0 and move it and slow one step at a time; return where they meet."
+  - id: sum-formula
+    file: mutants/sum_formula.py
+    tags: [many-copies]
+    message: "Subtracting 1 + 2 + … + n from the sum assumes the duplicate appears **exactly twice**. With [3, 3, 3, 3] it gives 6, not 3."
+    fix_hint: "The duplicate can replace several values. Use cycle detection (or binary search on counts)."
+  - id: binary-search-off-by-one
+    file: mutants/binary_search_index.py
+    tags: [basic]
+    message: "Your binary search on counts uses `count > mid + 1`. If more than mid values are ≤ mid, the duplicate is ≤ mid; the extra +1 sends the search the wrong way."
+    fix_hint: "Use `if count > mid: r = mid`, or switch to Floyd's cycle detection."

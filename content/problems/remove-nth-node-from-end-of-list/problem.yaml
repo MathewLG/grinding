@@ -1,0 +1,190 @@
+id: remove-nth-node-from-end-of-list
+title: Remove Nth Node From End of List
+difficulty: medium
+pattern: linked-list
+subpattern: fixed-gap pointers + dummy
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/remove-nth-node-from-end-of-list/
+
+statement: |
+  You get the `head` of a linked list and a number `n`. Remove the **n-th node counting from the end**
+  (n = 1 is the last node) and return the head of the resulting list.
+
+  Try to do it in **one pass** over the list.
+examples:
+  - input: {head: [10, 20, 30, 40, 50], n: 2}
+    output: [10, 20, 30, 50]
+    explanation: "Counting from the end, 50 is 1st and 40 is 2nd, so 40 is removed."
+  - input: {head: [10, 20], n: 2}
+    output: [20]
+    explanation: "The 2nd from the end of a 2-node list is the head itself."
+constraints:
+  - "1 ≤ number of nodes ≤ 3 · 10^4"
+  - "1 ≤ n ≤ number of nodes"
+
+signature:
+  fn: removeNthFromEnd
+  params: [{name: head, type: "Optional[ListNode]"}, {name: n, type: int}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  "n-th from the **end**" on a list you can only walk forwards: send one pointer **n nodes ahead**, then move both
+  together. When the leader falls off the end, the follower is exactly n behind it. A **dummy** in front makes removing the head ordinary.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Two pointers a fixed distance apart plus a dummy head: classic linked-list technique."}
+  - {pattern: two-pointers, why: "There are two pointers, but they keep a constant gap on a linked list rather than converging on an array."}
+  - {pattern: stack, why: "Pushing every node and popping n works, with O(n) extra space."}
+  - {pattern: sliding-window, why: "The gap is like a fixed window, but nothing is counted inside it; it's a pointer trick."}
+
+approach_quiz:
+  - question: "Why stop `left` just *before* the node to remove?"
+    options:
+      - {text: "To unlink a node you change the next pointer of the node before it", correct: true, why: "left.next = left.next.next skips the target. Standing on the target itself, you can't reach its predecessor."}
+      - {text: "Because the target might be None", why: "The target always exists (n ≤ length)."}
+      - {text: "It's arbitrary", why: "It isn't: only the predecessor can bypass the target."}
+  - question: "What is the dummy node for?"
+    options:
+      - {text: "When the head is removed, left needs a node before it: the dummy", correct: true, why: "With n = length, left never moves from the dummy, and dummy.next = head.next removes the head."}
+      - {text: "To count the nodes", why: "Nothing is counted; the gap does the work."}
+      - {text: "To store n", why: "Its value is never used."}
+
+lesson:
+  intuition: |
+    "2nd from the end" of [10, 20, 30, 40, 50] is 40. If we knew the length (5) we'd walk 5 − 2 = 3 nodes. That's two
+    passes. One pass: imagine **two pointers with a fixed gap**. When the front one reaches the end, the back one is
+    exactly that gap behind the end. Make the gap n and the back pointer lands right next to the target.
+  brute_force: |
+    For each node, walk to the end to measure how far it is; stop at the one exactly n from the end.
+
+    {{brute}}
+  bottleneck: |
+    Each node re-walks the rest of the list: **O(n²)**, about 450 million steps for 30,000 nodes. The distance to
+    the end is the same "gap" for every node; we keep recomputing it.
+  key_insight: |
+    Start `left` at a **dummy** node in front of the head and `right` at the head. Move `right` n steps ahead alone.
+    Then move both until `right` is None. The gap is preserved, so `left` is now the node **just before** the
+    n-th from the end: `left.next = left.next.next` unlinks it. Return `dummy.next` (the head may have been removed).
+  optimal: |
+    {{solution}}
+
+    - Starting `left` at the dummy (one behind `right`'s start) is what makes it stop *before* the target.
+    - If n equals the length, `right` is None after the first loop, `left` stays at the dummy, and the head is removed.
+  invariant: |
+    **After the first loop, right is exactly n + 1 nodes ahead of left (counting the dummy).** Both move one step
+    at a time, so the distance never changes. When right is None (one past the last node), left is n + 1 back from
+    there, the node before the n-th from the end.
+  complexity: |
+    - **Time O(L)** for L nodes: right walks the list once and left follows.
+    - **Space O(1).**
+  edge_cases: |
+    - **Remove the head (n = length):** handled by the dummy; return dummy.next, not head.
+    - **Remove the last node (n = 1):** left stops at the second-to-last node.
+    - **Single node:** the result is empty.
+
+hints:
+  - "With the length you'd walk length − n nodes. Can you avoid measuring the length first?"
+  - "Two pointers n nodes apart: when the leader hits the end, where's the follower?"
+  - "dummy → head; left = dummy, right = head; move right n times; move both until right is None; left.next = left.next.next; return dummy.next."
+pseudocode: |
+  ```
+  dummy = ListNode(0, head)
+  left, right = dummy, head
+  repeat n times: right = right.next
+  while right: left, right = left.next, right.next
+  left.next = left.next.next
+  return dummy.next
+  ```
+scaffold: |
+  class Solution:
+      def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+          dummy = ListNode(0, head)
+          left, right = ___, head
+          for _ in range(n):
+              right = right.next
+          while right:
+              left = left.next
+              right = right.next
+          left.next = ___
+          return ___
+scaffold_answers: ["dummy", "left.next.next", "dummy.next"]
+
+walkthrough:
+  - title: "Dummy and a gap of n"
+    explain: "left starts on the dummy; right runs n nodes ahead."
+    code: |
+      class Solution:
+          def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+              dummy = ListNode(0, head)  # lets us remove the head like any other node
+              left, right = dummy, head
+              for _ in range(n):
+                  right = right.next  # open a gap of n nodes
+  - title: "Slide, unlink, return"
+    explain: "Move both until right falls off. left is just before the target: skip it. Return dummy.next."
+    code: |
+      class Solution:
+          def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+              dummy = ListNode(0, head)  # lets us remove the head like any other node
+              left, right = dummy, head
+              for _ in range(n):
+                  right = right.next  # open a gap of n nodes
+              while right:  # slide both until right falls off the end
+                  left = left.next
+                  right = right.next
+              left.next = left.next.next  # left is just before the node to remove
+              return dummy.next
+
+complexity:
+  solution: {time: "O(L)", space: "O(1)"}
+  brute: {time: "O(L²)", space: "O(1)"}
+
+faq:
+  - q: "Is counting the length first acceptable?"
+    a: "Yes: two passes, still O(L). Interviewers usually then ask for one pass, which is this gap trick."
+  - q: "Why does left start at the dummy and not the head?"
+    a: "So it stops one node earlier, on the predecessor of the target. That's the node whose next must change."
+  - q: "Why return dummy.next instead of head?"
+    a: "If the head was removed, `head` still points at the removed node. dummy.next is always the real first node."
+follow_ups:
+  - q: "Return the n-th node from the end instead of removing it."
+    a: "Start left at head instead of the dummy: it stops on the node itself."
+  - q: "Remove the middle node."
+    a: "Slow/fast pointers, with slow starting one behind (at a dummy) so it stops before the middle."
+key_points:
+  - "Two pointers with a fixed gap of n find the n-th from the end in one pass."
+  - "Start left at a dummy so it stops before the target."
+  - "Unlink with left.next = left.next.next."
+  - "Return dummy.next: the head might be gone."
+
+tests:
+  - {input: {head: [10, 20, 30, 40, 50], n: 2}, tags: [basic], visible: true}
+  - {input: {head: [10, 20], n: 2}, tags: [remove-head], visible: true}
+  - {input: {head: [7], n: 1}, tags: [single, remove-head], visible: true}
+  - {input: {head: [1, 2, 3], n: 1}, tags: [remove-last, basic]}
+  - {input: {head: [1, 2, 3, 4], n: 4}, tags: [remove-head]}
+  - {input: {head: [5, 5, 5, 5], n: 3}, tags: [duplicates, basic]}
+  - {input: {head: [9, 8, 7, 6, 5, 4], n: 5}, tags: [basic]}
+  - {generated: {n: 6000, seed: 1, k: 1}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [10, 20, 30, 40, 50], n: 2}}
+  - {label: "Remove the head", input: {head: [10, 20, 30], n: 3}}
+
+common_mistakes:
+  - id: no-dummy
+    file: mutants/no_dummy.py
+    tags: [remove-head]
+    message: "Without a dummy node, **removing the head** breaks: right runs off the end during the gap and `right.next` fails, or the old head is returned."
+    fix_hint: "Put a dummy in front: left = dummy, right = head, and return dummy.next."
+  - id: gap-off-by-one
+    file: mutants/gap_off_by_one.py
+    tags: [basic]
+    message: "Your gap is **n − 1** nodes, so left stops one node too late and the wrong node is removed (or you step past the end)."
+    fix_hint: "Move right exactly n times while left stays on the dummy."
+  - id: return-head
+    file: mutants/return_head.py
+    tags: [remove-head]
+    message: "You return `head`, but when the head itself is removed, `head` still points at the **removed node**."
+    fix_hint: "Return dummy.next."

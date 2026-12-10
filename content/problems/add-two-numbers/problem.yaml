@@ -1,0 +1,196 @@
+id: add-two-numbers
+title: Add Two Numbers
+difficulty: medium
+pattern: linked-list
+subpattern: digit-by-digit with carry
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/add-two-numbers/
+
+statement: |
+  Two non-negative integers are stored as linked lists of digits, **ones digit first**: 342 is stored as
+  2 → 4 → 3. Return their sum as a linked list in the same format.
+
+  Neither number has leading zeros, except the number 0 itself (stored as a single node 0).
+examples:
+  - input: {l1: [2, 4, 3], l2: [5, 6, 4]}
+    output: [7, 0, 8]
+    explanation: "342 + 465 = 807, stored ones digit first as 7 → 0 → 8."
+  - input: {l1: [9, 9], l2: [1]}
+    output: [0, 0, 1]
+    explanation: "99 + 1 = 100: the carry ripples through both 9s and needs a new digit at the end."
+constraints:
+  - "1 ≤ digits in each number ≤ 100 (the hidden performance test uses far more)"
+  - "0 ≤ Node.val ≤ 9"
+
+signature:
+  fn: addTwoNumbers
+  params: [{name: l1, type: "Optional[ListNode]"}, {name: l2, type: "Optional[ListNode]"}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  The digits arrive **ones first**, which is the order you add by hand. Walk both lists together, add the two
+  digits plus a carry, keep the ones digit and carry the tens. Build the result with a dummy head and a tail pointer.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Walk two lists in step and build a third with a dummy head and tail pointer."}
+  - {pattern: math-geometry, why: "It's grade-school addition, but the skill being tested is handling the lists (unequal lengths, the final node)."}
+  - {pattern: arrays-hashing, why: "Converting to Python ints works for small inputs, but sidesteps the problem and is slow for very long numbers."}
+  - {pattern: two-pointers, why: "Two pointers do move in step, but there's nothing to converge on; it's list building."}
+
+approach_quiz:
+  - question: "Why does the loop condition include `carry`?"
+    options:
+      - {text: "After both lists end, a leftover carry still needs its own digit", correct: true, why: "99 + 1: both lists are done after two digits, but the carry 1 becomes the hundreds digit."}
+      - {text: "To stop early when there's no carry", why: "It does the opposite: it keeps the loop running for one more digit."}
+      - {text: "It's not needed", why: "Without it, 99 + 1 gives 00 instead of 100."}
+  - question: "How do you handle lists of different lengths?"
+    options:
+      - {text: "Treat a finished list's digit as 0 and keep going", correct: true, why: "`l1.val if l1 else 0` lets the loop run until both lists (and the carry) are done."}
+      - {text: "Stop when the shorter list ends", why: "Then the longer number's remaining digits are lost."}
+      - {text: "Pad the shorter list with zero nodes first", why: "That works, but treating missing digits as 0 is simpler and avoids extra nodes."}
+
+lesson:
+  intuition: |
+    Add 342 + 465 by hand: 2 + 5 = 7, then 4 + 6 = 10 (write 0, carry 1), then 3 + 4 + 1 = 8. You start from the
+    **ones digit**, and that's exactly the order the lists give you. So we walk both lists together, one digit
+    pair at a time, keeping a carry, and append each result digit to a new list.
+  brute_force: |
+    Turn each list into a Python integer, add, and turn the sum back into digits.
+
+    {{brute}}
+  bottleneck: |
+    It looks O(n), but each step on a huge integer (`value * 10 + d`, `divmod(total, 10)`) costs time proportional to its
+    number of digits, so the whole thing is **O(n²)** for n-digit numbers. In most languages it doesn't work at all
+    past 19 digits. Adding digit by digit is O(n) and needs no big integers.
+  key_insight: |
+    One loop, while **either list or the carry** remains: `total = digit1 + digit2 + carry` (a finished list
+    contributes 0), append `total % 10`, set `carry = total // 10`. A dummy head avoids a special case for the
+    first digit.
+  optimal: |
+    {{solution}}
+
+    - `total` is at most 9 + 9 + 1 = 19, so the carry is always 0 or 1.
+    - The loop runs max(len1, len2) times, plus once more if a carry is left.
+  invariant: |
+    **After k iterations, the result list holds the lowest k digits of the sum, and `carry` is what the k-th column
+    passes to the next.** That's exactly long addition. When both lists and the carry are exhausted, every digit of
+    the sum has been written.
+  complexity: |
+    - **Time O(max(m, n)):** one iteration per digit position, each O(1).
+    - **Space O(max(m, n))** for the result list (O(1) besides the output).
+  edge_cases: |
+    - **Final carry** (99 + 1): the extra iteration adds the leading 1.
+    - **Different lengths:** missing digits count as 0.
+    - **0 + 0:** a single 0 node.
+
+hints:
+  - "The ones digit comes first. In what order do you add numbers by hand?"
+  - "Walk both lists together, adding the digits and a carry. What if one list is shorter?"
+  - "Loop while l1 or l2 or carry: total = (l1.val if l1 else 0) + (l2.val if l2 else 0) + carry; append total % 10; carry = total // 10."
+pseudocode: |
+  ```
+  dummy = new node; tail = dummy; carry = 0
+  while l1 or l2 or carry:
+    total = digit(l1) + digit(l2) + carry
+    carry = total // 10
+    tail.next = new node(total % 10); tail = tail.next
+    advance l1 and l2 if they exist
+  return dummy.next
+  ```
+scaffold: |
+  class Solution:
+      def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+          dummy = ListNode()
+          tail = dummy
+          carry = 0
+          while ___:
+              total = (l1.val if l1 else 0) + (l2.val if l2 else 0) + carry
+              carry = ___
+              tail.next = ListNode(___)
+              tail = tail.next
+              l1 = l1.next if l1 else None
+              l2 = l2.next if l2 else None
+          return dummy.next
+scaffold_answers: ["l1 or l2 or carry", "total // 10", "total % 10"]
+
+walkthrough:
+  - title: "Result list and carry"
+    explain: "A dummy head and a tail pointer build the answer; carry starts at 0."
+    code: |
+      class Solution:
+          def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode()
+              tail = dummy
+              carry = 0
+  - title: "Add column by column"
+    explain: "Missing digits count as 0. Keep the ones digit, carry the tens, and continue while anything remains."
+    code: |
+      class Solution:
+          def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+              dummy = ListNode()
+              tail = dummy
+              carry = 0
+              while l1 or l2 or carry:  # keep going while any digit or a carry remains
+                  total = (l1.val if l1 else 0) + (l2.val if l2 else 0) + carry
+                  carry = total // 10
+                  tail.next = ListNode(total % 10)  # the ones digit stays here
+                  tail = tail.next
+                  l1 = l1.next if l1 else None
+                  l2 = l2.next if l2 else None
+              return dummy.next
+
+complexity:
+  solution: {time: "O(max(m, n))", space: "O(max(m, n))"}
+  brute: {time: "O(n²) with big integers", space: "O(n)"}
+
+faq:
+  - q: "Why not just convert to int?"
+    a: "In Python it works for small inputs, but it hides the skill being tested, it's quadratic for huge numbers, and in other languages it overflows past 64 bits."
+  - q: "Can I reuse l1's nodes instead of creating new ones?"
+    a: "Yes, writing sums into l1 and appending only when needed saves allocations, but it destroys the input. New nodes are the clean answer."
+  - q: "What's the largest carry?"
+    a: "1: the biggest column total is 9 + 9 + 1 = 19."
+follow_ups:
+  - q: "What if the digits are stored most significant first?"
+    a: "Reverse both lists first, or push digits onto two stacks and add while popping, prepending each result digit (Add Two Numbers II)."
+  - q: "Multiply two numbers stored this way."
+    a: "Grade-school multiplication into an array of m + n digit slots, then build the list."
+key_points:
+  - "Ones digit first = the order of hand addition."
+  - "Loop while l1 or l2 or carry; a finished list contributes 0."
+  - "Append total % 10, carry total // 10."
+  - "Dummy head + tail pointer for the result."
+
+tests:
+  - {input: {l1: [2, 4, 3], l2: [5, 6, 4]}, tags: [basic, carry], visible: true}
+  - {input: {l1: [9, 9], l2: [1]}, tags: [carry-out, different-lengths, carry], visible: true}
+  - {input: {l1: [0], l2: [0]}, tags: [zeros], visible: true}
+  - {input: {l1: [1, 2], l2: [3, 4]}, tags: [basic]}
+  - {input: {l1: [5], l2: [5]}, tags: [carry-out, carry]}
+  - {input: {l1: [1, 0, 0, 0, 1], l2: [9]}, tags: [different-lengths, carry]}
+  - {input: {l1: [3], l2: [4, 5, 6]}, tags: [different-lengths]}
+  - {input: {l1: [9, 9, 9, 9], l2: [9, 9, 9, 9, 9, 9]}, tags: [carry-out, different-lengths, carry]}
+  - {generated: {n: 40000, seed: 9, carry_heavy: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {l1: [2, 4, 3], l2: [5, 6, 4]}}
+  - {label: "Carry ripple", input: {l1: [9, 9], l2: [1]}}
+
+common_mistakes:
+  - id: no-final-carry
+    file: mutants/no_final_carry.py
+    tags: [carry-out]
+    message: "When both lists end with a carry left over, it's dropped: 99 + 1 comes out as 00 instead of 100."
+    fix_hint: "Keep looping while carry is nonzero: `while l1 or l2 or carry`."
+  - id: stop-at-shorter
+    file: mutants/stop_at_shorter.py
+    tags: [different-lengths]
+    message: "You stop when the **shorter** number runs out, so the longer number's remaining digits are lost."
+    fix_hint: "Continue while either list has digits, treating a finished list's digit as 0."
+  - id: ignore-carry
+    file: mutants/ignore_carry.py
+    tags: [carry]
+    message: "You keep `total % 10` but **never carry the tens** to the next digit: 342 + 465 gives 707 instead of 807."
+    fix_hint: "Track carry = total // 10 and add it into the next column."
