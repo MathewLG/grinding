@@ -248,3 +248,18 @@ def test_random_list_copy_must_use_new_nodes():
     a, b = Node(1), Node(2)
     a.next, a.random, b.random = b, b, b
     assert serialize(a) == [[1, 1], [2, 1]]
+
+
+def test_tree_viz_keeps_node_ids_stable_across_frames():
+    from harness.structures import list_to_tree
+    from harness.viz import Viz
+    root = list_to_tree([2, 1, 3])
+    v = Viz()
+    v.tree("t", root)
+    v.step(at="x", say="s", pointers={"t": {"node": root.left}}, marks={"t": {root.right: "hit"}})
+    root.left, root.right = root.right, root.left  # invert
+    v.step(at="x", say="s")
+    a, b = (f["structs"][0]["value"] for f in v.frames)
+    assert a["nodes"] == [[0, 2, 1, 2], [1, 1, None, None], [2, 3, None, None]]
+    assert b["nodes"] == [[0, 2, 2, 1], [2, 3, None, None], [1, 1, None, None]]
+    assert v.frames[0]["structs"][0]["pointers"] == {"node": 1}

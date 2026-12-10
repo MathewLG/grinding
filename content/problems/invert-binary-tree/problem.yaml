@@ -1,0 +1,191 @@
+id: invert-binary-tree
+title: Invert Binary Tree
+difficulty: easy
+pattern: trees
+subpattern: recursive DFS
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/invert-binary-tree/
+
+statement: |
+  You get the `root` of a binary tree. Turn it into its **mirror image**: at every node, the left and right subtrees
+  trade places. Return the root.
+
+  Each node is a `TreeNode` with a value `val` and children `left` and `right` (`None` when missing).
+  Tests write a tree in **level order**, top to bottom and left to right, with `None` for a missing child:
+  `[4, 2, 7]` is 4 with left child 2 and right child 7.
+examples:
+  - input: {root: [4, 2, 7, 1, 3, 6, 9]}
+    output: [4, 7, 2, 9, 6, 3, 1]
+    explanation: "7 and 2 swap under the root; then 6 and 9 swap under 7, and 1 and 3 swap under 2. Each level reads backwards."
+  - input: {root: [1, 2]}
+    output: [1, null, 2]
+    explanation: "2 was the left child; in the mirror it's the right child."
+  - input: {root: []}
+    output: []
+    explanation: "An empty tree's mirror is empty."
+constraints:
+  - "0 ≤ number of nodes ≤ 100 (the hidden performance test uses more)"
+  - "-100 ≤ Node.val ≤ 100"
+
+signature:
+  fn: invertTree
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "Optional[TreeNode]"
+
+recognition: >
+  A tree problem where the answer for a node depends only on doing **the same thing to its subtrees**. That's the
+  signature of recursive DFS: handle the current node, recurse into left and right, and let the empty tree be the
+  base case.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Mirroring a tree is mirroring the root's two subtrees plus one swap: a direct recursive DFS."}
+  - {pattern: stack, why: "You could use an explicit stack to visit nodes, but that's just DFS written iteratively; the idea is still tree recursion."}
+  - {pattern: two-pointers, why: "There's no array to sweep from both ends. Reversing each level's list doesn't rebuild the tree links."}
+  - {pattern: arrays-hashing, why: "Nothing to count or look up; every node just needs its children swapped."}
+
+approach_quiz:
+  - question: "Why is `root.left, root.right = root.right, root.left` safe, while `root.left = root.right` then `root.right = root.left` is not?"
+    options:
+      - {text: "The tuple assignment reads both old values before writing either", correct: true, why: "Python evaluates the right side first, so no child is lost. The two-line version copies right into left, then copies that same node back into right."}
+      - {text: "The two-line version is slower", why: "It's not about speed: the original left child is lost after the first line."}
+      - {text: "They're identical", why: "After `root.left = root.right`, the old left is gone, so both children end up the same node."}
+  - question: "What should the function return for an empty tree?"
+    options:
+      - {text: "None", correct: true, why: "The mirror of nothing is nothing, and returning None also ends the recursion at the leaves' missing children."}
+      - {text: "A TreeNode(0)", why: "That would add a node that isn't in the input."}
+      - {text: "It never gets an empty tree", why: "Every leaf has two None children, so the recursion reaches the empty case constantly."}
+
+lesson:
+  intuition: |
+    Hold the example tree up to a mirror. The root 4 stays put. Its subtrees, rooted at 2 and 7, trade sides, **and
+    each of them is mirrored too**: under 7, the 6 and 9 swap; under 2, the 1 and 3 swap. So "mirror a tree" means
+    "swap the two children, then mirror each child's tree". The problem contains a smaller copy of itself, which is
+    exactly when recursion fits.
+  brute_force: |
+    A roundabout way: read the tree level by level into lists, reverse each level, and rebuild a new tree from the
+    reversed levels. It works but it's fiddly (the `None` gaps must be tracked) and it builds a whole second tree.
+    The direct recursion is already O(n), so there's no slow brute force to time here.
+  bottleneck: |
+    The level-by-level approach treats the tree as an array and loses its structure, so you have to reconstruct
+    it. But the structure is the whole point: each node already *owns* its two subtrees, so you can fix each node
+    locally without ever looking at the rest of the level.
+  key_insight: |
+    Define `invertTree(node)` as "mirror the tree under node and return it". Then:
+    - **Base case:** `node` is None, so return None.
+    - **Step:** swap `node.left` and `node.right`, then call `invertTree` on each child.
+
+    The swap and the recursive calls can go in either order; what matters is that every node gets swapped exactly
+    once.
+  optimal: |
+    {{solution}}
+
+    - The tuple swap reads both children before writing either.
+    - Each call returns its root, so the top-level call returns the original root, now mirrored.
+  invariant: |
+    **When `invertTree(node)` returns, the whole subtree under `node` is mirrored.** It holds for None (nothing to
+    do). For a real node, the swap fixes the node itself and the two calls, by the same promise, fix everything
+    below it.
+  complexity: |
+    - **Time O(n):** each node is visited once and does one swap.
+    - **Space O(h):** the call stack holds one frame per level, where h is the height. That's about log₂ n for a
+      balanced tree and n for a tree shaped like a chain.
+  edge_cases: |
+    - **Empty tree:** return None (the tests show it as `[]`).
+    - **One node:** swapping two Nones changes nothing.
+    - **One-sided chain:** every left becomes a right; the output lists `None` gaps on the left side.
+
+hints:
+  - "Draw the example and its mirror. What happens at the root? What happens to each subtree?"
+  - "Mirroring a tree = swap the root's children + mirror each child's tree. What's the smallest tree, the base case?"
+  - "if not root: return None. Swap root.left and root.right in one line, recurse on both, return root."
+pseudocode: |
+  ```
+  invert(node):
+    if node is None: return None
+    swap node.left and node.right
+    invert(node.left); invert(node.right)
+    return node
+  ```
+scaffold: |
+  class Solution:
+      def invertTree(self, root: Optional[TreeNode]) -> Optional[TreeNode]:
+          if ___:
+              return None
+          root.left, root.right = ___
+          self.invertTree(___)
+          self.invertTree(root.right)
+          return ___
+scaffold_answers: ["not root", "root.right, root.left", "root.left", "root"]
+
+walkthrough:
+  - title: "Base case: the empty tree"
+    explain: "Every recursion needs a place to stop. The mirror of an empty tree is empty."
+    code: |
+      class Solution:
+          def invertTree(self, root: Optional[TreeNode]) -> Optional[TreeNode]:
+              if not root:
+                  return None  # an empty tree is its own mirror
+  - title: "Swap, then recurse"
+    explain: "Swap the two children in one tuple assignment, mirror each subtree, and return the root."
+    code: |
+      class Solution:
+          def invertTree(self, root: Optional[TreeNode]) -> Optional[TreeNode]:
+              if not root:
+                  return None  # an empty tree is its own mirror
+              root.left, root.right = root.right, root.left  # swap the two children
+              self.invertTree(root.left)  # then mirror each subtree
+              self.invertTree(root.right)
+              return root
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Can I do it without recursion?"
+    a: "Yes. Put the root in a queue (or stack); pop a node, swap its children, push the non-None children. Same O(n) time; the queue holds up to one level of nodes."
+  - q: "Does the order (swap first, or recurse first) matter?"
+    a: "No. Swapping first then recursing on the new children, or recursing first then swapping, both swap every node exactly once."
+  - q: "Should I build a new tree instead?"
+    a: "You can (`TreeNode(root.val, invert(root.right), invert(root.left))`), and it leaves the input untouched. It costs O(n) extra nodes."
+follow_ups:
+  - q: "Check whether a tree is its own mirror (symmetric)."
+    a: "Compare the left subtree with the right one mirrored: a helper `mirror(a, b)` checks a.val == b.val, mirror(a.left, b.right) and mirror(a.right, b.left) (Symmetric Tree)."
+key_points:
+  - "Mirror a tree = swap the root's children, then mirror each subtree."
+  - "Base case: None returns None."
+  - "Swap in one tuple assignment so no child is lost."
+  - "O(n) time, O(h) space for the call stack."
+
+tests:
+  - {input: {root: [4, 2, 7, 1, 3, 6, 9]}, tags: [basic], visible: true}
+  - {input: {root: [1, 2]}, tags: [basic, one-child], visible: true}
+  - {input: {root: []}, tags: [empty], visible: true}
+  - {input: {root: [5]}, tags: [single]}
+  - {input: {root: [2, 1, 3]}, tags: [basic]}
+  - {input: {root: [1, 2, null, 3, null, 4]}, tags: [chain, one-child]}
+  - {input: {root: [1, null, 2, null, 3]}, tags: [chain, one-child]}
+  - {input: {root: [3, 9, 20, null, null, 15, 7, 1]}, tags: [basic, deep]}
+  - {generated: {n: 20000, seed: 5, lo: -100, hi: 100}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [4, 2, 7, 1, 3, 6, 9]}}
+  - {label: "Lopsided", input: {root: [1, 2, null, 3, 4]}}
+
+common_mistakes:
+  - id: no-recursion
+    file: mutants/no_recursion.py
+    tags: [basic]
+    message: "You swap the root's two children but never recurse, so only the **top level** is mirrored; the subtrees keep their old orientation."
+    fix_hint: "After the swap, call invertTree on root.left and root.right."
+  - id: sequential-assign
+    file: mutants/sequential_assign.py
+    tags: [basic]
+    message: "`root.left = invert(root.right)` overwrites root.left first, so the second line inverts the **new** left (the old right) again instead of the old left."
+    fix_hint: "Swap in one tuple assignment, or save the old left in a variable first."
+  - id: no-swap
+    file: mutants/no_swap.py
+    tags: [basic, one-child]
+    message: "You visit every node but never swap anything, so the tree comes back **unchanged**."
+    fix_hint: "Swap root.left and root.right at each node."
