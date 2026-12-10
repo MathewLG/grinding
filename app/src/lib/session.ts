@@ -2,13 +2,15 @@
 import { patterns, problems } from "../content";
 import type { Attempt, ProblemProgress } from "./db";
 import { DAY, dueAt, isDue, masteryLevel } from "./srs";
+import { predictions } from "../components/viz/predict";
 
-export type Format = "approach" | "parsons" | "spot-bug" | "complexity";
+export type Format = "approach" | "parsons" | "spot-bug" | "complexity" | "visual";
 export const FORMAT_LABEL: Record<Format | "resolve" | "pattern-id", string> = {
   approach: "Approach recall",
   parsons: "Parsons puzzle",
   "spot-bug": "Spot the bug",
   complexity: "Complexity quiz",
+  visual: "Visual recall",
   resolve: "Full re-solve",
   "pattern-id": "Pattern ID",
 };
@@ -30,6 +32,8 @@ export function formatsFor(id: string): Format[] {
   const out: Format[] = ["approach", "parsons"];
   if (p?.mistakes.some((m) => m.code && m.bug_lines?.length)) out.push("spot-bug");
   if (p?.complexity?.solution) out.push("complexity");
+  const frames = p?.viz[0]?.frames ?? [];
+  if (predictions(frames, Math.floor(frames.length / 2)).length >= 2) out.push("visual");
   return out;
 }
 

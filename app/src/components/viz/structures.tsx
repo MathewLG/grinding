@@ -43,7 +43,10 @@ function Title({ s, extra }: { s: VizStruct; extra?: string }) {
 
 const CELL = 44;
 
-export function ArrayView({ s }: { s: VizStruct }) {
+/** Predict mode: cells become buttons, and after an answer the right (and a wrong) pick are outlined. */
+export interface Pick { onPick?: (i: number) => void; right?: number; wrong?: number }
+
+export function ArrayView({ s, pick }: { s: VizStruct; pick?: Pick }) {
   const values = (s.value as unknown[]) ?? [];
   const marks = marksMap(s);
   const pointers = Object.entries(s.pointers ?? {});
@@ -93,9 +96,17 @@ export function ArrayView({ s }: { s: VizStruct }) {
                 <div key={i} className="flex flex-col items-center" style={{ width: CW }}>
                   <div style={{ width: CW - 4 }}
                     title={m ? MARK_LABEL[m] : undefined}
+                    role={pick?.onPick ? "button" : undefined}
+                    tabIndex={pick?.onPick ? 0 : undefined}
+                    aria-label={pick?.onPick ? `${s.name}[${i}]` : undefined}
+                    onClick={pick?.onPick ? () => pick.onPick!(i) : undefined}
+                    onKeyDown={pick?.onPick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick.onPick!(i); } } : undefined}
                     className={cx(
                       "viz-anim flex h-10 items-center justify-center rounded-md border font-mono text-sm",
                       m ? MARK_CELL[m] : pointed ? "border-ptr bg-ptr/10 text-ink" : "border-line-strong bg-raised text-ink",
+                      pick?.onPick && "cursor-pointer ring-1 ring-accent/40 hover:ring-2 hover:ring-accent focus-visible:ring-2 focus-visible:ring-accent",
+                      pick?.right === i && "ring-2 ring-ok",
+                      pick?.wrong === i && "ring-2 ring-bad",
                     )}
                   >
                     {fmt(v, !isChars)}
@@ -601,9 +612,9 @@ function heapLabel(s: VizStruct): string {
   return `heap · ${n} ${n === 1 ? "item" : "items"}`;
 }
 
-export function StructView({ s }: { s: VizStruct }) {
+export function StructView({ s, pick }: { s: VizStruct; pick?: Pick }) {
   switch (s.kind) {
-    case "array": return <ArrayView s={s} />;
+    case "array": return <ArrayView s={s} pick={pick} />;
     case "map": return <MapView s={s} />;
     case "set": return <SetView s={s} />;
     case "stack": return <StackView s={s} />;

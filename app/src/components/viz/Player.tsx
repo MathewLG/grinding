@@ -2,11 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Problem, VizFrame } from "../../types";
 import { python } from "../../py/client";
 import { Button, Chip, Kbd, Spinner, cx } from "../ui";
+import { InlineMarkdown } from "../Markdown";
 import { StructView, fmt } from "./structures";
+import { predictions, type Prediction } from "./predict";
 
 const SPEEDS = [0.5, 1, 2];
 
-export function Player({ problem, active = true }: { problem: Problem; active?: boolean }) {
+type Answer = { ok: boolean; pick: string | number };
+
+/**
+ * The step player (SPEC §6). In Predict mode it stops before steps it can ask about ("where does r go next?") until
+ * you answer. `recall` is the visual-recall review: the first half plays freely, the rest is all predictions, and
+ * `onScore` reports how it's going.
+ */
+export function Player({ problem, active = true, recall = false, onScore }: {
+  problem: Problem; active?: boolean; recall?: boolean; onScore?: (right: number, answered: number, total: number) => void;
+}) {
   const runs = problem.viz;
   const [sel, setSel] = useState<number | "custom">(0);
   const [custom, setCustom] = useState<{ frames: VizFrame[]; result: unknown } | null>(null);
@@ -16,16 +27,38 @@ export function Player({ problem, active = true }: { problem: Problem; active?: 
   const [speed, setSpeed] = useState(1);
   const frame = frames[Math.min(step, frames.length - 1)];
   const last = frames.length - 1;
+  const [mode, setMode] = useState<"watch" | "predict">(recall ? "predict" : "watch");
+  const [answers, setAnswers] = useState<Record<number, Answer>>({});
+  const preds = useMemo(() => predictions(frames, recall ? Math.floor(frames.length / 2) : 0), [frames, recall]);
+  const asks = useMemo(() => (mode === "predict" ? new Map(preds.map((p) => [p.at, p])) : new Map<number, Prediction>()), [preds, mode]);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const question = asks.get(step);
+  const blocked = !!question && !(step in answers);
 
-  const go = useCallback((n: number) => setStep(() => Math.max(0, Math.min(last, n))), [last]);
-  useEffect(() => { setStep(0); setPlaying(false); }, [sel, custom]);
+  // Moving forward stops at the first question that hasn't been answered yet.
+  const go = useCallback((n: number) => setStep((cur) => {
+    const target = Math.max(0, Math.min(last, n));
+    for (let k = cur; k < target; k++) if (asks.has(k) && !(k in answersRef.current)) return k;
+    return target;
+  }), [last, asks]);
+  useEffect(() => { setStep(0); setPlaying(false); setAnswers({}); }, [sel, custom, mode]);
 
   useEffect(() => {
     if (!playing) return;
-    if (step >= last) { setPlaying(false); return; }
-    const t = setTimeout(() => setStep((s) => s + 1), 1300 / speed);
+    if (step >= last || blocked) { setPlaying(false); return; }
+    const t = setTimeout(() => go(step + 1), 1300 / speed);
     return () => clearTimeout(t);
-  }, [playing, step, last, speed]);
+  }, [playing, step, last, speed, blocked, go]);
+
+  const right = Object.values(answers).filter((a) => a.ok).length;
+  const answered = Object.keys(answers).length;
+  useEffect(() => { onScore?.(right, answered, preds.length); }, [onScore, right, answered, preds.length]);
+  const answer = (pick: string | number) => {
+    if (!question || step in answers) return;
+    const ok = pick === question.answer;
+    setAnswers((a) => ({ ...a, [step]: { ok, pick } }));
+  };
 
   useEffect(() => {
     if (!active) return;
@@ -52,9 +85,28 @@ export function Player({ problem, active = true }: { problem: Problem; active?: 
   const side = frame?.structs.filter((s) => s.kind !== "array") ?? [];
   const resultValue = sel === "custom" ? custom?.result : runs[sel as number]?.result;
 
+  const mine = question && answers[step];
+  const pickFor = (name: string) =>
+    question?.kind === "pointer" && question.struct === name
+      ? { onPick: mine ? undefined : (i: number) => answer(i), right: mine ? question.answer : undefined, wrong: mine && !mine.ok ? (mine.pick as number) : undefined }
+      : undefined;
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Visualization input">
+      {!recall && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex overflow-hidden rounded-lg border border-line" role="radiogroup" aria-label="Mode">
+            {(["watch", "predict"] as const).map((m) => (
+              <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
+                className={cx("px-3 py-1 text-xs capitalize", mode === m ? "bg-raised text-ink" : "text-muted hover:text-ink")}>{m}</button>
+            ))}
+          </div>
+          {mode === "predict" && (preds.length > 0
+            ? <Chip tone={answered && right === answered ? "ok" : "default"}>Predictions {right}/{answered} · {preds.length} in this run</Chip>
+            : <span className="text-xs text-faint">No prediction stops in this run; it plays like Watch.</span>)}
+        </div>
+      )}
+      {!recall && <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Visualization input">
         {runs.map((r, i) => (
           <button key={r.label} role="radio" aria-checked={sel === i} onClick={() => setSel(i)}
             className={cx("rounded-full border px-2.5 py-1 text-xs transition-colors", sel === i ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-ink")}>
@@ -65,7 +117,7 @@ export function Player({ problem, active = true }: { problem: Problem; active?: 
           className={cx("rounded-full border px-2.5 py-1 text-xs transition-colors", sel === "custom" ? "border-accent bg-accent/15 text-accent" : "border-dashed border-line text-muted hover:text-ink")}>
           Your input…
         </button>
-      </div>
+      </div>}
 
       {sel === "custom" && <CustomInput problem={problem} onFrames={setCustom} />}
 
@@ -82,7 +134,7 @@ export function Player({ problem, active = true }: { problem: Problem; active?: 
             }}
           >
             <div className="flex flex-col gap-4">
-              {arrays.map((s) => <StructView key={s.name} s={s} />)}
+              {arrays.map((s) => <StructView key={s.name} s={s} pick={pickFor(s.name)} />)}
               {side.length > 0 && <div className="flex flex-wrap items-start gap-6">{side.map((s) => <StructView key={s.name} s={s} />)}</div>}
             </div>
           </div>
@@ -92,13 +144,15 @@ export function Player({ problem, active = true }: { problem: Problem; active?: 
             {frame.say}
           </div>
 
+          {question && <PredictCard q={question} mine={mine || undefined} onAnswer={answer} />}
+
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" aria-label="First step" onClick={() => { setPlaying(false); go(0); }}>⏮</Button>
             <Button variant="secondary" aria-label="Previous step" onClick={() => { setPlaying(false); go(step - 1); }} disabled={step === 0}>◀ Prev</Button>
             <Button variant="primary" className="min-w-[5.5rem]" onClick={() => { if (step >= last) setStep(0); setPlaying((p) => !p); }}>
               {playing ? "❚❚ Pause" : step >= last ? "↺ Replay" : "▶ Play"}
             </Button>
-            <Button variant="secondary" aria-label="Next step" onClick={() => { setPlaying(false); go(step + 1); }} disabled={step >= last}>Next ▶</Button>
+            <Button variant="secondary" aria-label="Next step" onClick={() => { setPlaying(false); go(step + 1); }} disabled={step >= last || blocked}>Next ▶</Button>
             <input type="range" min={0} max={last} value={step} aria-label="Scrub steps"
               onChange={(e) => { setPlaying(false); go(Number(e.target.value)); }} className="mx-1 min-w-24 flex-1 accent-sky-400" />
             <div className="flex overflow-hidden rounded-lg border border-line" role="group" aria-label="Speed">
@@ -125,6 +179,34 @@ export function Player({ problem, active = true }: { problem: Problem; active?: 
             </div>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+function PredictCard({ q, mine, onAnswer }: { q: Prediction; mine?: Answer; onAnswer: (pick: string | number) => void }) {
+  const shown = (v: string | number) => (typeof v === "number" ? `index ${v}` : v);
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-ptr/40 bg-ptr/5 px-4 py-3" role="group" aria-label="Predict the next step">
+      <div className="text-sm font-semibold"><span className="mr-2 text-ptr">Predict</span><InlineMarkdown text={q.prompt} /></div>
+      {q.kind === "choice" && (
+        <div className="flex flex-wrap gap-2">
+          {q.options.map((o) => (
+            <button key={o} disabled={!!mine} onClick={() => onAnswer(o)}
+              className={cx("rounded-md border px-3 py-1 font-mono text-sm transition-colors",
+                mine && o === q.answer ? "border-ok bg-ok/15 text-ink" : mine && o === mine.pick ? "border-bad bg-bad/15 text-ink" : "border-line-strong bg-raised hover:border-accent",
+                mine && o !== q.answer && o !== mine.pick && "opacity-50")}>
+              {o}
+            </button>
+          ))}
+        </div>
+      )}
+      {q.kind === "pointer" && !mine && <span className="text-xs text-muted">Tap the cell in {q.struct} where <code>{q.label}</code> will be.</span>}
+      {mine && (
+        <p aria-live="polite" className={cx("text-sm", mine.ok ? "text-ok" : "text-bad")}>
+          {mine.ok ? "✓ Right." : `✗ Not quite: it's ${shown(q.answer)}, not ${shown(mine.pick)}.`}
+          <span className="ml-2 text-muted">Press Next to see it happen.</span>
+        </p>
       )}
     </div>
   );
