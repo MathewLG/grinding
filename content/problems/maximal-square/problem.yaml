@@ -1,0 +1,183 @@
+id: maximal-square
+title: Maximal Square
+difficulty: medium
+pattern: dp-2d
+subpattern: grid shapes
+lists: [neet250, top150]
+leetcode_url: https://leetcode.com/problems/maximal-square/
+
+statement: |
+  `matrix` is a grid of the characters `"0"` and `"1"`. Find the largest square (axis-aligned, any position) whose
+  cells are all `"1"`, and return its **area**.
+examples:
+  - input: {matrix: [["1", "1", "0"], ["1", "1", "1"], ["0", "1", "1"]]}
+    output: 4
+    explanation: "Two different 2 × 2 squares of 1s exist (top-left and bottom-right); no 3 × 3 fits."
+  - input: {matrix: [["0", "1"], ["1", "1"]]}
+    output: 1
+    explanation: "The 0 in the corner spoils the only 2 × 2 square."
+  - input: {matrix: [["0"]]}
+    output: 0
+constraints:
+  - "1 ≤ rows, cols ≤ 300"
+  - "matrix[r][c] is \"0\" or \"1\""
+
+signature:
+  fn: maximalSquare
+  params: [{name: matrix, type: "List[List[str]]"}]
+  returns: int
+
+recognition: >
+  The largest shape in a grid built from smaller copies of itself: a k × k square of 1s ending at a cell contains
+  (k − 1)-squares ending at the cells above, left and up-left. Record, per cell, the biggest square ending there.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "side(r, c) = 1 + min(side above, left, up-left) on a 1; 0 on a 0."}
+  - {pattern: stack, why: "Largest rectangle in a histogram per row solves the rectangle version; squares have a simpler DP."}
+  - {pattern: graphs, why: "Flood fill finds connected regions, not their largest square."}
+  - {pattern: sliding-window, why: "A 2-D window per size works but repeats a lot of checking."}
+
+approach_quiz:
+  - question: "Why the minimum of the three neighbours, and not just above and left?"
+    options:
+      - {text: "The up-left square covers the corner region the other two can miss", correct: true, why: "In [[0, 1], [1, 1]] above and left are 1 but the up-left 0 breaks the 2 × 2 square."}
+      - {text: "The diagonal is only needed for the first row", why: "It matters everywhere; the first row just has zeros there."}
+      - {text: "It isn't needed", why: "Without it, Example 2 would report area 4."}
+  - question: "The DP gives the side length. What do you return?"
+    options:
+      - {text: "side², the area", correct: true, why: "The problem asks for the area."}
+      - {text: "The side", why: "That's what the table stores, but the question is the area."}
+      - {text: "The sum of the table", why: "That counts all squares, not the largest."}
+
+lesson:
+  intuition: |
+    Stand on a 1 and ask how big a square of 1s can have its bottom-right corner here. If the cell above ends a
+    square of side 2, the cell to the left ends one of side 2, and the up-left cell ends one of side 2, then
+    together they cover a 3 × 3 block minus this cell: side 3. If any of them is smaller, it limits the size. So
+    the answer here is 1 + the smallest of the three.
+  brute_force: |
+    For every cell as a top-left corner, grow k while the k × k block is all 1s, re-checking the whole block each
+    time: O(rows · cols · k³) for squares of side k. A 60 × 60 grid of 1s takes millions of checks.
+  bottleneck: |
+    Growing a square re-checks cells that the neighbouring squares already proved are 1. The three neighbours'
+    answers summarize exactly that.
+  key_insight: |
+    `side(r, c) = 0` on a "0"; otherwise `1 + min(side(r − 1, c), side(r, c − 1), side(r − 1, c − 1))`. Track the
+    biggest side and return its square. One row of memory suffices if you remember the up-left value in a variable
+    (`diag`) before overwriting it.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **side[c + 1] holds the side of the largest all-1 square ending at (r, c) once that cell is processed**, and
+    side[c + 2..] still hold the previous row.
+  complexity: |
+    - **Time O(rows · cols).**
+    - **Space O(cols).**
+  edge_cases: |
+    - **No 1s:** 0.
+    - **A single 1:** area 1.
+    - **A full grid of 1s:** min(rows, cols)².
+
+hints:
+  - "For a cell with a 1, what's the biggest square of 1s whose bottom-right corner is that cell?"
+  - "If you know that answer for the cells above, left and up-left, how big can this square be?"
+  - "side = 1 + min(above, left, up-left) on a 1, 0 on a 0; return best side squared."
+pseudocode: |
+  ```
+  for each cell (r, c):
+    if matrix[r][c] == "1": side[r][c] = 1 + min(side[r-1][c], side[r][c-1], side[r-1][c-1])
+    else: side[r][c] = 0
+    best = max(best, side[r][c])
+  return best * best
+  ```
+scaffold: |
+  class Solution:
+      def maximalSquare(self, matrix: list[list[str]]) -> int:
+          cols = len(matrix[0])
+          side = [0] * (cols + 1)
+          best = 0
+          for row in matrix:
+              diag = 0
+              for c in range(cols):
+                  up = side[c + 1]
+                  if row[c] == "1":
+                      side[c + 1] = ___
+                      best = max(best, side[c + 1])
+                  else:
+                      side[c + 1] = 0
+                  diag = up
+          return ___
+scaffold_answers: ["1 + min(up, side[c], diag)", "best * best"]
+
+walkthrough:
+  - title: "Biggest square ending at each cell"
+    explain: "A 1 extends the smallest of the three squares above, left and up-left. One row of memory plus the saved up-left value."
+    code: |
+      class Solution:
+          def maximalSquare(self, matrix: list[list[str]]) -> int:
+              cols = len(matrix[0])
+              side = [0] * (cols + 1)  # side[c + 1]: biggest all-1 square with bottom-right corner (r, c), current row r
+              best = 0
+              for row in matrix:
+                  diag = 0  # the previous row's value up-left of the current cell
+                  for c in range(cols):
+                      up = side[c + 1]  # still the previous row's value
+                      if row[c] == "1":
+                          side[c + 1] = 1 + min(up, side[c], diag)  # limited by the squares above, left and up-left
+                          best = max(best, side[c + 1])
+                      else:
+                          side[c + 1] = 0  # a 0 can't be a square's corner
+                      diag = up
+              return best * best
+
+complexity:
+  solution: {time: "O(rows · cols)", space: "O(cols)"}
+
+faq:
+  - q: "Why is side one longer than the row?"
+    a: "side[0] stays 0 as a border, so column 0 can read 'left' without a special case."
+  - q: "Does the same DP find the largest rectangle?"
+    a: "No: rectangles don't decompose this way. Use per-row histograms with the largest-rectangle stack method."
+follow_ups:
+  - q: "Count all squares of 1s."
+    a: "Sum side over all cells: a cell with side k is the corner of k squares (sizes 1..k)."
+  - q: "Largest rectangle of 1s (Maximal Rectangle)."
+    a: "Build row-by-row heights of consecutive 1s and apply Largest Rectangle in Histogram to each row."
+key_points:
+  - "side(r, c) = 1 + min(above, left, up-left) on a 1, else 0."
+  - "Keep the up-left value in a variable to use one row of memory."
+  - "Return the area: best side squared."
+  - "O(rows · cols) time."
+
+tests:
+  - {input: {matrix: [["1", "1", "0"], ["1", "1", "1"], ["0", "1", "1"]]}, tags: [basic, area], visible: true}
+  - {input: {matrix: [["0", "1"], ["1", "1"]]}, tags: [diagonal], visible: true}
+  - {input: {matrix: [["0"]]}, tags: [empty], visible: true}
+  - {input: {matrix: [["1"]]}, tags: [single]}
+  - {input: {matrix: [["1", "1"], ["1", "0"], ["1", "1"]]}, tags: [reset]}
+  - {input: {matrix: [["1", "1", "1"], ["1", "0", "1"], ["1", "1", "1"], ["1", "1", "1"]]}, tags: [diagonal, reset, area]}
+  - {input: {matrix: [["1", "1", "1", "0"], ["1", "1", "1", "1"], ["1", "1", "1", "1"], ["0", "1", "1", "1"]]}, tags: [basic, area]}
+  - {generated: {rows: 60, cols: 60, ones: 1.0, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {matrix: [["1", "1", "0"], ["1", "1", "1"], ["0", "1", "1"]]}}
+  - {label: "A hole in the middle", input: {matrix: [["1", "1", "1"], ["1", "0", "1"], ["1", "1", "1"], ["1", "1", "1"]]}}
+
+common_mistakes:
+  - id: returns-side
+    file: mutants/returns_side.py
+    tags: [area]
+    message: "The table holds side lengths; the question asks for the area."
+    fix_hint: "Return best * best."
+  - id: no-diagonal
+    file: mutants/no_diagonal.py
+    tags: [diagonal]
+    message: "Using only above and left misses a 0 in the up-left corner region: [[0, 1], [1, 1]] isn't a 2 × 2 square."
+    fix_hint: "Take the min of above, left and up-left."
+  - id: no-reset
+    file: mutants/no_reset.py
+    tags: [reset]
+    message: "A 0 cell must store 0; leaving the previous row's value there lets squares grow through it."
+    fix_hint: "Set side[c + 1] = 0 when the cell is \"0\"."

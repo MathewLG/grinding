@@ -1,0 +1,180 @@
+id: minimum-path-sum
+title: Minimum Path Sum
+difficulty: medium
+pattern: dp-2d
+subpattern: grid paths
+lists: [neet250, top150]
+leetcode_url: https://leetcode.com/problems/minimum-path-sum/
+
+statement: |
+  `grid` holds non-negative numbers. Walk from the top-left cell to the bottom-right cell, moving only **right** or
+  **down**. Return the smallest possible sum of the numbers on the cells you visit (both ends included).
+examples:
+  - input: {grid: [[3, 1, 9], [1, 9, 9], [1, 1, 1]]}
+    output: 7
+    explanation: "3 → 1 → 1 → 1 → 1 down the left side and along the bottom. Going right to the 1 first leads into the 9s."
+  - input: {grid: [[1, 1, 9], [9, 1, 9], [9, 1, 1]]}
+    output: 5
+  - input: {grid: [[5]]}
+    output: 5
+constraints:
+  - "1 ≤ rows, cols ≤ 200"
+  - "0 ≤ grid[r][c] ≤ 200"
+
+signature:
+  fn: minPathSum
+  params: [{name: grid, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  A cheapest path on a grid where moves only go right or down: each cell is entered from above or from the
+  left, so its best cost is its value plus the cheaper of those two. Fill the grid in reading order.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "best(r, c) = grid[r][c] + min(best(r − 1, c), best(r, c − 1))."}
+  - {pattern: greedy, why: "Taking the cheaper neighbour at each step can lead into a costly region (Example 1)."}
+  - {pattern: advanced-graphs, why: "Dijkstra works, but with only right/down moves there's a natural order and DP is simpler and faster."}
+  - {pattern: backtracking, why: "There are C(rows + cols − 2, rows − 1) paths, far too many to try."}
+
+approach_quiz:
+  - question: "Why can the cells be filled in reading order?"
+    options:
+      - {text: "A cell is entered only from above or from the left, and both come earlier in reading order", correct: true, why: "So their best costs are final when the cell is computed."}
+      - {text: "Because the grid is rectangular", why: "It's the move directions that matter."}
+      - {text: "They can't; you need a priority queue", why: "That's for graphs with arbitrary moves."}
+  - question: "Why are the top row and left column special?"
+    options:
+      - {text: "They have only one way in: from the left (top row) or from above (left column)", correct: true, why: "Their costs are running sums along the edge."}
+      - {text: "They are always the answer", why: "They're just boundary cases."}
+      - {text: "They aren't", why: "Without handling them, the min would read cells outside the grid."}
+
+lesson:
+  intuition: |
+    In Example 1, stepping right from the 3 onto the 1 looks as good as stepping down onto the other 1, but it
+    forces a 9 next: 3 + 1 + 9 + 1 + 1 = 15 at best, while going down first costs 7. Look at it from the other
+    end instead: the cheapest way into any cell must come from above or from the left, so if you know the cheapest
+    costs of those two, you know the cell's. The top-left is known; everything else follows.
+  brute_force: |
+    Try every right/down path recursively: there are C(rows + cols − 2, rows − 1) of them, over two million for a
+    13 × 13 grid, and shared sub-paths are recomputed every time.
+  bottleneck: |
+    The cheapest way to reach a cell doesn't depend on where you go next. There are only rows · cols cells; compute
+    each one once.
+  key_insight: |
+    `best(r, c) = grid[r][c] + min(best(r − 1, c), best(r, c − 1))`, with the top row and left column summed along
+    their only direction. Keep one row: `best[c]` still holds the value from above when you update it, and
+    `best[c − 1]` already holds the new value from the left.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After computing (r, c), best[0..c] hold the cheapest costs for row r and best[c + 1..] still hold row r − 1.**
+  complexity: |
+    - **Time O(rows · cols):** constant work per cell.
+    - **Space O(cols)** for one row.
+  edge_cases: |
+    - **One cell:** its value.
+    - **One row or column:** the sum of everything.
+    - **Zeros:** fine; costs never decrease along a path.
+
+hints:
+  - "From which cells can you enter (r, c)? What does that say about its cheapest cost?"
+  - "The top row and the left column have only one way in. What are their costs?"
+  - "best[c] = grid[r][c] + min(best[c], best[c − 1]), filling rows top to bottom."
+pseudocode: |
+  ```
+  for r in rows, c in cols:
+    if (r, c) == (0, 0): best[c] = grid[0][0]
+    elif r == 0:         best[c] = best[c-1] + grid[r][c]
+    elif c == 0:         best[c] = best[c] + grid[r][c]
+    else:                best[c] = min(best[c], best[c-1]) + grid[r][c]
+  return best[last]
+  ```
+scaffold: |
+  class Solution:
+      def minPathSum(self, grid: list[list[int]]) -> int:
+          rows, cols = len(grid), len(grid[0])
+          best = [0] * cols
+          for r in range(rows):
+              for c in range(cols):
+                  if r == 0 and c == 0:
+                      best[c] = grid[0][0]
+                  elif r == 0:
+                      best[c] = ___
+                  elif c == 0:
+                      best[c] = best[c] + grid[r][c]
+                  else:
+                      best[c] = ___
+          return best[-1]
+scaffold_answers: ["best[c - 1] + grid[r][c]", "min(best[c], best[c - 1]) + grid[r][c]"]
+
+walkthrough:
+  - title: "One row of best costs"
+    explain: "A cell's best cost is its value plus the cheaper of above (still in best[c]) and left (just written to best[c − 1]). Edges have only one way in."
+    code: |
+      class Solution:
+          def minPathSum(self, grid: list[list[int]]) -> int:
+              rows, cols = len(grid), len(grid[0])
+              best = [0] * cols  # best[c]: cheapest path from the top-left to (r, c), for the current row r
+              for r in range(rows):
+                  for c in range(cols):
+                      if r == 0 and c == 0:
+                          best[c] = grid[0][0]
+                      elif r == 0:
+                          best[c] = best[c - 1] + grid[r][c]  # top row: only from the left
+                      elif c == 0:
+                          best[c] = best[c] + grid[r][c]  # left column: only from above
+                      else:
+                          best[c] = min(best[c], best[c - 1]) + grid[r][c]  # from above or from the left
+              return best[-1]
+
+complexity:
+  solution: {time: "O(rows · cols)", space: "O(cols)"}
+
+faq:
+  - q: "Why keep one row instead of the whole table?"
+    a: "Each cell only reads the cell above (the previous row) and the cell to the left (this row). One list holds exactly that."
+  - q: "What if moves could go in all four directions?"
+    a: "Then there's no fixed order, and you need Dijkstra (numbers are non-negative)."
+follow_ups:
+  - q: "Return the path."
+    a: "Keep the full table, then walk back from the bottom-right, each time to the cheaper of above/left."
+  - q: "Count the cheapest paths."
+    a: "Alongside best, keep a count: add the counts of the neighbours that achieve the minimum."
+key_points:
+  - "Each cell is entered from above or the left."
+  - "best = value + min(above, left); edges are running sums."
+  - "One row of memory suffices."
+  - "O(rows · cols) time, O(cols) space."
+
+tests:
+  - {input: {grid: [[3, 1, 9], [1, 9, 9], [1, 1, 1]]}, tags: [basic, greedy-trap, edges], visible: true}
+  - {input: {grid: [[1, 1, 9], [9, 1, 9], [9, 1, 1]]}, tags: [basic, edges], visible: true}
+  - {input: {grid: [[5]]}, tags: [single], visible: true}
+  - {input: {grid: [[1, 2, 3]]}, tags: [edges]}
+  - {input: {grid: [[2], [7], [1]]}, tags: [edges]}
+  - {input: {grid: [[1, 9, 1, 1], [1, 1, 9, 1]]}, tags: [basic, edges]}
+  - {input: {grid: [[0, 4, 0], [2, 0, 6], [5, 3, 0]]}, tags: [basic, greedy-trap]}
+  - {generated: {rows: 13, cols: 13, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {grid: [[3, 1, 9], [1, 9, 9], [1, 1, 1]]}}
+  - {label: "Example 2", input: {grid: [[1, 1, 9], [9, 1, 9], [9, 1, 1]]}}
+
+common_mistakes:
+  - id: greedy-step
+    file: mutants/greedy_step.py
+    tags: [greedy-trap]
+    message: "Stepping to the cheaper neighbour each time can walk into expensive cells later; the best path may start with a pricier step."
+    fix_hint: "Compute the cheapest cost into every cell (DP)."
+  - id: edges-not-summed
+    file: mutants/edges_not_summed.py
+    tags: [edges]
+    message: "Cells on the top row and left column store only their own value, forgetting the path that led to them."
+    fix_hint: "Top row: best[c − 1] + grid[r][c]; left column: best[c] + grid[r][c]."
+  - id: max-not-min
+    file: mutants/max_not_min.py
+    tags: [basic]
+    message: "Taking the more expensive of above and left gives the costliest path, not the cheapest."
+    fix_hint: "Use min(best[c], best[c − 1])."

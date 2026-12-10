@@ -1,0 +1,176 @@
+id: unique-paths-ii
+title: Unique Paths II
+difficulty: medium
+pattern: dp-2d
+subpattern: grid paths
+lists: [neet250, top150]
+leetcode_url: https://leetcode.com/problems/unique-paths-ii/
+
+statement: |
+  A robot starts at the top-left cell of `obstacleGrid` and wants to reach the bottom-right cell, moving only
+  **right** or **down**. Cells marked `1` are obstacles the robot can't enter (this includes the start and the
+  goal, if they're marked). Return the number of different paths. The answer fits in a 32-bit integer.
+examples:
+  - input: {obstacleGrid: [[0, 0], [1, 0], [0, 0]]}
+    output: 1
+    explanation: "The obstacle blocks the left column, so the robot must go right first, then down twice."
+  - input: {obstacleGrid: [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0]]}
+    output: 3
+  - input: {obstacleGrid: [[1, 0], [0, 0]]}
+    output: 0
+    explanation: "The start itself is blocked."
+constraints:
+  - "1 ≤ rows, cols ≤ 100"
+  - "obstacleGrid[r][c] is 0 or 1"
+
+signature:
+  fn: uniquePathsWithObstacles
+  params: [{name: obstacleGrid, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  Count right/down paths on a grid: every path into a cell comes from above or from the left, so the counts add.
+  Obstacles simply count 0. Fill the grid in reading order.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "ways(r, c) = ways(r − 1, c) + ways(r, c − 1), or 0 on an obstacle."}
+  - {pattern: math-geometry, why: "Without obstacles it's a binomial coefficient, but obstacles break the formula."}
+  - {pattern: backtracking, why: "Walking every path works for tiny grids; the count can be in the millions."}
+  - {pattern: graphs, why: "BFS finds whether a path exists, not how many."}
+
+approach_quiz:
+  - question: "Why does an obstacle get ways = 0, and why is that enough?"
+    options:
+      - {text: "No path can stand on it, so it contributes nothing to the cells right of it and below it", correct: true, why: "The sums automatically route around it."}
+      - {text: "You also have to zero the whole row after it", why: "Cells after it can still be reached from above."}
+      - {text: "Obstacles should be skipped, keeping their old value", why: "The old value is the count from above, which would leak through the obstacle."}
+  - question: "With one list, why does ways[c] += ways[c − 1] count 'above + left'?"
+    options:
+      - {text: "Before the update ways[c] still holds the row above; ways[c − 1] was already updated for this row", correct: true, why: "So the sum is exactly above + left."}
+      - {text: "It counts left twice", why: "ways[c] holds the value above, not left."}
+      - {text: "It only works without obstacles", why: "Obstacles just set the entry to 0 first."}
+
+lesson:
+  intuition: |
+    The last move into any cell is either down from the cell above or right from the cell to the left. So the number
+    of paths into a cell is the sum of the paths into those two neighbours. An obstacle can't be stood on: 0 paths.
+    In Example 1 the obstacle at (1, 0) cuts off the left column, and only one path remains.
+  brute_force: |
+    Walk every path recursively, adding 1 at the goal: with an open 13 × 13 grid that's C(24, 12) ≈ 2.7 million
+    paths, each walked separately.
+  bottleneck: |
+    Many paths share their beginnings. Counting per cell instead of per path reuses them: rows · cols numbers.
+  key_insight: |
+    Keep one row `ways`, starting with `ways[0] = 1`. For each cell in reading order: an obstacle sets `ways[c] = 0`;
+    otherwise, for c > 0, `ways[c] += ways[c − 1]` (above plus left). The answer is `ways[-1]`.
+  optimal: |
+    {{solution}}
+
+    - A blocked start is handled for free: its 1 is overwritten by 0 before anything reads it.
+  invariant: |
+    **After processing (r, c), ways[0..c] count the paths into row r's cells and ways[c + 1..] still hold row r − 1.**
+  complexity: |
+    - **Time O(rows · cols).**
+    - **Space O(cols).**
+  edge_cases: |
+    - **Start or goal blocked:** 0.
+    - **An obstacle on the top row or left column:** every cell after it on that edge gets 0.
+    - **One cell, open:** 1.
+
+hints:
+  - "What's the last move into a cell? How do the counts of the two possible previous cells combine?"
+  - "What count does an obstacle get, and how does that affect cells to its right and below?"
+  - "One row: ways[c] = 0 on an obstacle, else ways[c] += ways[c − 1]; start with ways[0] = 1."
+pseudocode: |
+  ```
+  ways = [1, 0, 0, ...]
+  for each row:
+    for c in 0..cols-1:
+      if obstacle: ways[c] = 0
+      elif c > 0: ways[c] += ways[c-1]
+  return ways[last]
+  ```
+scaffold: |
+  class Solution:
+      def uniquePathsWithObstacles(self, obstacleGrid: list[list[int]]) -> int:
+          cols = len(obstacleGrid[0])
+          ways = [0] * cols
+          ways[0] = 1
+          for row in obstacleGrid:
+              for c in range(cols):
+                  if row[c] == 1:
+                      ways[c] = ___
+                  elif c > 0:
+                      ways[c] += ___
+          return ways[-1]
+scaffold_answers: ["0", "ways[c - 1]"]
+
+walkthrough:
+  - title: "Above plus left, zero on obstacles"
+    explain: "One row of counts. ways[c] still holds the row above; adding ways[c − 1] brings in the left. Obstacles reset to 0."
+    code: |
+      class Solution:
+          def uniquePathsWithObstacles(self, obstacleGrid: list[list[int]]) -> int:
+              cols = len(obstacleGrid[0])
+              ways = [0] * cols  # ways[c]: paths from the top-left to (r, c), for the current row r
+              ways[0] = 1  # one way to stand on the start (zeroed below if it's blocked)
+              for row in obstacleGrid:
+                  for c in range(cols):
+                      if row[c] == 1:
+                          ways[c] = 0  # nobody can stand on an obstacle
+                      elif c > 0:
+                          ways[c] += ways[c - 1]  # from above (already in ways[c]) plus from the left
+              return ways[-1]
+
+complexity:
+  solution: {time: "O(rows · cols)", space: "O(cols)"}
+
+faq:
+  - q: "Why not initialize the first row and column to 1 as in Unique Paths?"
+    a: "An obstacle on an edge blocks every cell after it on that edge. The single-row loop handles this naturally: a 0 propagates along."
+  - q: "Can the answer overflow?"
+    a: "The problem guarantees it fits in 32 bits; in Python integers don't overflow anyway."
+follow_ups:
+  - q: "Moves may also go diagonally down-right."
+    a: "Add the up-left neighbour too: keep the previous row's ways[c − 1] in a variable before overwriting it."
+  - q: "Each cell has a cost; count only the cheapest paths."
+    a: "Track (best cost, count) per cell and add counts only from neighbours achieving the minimum."
+key_points:
+  - "Paths into a cell = paths into the cell above + paths into the cell to the left."
+  - "Obstacles count 0; the sums route around them."
+  - "One row of counts; start with ways[0] = 1."
+  - "O(rows · cols) time, O(cols) space."
+
+tests:
+  - {input: {obstacleGrid: [[0, 0], [1, 0], [0, 0]]}, tags: [basic, edge-blocked], visible: true}
+  - {input: {obstacleGrid: [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0]]}, tags: [basic, obstacle], visible: true}
+  - {input: {obstacleGrid: [[1, 0], [0, 0]]}, tags: [start-blocked], visible: true}
+  - {input: {obstacleGrid: [[1]]}, tags: [start-blocked]}
+  - {input: {obstacleGrid: [[0, 0, 1, 0]]}, tags: [edge-blocked]}
+  - {input: {obstacleGrid: [[0], [1], [0]]}, tags: [edge-blocked]}
+  - {input: {obstacleGrid: [[0, 0, 0], [0, 1, 0], [0, 0, 0]]}, tags: [obstacle]}
+  - {input: {obstacleGrid: [[0]]}, tags: [single]}
+  - {generated: {rows: 13, cols: 13, density: 0, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 2", input: {obstacleGrid: [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0]]}}
+  - {label: "Blocked left column", input: {obstacleGrid: [[0, 0], [1, 0], [0, 0]]}}
+
+common_mistakes:
+  - id: ignores-obstacles
+    file: mutants/ignores_obstacles.py
+    tags: [obstacle]
+    message: "Obstacles are never zeroed, so paths are counted straight through them."
+    fix_hint: "Set ways[c] = 0 on an obstacle."
+  - id: edges-all-open
+    file: mutants/edges_all_open.py
+    tags: [edge-blocked, start-blocked]
+    message: "Setting the whole top row and left column to 1 forgets that an obstacle on an edge blocks every cell after it on that edge."
+    fix_hint: "Let edge cells inherit from their single neighbour (above or left) like every other cell."
+  - id: first-column-open
+    file: mutants/first_column_open.py
+    tags: [edge-blocked, start-blocked]
+    message: "Column 0 is never checked for obstacles, so the left column keeps 1 path even below an obstacle (or on a blocked start)."
+    fix_hint: "Check obstacles for every column, including c = 0."

@@ -1,0 +1,170 @@
+id: ones-and-zeroes
+title: Ones and Zeroes
+difficulty: medium
+pattern: dp-2d
+subpattern: 0/1 knapsack with two budgets
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/ones-and-zeroes/
+
+statement: |
+  You have a list of binary strings `strs` and two budgets: at most `m` zeros and at most `n` ones in total. Choose
+  as many strings as possible (each at most once) so that all chosen strings together contain no more than `m`
+  `'0'` characters and no more than `n` `'1'` characters. Return how many strings you can choose.
+examples:
+  - input: {strs: ["10", "00", "11"], m: 2, n: 2}
+    output: 2
+    explanation: "\"00\" and \"11\" use exactly 2 zeros and 2 ones. Taking \"10\" first would leave room for neither of the others."
+  - input: {strs: ["0110", "1", "0", "1", "00"], m: 3, n: 2}
+    output: 4
+    explanation: "\"1\", \"0\", \"1\", \"00\": 3 zeros and 2 ones."
+  - input: {strs: ["111", "0", "0"], m: 0, n: 3}
+    output: 1
+    explanation: "No zeros allowed, so only \"111\" fits."
+constraints:
+  - "1 ≤ strs.length ≤ 600, 1 ≤ strs[i].length ≤ 100"
+  - "0 ≤ m, n ≤ 100"
+
+signature:
+  fn: findMaxForm
+  params: [{name: strs, type: "List[str]"}, {name: m, type: int}, {name: n, type: int}]
+  returns: int
+
+recognition: >
+  Pick items (strings), each once, under capacity limits (zeros and ones), maximizing a count: a 0/1 knapsack, here
+  with two capacities instead of one. The table is indexed by both remaining budgets.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "0/1 knapsack over (zeros, ones) budgets: best[z][o] = max(skip, 1 + best[z − zeros][o − ones])."}
+  - {pattern: greedy, why: "Taking the shortest strings first can waste the budget: Example 1."}
+  - {pattern: backtracking, why: "Trying every subset is 2^len(strs), hopeless for 600 strings."}
+  - {pattern: dp-1d, why: "One budget would be 1-D; two independent budgets need two dimensions."}
+
+approach_quiz:
+  - question: "Why do the budget loops go downward?"
+    options:
+      - {text: "So best[z − zeros][o − ones] still describes the strings before s, and s isn't taken twice", correct: true, why: "Going upward would let an entry built with s be extended by s again."}
+      - {text: "It's faster", why: "Same amount of work either way."}
+      - {text: "To handle negative budgets", why: "The ranges stop at zeros and ones, so no budget goes negative."}
+  - question: "What does best[z][o] mean after processing some strings?"
+    options:
+      - {text: "The most of those strings that fit within z zeros and o ones", correct: true, why: "Each string is taken or skipped once."}
+      - {text: "The number of strings with exactly z zeros and o ones", why: "It's 'at most', and it counts a chosen subset."}
+      - {text: "Whether z zeros and o ones can be used exactly", why: "That's a yes/no variant; here we maximize a count."}
+
+lesson:
+  intuition: |
+    In Example 1, "10" is as short as the others, but it uses one zero and one one, leaving room for neither "00"
+    nor "11". Picking "00" and "11" fits two. Each string is a take-or-skip decision with two costs, exactly like
+    packing a knapsack that has two separate weight limits.
+  brute_force: |
+    Try all 2^k subsets of k strings and keep the biggest that fits: a million subsets for 20 strings.
+  bottleneck: |
+    Two subsets that use the same number of zeros and ones are interchangeable for everything that follows. So
+    track, per (zeros used, ones used) budget, only the biggest count: at most (m + 1)(n + 1) states.
+  key_insight: |
+    `best[z][o] = 0` initially. For each string with `zeros` and `ones`, for z from m down to zeros and o from n down
+    to ones: `best[z][o] = max(best[z][o], best[z − zeros][o − ones] + 1)`. Answer: `best[m][n]`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing the first i strings, best[z][o] is the largest subset of them that fits within z zeros and
+    o ones.**
+  complexity: |
+    - **Time O(k · m · n + total length)** for k strings: each string sweeps the table once.
+    - **Space O(m · n)** for the table.
+  edge_cases: |
+    - **m = 0 or n = 0:** only strings without that character can be chosen.
+    - **A string that alone exceeds a budget:** its loops are empty; it's never taken.
+    - **Duplicate strings:** each copy is a separate item.
+
+hints:
+  - "Is it always best to take the shortest strings? Try Example 1."
+  - "Each string is taken or skipped, with two costs. Which classic problem is this, and what are its capacities?"
+  - "best[z][o] over budgets; for each string, update z and o from high to low: max(skip, 1 + best[z − zeros][o − ones])."
+pseudocode: |
+  ```
+  best = (m+1) x (n+1) table of 0
+  for s in strs:
+    zeros, ones = counts in s
+    for z from m down to zeros:
+      for o from n down to ones:
+        best[z][o] = max(best[z][o], best[z-zeros][o-ones] + 1)
+  return best[m][n]
+  ```
+scaffold: |
+  class Solution:
+      def findMaxForm(self, strs: list[str], m: int, n: int) -> int:
+          best = [[0] * (n + 1) for _ in range(m + 1)]
+          for s in strs:
+              zeros, ones = s.count("0"), s.count("1")
+              for z in range(m, ___, -1):
+                  for o in range(n, ones - 1, -1):
+                      best[z][o] = max(best[z][o], ___)
+          return best[m][n]
+scaffold_answers: ["zeros - 1", "best[z - zeros][o - ones] + 1"]
+
+walkthrough:
+  - title: "Knapsack with two budgets"
+    explain: "For each string, update every budget from high to low: skip it, or take it on top of the best for the smaller budget."
+    code: |
+      class Solution:
+          def findMaxForm(self, strs: list[str], m: int, n: int) -> int:
+              best = [[0] * (n + 1) for _ in range(m + 1)]  # best[z][o]: most strings that fit in z zeros and o ones
+              for s in strs:
+                  zeros, ones = s.count("0"), s.count("1")
+                  for z in range(m, zeros - 1, -1):  # downward, so s is used at most once
+                      for o in range(n, ones - 1, -1):
+                          best[z][o] = max(best[z][o], best[z - zeros][o - ones] + 1)  # skip s, or take it
+              return best[m][n]
+
+complexity:
+  solution: {time: "O(k · m · n)", space: "O(m · n)"}
+
+faq:
+  - q: "Why is this a 2-D DP if it's 'just' a knapsack?"
+    a: "The usual knapsack table is (items × capacity); with the rolling trick it's 1-D. Here there are two capacities, so even after rolling away the items dimension, two remain."
+  - q: "Could I sort the strings first?"
+    a: "Order doesn't affect the DP's answer; sorting doesn't help."
+follow_ups:
+  - q: "Return which strings to take."
+    a: "Keep the item dimension (or a choice table) and walk back from (m, n)."
+  - q: "Each string can be used any number of times."
+    a: "Unbounded knapsack: loop the budgets upward instead."
+key_points:
+  - "0/1 knapsack with two capacities: zeros and ones."
+  - "best[z][o] = max(skip, 1 + best[z − zeros][o − ones])."
+  - "Loop budgets downward so each string is used once."
+  - "O(k · m · n) time."
+
+tests:
+  - {input: {strs: ["10", "00", "11"], m: 2, n: 2}, tags: [basic, greedy-trap], visible: true}
+  - {input: {strs: ["0110", "1", "0", "1", "00"], m: 3, n: 2}, tags: [basic, budgets, once], visible: true}
+  - {input: {strs: ["111", "0", "0"], m: 0, n: 3}, tags: [budgets], visible: true}
+  - {input: {strs: ["01"], m: 0, n: 0}, tags: [none]}
+  - {input: {strs: ["011", "100", "1"], m: 1, n: 2}, tags: [once]}
+  - {input: {strs: ["10", "0", "1", "0011"], m: 2, n: 3}, tags: [once, greedy-trap]}
+  - {input: {strs: ["0", "0", "1"], m: 1, n: 1}, tags: [basic]}
+  - {generated: {n: 20, budget: 30, maxlen: 6, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {strs: ["10", "00", "11"], m: 2, n: 2}}
+  - {label: "Example 2", input: {strs: ["0110", "1", "0", "1", "00"], m: 3, n: 2}}
+
+common_mistakes:
+  - id: upward-loops
+    file: mutants/upward_loops.py
+    tags: [once]
+    message: "Looping the budgets upward reads entries already updated with the same string, so a string can be counted several times."
+    fix_hint: "Loop z and o downward."
+  - id: swapped-counts
+    file: mutants/swapped_counts.py
+    tags: [budgets]
+    message: "Zeros are charged against the ones budget and vice versa."
+    fix_hint: "zeros = s.count('0') goes with m, ones = s.count('1') with n."
+  - id: shortest-first
+    file: mutants/shortest_first.py
+    tags: [greedy-trap]
+    message: "Taking the shortest strings first can spend the budget badly: \"10\" blocks both \"00\" and \"11\"."
+    fix_hint: "Consider every take/skip combination through the DP."

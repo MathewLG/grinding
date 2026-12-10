@@ -226,4 +226,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     city with the smallest number of neighbours at a threshold distance
   - ✅ Batch 13 (1-D DP, complete): N-th Tribonacci number, Pascal's triangle, perfect squares, combination sum IV,
     delete and earn
+  - ✅ Batch 14 (2-D DP, complete): triangle, minimum path sum, unique paths II, maximal square, ones and zeroes,
+    last stone weight II
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
