@@ -1,0 +1,44 @@
+summary: "Build candidates one choice at a time, undo each choice after exploring it, and abandon a branch as soon as it can't work."
+idea: |
+  Many problems ask for **all** the ways to do something: all subsets, all orders, all ways to split a string,
+  all boards with queens. Each answer is a sequence of choices, and the choices form a **tree**: the root is "no
+  choice made yet", each edge is one choice, and each leaf is a finished candidate.
+
+  Backtracking walks that tree depth-first with **one** shared `path`:
+
+  - **choose:** append a choice to `path` (and mark what it uses);
+  - **explore:** recurse to make the next choice;
+  - **un-choose:** pop it (and unmark), so the next sibling starts from the same state.
+
+  Two habits make it fast and correct:
+
+  - **Prune:** return as soon as the partial path can't lead to a valid answer (sum too big, letter doesn't
+    match, queen attacked). Pruning is what makes N-Queens or Word Search feasible.
+  - **Avoid duplicates by construction:** pass a start index so each combination is built in one order only,
+    and with repeated values sort first and skip equal siblings (`if j > i and nums[j] == nums[j - 1]`).
+signals:
+  - "'Return all' subsets, combinations, permutations, partitions, arrangements."
+  - "Small input limits (n ≤ 10–20): the output itself is exponential."
+  - "Constraint satisfaction: place items so that no two conflict (queens, sudoku)."
+  - "Search a path in a grid that may not reuse cells."
+template: |
+  def backtrack(start, path):
+      if is_complete(path):
+          out.append(path[:])      # copy: path keeps changing
+          return
+      for j in range(start, len(choices)):
+          if not valid(choices[j], path):
+              continue             # prune
+          path.append(choices[j])  # choose
+          backtrack(j + 1, path)   # explore (j, not j + 1, if a choice may repeat)
+          path.pop()               # un-choose
+complexity: "Usually O(number of answers × cost to copy one), e.g. O(n · 2ⁿ) for subsets and O(n · n!) for permutations. Pruning cuts the real work far below the worst case."
+pitfalls:
+  - "Appending `path` instead of `path[:]`: every stored answer is the same list, emptied by the end."
+  - "Forgetting to undo (pop, unmark): later branches see leftovers from earlier ones."
+  - "Generating the same combination in different orders: pass a start index."
+  - "With duplicate values, skipping equal values at the wrong level: skip equal siblings, not equal values deeper in the path."
+related:
+  - "Trees: the search is a DFS over an implicit tree of choices."
+  - "Dynamic programming: when you need the count or the best answer instead of all answers, overlapping subproblems can often be memoized."
+  - "Tries: Word Search II is Word Search plus a trie that prunes for many words at once."

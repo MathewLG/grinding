@@ -343,3 +343,24 @@ def test_heap_viz_draws_the_list_as_its_implicit_tree():
     h.clear()
     v.step(at="x", say="s")
     assert v.frames[1]["structs"][0]["value"] == {"root": None, "nodes": []}
+
+
+def test_calltree_viz_keeps_child_order_and_labels():
+    from harness.viz import Viz
+
+    class C:
+        def __init__(self, label):
+            self.label, self.kids, self.ok = label, [], False
+    root = C("[]")
+    v = Viz()
+    v.calls("calls", root)
+    b, a = C("[2]"), C("[1]")
+    root.kids += [b, a]  # call order, not sorted
+    a.ok = True
+    v.step(at="x", say="s", pointers={"calls": {"call": a}})
+    s = v.frames[0]["structs"][0]
+    assert s["kind"] == "calltree"
+    nodes = {n[0]: n for n in s["value"]["nodes"]}
+    r = nodes[s["value"]["root"]]
+    assert r[1] == "[]" and [nodes[c][1] for c in r[3]] == ["[2]", "[1]"]
+    assert nodes[s["pointers"]["call"]][2] is True

@@ -1,0 +1,207 @@
+id: subsets-ii
+title: Subsets II
+difficulty: medium
+pattern: backtracking
+subpattern: subsets with duplicates
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/subsets-ii/
+
+statement: |
+  Given a list `nums` of integers that **may contain duplicates**, return every distinct subset. Two subsets are
+  the same if they contain the same values with the same multiplicities (so [1, 2] and [2, 1] are the same). Return
+  them in any order.
+examples:
+  - input: {nums: [1, 2, 2]}
+    output: [[], [1], [1, 2], [1, 2, 2], [2], [2, 2]]
+    explanation: "Choosing 'the first 2' or 'the second 2' gives the same subset [2], so it's listed once."
+  - input: {nums: [0]}
+    output: [[], [0]]
+  - input: {nums: [2, 1, 2]}
+    output: [[], [1], [1, 2], [1, 2, 2], [2], [2, 2]]
+    explanation: "Same values as example 1, in another order: same answer."
+constraints:
+  - "0 ≤ nums.length ≤ 30, and the answer has at most 5 · 10⁴ subsets"
+  - "-10 ≤ nums[i] ≤ 10"
+
+signature:
+  fn: subsetsWithDup
+  params: [{name: nums, type: "List[int]"}]
+  returns: "List[List[int]]"
+  compare: unordered_deep
+
+recognition: >
+  Subsets, but the input has **repeated values** and the output must not. Duplicates come from choosing equal
+  values at the same position of the subset; sort so they're adjacent and skip equal siblings.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Build subsets in increasing index order; at each position try each distinct value once."}
+  - {pattern: arrays-hashing, why: "Counting each value and choosing 0..count copies of each also works (a product of choices), but deduplicating results with a set is wasteful."}
+  - {pattern: bit-manipulation, why: "Bitmask enumeration produces each duplicate subset several times; you'd still need to deduplicate."}
+  - {pattern: sliding-window, why: "Subsets aren't contiguous; there's no window."}
+
+approach_quiz:
+  - question: "Sorted [1, 2, 2], path = [1]. The loop reaches the second 2 at the same position. Why skip it?"
+    options:
+      - {text: "Extending [1] with the first 2 already produced [1, 2] and [1, 2, 2]; the second 2 would give [1, 2] again", correct: true, why: "Equal siblings lead to identical subtrees."}
+      - {text: "Because 2 is already in path", why: "It isn't; path is [1]."}
+      - {text: "It shouldn't be skipped", why: "Then [1, 2] would be listed twice."}
+  - question: "Why does this version record a subset at every call, not just at the leaves?"
+    options:
+      - {text: "Each call extends a subset by one value, so every path it builds is a different subset", correct: true, why: "With a start index, each path is built once; there are no partial decisions to filter out."}
+      - {text: "It's a bug; only leaves are subsets", why: "That's true for the include/exclude tree of Subsets, not for this 'pick the next value' tree."}
+      - {text: "To include the empty subset only", why: "It records every subset, the empty one included (at the root)."}
+
+lesson:
+  intuition: |
+    Sorted [1, 2, 2]. Build subsets by "which value comes next?", always moving right. From [] the next value can be
+    1 or 2: but there are two 2s, and picking either one starts the same family ([2], [2, 2]). So, at each position,
+    try each **distinct** value once. Picking the second 2 **after** the first is still fine: that's [2, 2].
+  brute_force: |
+    Generate all 2ⁿ index subsets, sort each and put it in a set. With many duplicates (thirty values but only a
+    few distinct ones) that's up to 2³⁰ subsets to make a few thousand distinct ones.
+  bottleneck: |
+    Duplicates appear only when two equal values compete for the **same position**. Skipping an equal sibling
+    prunes the entire duplicate subtree before it's built.
+  key_insight: |
+    - Sort nums.
+    - `backtrack(start)`: record a copy of path (every path is a subset).
+    - For j from start: if `j > start` and `nums[j] == nums[j − 1]`, skip; else append, recurse with j + 1, pop.
+  optimal: |
+    {{solution}}
+
+    - This "pick the next value" tree has one node per distinct subset, so recording at every node is exact.
+  invariant: |
+    **Each distinct subset corresponds to exactly one path:** its values in sorted order, each taken from the
+    leftmost unused copy among its equal values. Skipping equal siblings forbids every other way of building it.
+  complexity: |
+    - **Time O(n · S)** for S distinct subsets (at most 2ⁿ), plus O(n log n) to sort.
+    - **Space O(n)** for path and recursion, plus the output.
+  edge_cases: |
+    - **Empty nums:** [[]].
+    - **All values equal** ([2, 2, 2]): [], [2], [2, 2], [2, 2, 2].
+    - **Duplicates not adjacent in the input** ([2, 1, 2]): sorting is required.
+
+hints:
+  - "When does a duplicate subset get built? Compare picking the first 2 and the second 2 of [1, 2, 2]."
+  - "Sort, and build subsets left to right. At one position, should two equal values both be tried?"
+  - "backtrack(start): record path; for j from start: skip if j > start and nums[j] == nums[j − 1]; append, recurse j + 1, pop."
+pseudocode: |
+  ```
+  sort nums
+  backtrack(start):
+    record copy of path
+    for j in start..n-1:
+      if j > start and nums[j] == nums[j-1]: continue
+      path.append(nums[j]); backtrack(j + 1); path.pop()
+  ```
+scaffold: |
+  class Solution:
+      def subsetsWithDup(self, nums: list[int]) -> list[list[int]]:
+          nums = sorted(nums)
+          out = []
+          path = []
+
+          def backtrack(start):
+              out.append(path[:])
+              for j in range(start, len(nums)):
+                  if ___:
+                      continue
+                  path.append(nums[j])
+                  backtrack(___)
+                  path.pop()
+
+          backtrack(0)
+          return out
+scaffold_answers: ["j > start and nums[j] == nums[j - 1]", "j + 1"]
+
+walkthrough:
+  - title: "Every path is a subset"
+    explain: "Pick the next value from the right of the last one; each path is recorded once."
+    code: |
+      class Solution:
+          def subsetsWithDup(self, nums: list[int]) -> list[list[int]]:
+              nums = sorted(nums)  # equal values become neighbours
+              out = []
+              path = []
+
+              def backtrack(start):  # path is a subset; extend it with values from nums[start:]
+                  out.append(path[:])  # every path built this way is a new subset
+                  for j in range(start, len(nums)):
+                      path.append(nums[j])
+                      backtrack(j + 1)
+                      path.pop()
+
+              backtrack(0)
+              return out
+  - title: "Skip equal siblings"
+    explain: "After sorting, an equal value at the same position would rebuild the same subsets."
+    code: |
+      class Solution:
+          def subsetsWithDup(self, nums: list[int]) -> list[list[int]]:
+              nums = sorted(nums)  # equal values become neighbours
+              out = []
+              path = []
+
+              def backtrack(start):  # path is a subset; extend it with values from nums[start:]
+                  out.append(path[:])  # every path built this way is a new subset
+                  for j in range(start, len(nums)):
+                      if j > start and nums[j] == nums[j - 1]:
+                          continue  # this value was already tried at this position: same subsets again
+                      path.append(nums[j])
+                      backtrack(j + 1)
+                      path.pop()
+
+              backtrack(0)
+              return out
+
+complexity:
+  solution: {time: "O(n · 2ⁿ) worst case", space: "O(n)"}
+
+faq:
+  - q: "Why is this solution shaped differently from Subsets?"
+    a: "Subsets used a take/skip tree where only leaves are answers. Here we use a 'pick the next value' tree where every node is an answer; that shape makes the duplicate skip a one-line check."
+  - q: "Why j > start and not j > 0?"
+    a: "j > 0 would also block taking the second 2 right after the first, losing [2, 2]."
+follow_ups:
+  - q: "Return only the number of distinct subsets."
+    a: "Multiply (count + 1) over the distinct values: each value appears 0..count times."
+  - q: "Permutations with duplicates."
+    a: "Permutations II uses the same sort-and-skip idea, with a used[] check on the previous equal value."
+key_points:
+  - "Sort so duplicates are adjacent."
+  - "Skip equal siblings (j > start), not equal values deeper."
+  - "In the 'pick next' tree every node is a subset."
+  - "O(n · 2ⁿ) worst case."
+
+tests:
+  - {input: {nums: [1, 2, 2]}, tags: [basic, dup-siblings, repeat-use], visible: true}
+  - {input: {nums: [0]}, tags: [single], visible: true}
+  - {input: {nums: [2, 1, 2]}, tags: [unsorted, dup-siblings], visible: true}
+  - {input: {nums: []}, tags: [empty]}
+  - {input: {nums: [2, 2, 2]}, tags: [dup-siblings, repeat-use]}
+  - {input: {nums: [4, 1, 4, 1]}, tags: [unsorted, dup-siblings, repeat-use]}
+  - {input: {nums: [3, -1, 5]}, tags: [basic]}
+  - {generated: {n: 30, spread: 6, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 150}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 2]}}
+  - {label: "All equal", input: {nums: [2, 2, 2]}}
+
+common_mistakes:
+  - id: no-skip
+    file: mutants/no_skip.py
+    tags: [dup-siblings]
+    message: "Equal values at the same position aren't skipped, so subsets like [2] and [1, 2] appear twice."
+    fix_hint: "Continue when j > start and nums[j] == nums[j − 1]."
+  - id: skips-deeper
+    file: mutants/skips_deeper.py
+    tags: [repeat-use]
+    message: "j > 0 instead of j > start also forbids the second copy right after the first, so [2, 2] and [1, 2, 2] are lost."
+    fix_hint: "Only skip equal siblings: j > start."
+  - id: no-sort
+    file: mutants/no_sort.py
+    tags: [unsorted]
+    message: "Without sorting, equal values aren't adjacent and the skip misses them: [2, 1, 2] produces [1, 2] and [2, 1] (the same subset) separately."
+    fix_hint: "Sort nums first."

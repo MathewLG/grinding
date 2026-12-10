@@ -117,6 +117,12 @@ class Viz:
             entry["marks"] = _sorted_marks([k, m] for k, m in marks.items())
         return entry
 
+    def calls(self, name: str, root: Any, label: str = "label", kids: str = "kids", ok: str = "ok", **opts: Any) -> Any:
+        """A recursion tree: call nodes with a text `label`, a list of child calls `kids`, and an `ok` flag (e.g. the
+        call reached a solution). Build it as the recursion runs. Pointers and marks name nodes directly."""
+        getter = root if callable(root) else (lambda r=root: r)
+        return self._register("calltree", name, getter, ids={}, label=label, kids=kids, ok=ok, **opts)
+
     def trie(self, name: str, root: Any, children: str = "children", end: str = "end", **opts: Any) -> Any:
         """A trie: nodes with a dict of children (char -> node) and an end-of-word flag (attribute names are
         configurable). Drawn top-down with the character on each node. Pointers and marks name nodes directly."""
@@ -127,7 +133,9 @@ class Viz:
                        marks: Optional[Dict[Any, str]]) -> Dict[str, Any]:
         ids: Dict[int, int] = s["opts"]["ids"]
         keep: List[Any] = []
-        kid_attr, end_attr = s["opts"]["children"], s["opts"]["end"]
+        calltree = s["kind"] == "calltree"
+        kid_attr = s["opts"]["kids"] if calltree else s["opts"]["children"]
+        end_attr = s["opts"]["ok"] if calltree else s["opts"]["end"]
 
         def nid(n: Any) -> int:
             if id(n) not in ids:
@@ -136,14 +144,17 @@ class Viz:
             return ids[id(n)]
         root = s["obj"]()
         nodes: List[Any] = []
-        stack = [("", root)] if root is not None else []
+        stack = [(str(getattr(root, s["opts"]["label"], "")) if calltree else "", root)] if root is not None else []
         seen = set()
         while stack:
             label, n = stack.pop()
             if id(n) in seen:
                 raise VizError(f"{s['name']}: the trie has a cycle")
             seen.add(id(n))
-            kids = sorted(getattr(n, kid_attr, {}).items())
+            if calltree:
+                kids = [(str(getattr(c, s["opts"]["label"], "")), c) for c in getattr(n, kid_attr, [])]
+            else:
+                kids = sorted(getattr(n, kid_attr, {}).items())
             nodes.append([nid(n), label, bool(getattr(n, end_attr, False)), [nid(c) for _, c in kids]])
             for ch, c in reversed(kids):
                 stack.append((str(ch), c))
@@ -243,8 +254,8 @@ class Viz:
                 structs.append({"name": name, "kind": "heap",
                                 **self._heap_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
                 continue
-            if s["kind"] == "trie":
-                structs.append({"name": name, "kind": "trie",
+            if s["kind"] in ("trie", "calltree"):
+                structs.append({"name": name, "kind": s["kind"],
                                 **self._trie_snapshot(s, (pointers or {}).get(name), (marks or {}).get(name))})
                 continue
             if s["kind"] == "linked":
