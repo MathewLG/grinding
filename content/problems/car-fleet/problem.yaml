@@ -1,0 +1,201 @@
+id: car-fleet
+title: Car Fleet
+difficulty: medium
+pattern: stack
+subpattern: sort + stack of fleet arrival times
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/car-fleet/
+
+statement: |
+  `n` cars drive along a one-lane road toward a destination at mile `target`. Car i starts at mile `position[i]` and
+  drives at `speed[i]` miles per hour. All positions are different.
+
+  A car can never pass another one. If it catches up with a slower car ahead, it slows down and they drive on
+  together as a **fleet**, at the slower speed. A car that catches up exactly at the destination counts as part of that fleet.
+  A single car on its own is also a fleet.
+
+  Return how many fleets arrive at the destination.
+examples:
+  - input: {target: 12, position: [10, 8, 0, 5, 3], speed: [2, 4, 1, 1, 3]}
+    output: 3
+    explanation: "Cars at 10 and 8 both reach 12 at time 1: one fleet. The car at 0 arrives alone at time 12. Cars at 5 and 3 meet at mile 6 and arrive together at time 7."
+  - input: {target: 10, position: [3], speed: [3]}
+    output: 1
+  - input: {target: 100, position: [0, 2, 4], speed: [4, 2, 1]}
+    output: 1
+    explanation: "Both cars behind catch up with the car at 4 before mile 100, so everyone arrives as one fleet."
+constraints:
+  - "1 ≤ n ≤ 10^5"
+  - "0 ≤ position[i] < target ≤ 10^6, all positions distinct"
+  - "1 ≤ speed[i] ≤ 10^6"
+
+signature:
+  fn: carFleet
+  params: [{name: target, type: int}, {name: position, type: "List[int]"}, {name: speed, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  Cars can't pass, so **only the car directly ahead (and its fleet) matters**. Process cars from front to back and keep
+  the fleets on a stack. A car either joins the fleet on top (it would arrive no later) or starts a new one.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "Sort cars front-to-back. Each car is compared with the arrival time of the fleet on top of a stack: join it, or push a new fleet."}
+  - {pattern: greedy, why: "Sorting and a single comparison per car is greedy in spirit, but the structure you maintain is a stack of fleet times."}
+  - {pattern: two-pointers, why: "There's no pair to search for. Each car only interacts with the fleet just ahead."}
+  - {pattern: math-geometry, why: "Arrival times are simple arithmetic. Seeing which cars merge is the real problem, and a stack handles it."}
+
+approach_quiz:
+  - question: "How do you tell whether a car joins the fleet ahead?"
+    options:
+      - {text: "Compare its solo arrival time with the fleet's arrival time: no later means it catches up", correct: true, why: "If it would arrive at or before the fleet ahead, it must catch them on the way (or exactly at the end) and get stuck behind them."}
+      - {text: "Compare speeds with the car directly ahead", why: "A faster car may still be too far behind to catch up before the target."}
+      - {text: "Compare positions", why: "Position alone says nothing about catching up. You need distance and speed together: the arrival time."}
+  - question: "Why process cars from the closest-to-target backwards?"
+    options:
+      - {text: "A car's fate depends only on the cars ahead of it", correct: true, why: "By the time we reach a car, every fleet in front of it is already known."}
+      - {text: "Because the input is sorted that way", why: "The input isn't sorted. We sort it."}
+      - {text: "It doesn't matter", why: "Processing in input order compares a car with cars behind it, which can't block it."}
+
+lesson:
+  intuition: |
+    Ask of each car: **when would it arrive if the road were empty?** That's `(target − position) / speed`. In the example,
+    the car at 10 arrives at 1, the car at 8 at 1, the car at 5 at 7, the car at 3 at 3, and the car at 0 at 12.
+    Now walk from the front car backwards. The car at 3 would arrive at time 3, earlier than the car at 5 (time 7),
+    but it can't pass, so it gets stuck behind and arrives at 7 with it: same fleet.
+  brute_force: |
+    For each car, check every car ahead of it: if any arrives no earlier on its own, this car catches up and isn't a fleet leader.
+
+    {{brute}}
+  bottleneck: |
+    O(n²) comparisons: each car checks every car ahead. But a car only needs to know about the **fleet directly ahead**:
+    the slowest arrival time among the cars in front of it. That single value is the top of a stack.
+  key_insight: |
+    Sort by position, closest first. Keep a stack of fleet arrival times (front fleet at the bottom). For each car:
+    - if its solo time is **greater** than the top fleet's time, it can never catch that fleet, so it leads a new one: push;
+    - otherwise it catches up and is absorbed, and the fleet's time is unchanged.
+
+    The stack's arrival times strictly increase toward the back, and its size is the answer.
+  optimal: |
+    {{solution}}
+
+    - `sorted(..., reverse=True)` puts the car closest to the target first.
+    - `time > stack[-1]` is strict: catching up exactly at the target counts as the same fleet.
+    - A car that joins never changes the fleet's arrival time: the fleet still moves at its leader's pace.
+  invariant: |
+    **After processing the cars from the front down to car i, the stack holds one arrival time per fleet among those cars,
+    strictly increasing from bottom (front) to top (back).** A new car is blocked by the fleet directly ahead exactly when
+    its solo time is ≤ that fleet's time. The fleet directly ahead is the top of the stack, because every other fleet ahead
+    arrives even earlier.
+  complexity: |
+    - **Time O(n log n):** sorting dominates. The scan is O(n).
+    - **Space O(n):** the sorted list and the stack.
+
+    You only ever read the top, so a single variable (the last fleet's time) plus a counter works too: O(1) extra space after sorting.
+  edge_cases: |
+    - **One car:** one fleet.
+    - **Catching up exactly at the target:** the same fleet (use a strict `>`).
+    - **A fast car far behind:** it may not catch up before the target, and then it's a separate fleet.
+
+hints:
+  - "Cars can't pass. Which cars can affect a given car?"
+  - "Compute each car's arrival time if the road were empty. Process cars from closest to the target backwards."
+  - "Keep a stack of fleet arrival times. If a car's time is greater than the top, push it (new fleet); otherwise it merges. Return the stack's size."
+pseudocode: |
+  ```
+  cars = (position, speed) sorted by position, descending
+  stack = []
+  for pos, spd in cars:
+      t = (target - pos) / spd
+      if stack is empty or t > stack.top: stack.push(t)
+  return len(stack)
+  ```
+scaffold: |
+  class Solution:
+      def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+          cars = sorted(zip(position, speed), reverse=True)
+          stack = []
+          for pos, spd in cars:
+              time = ___
+              if ___:
+                  stack.append(time)
+          return len(stack)
+scaffold_answers: ["(target - pos) / spd", "not stack or time > stack[-1]"]
+
+walkthrough:
+  - title: "Sort cars front to back"
+    explain: "A car can only be blocked by cars ahead, so handle the car closest to the target first."
+    code: |
+      class Solution:
+          def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+              cars = sorted(zip(position, speed), reverse=True)  # closest to the target first
+              stack = []  # arrival time of each fleet, from the front fleet to the back
+  - title: "Join the fleet ahead, or lead a new one"
+    explain: "If this car would arrive later than the fleet ahead, it never catches it: push a new fleet. Otherwise it merges and nothing changes."
+    code: |
+      class Solution:
+          def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+              cars = sorted(zip(position, speed), reverse=True)  # closest to the target first
+              stack = []  # arrival time of each fleet, from the front fleet to the back
+              for pos, spd in cars:
+                  time = (target - pos) / spd  # arrival time if nothing blocked this car
+                  if not stack or time > stack[-1]:
+                      stack.append(time)  # can't catch the fleet ahead: it leads a new fleet
+              return len(stack)
+
+complexity:
+  solution: {time: "O(n log n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Are floating-point times safe to compare?"
+    a: "Here, yes. Division is correctly rounded, so two equal fractions give the same float. To be fully exact, compare (target − p1) · s2 with (target − p2) · s1 using integers."
+  - q: "Do I need to simulate the cars moving?"
+    a: "No. Arrival times decide everything: a car catches the fleet ahead exactly when it would arrive no later than that fleet."
+  - q: "Why is this a stack problem if I only look at the top?"
+    a: "Because the top is all that matters. The stack shows the structure (fleets in order), and you can shrink it to one variable once you see that."
+follow_ups:
+  - q: "Car Fleet II: return the time each car first collides with the car ahead."
+    a: "Process from the front with a monotonic stack of cars that could still be hit, popping cars that would merge into a fleet before you reach them."
+  - q: "Return the size of each fleet."
+    a: "Keep a count next to each stack entry and increment the top's count when a car merges."
+key_points:
+  - "Arrival time if unblocked = (target − position) / speed."
+  - "Process cars from the front; each one either merges into the fleet ahead or leads a new fleet."
+  - "New fleet only if its time is strictly greater than the fleet ahead's."
+  - "O(n log n) for the sort."
+
+tests:
+  - {input: {target: 12, position: [10, 8, 0, 5, 3], speed: [2, 4, 1, 1, 3]}, tags: [basic, unsorted], visible: true}
+  - {input: {target: 10, position: [3], speed: [3]}, tags: [single], visible: true}
+  - {input: {target: 100, position: [0, 2, 4], speed: [4, 2, 1]}, tags: [chain], visible: true}
+  - {input: {target: 10, position: [6, 8], speed: [3, 2]}, tags: [unsorted]}
+  - {input: {target: 10, position: [0, 4, 2], speed: [2, 1, 3]}, tags: [unsorted]}
+  - {input: {target: 12, position: [4, 8], speed: [4, 2]}, tags: [same-time]}
+  - {input: {target: 20, position: [10, 15, 0], speed: [1, 1, 10]}, tags: [chain, unsorted]}
+  - {input: {target: 10, position: [9, 8, 7], speed: [1, 1, 1]}, tags: [separate]}
+  - {input: {target: 21, position: [1, 15, 6, 8, 18, 14, 16, 2, 19, 17, 3, 20, 5], speed: [8, 5, 5, 7, 10, 10, 7, 9, 3, 4, 4, 10, 2]}, tags: [chain, unsorted]}
+  - {generated: {n: 3000, target: 10000, seed: 22, fast_front: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {target: 12, position: [10, 8, 0, 5, 3], speed: [2, 4, 1, 1, 3]}}
+  - {label: "Everyone merges", input: {target: 100, position: [0, 2, 4], speed: [4, 2, 1]}}
+  - {label: "Too far to catch up", input: {target: 20, position: [10, 15, 0], speed: [1, 1, 10]}}
+
+common_mistakes:
+  - id: unsorted
+    file: mutants/unsorted.py
+    tags: [unsorted]
+    message: "You process cars in **input order**, but whether a car is blocked depends on the cars **ahead** of it. Sort by position first."
+    fix_hint: "`cars = sorted(zip(position, speed), reverse=True)`."
+  - id: same-time-separate
+    file: mutants/same_time_separate.py
+    tags: [same-time]
+    message: "Cars that catch up **exactly at the destination** count as one fleet. Your `>=` treats an equal arrival time as a new fleet."
+    fix_hint: "Start a new fleet only when `time > stack[-1]`."
+  - id: compares-previous-car
+    file: mutants/compares_previous_car.py
+    tags: [chain]
+    message: "You compare each car with the **previous car's own time**. If that car was absorbed into a slower fleet, the fleet's (later) time is what matters."
+    fix_hint: "Compare with the arrival time of the fleet ahead (the stack's top), and leave it unchanged when a car merges."

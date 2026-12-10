@@ -1,0 +1,231 @@
+id: generate-parentheses
+title: Generate Parentheses
+difficulty: medium
+pattern: stack
+subpattern: build with a stack + backtracking
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/generate-parentheses/
+
+statement: |
+  Given `n`, return **every** string made of `n` pairs of parentheses that is **balanced**: every `(` is closed by a
+  later `)`, and no `)` appears before its matching `(`. Return them in any order.
+examples:
+  - input: {n: 3}
+    output: ["((()))", "(()())", "(())()", "()(())", "()()()"]
+  - input: {n: 1}
+    output: ["()"]
+constraints:
+  - "1 ≤ n ≤ 10"
+
+signature:
+  fn: generateParenthesis
+  params: [{name: n, type: int}]
+  returns: "List[str]"
+  compare: unordered
+
+recognition: >
+  "Generate **all** valid strings" means building them character by character and undoing choices (backtracking).
+  The string under construction behaves like a stack (push a character, recurse, pop it), and two simple counts tell you
+  which characters are still allowed.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "The partial string is a stack you push to and pop from, and the open/close counts are the same bookkeeping as bracket matching. NeetCode files it under Stack. It's also a classic backtracking warm-up."}
+  - {pattern: backtracking, why: "Also a correct description of the technique. In this curriculum it's taught with the stack problems, because the validity rule is the bracket-matching rule."}
+  - {pattern: dp-1d, why: "A DP over 'first pair encloses k pairs' exists, but direct construction is simpler and just as efficient."}
+  - {pattern: sliding-window, why: "Nothing slides. We build every string from scratch."}
+
+approach_quiz:
+  - question: "When may you append ')' to a partial string?"
+    options:
+      - {text: "When more '(' than ')' have been placed so far", correct: true, why: "Then there's an unmatched '(' for the new ')' to close."}
+      - {text: "When fewer than n ')' have been placed", why: "'())' would pass that test but can never be fixed."}
+      - {text: "Whenever the last character is '('", why: "Too strict: '(()' can take a ')' even though it ends with ')'."}
+  - question: "Why does this beat generating all 2^(2n) strings and filtering?"
+    options:
+      - {text: "It never builds a prefix that can't be completed, so every leaf is a valid answer", correct: true, why: "The work is proportional to the number of answers (times their length), not to 4^n."}
+      - {text: "It uses less memory", why: "Memory is similar. The win is time: no wasted strings."}
+      - {text: "It doesn't", why: "For n = 10 there are 1,048,576 strings to filter but only 16,796 answers."}
+
+lesson:
+  intuition: |
+    Build the string from left to right. At each position there are at most two choices, `(` or `)`, and two rules
+    keep every prefix **completable**:
+    1. You can open while fewer than n `(` have been used.
+    2. You can close only if there's an unmatched `(`, i.e. more opens than closes so far.
+
+    Follow every allowed choice, and each time you reach length 2n you have a valid string.
+  brute_force: |
+    Generate all 2^(2n) strings of `(` and `)` and keep the balanced ones.
+
+    {{brute}}
+  bottleneck: |
+    Almost every generated string is invalid: for n = 9, only 4,862 of 262,144 survive. Worse, the brute force keeps
+    extending prefixes like `"))"` that are **already doomed**. Checking validity *while building* would prune them.
+  key_insight: |
+    Make the choice at each step only among moves that keep the prefix completable (the two rules above), then
+    **backtrack**: append a character, recurse, pop it, and try the other option. The prefix is a stack (`append`/`pop`
+    at the end), and the counts `opened`/`closed` replace a full validity check.
+  optimal: |
+    {{solution}}
+
+    - Both `if`s are tried independently (not `elif`): from `"(("` you can open again *or* close.
+    - `path.pop()` undoes the choice so the next branch starts from the same prefix.
+  invariant: |
+    **Every prefix in `path` satisfies closed ≤ opened ≤ n.** Such a prefix can always be completed: add the missing
+    `(`, then close everything. Every balanced string of length 2n satisfies this at every prefix, so the search
+    reaches each one exactly once, and never anything else.
+  complexity: |
+    - **Time O(4ⁿ / √n):** that's roughly the number of answers (the n-th Catalan number) times their length 2n,
+      because no branch is wasted.
+    - **Space O(n)** for the recursion and `path`, plus the output.
+  edge_cases: |
+    - **n = 1:** just `"()"`.
+    - **The order of results** doesn't matter. Trying `(` first happens to produce them in lexicographic order.
+
+hints:
+  - "Build the string one character at a time. Which characters are allowed next so that the string can still be completed?"
+  - "Track how many '(' and ')' you've used. You can open while opened < n; you can close while closed < opened."
+  - "Recursive build(opened, closed): at length 2n record the string; otherwise try '(' if allowed, then ')' if allowed, popping after each."
+pseudocode: |
+  ```
+  build(opened, closed):
+      if len(path) == 2n: record path; return
+      if opened < n:      path.push('('); build(opened+1, closed); path.pop()
+      if closed < opened: path.push(')'); build(opened, closed+1); path.pop()
+  build(0, 0)
+  ```
+scaffold: |
+  class Solution:
+      def generateParenthesis(self, n: int) -> List[str]:
+          out = []
+          path = []
+
+          def build(opened: int, closed: int) -> None:
+              if len(path) == 2 * n:
+                  out.append("".join(path))
+                  return
+              if ___:
+                  path.append("(")
+                  build(opened + 1, closed)
+                  path.pop()
+              if ___:
+                  path.append(")")
+                  build(opened, closed + 1)
+                  ___
+
+          build(0, 0)
+          return out
+scaffold_answers: ["opened < n", "closed < opened", "path.pop()"]
+
+walkthrough:
+  - title: "Record complete strings"
+    explain: "path is the prefix being built. When it reaches length 2n, it's a finished balanced string."
+    code: |
+      class Solution:
+          def generateParenthesis(self, n: int) -> List[str]:
+              out = []
+              path = []  # the string being built, used as a stack of characters
+
+              def build(opened: int, closed: int) -> None:
+                  if len(path) == 2 * n:
+                      out.append("".join(path))
+                      return
+
+              build(0, 0)
+              return out
+  - title: "Open if there are '(' left"
+    explain: "Push '(', explore everything after it, then pop it to restore the prefix."
+    code: |
+      class Solution:
+          def generateParenthesis(self, n: int) -> List[str]:
+              out = []
+              path = []  # the string being built, used as a stack of characters
+
+              def build(opened: int, closed: int) -> None:
+                  if len(path) == 2 * n:
+                      out.append("".join(path))
+                      return
+                  if opened < n:  # we may still open a new pair
+                      path.append("(")
+                      build(opened + 1, closed)
+                      path.pop()
+
+              build(0, 0)
+              return out
+  - title: "Close if something is unmatched"
+    explain: "A ')' is only safe when opened > closed. Use a separate `if`: both choices may be possible."
+    code: |
+      class Solution:
+          def generateParenthesis(self, n: int) -> List[str]:
+              out = []
+              path = []  # the string being built, used as a stack of characters
+
+              def build(opened: int, closed: int) -> None:
+                  if len(path) == 2 * n:
+                      out.append("".join(path))
+                      return
+                  if opened < n:  # we may still open a new pair
+                      path.append("(")
+                      build(opened + 1, closed)
+                      path.pop()
+                  if closed < opened:  # a ")" needs an unmatched "(" before it
+                      path.append(")")
+                      build(opened, closed + 1)
+                      path.pop()
+
+              build(0, 0)
+              return out
+
+complexity:
+  solution: {time: "O(4ⁿ / √n)", space: "O(n) besides the output"}
+  brute: {time: "O(4ⁿ · n)", space: "O(n) besides the output"}
+
+faq:
+  - q: "Why a list `path` with append/pop instead of passing strings?"
+    a: "Passing `s + '('` works too and is often clearer. It copies the string at every step, which costs an extra factor of n, but that's fine for n ≤ 10. The append/pop version is the general backtracking template."
+  - q: "How many answers are there?"
+    a: "The n-th Catalan number: 1, 2, 5, 14, 42, 132, 429, 1430, 4862, 16796 for n = 1..10. It grows like 4ⁿ / n^1.5."
+follow_ups:
+  - q: "Count the strings without generating them."
+    a: "Catalan numbers: C(n) = sum of C(i) · C(n−1−i), or C(2n, n) / (n + 1)."
+  - q: "Several bracket types (()[]{})."
+    a: "Then the prefix needs a real stack of open brackets: a closer must match the top."
+key_points:
+  - "Build character by character, only along moves that keep the prefix completable."
+  - "Open while opened < n; close while closed < opened."
+  - "append → recurse → pop: the backtracking template."
+  - "The work is proportional to the number of answers: Catalan(n)."
+
+tests:
+  - {input: {n: 3}, tags: [basic], visible: true}
+  - {input: {n: 1}, tags: [single], visible: true}
+  - {input: {n: 2}, tags: [basic], visible: true}
+  - {input: {n: 4}, tags: [basic, both-branches]}
+  - {input: {n: 5}, tags: [both-branches]}
+  - {input: {n: 6}, tags: [both-branches]}
+  - {generated: {n: 10}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+small_inputs: {cap: 4}
+
+viz_inputs:
+  - {label: "n = 2", input: {n: 2}}
+  - {label: "n = 3", input: {n: 3}}
+
+common_mistakes:
+  - id: no-close-check
+    file: mutants/no_close_check.py
+    tags: [basic, single]
+    message: "You produce invalid strings like ')(': you close whenever fewer than n ')' are used, even with nothing open."
+    fix_hint: "Only close when `closed < opened`."
+  - id: no-pop
+    file: mutants/no_pop.py
+    tags: [basic]
+    message: "You never **undo** a choice. After exploring '(' the character stays in `path`, so the next branch starts from the wrong prefix."
+    fix_hint: "Call `path.pop()` after each recursive call."
+  - id: elif-branches
+    file: mutants/elif_branches.py
+    tags: [both-branches, basic]
+    message: "You only try ')' when '(' is **not** possible, but often both are valid next moves. Using `elif` skips half the answers."
+    fix_hint: "Use two independent `if` statements."
