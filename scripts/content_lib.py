@@ -70,6 +70,10 @@ def build_spec(meta: Dict[str, Any], compute_expected: bool = True) -> Dict[str,
     }
     if sig.get("design"):
         spec["design"] = {"class": sig["design"]}
+        init = next((m for m in sig.get("methods", []) if m.get("name") == "__init__"), None)
+        if init and any(prm.get("type") for prm in init.get("params", [])):
+            # constructor arguments that need building (e.g. a TreeNode from its level-order list)
+            spec["design"]["init_types"] = [prm.get("type", "any") for prm in init["params"]]
         if sig.get("pipeline"):
             spec["design"]["pipeline"] = sig["pipeline"]
     if sig.get("mutates"):

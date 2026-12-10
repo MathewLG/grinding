@@ -1,0 +1,170 @@
+id: symmetric-tree
+title: Symmetric Tree
+difficulty: easy
+pattern: trees
+subpattern: compare two subtrees in lockstep
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/symmetric-tree/
+
+statement: |
+  Return `True` if the binary tree is a **mirror image of itself** around its center (its left half reflected
+  matches its right half, in shape and values).
+examples:
+  - input: {root: [1, 2, 2, 3, 4, 4, 3]}
+    output: true
+  - input: {root: [1, 2, 2, null, 3, null, 3]}
+    output: false
+constraints:
+  - "1 ≤ number of nodes ≤ 1000 (larger in our perf test)"
+  - "-100 ≤ Node.val ≤ 100"
+
+signature:
+  fn: isSymmetric
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: bool
+
+recognition: >
+  "Does one subtree mirror the other?" is **Same Tree with the children crossed**: recurse on two nodes at once,
+  pairing outer with outer and inner with inner.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "A two-node recursion over mirror positions."}
+  - {pattern: two-pointers, why: "The pairing is like two pointers moving outward, but on a tree it's recursion."}
+  - {pattern: stack, why: "An explicit stack (or queue) of pairs works too, but it's the same idea."}
+  - {pattern: arrays-hashing, why: "Comparing level-order lists fails when gaps differ."}
+
+approach_quiz:
+  - question: "Which child of a should be compared with b.left?"
+    options:
+      - {text: "a.right", correct: true, why: "Mirroring swaps left and right: inner with inner."}
+      - {text: "a.left", why: "That checks that the halves are equal, not mirrored."}
+      - {text: "b.right", why: "The pair always takes one node from each side."}
+  - question: "What's the time complexity?"
+    options:
+      - {text: "O(n)", correct: true, why: "Each node is visited once, as part of one pair."}
+      - {text: "O(n²)", why: "No pair is compared twice."}
+      - {text: "O(log n)", why: "Every node must be checked."}
+
+lesson:
+  intuition: |
+    Fold the tree along its center line. Each node on the left lands on a node on the right. Symmetric means every
+    pair that lands together has the same value, and no node lands on an empty spot.
+  brute_force: |
+    You could build a mirrored copy of the right subtree and run Same Tree against the left one. That's O(n) too,
+    but it allocates a whole copy. Walking the two halves together does the same check with no copy, so there's no
+    slower version to time.
+  bottleneck: |
+    The copy is pure overhead: the mirror relation can be checked as you walk.
+  key_insight: |
+    **`mirror(a, b)`**: both empty → True; one empty or values differ → False; otherwise
+    `mirror(a.left, b.right) and mirror(a.right, b.left)`. Start with the root's two children.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`mirror(a, b)` is True exactly when the subtree at a is the mirror image of the subtree at b.**
+  complexity: |
+    - **Time O(n):** each node is in exactly one compared pair.
+    - **Space O(h):** recursion depth equals the tree height.
+  edge_cases: |
+    - **Single node:** symmetric.
+    - **Same shape, mirrored values differ.**
+    - **Mirrored values, different shape** (`[1, 2, 2, null, 3, null, 3]`).
+
+hints:
+  - "Which pairs of nodes must be equal?"
+  - "Write mirror(a, b) for two subtrees, like Same Tree."
+  - "Cross the children: (a.left, b.right) and (a.right, b.left)."
+pseudocode: |
+  ```
+  mirror(a, b):
+      both None → True
+      one None or a.val != b.val → False
+      return mirror(a.left, b.right) and mirror(a.right, b.left)
+  return mirror(root.left, root.right)
+  ```
+scaffold: |
+  class Solution:
+      def isSymmetric(self, root: Optional[TreeNode]) -> bool:
+          def mirror(a, b):
+              if not a and not b:
+                  return True  # both sides empty
+              if not a or not b or a.val != b.val:
+                  return False  # shape or value breaks the mirror
+              return ___  # outer pair, inner pair
+
+          return not root or mirror(root.left, root.right)
+scaffold_answers: ["mirror(a.left, b.right) and mirror(a.right, b.left)"]
+
+walkthrough:
+  - title: "Base cases for a pair"
+    explain: "Two empty spots match; an empty spot against a node, or different values, don't."
+    code: |
+      class Solution:
+          def isSymmetric(self, root: Optional[TreeNode]) -> bool:
+              def mirror(a, b):
+                  if not a and not b:
+                      return True  # both sides empty
+                  if not a or not b or a.val != b.val:
+                      return False  # shape or value breaks the mirror
+  - title: "Recurse on crossed children"
+    explain: "Outer with outer, inner with inner. Start from the root's two children."
+    code: |
+      class Solution:
+          def isSymmetric(self, root: Optional[TreeNode]) -> bool:
+              def mirror(a, b):
+                  if not a and not b:
+                      return True  # both sides empty
+                  if not a or not b or a.val != b.val:
+                      return False  # shape or value breaks the mirror
+                  return mirror(a.left, b.right) and mirror(a.right, b.left)  # outer pair, inner pair
+
+              return not root or mirror(root.left, root.right)
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Iterative version?"
+    a: "Use a queue of pairs: start with (root.left, root.right), and for each matching pair enqueue (a.left, b.right) and (a.right, b.left)."
+  - q: "Can I compare an in-order traversal with its reverse?"
+    a: "No: different shapes can produce the same in-order sequence. Shape has to be checked too."
+follow_ups:
+  - q: "Make the tree symmetric by mirroring one side?"
+    a: "Replace the right subtree with a mirrored copy of the left (Invert Binary Tree on a copy)."
+key_points:
+  - "Symmetric = left subtree mirrors right subtree."
+  - "Same Tree logic with crossed children."
+  - "O(n) time, O(h) space."
+
+tests:
+  - {input: {root: [1, 2, 2, 3, 4, 4, 3]}, tags: [basic], visible: true}
+  - {input: {root: [1, 2, 2, null, 3, null, 3]}, tags: [shape], visible: true}
+  - {input: {root: [1]}, tags: [single], visible: true}
+  - {input: {root: [1, 2, 2, 3, 4, 3, 4]}, tags: [mirror]}
+  - {input: {root: [1, 2, 3]}, tags: [values]}
+  - {input: {root: [1, 2, 2, 2, null, 2]}, tags: [shape]}
+  - {input: {root: [5, 4, 4, null, 7, 7]}, tags: [basic]}
+  - {generated: {n: 20001, lo: -100, hi: 100, symmetric: true, seed: 32}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [1, 2, 2, 3, 4, 4, 3]}}
+  - {label: "Same values, wrong shape", input: {root: [1, 2, 2, null, 3, null, 3]}}
+
+common_mistakes:
+  - id: not-mirrored
+    file: mutants/not_mirrored.py
+    tags: [mirror]
+    message: "You compare left with left and right with right, which checks that the halves are equal, not mirrored."
+    fix_hint: "Cross the pairs: (a.left, b.right) and (a.right, b.left)."
+  - id: ignores-values
+    file: mutants/ignores_values.py
+    tags: [values]
+    message: "You only compare the shapes; mirrored nodes must also hold equal values."
+    fix_hint: "Return False when a.val != b.val."
+  - id: ignores-shape
+    file: mutants/ignores_shape.py
+    tags: [shape]
+    message: "When one side is empty and the other isn't, you return True. A node facing an empty spot breaks the symmetry."
+    fix_hint: "Return True only when both are empty; one empty → False."

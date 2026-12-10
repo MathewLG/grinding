@@ -1,0 +1,168 @@
+id: path-sum
+title: Path Sum
+difficulty: easy
+pattern: trees
+subpattern: pass the remaining target down
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/path-sum/
+
+statement: |
+  Return `True` if some path from the **root to a leaf** (a node with no children) has values adding up to
+  `targetSum`. Values can be negative.
+examples:
+  - input: {root: [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1], targetSum: 22}
+    output: true
+    explanation: "5 → 4 → 11 → 2 = 22."
+  - input: {root: [1, 2, 3], targetSum: 5}
+    output: false
+  - input: {root: [], targetSum: 0}
+    output: false
+constraints:
+  - "0 ≤ number of nodes ≤ 5000"
+  - "-1000 ≤ Node.val, targetSum ≤ 1000 (wider in our tests)"
+
+signature:
+  fn: hasPathSum
+  params: [{name: root, type: "Optional[TreeNode]"}, {name: targetSum, type: int}]
+  returns: bool
+
+recognition: >
+  A property of **root-to-leaf paths**: pass what's still needed down the recursion, and decide only at leaves.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "DFS carrying the remaining sum; the check happens at leaves."}
+  - {pattern: backtracking, why: "There's no choice to undo; each path is just followed."}
+  - {pattern: dp-1d, why: "No overlapping subproblems: every path is distinct."}
+  - {pattern: graphs, why: "A tree's DFS is enough; no visited set needed."}
+
+approach_quiz:
+  - question: "Where should the sum be checked?"
+    options:
+      - {text: "At leaves only", correct: true, why: "A path must end at a leaf; a node with one child isn't an end."}
+      - {text: "At every node", why: "That accepts paths that stop halfway."}
+      - {text: "At None children", why: "A node with one child would then count as a path end through its missing side."}
+  - question: "Can you stop exploring once the running sum exceeds the target?"
+    options:
+      - {text: "No: values can be negative", correct: true, why: "A later negative value can bring the sum back down."}
+      - {text: "Yes, always", why: "Only if all values were positive."}
+      - {text: "Only at the root", why: "The issue is negative values anywhere."}
+
+lesson:
+  intuition: |
+    Walk down from the root with a budget: the target. Each node spends its value. When you arrive at a leaf, the
+    question is simply whether the budget is exactly used up.
+  brute_force: |
+    You could list every root-to-leaf path and sum each one, which copies paths around (O(n·h)). Passing the remaining
+    target down does the same search in O(n) with nothing to copy, so there's no separate slow version to time.
+  bottleneck: |
+    Storing whole paths repeats the shared prefix work for every leaf.
+  key_insight: |
+    **Subtract as you go.** `hasPathSum(node, t)` is `hasPathSum(child, t - node.val)` for either child, and at a leaf
+    it's `t - node.val == 0`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`hasPathSum(node, t)` answers whether some node-to-leaf path below node sums to t.**
+  complexity: |
+    - **Time O(n):** each node visited at most once (`or` may stop early).
+    - **Space O(h):** recursion depth.
+  edge_cases: |
+    - **Empty tree:** False, even for target 0.
+    - **A node with one child** isn't a leaf; the path must continue.
+    - **Negative values:** no pruning.
+
+hints:
+  - "What's left to find after taking the root's value?"
+  - "Recurse with targetSum - root.val."
+  - "Check `rest == 0` only when the node has no children."
+pseudocode: |
+  ```
+  hasPathSum(node, t):
+      if node is None: return False
+      rest = t - node.val
+      if leaf: return rest == 0
+      return hasPathSum(left, rest) or hasPathSum(right, rest)
+  ```
+scaffold: |
+  class Solution:
+      def hasPathSum(self, root: Optional[TreeNode], targetSum: int) -> bool:
+          if not root:
+              return False  # no path at all
+          rest = targetSum - root.val
+          if ___:
+              return rest == 0  # a leaf: the path ends here
+          return self.hasPathSum(root.left, rest) or self.hasPathSum(root.right, rest)
+scaffold_answers: ["not root.left and not root.right"]
+
+walkthrough:
+  - title: "Spend the node's value"
+    explain: "An empty subtree has no path. Otherwise, subtract the value."
+    code: |
+      class Solution:
+          def hasPathSum(self, root: Optional[TreeNode], targetSum: int) -> bool:
+              if not root:
+                  return False  # no path at all
+              rest = targetSum - root.val
+  - title: "Decide at leaves, recurse otherwise"
+    explain: "A leaf ends the path; otherwise either child may continue it."
+    code: |
+      class Solution:
+          def hasPathSum(self, root: Optional[TreeNode], targetSum: int) -> bool:
+              if not root:
+                  return False  # no path at all
+              rest = targetSum - root.val
+              if not root.left and not root.right:
+                  return rest == 0  # a leaf: the path ends here
+              return self.hasPathSum(root.left, rest) or self.hasPathSum(root.right, rest)
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Why does an empty tree with target 0 return False?"
+    a: "There's no root-to-leaf path at all, so no path can have sum 0."
+  - q: "Iterative version?"
+    a: "A stack of (node, remaining) pairs; pop, check leaves, push children with the updated remaining."
+follow_ups:
+  - q: "Return all such paths (Path Sum II)?"
+    a: "Carry the current path list, append before recursing and pop after (backtracking); copy it into the answer at matching leaves."
+  - q: "Paths that may start and end anywhere going down (Path Sum III)?"
+    a: "Prefix sums on the current root-to-node path with a hash map of counts, like Subarray Sum Equals K."
+key_points:
+  - "Pass the remaining target down."
+  - "Check only at leaves."
+  - "Empty tree → False."
+  - "O(n) time, O(h) space."
+
+tests:
+  - {input: {root: [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1], targetSum: 22}, tags: [basic], visible: true}
+  - {input: {root: [1, 2, 3], targetSum: 5}, tags: [none], visible: true}
+  - {input: {root: [], targetSum: 0}, tags: [empty], visible: true}
+  - {input: {root: [1, 2], targetSum: 1}, tags: [leaf]}
+  - {input: {root: [-2, null, -3], targetSum: -5}, tags: [negative]}
+  - {input: {root: [1, -2, 3, 1], targetSum: 0}, tags: [negative, leaf]}
+  - {input: {root: [7], targetSum: 7}, tags: [single]}
+  - {generated: {n: 20000, lo: -100, hi: 100, hit: 0.9, seed: 33}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1], targetSum: 22}}
+  - {label: "Not a leaf", input: {root: [1, 2], targetSum: 1}}
+
+common_mistakes:
+  - id: stops-at-none
+    file: mutants/stops_at_none.py
+    tags: [leaf]
+    message: "You check the sum when you reach a None child, so a node with one child counts as the end of a path."
+    fix_hint: "Check only at real leaves: both children missing."
+  - id: empty-is-zero
+    file: mutants/empty_is_zero.py
+    tags: [empty]
+    message: "An empty tree returns True for target 0, but it has no root-to-leaf path."
+    fix_hint: "Return False for an empty tree."
+  - id: any-prefix
+    file: mutants/any_prefix.py
+    tags: [leaf]
+    message: "You accept as soon as the running sum hits the target, even halfway down a path."
+    fix_hint: "Accept only when the node is a leaf."

@@ -1,0 +1,189 @@
+id: minimum-absolute-difference-in-bst
+title: Minimum Absolute Difference in BST
+difficulty: easy
+pattern: trees
+subpattern: in-order traversal of a BST
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/minimum-absolute-difference-in-bst/
+
+statement: |
+  `root` is a binary search tree with at least two nodes and distinct values. Return the smallest absolute
+  difference between the values of **any two** nodes.
+examples:
+  - input: {root: [4, 2, 6, 1, 3]}
+    output: 1
+  - input: {root: [1, 0, 48, null, null, 12, 49]}
+    output: 1
+constraints:
+  - "2 ≤ number of nodes ≤ 10^4"
+  - "0 ≤ Node.val ≤ 10^5"
+
+signature:
+  fn: getMinimumDifference
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: int
+
+recognition: >
+  A **BST** plus a question about values that are **close in sorted order**: an in-order traversal gives the sorted
+  sequence, and the answer is among adjacent pairs.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "In-order traversal of a BST visits values in sorted order."}
+  - {pattern: arrays-hashing, why: "Sorting all values works, but the BST already gives the order for free."}
+  - {pattern: two-pointers, why: "Adjacent pairs are enough; no pointer pair search needed."}
+  - {pattern: heap, why: "No repeated min extraction is needed."}
+
+approach_quiz:
+  - question: "Why are adjacent values in sorted order enough?"
+    options:
+      - {text: "For a < b < c, c - a is always bigger than both b - a and c - b", correct: true, why: "So a non-adjacent pair is never the closest."}
+      - {text: "Because the tree is balanced", why: "Balance doesn't matter."}
+      - {text: "They aren't; you need all pairs", why: "Sorted order makes non-adjacent pairs redundant."}
+  - question: "Is comparing each node with its children enough?"
+    options:
+      - {text: "No: sorted neighbours can be far apart in the tree", correct: true, why: "In [1, 0, 48, null, null, 12, 49], 48 and 49 are parent-child, but a root and the leftmost node of its right subtree are neighbours too."}
+      - {text: "Yes, in a BST", why: "A node's in-order neighbour may be a distant descendant or ancestor."}
+      - {text: "Only for leaves", why: "The issue is about non-parent neighbours."}
+
+lesson:
+  intuition: |
+    If the values were in a sorted list, you'd just scan it and look at gaps between neighbours. In a BST, an
+    in-order walk produces that sorted list, one value at a time, so remember the previous value as you go.
+  brute_force: |
+    Collect all values and compare every pair.
+
+    {{brute}}
+  bottleneck: |
+    All pairs is **O(n²)**: 5·10^7 pairs for 10^4 nodes. It ignores both the BST order and the fact that only
+    neighbours matter.
+  key_insight: |
+    **In-order = sorted, and the closest pair is adjacent in sorted order.** Walk in order, track the previous value,
+    and take the minimum of `node.val - prev`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **When a node is visited, `prev` is the largest value smaller than it**, so `node.val - prev` is its gap to its
+    sorted neighbour, and `best` is the smallest gap among values visited so far.
+  complexity: |
+    - **Time O(n):** each node visited once.
+    - **Space O(h):** recursion depth.
+  edge_cases: |
+    - **Closest pair isn't parent-child** (root vs. leftmost node of its right subtree).
+    - **Exactly two nodes:** their difference.
+    - **Skewed tree:** recursion depth is n (fine for 10^4 in many languages; Python may need an iterative walk).
+
+hints:
+  - "What order does an in-order traversal of a BST produce?"
+  - "In a sorted list, where is the closest pair?"
+  - "Keep the previously visited value; update best with node.val - prev."
+pseudocode: |
+  ```
+  prev = None; best = ∞
+  inorder(node):
+      inorder(left)
+      if prev is not None: best = min(best, node.val - prev)
+      prev = node.val
+      inorder(right)
+  ```
+scaffold: |
+  class Solution:
+      def getMinimumDifference(self, root: Optional[TreeNode]) -> int:
+          best = float("inf")
+          prev = None  # the previous value in sorted (in-order) order
+
+          def inorder(node):
+              nonlocal best, prev
+              if not node:
+                  return
+              inorder(node.left)
+              if prev is not None:
+                  best = min(best, ___)  # neighbours in sorted order
+              prev = ___
+              inorder(node.right)
+
+          inorder(root)
+          return best
+scaffold_answers: ["node.val - prev", "node.val"]
+
+walkthrough:
+  - title: "In-order walk"
+    explain: "Left subtree, node, right subtree: sorted order in a BST."
+    code: |
+      class Solution:
+          def getMinimumDifference(self, root: Optional[TreeNode]) -> int:
+              best = float("inf")
+              prev = None  # the previous value in sorted (in-order) order
+
+              def inorder(node):
+                  nonlocal best, prev
+                  if not node:
+                      return
+                  inorder(node.left)
+                  inorder(node.right)
+
+              inorder(root)
+              return best
+  - title: "Compare with the previous value"
+    explain: "Between the two recursive calls, the node is visited in sorted order."
+    code: |
+      class Solution:
+          def getMinimumDifference(self, root: Optional[TreeNode]) -> int:
+              best = float("inf")
+              prev = None  # the previous value in sorted (in-order) order
+
+              def inorder(node):
+                  nonlocal best, prev
+                  if not node:
+                      return
+                  inorder(node.left)
+                  if prev is not None:
+                      best = min(best, node.val - prev)  # neighbours in sorted order
+                  prev = node.val
+                  inorder(node.right)
+
+              inorder(root)
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why no abs()?"
+    a: "In-order visits values in increasing order, so node.val > prev always."
+  - q: "Why `nonlocal`?"
+    a: "The inner function assigns best and prev; without nonlocal, Python would treat them as new local variables."
+follow_ups:
+  - q: "Not a BST?"
+    a: "Collect the values, sort them (O(n log n)), and scan adjacent pairs."
+key_points:
+  - "In-order traversal of a BST = sorted values."
+  - "The closest pair is adjacent in sorted order."
+  - "Track prev during the walk: O(n) time, O(h) space."
+
+tests:
+  - {input: {root: [4, 2, 6, 1, 3]}, tags: [basic], visible: true}
+  - {input: {root: [1, 0, 48, null, null, 12, 49]}, tags: [basic], visible: true}
+  - {input: {root: [5, 1, 9, null, 4, 6]}, tags: [non-adjacent], visible: true}
+  - {input: {root: [3, 1, 5]}, tags: [prev-init]}
+  - {input: {root: [10, 2]}, tags: [two-nodes, prev-init]}
+  - {input: {root: [50, 20, 80, 10, 45, 55, 90]}, tags: [non-adjacent]}
+  - {generated: {n: 3000, hi: 100000, seed: 35}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [4, 2, 6, 1, 3]}}
+  - {label: "Closest pair isn't parent and child", input: {root: [5, 1, 9, null, 4, 6]}}
+
+common_mistakes:
+  - id: parent-child-only
+    file: mutants/parent_child_only.py
+    tags: [non-adjacent]
+    message: "You only compare each node with its children, but sorted neighbours can be far apart in the tree."
+    fix_hint: "Walk in order and compare each value with the previous one in sorted order."
+  - id: prev-starts-at-zero
+    file: mutants/prev_starts_at_zero.py
+    tags: [prev-init]
+    message: "prev starts at 0, so the smallest value is compared with a 0 that isn't in the tree."
+    fix_hint: "Start prev as None and skip the comparison for the first value."

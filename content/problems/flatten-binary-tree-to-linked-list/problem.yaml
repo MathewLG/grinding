@@ -1,0 +1,179 @@
+id: flatten-binary-tree-to-linked-list
+title: Flatten Binary Tree to Linked List
+difficulty: medium
+pattern: trees
+subpattern: rewire in pre-order
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/flatten-binary-tree-to-linked-list/
+
+statement: |
+  Flatten a binary tree **in place** into a "linked list": every node's `left` becomes `None`, and `right` points
+  to the next node in **pre-order** (node, then its left subtree, then its right subtree). Return nothing. Try to
+  use O(1) extra space.
+examples:
+  - input: {root: [1, 2, 5, 3, 4, null, 6]}
+    output: [1, null, 2, null, 3, null, 4, null, 5, null, 6]
+  - input: {root: []}
+    output: null
+    explanation: "An empty tree stays empty."
+constraints:
+  - "0 ≤ number of nodes ≤ 2000 (larger in our perf test)"
+  - "-100 ≤ Node.val ≤ 100"
+
+signature:
+  fn: flatten
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: None
+  mutates: root
+
+recognition: >
+  Rearranging a tree's **pointers** into pre-order in place: for each node with a left subtree, splice that subtree
+  between the node and its right subtree.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Pre-order rewiring of tree pointers."}
+  - {pattern: linked-list, why: "The result is list-like, but the work is on tree structure."}
+  - {pattern: stack, why: "A stack-based pre-order works too, with O(h) space."}
+  - {pattern: arrays-hashing, why: "Storing nodes in a list costs O(n) space."}
+
+approach_quiz:
+  - question: "A node has a left subtree. What comes right after that subtree in pre-order?"
+    options:
+      - {text: "The node's right subtree", correct: true, why: "Pre-order: node, left subtree, right subtree."}
+      - {text: "The node's parent", why: "The parent was visited before."}
+      - {text: "Nothing", why: "The right subtree still has to be visited."}
+  - question: "Which node of the left subtree is visited last in pre-order?"
+    options:
+      - {text: "Its rightmost node (keep going right)", correct: true, why: "Pre-order finishes a subtree at its rightmost path's end."}
+      - {text: "Its leftmost node", why: "The leftmost node is visited early: pre-order goes down the left side first."}
+      - {text: "Its root", why: "The root is visited first."}
+
+lesson:
+  intuition: |
+    Take a node with a left subtree. In the final chain, the node is followed by its whole left subtree, and then its
+    right subtree. So hang the right subtree under the last node of the left subtree, and swing the left subtree
+    over to the right. Repeat down the chain.
+  brute_force: |
+    Record the pre-order in a list and relink consecutive nodes. That's O(n) time too but needs O(n) extra space, so
+    there's no slower version to time: the improvement here is memory.
+  bottleneck: |
+    The list of n nodes. The rewiring can be done while walking, with no list.
+  key_insight: |
+    **The last pre-order node of the left subtree is its rightmost node.** Link its right to the current node's right
+    subtree, move the left subtree to the right, clear left, and step right. O(1) extra space.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Every node before cur in the chain has no left child and points right to its pre-order successor**, and the
+    pre-order of the remaining tree from cur is unchanged.
+  complexity: |
+    - **Time O(n):** each rightmost-walk covers edges that are then moved into the chain, so each edge is walked a
+      bounded number of times.
+    - **Space O(1).**
+  edge_cases: |
+    - **Empty tree:** nothing to do.
+    - **No left children:** already flat.
+    - **Only left children:** each step swings one node.
+
+hints:
+  - "In pre-order, what comes after a node's left subtree?"
+  - "Find the rightmost node of the left subtree."
+  - "rightmost.right = cur.right; cur.right = cur.left; cur.left = None; cur = cur.right."
+pseudocode: |
+  ```
+  cur = root
+  while cur:
+      if cur.left:
+          last = rightmost node of cur.left
+          last.right = cur.right
+          cur.right = cur.left; cur.left = None
+      cur = cur.right
+  ```
+scaffold: |
+  class Solution:
+      def flatten(self, root: Optional[TreeNode]) -> None:
+          cur = root
+          while cur:
+              if cur.left:
+                  last = cur.left
+                  while last.right:
+                      last = last.right  # the last node of the left subtree in pre-order
+                  last.right = ___  # the right subtree comes after it
+                  cur.right = ___
+                  cur.left = None
+              cur = cur.right
+scaffold_answers: ["cur.right", "cur.left"]
+
+walkthrough:
+  - title: "Walk down the right chain"
+    explain: "cur moves right; each node is fixed before moving on."
+    code: |
+      class Solution:
+          def flatten(self, root: Optional[TreeNode]) -> None:
+              cur = root
+              while cur:
+                  cur = cur.right
+  - title: "Splice the left subtree in"
+    explain: "The right subtree goes after the left subtree's last node; the left subtree moves to the right."
+    code: |
+      class Solution:
+          def flatten(self, root: Optional[TreeNode]) -> None:
+              cur = root
+              while cur:
+                  if cur.left:
+                      last = cur.left
+                      while last.right:
+                          last = last.right  # the last node of the left subtree in pre-order
+                      last.right = cur.right  # the right subtree comes after it
+                      cur.right = cur.left
+                      cur.left = None
+                  cur = cur.right
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Recursive version?"
+    a: "Flatten in reverse pre-order (right, left, node) keeping a 'prev' pointer: node.right = prev, node.left = None, prev = node. O(h) stack."
+  - q: "Why isn't the inner while loop O(n²)?"
+    a: "The edges walked to find 'last' are on the left subtree's right spine; after the splice they're part of the chain and are never searched again as a left subtree's spine."
+follow_ups:
+  - q: "Flatten into in-order instead (a sorted list for a BST)?"
+    a: "Use an in-order traversal with a prev pointer, or the same splicing idea mirrored."
+key_points:
+  - "Pre-order: node, left subtree, right subtree."
+  - "Rightmost node of the left subtree links to the right subtree."
+  - "Move left to right, clear left, step right."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {root: [1, 2, 5, 3, 4, null, 6]}, tags: [basic], visible: true}
+  - {input: {root: []}, tags: [empty], visible: true}
+  - {input: {root: [0]}, tags: [single], visible: true}
+  - {input: {root: [1, 2, null, 3]}, tags: [left-only]}
+  - {input: {root: [1, null, 2, null, 3]}, tags: [already-flat]}
+  - {input: {root: [1, 2, 3]}, tags: [basic, order]}
+  - {generated: {n: 20000, seed: 37}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [1, 2, 5, 3, 4, null, 6]}}
+  - {label: "Left chain", input: {root: [1, 2, null, 3, 4]}}
+
+common_mistakes:
+  - id: keeps-left
+    file: mutants/keeps_left.py
+    tags: [basic]
+    message: "You move the left subtree to the right but don't clear the left pointer, so nodes appear twice."
+    fix_hint: "Set cur.left = None after moving it."
+  - id: drops-right
+    file: mutants/drops_right.py
+    tags: [basic]
+    message: "You move the left subtree over without first saving the right subtree, which gets lost."
+    fix_hint: "Attach cur.right to the left subtree's rightmost node before overwriting it."
+  - id: right-first
+    file: mutants/right_first.py
+    tags: [order]
+    message: "You visit the right subtree before the left one; pre-order is node, left, right."
+    fix_hint: "Left subtree first, then right."

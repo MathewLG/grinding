@@ -1,0 +1,165 @@
+id: sum-root-to-leaf-numbers
+title: Sum Root to Leaf Numbers
+difficulty: medium
+pattern: trees
+subpattern: carry a value down the path
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/sum-root-to-leaf-numbers/
+
+statement: |
+  Each node holds a digit 0–9. Every path from the root to a leaf spells a number (the root is the most
+  significant digit): the path 1 → 2 → 3 is 123. Return the **sum of all those numbers**.
+examples:
+  - input: {root: [1, 2, 3]}
+    output: 25
+    explanation: "12 + 13 = 25."
+  - input: {root: [4, 9, 0, 5, 1]}
+    output: 1026
+    explanation: "495 + 491 + 40 = 1026."
+constraints:
+  - "1 ≤ number of nodes ≤ 1000 (larger in our perf test)"
+  - "0 ≤ Node.val ≤ 9; depth ≤ 10 in the official problem"
+
+signature:
+  fn: sumNumbers
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: int
+
+recognition: >
+  A value **built along each root-to-leaf path**: carry it down the recursion (here `num * 10 + digit`), and add it
+  up at the leaves.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "DFS carrying the number built so far; leaves contribute it."}
+  - {pattern: backtracking, why: "There's no choice to undo; the value is just passed down."}
+  - {pattern: math-geometry, why: "The digit arithmetic is simple; the tree walk is the core."}
+  - {pattern: dp-1d, why: "Each path is distinct; nothing is reused."}
+
+approach_quiz:
+  - question: "How do you append digit d to the number n?"
+    options:
+      - {text: "n * 10 + d", correct: true, why: "Shifting left one decimal place makes room for d."}
+      - {text: "n + d", why: "That adds digits instead of writing them side by side."}
+      - {text: "d * 10 + n", why: "That puts the new digit in front."}
+  - question: "When is a number complete?"
+    options:
+      - {text: "At a leaf", correct: true, why: "Paths must end at leaves."}
+      - {text: "At every node", why: "Inner nodes are prefixes of longer numbers."}
+      - {text: "At a None child", why: "A node with one child would count its prefix too."}
+
+lesson:
+  intuition: |
+    Walk down from the root writing digits on a slip of paper. At each node, write its digit at the end. When you
+    reach a leaf, the slip holds one complete number: add it to the total.
+  brute_force: |
+    You could collect each path as a list of digits and convert it at the leaf, which copies paths (O(n·h)). Carrying
+    the number itself is O(n) with nothing to copy, so there's no separate slow version to time.
+  bottleneck: |
+    Building strings or lists per path repeats work for shared prefixes.
+  key_insight: |
+    **`num * 10 + digit` extends the number in O(1).** Pass it down; a leaf returns its number, an inner node returns
+    the sum of its children's results.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`walk(node, num)` returns the sum of the numbers on all node-to-leaf paths, with `num` being the digits above
+    node.**
+  complexity: |
+    - **Time O(n):** each node visited once.
+    - **Space O(h):** recursion depth.
+  edge_cases: |
+    - **Single node:** its digit.
+    - **Zeros inside numbers** (`4 → 0`): 40.
+    - **Node with one child:** not a leaf; its number continues.
+
+hints:
+  - "How do you add a digit to the right of a number?"
+  - "Pass num * 10 + node.val down to the children."
+  - "Return num at leaves; otherwise return the sum of the children's results."
+pseudocode: |
+  ```
+  walk(node, num):
+      if node is None: return 0
+      num = num*10 + node.val
+      if leaf: return num
+      return walk(left, num) + walk(right, num)
+  ```
+scaffold: |
+  class Solution:
+      def sumNumbers(self, root: Optional[TreeNode]) -> int:
+          def walk(node, num):
+              if not node:
+                  return 0
+              num = ___  # append this digit
+              if not node.left and not node.right:
+                  return num  # a leaf finishes one number
+              return walk(node.left, num) + walk(node.right, num)
+
+          return walk(root, 0)
+scaffold_answers: ["num * 10 + node.val"]
+
+walkthrough:
+  - title: "Carry the number down"
+    explain: "Each node appends its digit."
+    code: |
+      class Solution:
+          def sumNumbers(self, root: Optional[TreeNode]) -> int:
+              def walk(node, num):
+                  if not node:
+                      return 0
+                  num = num * 10 + node.val  # append this digit
+  - title: "Leaves finish numbers; inner nodes add"
+    explain: "A leaf contributes its number; an inner node sums its subtrees."
+    code: |
+      class Solution:
+          def sumNumbers(self, root: Optional[TreeNode]) -> int:
+              def walk(node, num):
+                  if not node:
+                      return 0
+                  num = num * 10 + node.val  # append this digit
+                  if not node.left and not node.right:
+                      return num  # a leaf finishes one number
+                  return walk(node.left, num) + walk(node.right, num)
+
+              return walk(root, 0)
+
+complexity:
+  solution: {time: "O(n)", space: "O(h)"}
+
+faq:
+  - q: "Why return 0 for None?"
+    a: "A missing child contributes no numbers; only real leaves count."
+follow_ups:
+  - q: "Binary digits (sum of root-to-leaf binary numbers)?"
+    a: "Use num * 2 + bit (or num << 1 | bit) instead of num * 10 + digit."
+key_points:
+  - "Carry the number built so far: num * 10 + digit."
+  - "Leaves return their number; inner nodes sum children."
+  - "O(n) time, O(h) space."
+
+tests:
+  - {input: {root: [1, 2, 3]}, tags: [basic], visible: true}
+  - {input: {root: [4, 9, 0, 5, 1]}, tags: [basic, zero], visible: true}
+  - {input: {root: [7]}, tags: [single], visible: true}
+  - {input: {root: [1, 0]}, tags: [zero, leaf]}
+  - {input: {root: [2, null, 3, 4]}, tags: [leaf]}
+  - {input: {root: [9, 9, 9, 9, 9, 9, 9]}, tags: [basic]}
+  - {generated: {n: 20000, seed: 36}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {root: [4, 9, 0, 5, 1]}}
+  - {label: "One-child path", input: {root: [2, null, 3, 4]}}
+
+common_mistakes:
+  - id: counts-at-none
+    file: mutants/counts_at_none.py
+    tags: [leaf]
+    message: "You finish a number at every None child, so a node with one child adds its prefix as a number."
+    fix_hint: "Return the number only at real leaves; None contributes 0."
+  - id: adds-digits
+    file: mutants/adds_digits.py
+    tags: [basic]
+    message: "You add digits instead of appending them, so 1 → 2 gives 3 instead of 12."
+    fix_hint: "Use num * 10 + node.val."

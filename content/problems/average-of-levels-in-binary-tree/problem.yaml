@@ -1,0 +1,170 @@
+id: average-of-levels-in-binary-tree
+title: Average of Levels in Binary Tree
+difficulty: easy
+pattern: trees
+subpattern: level-order traversal
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/average-of-levels-in-binary-tree/
+
+statement: |
+  Return the **average value of the nodes on each level** of a binary tree, from the root's level down. Answers
+  within 10⁻⁵ of the exact value are accepted.
+examples:
+  - input: {root: [3, 9, 20, null, null, 15, 7]}
+    output: [3.0, 14.5, 11.0]
+constraints:
+  - "1 ≤ number of nodes ≤ 10^4 (larger in our perf test)"
+  - "-2^31 ≤ Node.val ≤ 2^31 − 1"
+
+signature:
+  fn: averageOfLevels
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "List[float]"
+  compare: float
+
+recognition: >
+  "Per **level**" means breadth-first: process the tree one level at a time and aggregate each level.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Level-order traversal (BFS on a tree)."}
+  - {pattern: graphs, why: "It's BFS, but on a tree there's no visited set; we file it under trees."}
+  - {pattern: heap, why: "No ordering by value is needed."}
+  - {pattern: arrays-hashing, why: "A DFS with a depth → (sum, count) map also works, but BFS is the natural fit."}
+
+approach_quiz:
+  - question: "How do you know where one level ends?"
+    options:
+      - {text: "Build each level as its own list from the previous one", correct: true, why: "Or record the queue's size before processing a level."}
+      - {text: "Count nodes until a power of two", why: "Levels aren't full in general."}
+      - {text: "You can't with BFS", why: "Processing level by level is exactly what BFS gives."}
+  - question: "Why use `/` instead of `//`?"
+    options:
+      - {text: "Averages can be fractions, like 14.5", correct: true, why: "`//` rounds down."}
+      - {text: "`//` is slower", why: "It's about the value."}
+      - {text: "No difference for integers", why: "9 and 20 average to 14.5."}
+
+lesson:
+  intuition: |
+    Read the tree like a page: one row at a time. For each row, add the numbers and divide by how many there are.
+    The children of this row, in order, form the next row.
+  brute_force: |
+    A DFS that records (sum, count) per depth in a map and divides at the end is equally O(n), so there's no slower
+    version to time. BFS is shown here because it keeps each level together naturally.
+  bottleneck: |
+    No real bottleneck: every node must be read once.
+  key_insight: |
+    **A level is the children of the previous level.** Keep the current level as a list, average it, and build the
+    next one from the children, left to right.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **At the start of each loop, `level` holds exactly the nodes at depth d, left to right**, and `out` has the
+    averages of depths 0..d-1.
+  complexity: |
+    - **Time O(n):** each node is summed once and its children appended once.
+    - **Space O(w):** the widest level.
+  edge_cases: |
+    - **Fractional averages:** use true division.
+    - **Missing children:** only push real nodes.
+    - **Huge values:** Python ints don't overflow (other languages need 64-bit sums).
+
+hints:
+  - "Which traversal visits the tree one level at a time?"
+  - "Keep a list for the current level; the next level is all their children."
+  - "Average each level with sum / len before moving on."
+pseudocode: |
+  ```
+  level = [root]
+  while level:
+      out.append(sum(vals) / len(level))
+      level = children of level, left to right
+  ```
+scaffold: |
+  class Solution:
+      def averageOfLevels(self, root: Optional[TreeNode]) -> List[float]:
+          out = []
+          level = [root] if root else []
+          while level:
+              out.append(___)
+              nxt = []
+              for node in level:
+                  if node.left:
+                      nxt.append(node.left)
+                  if node.right:
+                      nxt.append(node.right)
+              level = nxt  # the next level, left to right
+          return out
+scaffold_answers: ["sum(node.val for node in level) / len(level)"]
+
+walkthrough:
+  - title: "Average the current level"
+    explain: "Start with the root's level."
+    code: |
+      class Solution:
+          def averageOfLevels(self, root: Optional[TreeNode]) -> List[float]:
+              out = []
+              level = [root] if root else []
+              while level:
+                  out.append(sum(node.val for node in level) / len(level))
+                  level = []
+              return out
+  - title: "Build the next level from the children"
+    explain: "Only real children go in, left to right."
+    code: |
+      class Solution:
+          def averageOfLevels(self, root: Optional[TreeNode]) -> List[float]:
+              out = []
+              level = [root] if root else []
+              while level:
+                  out.append(sum(node.val for node in level) / len(level))
+                  nxt = []
+                  for node in level:
+                      if node.left:
+                          nxt.append(node.left)
+                      if node.right:
+                          nxt.append(node.right)
+                  level = nxt  # the next level, left to right
+              return out
+
+complexity:
+  solution: {time: "O(n)", space: "O(w)"}
+
+faq:
+  - q: "Why a list per level instead of one queue?"
+    a: "Both work. With a deque, read its length before the level starts and pop exactly that many nodes."
+follow_ups:
+  - q: "Largest value in each row?"
+    a: "Same traversal; take max(level values) instead of the average."
+key_points:
+  - "Per-level questions → BFS."
+  - "Next level = children of the current level."
+  - "True division for averages."
+  - "O(n) time, O(width) space."
+
+tests:
+  - {input: {root: [3, 9, 20, null, null, 15, 7]}, tags: [basic, fraction], visible: true}
+  - {input: {root: [3, 9, 20, 15, 7]}, tags: [basic, gaps], visible: true}
+  - {input: {root: [1]}, tags: [single], visible: true}
+  - {input: {root: [2, 1, null, 4]}, tags: [gaps]}
+  - {input: {root: [2147483647, 2147483647, 2147483647]}, tags: [big-values]}
+  - {input: {root: [-1, 0, 1]}, tags: [fraction]}
+  - {input: {root: [5, 1, 2]}, tags: [fraction]}
+  - {generated: {n: 20000, lo: -1000, hi: 1000, seed: 34}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [3, 9, 20, null, null, 15, 7]}}
+  - {label: "Uneven levels", input: {root: [2, 1, null, 4, 6]}}
+
+common_mistakes:
+  - id: integer-division
+    file: mutants/integer_division.py
+    tags: [fraction]
+    message: "`//` rounds the average down; 9 and 20 average to 14.5, not 14."
+    fix_hint: "Use true division `/`."
+  - id: no-child-check
+    file: mutants/no_child_check.py
+    tags: [gaps]
+    message: "You push both children whenever one exists, so a missing child (None) ends up in the next level and breaks the sum."
+    fix_hint: "Append each child only if it exists."
