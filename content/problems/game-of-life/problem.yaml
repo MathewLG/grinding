@@ -1,0 +1,199 @@
+id: game-of-life
+title: Game of Life
+difficulty: medium
+pattern: math-geometry
+subpattern: in-place update with state encoding
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/game-of-life/
+
+statement: |
+  A grid `board` holds cells that are alive (1) or dead (0). Each cell has up to 8 neighbours (horizontal,
+  vertical and diagonal). The next generation is computed from the current one, for all cells at once:
+  - a live cell with 2 or 3 live neighbours stays alive; with fewer or more it dies;
+  - a dead cell with exactly 3 live neighbours becomes alive; otherwise it stays dead.
+
+  Update `board` in place to the next generation. Return nothing.
+examples:
+  - input: {board: [[0, 1, 0], [0, 1, 0], [0, 1, 0]]}
+    output: [[0, 0, 0], [1, 1, 1], [0, 0, 0]]
+    explanation: "The middle cell keeps 2 neighbours; the ends have 1 and die; (1, 0) and (1, 2) see 3 and are born."
+  - input: {board: [[1, 1], [1, 0]]}
+    output: [[1, 1], [1, 1]]
+    explanation: "Each live cell has 2 neighbours; the dead corner has 3."
+  - input: {board: [[1, 1, 1], [1, 1, 1]]}
+    output: [[1, 0, 1], [1, 0, 1]]
+    explanation: "Corners have 3 neighbours and live; the middle column has 5 and dies of overcrowding."
+constraints:
+  - "1 ≤ rows, cols ≤ 300"
+  - "board[i][j] is 0 or 1"
+
+signature:
+  fn: gameOfLife
+  params: [{name: board, type: "List[List[int]]"}]
+  returns: None
+  mutates: board
+
+recognition: >
+  "Update a grid in place, where each cell's new value depends on its neighbours' OLD values" means you can't
+  overwrite cells as you go. Either copy the board, or encode old and new state together in each cell.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "A grid simulation; the trick is packing two states into each cell's bits."}
+  - {pattern: graphs, why: "Neighbours are fixed (the 8 around a cell); there's no traversal."}
+  - {pattern: dp-2d, why: "New values depend only on the previous generation, not on other new values."}
+  - {pattern: bit-manipulation, why: "Bits help store two states, but the problem is a grid simulation."}
+
+approach_quiz:
+  - question: "Why can't you write each cell's new value immediately?"
+    options:
+      - {text: "Later cells would count a neighbour's NEW value instead of its old one", correct: true, why: "All cells must change at once, based on the old board."}
+      - {text: "It would be too slow", why: "Speed is the same; correctness breaks."}
+      - {text: "Python lists can't be changed in place", why: "They can."}
+  - question: "How does a cell hold both its old and new state?"
+    options:
+      - {text: "Bit 0 = current, bit 1 = next; neighbours read `cell & 1`, and a final pass does `cell >>= 1`", correct: true, why: "Values 0..3 encode the four transitions."}
+      - {text: "Use −1 for every changed cell", why: "−1 loses whether the cell was alive before or after."}
+      - {text: "Sort the cells first", why: "Order doesn't fix the dependency on old values."}
+
+lesson:
+  intuition: |
+    Take the vertical bar [[0,1,0],[0,1,0],[0,1,0]]. Cell (0, 1) has 1 live neighbour, so it dies. If we write 0
+    there right away, cell (1, 0) then sees only 2 live neighbours instead of 3 and is wrongly not born. Every cell
+    must read the OLD board, but we're told to update in place.
+  brute_force: |
+    Copy the board, compute every cell from the copy, write into board. Correct and O(rows·cols) time, but
+    O(rows·cols) extra space.
+  bottleneck: |
+    The copy exists only to keep old values. Each cell is 0 or 1, which uses one bit; the integer has room for more.
+  key_insight: |
+    Store the next state in bit 1: set `board[r][c] |= 2` when the cell will be alive. Neighbours count
+    `board[nr][nc] & 1`, which still reads the old state. When every cell is decided, `>>= 1` keeps only the new state.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **During the first pass, bit 0 of every cell is its current state**, so every neighbour count is computed
+    from the old generation, whichever cells have already been decided.
+  complexity: |
+    - **Time O(rows · cols):** each cell checks 8 neighbours, then is shifted once.
+    - **Space O(1)** extra: the second state lives in the cells' own bits.
+  edge_cases: |
+    - **Edges and corners:** skip neighbours outside the grid (a corner has only 3).
+    - **Single cell:** no neighbours, so a live cell dies.
+    - **Don't count the cell itself:** skip dr = dc = 0.
+
+hints:
+  - "What goes wrong if you overwrite a cell before its neighbours have been computed?"
+  - "Each cell stores 0 or 1. Could it store two bits?"
+  - "Bit 0 = current state, bit 1 = next state. Count neighbours with `& 1`; at the end, shift right by 1."
+pseudocode: |
+  ```
+  for each cell (r, c):
+    live = sum of board[nr][nc] & 1 over the up-to-8 neighbours
+    if live == 3 or (live == 2 and board[r][c] & 1): board[r][c] |= 2
+  for each cell: board[r][c] >>= 1
+  ```
+scaffold: |
+  class Solution:
+      def gameOfLife(self, board: list[list[int]]) -> None:
+          rows, cols = len(board), len(board[0])
+          for r in range(rows):
+              for c in range(cols):
+                  live = 0
+                  for dr in (-1, 0, 1):
+                      for dc in (-1, 0, 1):
+                          nr, nc = r + dr, c + dc
+                          if (dr or dc) and 0 <= nr < rows and 0 <= nc < cols:
+                              live += ___
+                  if live == 3 or (live == 2 and board[r][c] & 1):
+                      board[r][c] |= ___
+          for r in range(rows):
+              for c in range(cols):
+                  board[r][c] >>= 1
+scaffold_answers: ["board[nr][nc] & 1", "2"]
+
+walkthrough:
+  - title: "Compute from a copy"
+    explain: "Every cell reads the old board, but this needs a full copy."
+    code: |
+      class Solution:
+          def gameOfLife(self, board: list[list[int]]) -> None:
+              old = [row[:] for row in board]
+              rows, cols = len(board), len(board[0])
+              for r in range(rows):
+                  for c in range(cols):
+                      live = 0
+                      for dr in (-1, 0, 1):
+                          for dc in (-1, 0, 1):
+                              nr, nc = r + dr, c + dc
+                              if (dr or dc) and 0 <= nr < rows and 0 <= nc < cols:
+                                  live += old[nr][nc]
+                      board[r][c] = 1 if live == 3 or (live == 2 and old[r][c]) else 0
+  - title: "Keep both states in each cell's bits"
+    explain: "Bit 0 stays the old state while bit 1 collects the new one; a final shift drops the old state."
+    code: |
+      class Solution:
+          def gameOfLife(self, board: list[list[int]]) -> None:
+              rows, cols = len(board), len(board[0])
+              for r in range(rows):
+                  for c in range(cols):
+                      live = 0
+                      for dr in (-1, 0, 1):
+                          for dc in (-1, 0, 1):
+                              nr, nc = r + dr, c + dc
+                              if (dr or dc) and 0 <= nr < rows and 0 <= nc < cols:
+                                  live += board[nr][nc] & 1  # bit 0 is still the current state
+                      if live == 3 or (live == 2 and board[r][c] & 1):
+                          board[r][c] |= 2  # bit 1 holds the next state
+              for r in range(rows):
+                  for c in range(cols):
+                      board[r][c] >>= 1  # keep only the next state
+
+complexity:
+  solution: {time: "O(rows · cols)", space: "O(1)"}
+
+faq:
+  - q: "Why `live == 3 or (live == 2 and alive)`?"
+    a: "It merges both rules: 3 neighbours means alive next whatever the cell is now; 2 neighbours only keeps a cell that's already alive."
+  - q: "Why no slow reference?"
+    a: "The copy-based version has the same O(rows·cols) time; the improvement is only in space."
+follow_ups:
+  - q: "The board is infinite, with few live cells."
+    a: "Store only live cells in a set; count neighbours with a Counter over the 8 offsets of each live cell, then apply the rules to the counted cells."
+  - q: "The board is huge and streamed row by row."
+    a: "Keep only three rows in memory at a time: the previous, current and next."
+key_points:
+  - "All cells update at once from the OLD board."
+  - "Bit 0 = now, bit 1 = next; read with & 1, finish with >>= 1."
+  - "O(rows·cols) time, O(1) extra space."
+
+tests:
+  - {input: {board: [[0, 1, 0], [0, 1, 0], [0, 1, 0]]}, tags: [basic, old-state, self, birth], visible: true}
+  - {input: {board: [[1, 1], [1, 0]]}, tags: [basic], visible: true}
+  - {input: {board: [[1, 1, 1], [1, 1, 1]]}, tags: [self, old-state], visible: true}
+  - {input: {board: [[1]]}, tags: [edge]}
+  - {input: {board: [[1, 1, 0], [0, 0, 0], [0, 0, 1]]}, tags: [birth, old-state, self]}
+  - {input: {board: [[0, 0, 1, 0], [1, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]]}, tags: [birth, old-state, self]}
+  - {generated: {n: 300, m: 300, p: 0.4, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Blinker", input: {board: [[0, 1, 0], [0, 1, 0], [0, 1, 0]]}}
+  - {label: "4 × 4", input: {board: [[0, 0, 1, 0], [1, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]]}}
+
+common_mistakes:
+  - id: no-encoding
+    file: mutants/no_encoding.py
+    tags: [old-state]
+    message: "Overwriting cells as you go makes later cells count NEW neighbour values."
+    fix_hint: "Keep the old state readable: encode the next state in bit 1 (or use a copy)."
+  - id: counts-self
+    file: mutants/counts_self.py
+    tags: [self]
+    message: "The 3 × 3 block around a cell includes the cell itself, which isn't its own neighbour."
+    fix_hint: "Skip dr == 0 and dc == 0."
+  - id: birth-on-two
+    file: mutants/birth_on_two.py
+    tags: [birth]
+    message: "2 neighbours only keep a live cell alive; a dead cell needs exactly 3 to be born."
+    fix_hint: "Use live == 3 or (live == 2 and the cell is alive)."

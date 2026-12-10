@@ -1,0 +1,199 @@
+id: zigzag-conversion
+title: Zigzag Conversion
+difficulty: medium
+pattern: math-geometry
+subpattern: simulate a bouncing row index
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/zigzag-conversion/
+
+statement: |
+  Write the letters of `s` in a zigzag over `numRows` rows: down the first column one letter per row, then
+  diagonally back up to the top row, then down again, and so on. Return the string you get by reading the rows from
+  top to bottom, each left to right.
+
+  For "ABCDEFGHIJ" with 3 rows the zigzag is:
+  ```
+  A   E   I
+  B D F H J
+  C   G
+  ```
+  so the answer is "AEIBDFHJCG".
+examples:
+  - input: {s: "ABCDEFGHIJ", numRows: 3}
+    output: "AEIBDFHJCG"
+  - input: {s: "ABCDEFGHIJKLMN", numRows: 4}
+    output: "AGMBFHLNCEIKDJ"
+    explanation: "Rows: A G M / B F H L N / C E I K / D J."
+  - input: {s: "HELLO", numRows: 1}
+    output: "HELLO"
+    explanation: "One row: nothing moves."
+constraints:
+  - "1 ≤ s.length ≤ 10^4"
+  - "1 ≤ numRows ≤ 10^4"
+
+signature:
+  fn: convert
+  params: [{name: s, type: str}, {name: numRows, type: int}]
+  returns: str
+
+recognition: >
+  Only the row of each letter matters, not its column: within a row, letters keep their original order. So
+  simulate a row index that walks down, bounces, walks up, bounces, and append each letter to its row.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "A layout problem: work out each letter's row by simulating the bounce (or with modular arithmetic)."}
+  - {pattern: two-pointers, why: "There's one moving index, and no pair converging."}
+  - {pattern: stack, why: "Rows are only appended to and read in order: no popping."}
+  - {pattern: arrays-hashing, why: "The rows are lists, but the idea is the bouncing index."}
+
+approach_quiz:
+  - question: "Do you need the column of each letter?"
+    options:
+      - {text: "No: within each row, letters appear in the same order as in s", correct: true, why: "So one list per row is enough, no 2D grid."}
+      - {text: "Yes, to read row by row", why: "Reading a row left to right is the same as the order of arrival."}
+      - {text: "Only for the diagonal letters", why: "Diagonal letters also arrive left to right in their row."}
+  - question: "What happens with numRows = 1 if you bounce at 'row == 0' and 'row == numRows - 1'?"
+    options:
+      - {text: "Both checks are true on row 0, and the index runs off the rows unless you special-case it", correct: true, why: "Return s directly when numRows == 1."}
+      - {text: "It works without changes", why: "Depending on check order, step becomes −1 and row goes negative."}
+      - {text: "It returns an empty string", why: "The problem is the index leaving the valid rows."}
+
+lesson:
+  intuition: |
+    "ABCDEFGHIJ" over 3 rows: A goes to row 0, B to 1, C to 2 (bottom: turn), D to 1, E to 0 (top: turn), F to 1,
+    G to 2, H to 1, I to 0, J to 1. Row 0 collected A E I, row 1 B D F H J, row 2 C G. Joined: AEIBDFHJCG. We never
+    needed to know which column a letter sits in.
+  brute_force: |
+    Draw the zigzag on a numRows × len(s) grid of blanks and read it row by row. Correct, but O(numRows · n) time
+    and memory, almost all of it blanks.
+  bottleneck: |
+    The grid stores columns we never use. Within a row, letters keep their order, so the columns are irrelevant.
+  key_insight: |
+    Keep one list per row and a row index with a direction `step` (+1 or −1). Append each letter to its row, flip
+    the direction at row 0 and row numRows − 1, and move. One row or more rows than letters: s is unchanged.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After k letters, each rows[r] holds, in order, exactly the letters among s[:k] that the zigzag puts in row r.**
+  complexity: |
+    - **Time O(n):** each letter is appended once and joined once.
+    - **Space O(n)** for the rows.
+  edge_cases: |
+    - **numRows = 1:** return s (otherwise the bounce logic leaves the valid rows).
+    - **numRows ≥ len(s):** one letter per row, a single column: s again.
+    - **numRows = 2:** letters simply alternate rows.
+
+hints:
+  - "Does a letter's column affect the answer, or only its row?"
+  - "Keep one list per row. How does the row index move from one letter to the next?"
+  - "Move by step; set step = 1 on row 0 and step = −1 on the last row. Handle numRows == 1 first."
+pseudocode: |
+  ```
+  if numRows == 1 or numRows >= len(s): return s
+  rows = numRows empty lists; row = 0; step = 1
+  for ch in s:
+    rows[row].append(ch)
+    if row == 0: step = 1
+    elif row == numRows - 1: step = -1
+    row += step
+  return join of all rows
+  ```
+scaffold: |
+  class Solution:
+      def convert(self, s: str, numRows: int) -> str:
+          if numRows == 1 or numRows >= len(s):
+              return s
+          rows = [[] for _ in range(numRows)]
+          row, step = 0, 1
+          for ch in s:
+              rows[row].append(ch)
+              if row == 0:
+                  step = ___
+              elif row == ___:
+                  step = -1
+              row += step
+          return "".join("".join(r) for r in rows)
+scaffold_answers: ["1", "numRows - 1"]
+
+walkthrough:
+  - title: "Deal letters into rows with a bouncing index"
+    explain: "Columns don't matter: append each letter to its row, flipping direction at the top and bottom."
+    code: |
+      class Solution:
+          def convert(self, s: str, numRows: int) -> str:
+              rows = [[] for _ in range(numRows)]
+              row, step = 0, 1
+              for ch in s:
+                  rows[row].append(ch)
+                  if row == 0:
+                      step = 1
+                  elif row == numRows - 1:
+                      step = -1
+                  row += step
+              return "".join("".join(r) for r in rows)
+  - title: "Handle a single row"
+    explain: "With one row, row 0 is also the bottom row; return s before the bounce logic runs."
+    code: |
+      class Solution:
+          def convert(self, s: str, numRows: int) -> str:
+              if numRows == 1 or numRows >= len(s):
+                  return s  # a single row (or a single column) reads back unchanged
+              rows = [[] for _ in range(numRows)]
+              row, step = 0, 1
+              for ch in s:
+                  rows[row].append(ch)
+                  if row == 0:
+                      step = 1  # bounce off the top row: go down
+                  elif row == numRows - 1:
+                      step = -1  # bounce off the bottom row: go up
+                  row += step
+              return "".join("".join(r) for r in rows)
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Can I compute each row directly, without simulating?"
+    a: "Yes: the pattern repeats every cycle = 2·(numRows − 1) letters. Row r takes indices r, cycle − r, r + cycle, ... (the middle rows get two per cycle). Same O(n)."
+  - q: "Why check numRows >= len(s) too?"
+    a: "Not needed for correctness (one letter per row reads back as s), but it skips the work."
+follow_ups:
+  - q: "Undo it: given the zigzag reading and numRows, recover s."
+    a: "Count how many letters each row gets by simulating the row index, slice the input into rows, then walk the same bounce taking letters from the rows in turn."
+key_points:
+  - "Only each letter's row matters; rows keep the original order."
+  - "Bounce a row index between 0 and numRows − 1."
+  - "Special-case numRows = 1."
+
+tests:
+  - {input: {s: "ABCDEFGHIJ", numRows: 3}, tags: [basic, bounce], visible: true}
+  - {input: {s: "ABCDEFGHIJKLMN", numRows: 4}, tags: [bounce], visible: true}
+  - {input: {s: "HELLO", numRows: 1}, tags: [one-row], visible: true}
+  - {input: {s: "AB", numRows: 5}, tags: [tall]}
+  - {input: {s: "WAVY", numRows: 2}, tags: [basic]}
+  - {input: {s: "Z", numRows: 1}, tags: [one-row]}
+  - {input: {s: "ABCDEFG", numRows: 3}, tags: [bounce]}
+  - {generated: {n: 10000, rows: 70, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {s: "ABCDEFGHIJ", numRows: 3}}
+  - {label: "Example 2", input: {s: "ABCDEFGHIJKLMN", numRows: 4}}
+
+common_mistakes:
+  - id: no-single-row
+    file: mutants/no_single_row.py
+    tags: [one-row]
+    message: "With one row, row 0 is also the bottom row: step becomes −1 and the index leaves the rows."
+    fix_hint: "Return s when numRows == 1."
+  - id: no-bounce
+    file: mutants/no_bounce.py
+    tags: [bounce]
+    message: "Wrapping back to row 0 (i % numRows) skips the diagonal: the zigzag climbs back up row by row."
+    fix_hint: "Flip the direction at the top and bottom rows instead of wrapping."
+  - id: columns-first
+    file: mutants/columns_first.py
+    tags: [bounce]
+    message: "Grouping letters by column (each down-and-up stroke) instead of by row just returns s."
+    fix_hint: "Collect one list per row and read the rows top to bottom."

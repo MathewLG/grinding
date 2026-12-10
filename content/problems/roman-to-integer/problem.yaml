@@ -1,0 +1,162 @@
+id: roman-to-integer
+title: Roman to Integer
+difficulty: easy
+pattern: math-geometry
+subpattern: symbol values with subtraction
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/roman-to-integer/
+
+statement: |
+  Roman numerals use the symbols I = 1, V = 5, X = 10, L = 50, C = 100, D = 500, M = 1000, written from largest to
+  smallest and added up (XII = 12). Six cases use subtraction instead: IV = 4, IX = 9, XL = 40, XC = 90, CD = 400,
+  CM = 900. Given a valid numeral `s` for a number from 1 to 3999, return its value.
+examples:
+  - input: {s: "XLIV"}
+    output: 44
+    explanation: "XL = 40 and IV = 4."
+  - input: {s: "MCMXCIX"}
+    output: 1999
+    explanation: "M = 1000, CM = 900, XC = 90, IX = 9."
+  - input: {s: "VII"}
+    output: 7
+constraints:
+  - "1 ≤ s.length ≤ 15"
+  - "s is a valid Roman numeral for a value in 1..3999"
+
+signature:
+  fn: romanToInt
+  params: [{name: s, type: str}]
+  returns: int
+
+recognition: >
+  Every subtractive pair has a smaller symbol right before a larger one, and that never happens otherwise. So one
+  rule covers all six cases: subtract a symbol's value if the next symbol is larger, add it otherwise.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Sum symbol values, with a sign decided by comparing each symbol to the next."}
+  - {pattern: arrays-hashing, why: "A dictionary of symbol values is used, but the idea is the sign rule."}
+  - {pattern: stack, why: "Nothing needs to be remembered beyond the next symbol."}
+  - {pattern: greedy, why: "Greedy is the tool for the reverse direction (integer to Roman)."}
+
+approach_quiz:
+  - question: "How do you know a symbol must be subtracted?"
+    options:
+      - {text: "It's smaller than the symbol right after it", correct: true, why: "Valid numerals only put a smaller symbol before a larger one in the six subtractive pairs."}
+      - {text: "It's an I", why: "X and C can be subtracted too (XL, XC, CD, CM)."}
+      - {text: "It's smaller than or equal to the next symbol", why: "Equal symbols (II, XX) are added."}
+  - question: "Why does comparing with the next symbol handle all six special cases?"
+    options:
+      - {text: "Each special case is exactly 'smaller before larger', and normal writing is never in increasing order", correct: true, why: "So one comparison replaces six special cases."}
+      - {text: "Because the six cases are listed in a table", why: "No table of pairs is needed with this rule."}
+      - {text: "It only handles IV and IX", why: "It handles any smaller-before-larger pair."}
+
+lesson:
+  intuition: |
+    XLIV: X is followed by the larger L, so it's subtracted: −10. L is followed by I, smaller: +50. I is followed by
+    the larger V: −1. V is last: +5. Total 44. That single comparison with the next symbol covers every
+    subtractive pair.
+  brute_force: |
+    Check for each of the six two-letter pairs first, then single symbols: correct, but more code and more cases.
+  bottleneck: |
+    Nothing is slow; the trick is replacing six special cases by one rule.
+  key_insight: |
+    For each position i: if `value[s[i]] < value[s[i + 1]]`, subtract `value[s[i]]`; otherwise add it.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **total is the value of s[:i], where symbols that precede a larger one count negatively.**
+  complexity: |
+    - **Time O(n)** for n symbols (n ≤ 15).
+    - **Space O(1).**
+  edge_cases: |
+    - **Repeated symbols (III):** all added.
+    - **Several pairs in a row (MCMXCIX):** each pair handled locally.
+
+hints:
+  - "In IV and VI, what's different about the I?"
+  - "When is a symbol subtracted? Compare it with its neighbour."
+  - "Subtract value[s[i]] if it's less than value[s[i + 1]], else add it."
+pseudocode: |
+  ```
+  total = 0
+  for i in 0..n-1:
+    if i+1 < n and value[s[i]] < value[s[i+1]]: total -= value[s[i]]
+    else: total += value[s[i]]
+  return total
+  ```
+scaffold: |
+  class Solution:
+      def romanToInt(self, s: str) -> int:
+          value = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+          total = 0
+          for i, ch in enumerate(s):
+              if i + 1 < len(s) and ___:
+                  total -= value[ch]
+              else:
+                  total += ___
+          return total
+scaffold_answers: ["value[ch] < value[s[i + 1]]", "value[ch]"]
+
+walkthrough:
+  - title: "Add, unless the next symbol is larger"
+    explain: "A symbol before a larger one is part of a subtractive pair: count it negatively."
+    code: |
+      class Solution:
+          def romanToInt(self, s: str) -> int:
+              value = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+              total = 0
+              for i, ch in enumerate(s):
+                  if i + 1 < len(s) and value[ch] < value[s[i + 1]]:
+                      total -= value[ch]  # a smaller symbol before a larger one is subtracted (IV = 5 - 1)
+                  else:
+                      total += value[ch]
+              return total
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Can I scan right to left instead?"
+    a: "Yes: keep the largest value seen so far; subtract a symbol smaller than it, add otherwise. Same result."
+  - q: "Why no perf test?"
+    a: "A numeral has at most 15 symbols."
+follow_ups:
+  - q: "Integer to Roman."
+    a: "Greedy: repeatedly take the largest of the 13 values (including the 6 pairs) that fits."
+  - q: "Validate the numeral too."
+    a: "Convert, convert back with Integer to Roman, and check the strings match."
+key_points:
+  - "Smaller symbol before a larger one ⇒ subtract it."
+  - "One comparison covers all six subtractive pairs."
+  - "O(n) time."
+
+tests:
+  - {input: {s: "XLIV"}, tags: [basic, subtract, tens], visible: true}
+  - {input: {s: "MCMXCIX"}, tags: [subtract, tens], visible: true}
+  - {input: {s: "VII"}, tags: [repeat], visible: true}
+  - {input: {s: "III"}, tags: [repeat]}
+  - {input: {s: "CDXC"}, tags: [subtract, tens]}
+  - {input: {s: "MMXXIV"}, tags: [basic, repeat, subtract]}
+  - {input: {s: "IX"}, tags: [subtract]}
+  # No perf test: a numeral has at most 15 symbols.
+
+viz_inputs:
+  - {label: "Example 1", input: {s: "XLIV"}}
+  - {label: "Example 2", input: {s: "MCMXCIX"}}
+
+common_mistakes:
+  - id: always-adds
+    file: mutants/always_adds.py
+    tags: [subtract]
+    message: "Adding every symbol reads IV as 6 instead of 4."
+    fix_hint: "Subtract a symbol that's smaller than the next one."
+  - id: subtracts-on-equal
+    file: mutants/subtracts_on_equal.py
+    tags: [repeat]
+    message: "Equal neighbours (II, XX) are added; only a strictly smaller symbol before a larger one is subtracted."
+    fix_hint: "Use <, not <=."
+  - id: only-i-subtracts
+    file: mutants/only_i_subtracts.py
+    tags: [tens]
+    message: "X and C can be subtracted too (XL, XC, CD, CM), not only I."
+    fix_hint: "Apply the rule to every symbol."
