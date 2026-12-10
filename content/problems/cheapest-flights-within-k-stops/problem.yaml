@@ -1,0 +1,190 @@
+id: cheapest-flights-within-k-stops
+title: Cheapest Flights Within K Stops
+difficulty: medium
+pattern: advanced-graphs
+subpattern: Bellman-Ford with a limit on edges
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/cheapest-flights-within-k-stops/
+
+statement: |
+  There are `n` cities numbered 0 to `n - 1`. Each `[a, b, price]` in `flights` is a one-way flight. Return the
+  cheapest total price to fly from `src` to `dst` making **at most `k` stops** (cities in between), or -1 if no such
+  route exists.
+examples:
+  - input: {n: 4, flights: [[0, 1, 100], [1, 2, 100], [2, 0, 100], [1, 3, 600], [2, 3, 200]], src: 0, dst: 3, k: 1}
+    output: 700
+    explanation: "0 → 1 → 3 costs 700. 0 → 1 → 2 → 3 costs only 400 but makes 2 stops."
+  - input: {n: 3, flights: [[0, 1, 100], [1, 2, 100], [0, 2, 500]], src: 0, dst: 2, k: 1}
+    output: 200
+    explanation: "One stop at 1 is allowed: 200."
+  - input: {n: 3, flights: [[0, 1, 100], [1, 2, 100], [0, 2, 500]], src: 0, dst: 2, k: 0}
+    output: 500
+    explanation: "No stops: only the direct flight."
+constraints:
+  - "2 ≤ n ≤ 100, 0 ≤ flights.length ≤ n · (n - 1), 1 ≤ price ≤ 10⁴, 0 ≤ k < n, src ≠ dst; no repeated (a, b) pair"
+
+signature:
+  fn: findCheapestPrice
+  params: [{name: n, type: int}, {name: flights, type: "List[List[int]]"}, {name: src, type: int}, {name: dst, type: int}, {name: k, type: int}]
+  returns: int
+
+recognition: >
+  A cheapest path with a **cap on the number of edges**. Dijkstra settles each node once by price, which can lock in
+  a cheap route with too many stops. **Bellman-Ford** fits exactly: after round i it knows the cheapest prices using
+  at most i edges, so run k + 1 rounds.
+
+pattern_quiz:
+  - {pattern: advanced-graphs, correct: true, why: "Shortest path with at most k + 1 edges: Bellman-Ford limited to k + 1 rounds."}
+  - {pattern: graphs, why: "BFS counts flights but ignores prices."}
+  - {pattern: heap, why: "A heap-based search must track (city, stops) states to respect the limit; the heap alone doesn't."}
+  - {pattern: dp-2d, why: "It is a DP over (flights used, city), which is exactly what Bellman-Ford's rounds compute."}
+
+approach_quiz:
+  - question: "Why copy the prices at the start of each round?"
+    options:
+      - {text: "So a round only extends routes from the previous round, adding exactly one flight", correct: true, why: "Without the copy, one round could chain several flights and exceed the stop limit."}
+      - {text: "To avoid modifying the input", why: "The prices array isn't part of the input."}
+      - {text: "It's only for speed", why: "It changes the result, not just the speed."}
+  - question: "How many rounds for k stops?"
+    options:
+      - {text: "k + 1", correct: true, why: "k stops means k + 1 flights."}
+      - {text: "k", why: "That allows only k flights, i.e. k - 1 stops."}
+      - {text: "n - 1", why: "That's the unlimited Bellman-Ford, ignoring the stop limit."}
+
+lesson:
+  intuition: |
+    Example 1 with k = 1: after one flight we know 0 → 1 for 100. After two flights: 0 → 1 → 2 for 200 and
+    0 → 1 → 3 for 700. Reaching 3 for 400 would take a third flight, which the limit forbids. So we compute
+    "cheapest with at most 1 flight", then "with at most 2", and stop there.
+  brute_force: |
+    Try every route with at most k + 1 flights:
+
+    {{brute}}
+
+    Up to n^(k+1) routes.
+  bottleneck: |
+    Routes share prefixes; all we need per city is the **cheapest price using at most i flights**. Round i + 1 is
+    computed from round i by trying every flight once.
+  key_insight: |
+    - `cost[src] = 0`, others ∞.
+    - Repeat k + 1 times: copy `cost` to `prev`; for each flight a → b, `cost[b] = min(cost[b], prev[a] + price)`.
+    - Answer `cost[dst]`, or -1 if still ∞.
+  optimal: |
+    {{solution}}
+
+    - Reading from `prev` but writing to `cost` is what makes a round add exactly one flight.
+  invariant: |
+    **After round i, `cost[c]` is the cheapest price from src to c using at most i flights.** Round i + 1 tries
+    every last flight on top of round i's prices.
+  complexity: |
+    - **Time O(k · E)** for E flights: k + 1 rounds, each a copy (O(n)) and a pass over the flights.
+    - **Space O(n)** for the two price arrays.
+  edge_cases: |
+    - **k = 0:** only direct flights.
+    - **Cheaper route with too many stops** (example 1): ignored.
+    - **dst unreachable:** -1.
+
+hints:
+  - "Why can Dijkstra go wrong here? Think of a cheap route with many stops."
+  - "What if you knew the cheapest price to every city using at most i flights? How do you get i + 1?"
+  - "Bellman-Ford for k + 1 rounds, relaxing from a copy of the previous round's prices."
+pseudocode: |
+  ```
+  cost = [∞] * n; cost[src] = 0
+  repeat k + 1 times:
+    prev = copy of cost
+    for (a, b, p) in flights: cost[b] = min(cost[b], prev[a] + p)
+  return cost[dst] or -1
+  ```
+scaffold: |
+  class Solution:
+      def findCheapestPrice(self, n: int, flights: list[list[int]], src: int, dst: int, k: int) -> int:
+          INF = float("inf")
+          cost = [INF] * n
+          cost[src] = 0
+          for _ in range(___):
+              prev = ___
+              for a, b, p in flights:
+                  if prev[a] + p < cost[b]:
+                      cost[b] = prev[a] + p
+          return -1 if cost[dst] == INF else cost[dst]
+scaffold_answers: ["k + 1", "cost[:]"]
+
+walkthrough:
+  - title: "Prices with zero flights"
+    explain: "Only src is reachable, for free."
+    code: |
+      class Solution:
+          def findCheapestPrice(self, n: int, flights: list[list[int]], src: int, dst: int, k: int) -> int:
+              INF = float("inf")
+              cost = [INF] * n  # cost[c]: cheapest price to reach c found so far
+              cost[src] = 0
+              # next: add one flight per round
+  - title: "One more flight per round"
+    explain: "Relax every flight from the previous round's prices; k + 1 rounds allow k stops."
+    code: |
+      class Solution:
+          def findCheapestPrice(self, n: int, flights: list[list[int]], src: int, dst: int, k: int) -> int:
+              INF = float("inf")
+              cost = [INF] * n  # cost[c]: cheapest price to reach c found so far
+              cost[src] = 0
+              for _ in range(k + 1):  # after round i, routes with up to i flights are covered; k stops = k + 1 flights
+                  prev = cost[:]  # extend only last round's routes, so each round adds exactly one flight
+                  for a, b, p in flights:
+                      if prev[a] + p < cost[b]:
+                          cost[b] = prev[a] + p
+              return -1 if cost[dst] == INF else cost[dst]
+
+complexity:
+  solution: {time: "O(k · E)", space: "O(n)"}
+  brute: {time: "O(n^(k+1))", space: "O(k)"}
+
+faq:
+  - q: "Can Dijkstra work?"
+    a: "Yes, if the state is (city, flights used) instead of just the city, so a cheaper route with more stops doesn't block a pricier one with fewer."
+  - q: "Why not stop early when nothing changes?"
+    a: "You can: if a round changes nothing, later rounds won't either."
+follow_ups:
+  - q: "Return the route itself."
+    a: "Store, per round, which flight improved each city; walk back from dst through the rounds."
+  - q: "Prices can be negative (refunds)."
+    a: "Bellman-Ford still works, since it doesn't assume non-negative weights; with the round limit, negative cycles can't loop forever."
+key_points:
+  - "Limit on edges ⇒ Bellman-Ford rounds."
+  - "k stops = k + 1 rounds."
+  - "Relax from a copy of last round."
+  - "O(k · E)."
+
+tests:
+  - {input: {n: 4, flights: [[0, 1, 100], [1, 2, 100], [2, 0, 100], [1, 3, 600], [2, 3, 200]], src: 0, dst: 3, k: 1}, tags: [stops], visible: true}
+  - {input: {n: 3, flights: [[0, 1, 100], [1, 2, 100], [0, 2, 500]], src: 0, dst: 2, k: 1}, tags: [basic], visible: true}
+  - {input: {n: 3, flights: [[0, 1, 100], [1, 2, 100], [0, 2, 500]], src: 0, dst: 2, k: 0}, tags: [stops, basic], visible: true}
+  - {input: {n: 2, flights: [[1, 0, 8]], src: 1, dst: 0, k: 0}, tags: [basic]}
+  - {input: {n: 3, flights: [[2, 0, 7], [1, 0, 8], [0, 1, 3], [0, 2, 6]], src: 2, dst: 1, k: 0}, tags: [stops, unreachable]}
+  - {input: {n: 2, flights: [], src: 0, dst: 1, k: 1}, tags: [unreachable]}
+  - {input: {n: 5, flights: [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [0, 4, 10]], src: 0, dst: 4, k: 2}, tags: [stops]}
+  - {input: {n: 4, flights: [[0, 1, 1], [0, 2, 5], [1, 2, 1], [2, 3, 1]], src: 0, dst: 3, k: 1}, tags: [stops]}
+  - {generated: {n: 13, complete: true, k: 6}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Cheaper route has too many stops", input: {n: 4, flights: [[0, 1, 100], [1, 2, 100], [2, 0, 100], [1, 3, 600], [2, 3, 200]], src: 0, dst: 3, k: 1}}
+  - {label: "One stop allowed", input: {n: 3, flights: [[0, 1, 100], [1, 2, 100], [0, 2, 500]], src: 0, dst: 2, k: 1}}
+
+common_mistakes:
+  - id: no-copy
+    file: mutants/no_copy.py
+    tags: [stops]
+    message: "Relaxing in place lets one round chain several flights, so routes with too many stops slip in."
+    fix_hint: "prev = cost[:] at the start of each round, and read prices from prev."
+  - id: k-rounds
+    file: mutants/k_rounds.py
+    tags: [stops]
+    message: "k rounds allow only k flights; k stops means k + 1 flights."
+    fix_hint: "Loop k + 1 times."
+  - id: ignores-limit
+    file: mutants/ignores_limit.py
+    tags: [stops]
+    message: "Plain Dijkstra returns the cheapest route regardless of how many stops it makes."
+    fix_hint: "Limit the number of flights: Bellman-Ford rounds, or Dijkstra over (city, flights used)."

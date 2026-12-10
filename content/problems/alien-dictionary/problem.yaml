@@ -1,0 +1,243 @@
+id: alien-dictionary
+title: Alien Dictionary
+difficulty: hard
+pattern: advanced-graphs
+subpattern: topological sort from comparisons
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/alien-dictionary/
+
+statement: |
+  An alien language uses lowercase English letters in an unknown order. You're given `words`, which is claimed to be
+  sorted by that order (like a dictionary). Return a string with every letter that appears in `words`, in an order
+  consistent with the list. If several orders work, any one is accepted. If no order can explain the list, return
+  an empty string.
+examples:
+  - input: {words: ["wrt", "wrf", "er", "ett", "rftt"]}
+    output: "wertf"
+    explanation: "t before f (wrt, wrf), w before e (wrf, er), r before t (er, ett), e before r (ett, rftt)."
+  - input: {words: ["z", "x", "z"]}
+    output: ""
+    explanation: "z before x and x before z: a contradiction."
+  - input: {words: ["abc", "ab"]}
+    output: ""
+    explanation: "A word can't come before its own prefix in any order."
+constraints:
+  - "1 ≤ words.length ≤ 3000, 1 ≤ word length ≤ 100; lowercase letters"
+
+signature:
+  fn: alienOrder
+  params: [{name: words, type: "List[str]"}]
+  returns: str
+
+recognition: >
+  A **sorted list** reveals **pairwise order rules** (each adjacent pair's first differing letters), and the task is
+  an order satisfying all rules: build a directed graph of letters and **topologically sort** it. A cycle means no
+  order exists.
+
+pattern_quiz:
+  - {pattern: advanced-graphs, correct: true, why: "Rules between letters form a directed graph; the answer is a topological order."}
+  - {pattern: arrays-hashing, why: "Hash maps store the graph, but the core is ordering under constraints."}
+  - {pattern: tries, why: "A trie could organize the words, but the order comes from comparing neighbors and sorting the graph."}
+  - {pattern: greedy, why: "Picking letters greedily without the graph can violate a rule."}
+
+approach_quiz:
+  - question: "What does the pair (\"wrt\", \"wrf\") tell you?"
+    options:
+      - {text: "t comes before f: the first position where they differ", correct: true, why: "Before that position they're equal; the first difference decides the order."}
+      - {text: "w before r before t", why: "Letters within one word aren't ordered by anything."}
+      - {text: "Nothing, since they share a prefix", why: "Sharing a prefix is exactly why the next letter decides."}
+  - question: "When must you return \"\" before even sorting?"
+    options:
+      - {text: "When a word comes before its own proper prefix", correct: true, why: "\"abc\" < \"ab\" is impossible in every alphabet."}
+      - {text: "When two words are equal", why: "Equal neighbors are fine; they just give no rule."}
+      - {text: "When a letter appears in only one word", why: "It still has to be in the output, anywhere consistent."}
+
+lesson:
+  intuition: |
+    Example 1: compare neighbors. "wrt" vs "wrf" first differ at t/f, so t < f. "wrf" vs "er": w < e. "er" vs
+    "ett": r < t. "ett" vs "rftt": e < r. Chained: w < e < r < t < f, giving "wertf". Only the **first** difference of
+    each pair counts: later letters were compared under an already-decided tie-breaker.
+  brute_force: |
+    Compare every pair of words (not just neighbors), then repeatedly pick a letter no rule points at:
+
+    {{brute}}
+
+    O(N² · L) comparisons for N words of length up to L.
+  bottleneck: |
+    Sortedness is transitive: if every **adjacent** pair is in order, the whole list is. So adjacent pairs give all
+    the rules needed: O(total length) to extract them, then a linear topological sort.
+  key_insight: |
+    - Every letter that appears is a node (even without rules).
+    - For each adjacent pair, add an edge at the first differing letters; if there's none and the first word is
+      longer, return "".
+    - Kahn's algorithm on the letter graph; a short result means a cycle: return "".
+  optimal: |
+    {{solution}}
+
+    - `after[a]` is a list with a membership check (at most 26 letters), which keeps the output deterministic.
+  invariant: |
+    **Each rule a → b is implied by the list**, and adjacent pairs imply all rules that matter. A letter is output
+    only after every letter that must precede it.
+  complexity: |
+    - **Time O(C + 26²)** where C is the total number of characters: one pass over the pairs, then a sort on at most
+      26 nodes and 26² edges.
+    - **Space O(26²)** for the graph.
+  edge_cases: |
+    - **Prefix after a longer word:** "".
+    - **One word:** any order of its distinct letters.
+    - **Letters with no rules:** still included, anywhere.
+    - **Contradicting rules (cycle):** "".
+
+hints:
+  - "Compare two neighboring words. Which single fact about the alphabet do they reveal?"
+  - "Collect those facts as arrows between letters. What kind of order are you looking for?"
+  - "Build edges from the first difference of each adjacent pair (prefix case → \"\"), then Kahn's topological sort; a short result means \"\"."
+pseudocode: |
+  ```
+  after = {every letter: []}
+  for each adjacent pair (w1, w2):
+    first differing a, b: add a → b
+    none and len(w1) > len(w2): return ""
+  Kahn's algorithm over after
+  return order if it has every letter else ""
+  ```
+scaffold: |
+  from collections import deque
+
+
+  class Solution:
+      def alienOrder(self, words: list[str]) -> str:
+          after = {ch: [] for w in words for ch in w}
+          for w1, w2 in zip(words, words[1:]):
+              for a, b in zip(w1, w2):
+                  if a != b:
+                      if b not in after[a]:
+                          after[a].append(b)
+                      ___
+              else:
+                  if ___:
+                      return ""
+          need = {ch: 0 for ch in after}
+          for a in after:
+              for b in after[a]:
+                  need[b] += 1
+          ready = deque(ch for ch in after if need[ch] == 0)
+          order = []
+          while ready:
+              a = ready.popleft()
+              order.append(a)
+              for b in after[a]:
+                  need[b] -= 1
+                  if need[b] == 0:
+                      ready.append(b)
+          return ___
+scaffold_answers: ["break", "len(w1) > len(w2)", "\"\".join(order) if len(order) == len(after) else \"\""]
+
+walkthrough:
+  - title: "Rules from neighboring words"
+    explain: "Each adjacent pair gives at most one rule: its first differing letters. A word before its own prefix is impossible."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def alienOrder(self, words: list[str]) -> str:
+              after = {ch: [] for w in words for ch in w}  # after[a]: letters known to come after a
+              for w1, w2 in zip(words, words[1:]):
+                  for a, b in zip(w1, w2):
+                      if a != b:  # only the first difference tells us something
+                          if b not in after[a]:
+                              after[a].append(b)
+                          break
+                  else:
+                      if len(w1) > len(w2):
+                          return ""  # a word listed before its own prefix: no order can explain it
+              # next: topological sort of the letters
+  - title: "Topological sort of the letters"
+    explain: "Kahn's algorithm; letters on a cycle never get freed, and then no order exists."
+    code: |
+      from collections import deque
+
+
+      class Solution:
+          def alienOrder(self, words: list[str]) -> str:
+              after = {ch: [] for w in words for ch in w}  # after[a]: letters known to come after a
+              for w1, w2 in zip(words, words[1:]):
+                  for a, b in zip(w1, w2):
+                      if a != b:  # only the first difference tells us something
+                          if b not in after[a]:
+                              after[a].append(b)
+                          break
+                  else:
+                      if len(w1) > len(w2):
+                          return ""  # a word listed before its own prefix: no order can explain it
+              need = {ch: 0 for ch in after}  # how many letters must come before each letter
+              for a in after:
+                  for b in after[a]:
+                      need[b] += 1
+              ready = deque(ch for ch in after if need[ch] == 0)
+              order = []
+              while ready:
+                  a = ready.popleft()
+                  order.append(a)
+                  for b in after[a]:
+                      need[b] -= 1
+                      if need[b] == 0:
+                          ready.append(b)
+              return "".join(order) if len(order) == len(after) else ""  # a cycle leaves letters out
+
+complexity:
+  solution: {time: "O(C + 26²)", space: "O(26²)"}
+  brute: {time: "O(N² · L)", space: "O(26²)"}
+
+faq:
+  - q: "My order differs from the example. Is it wrong?"
+    a: "No. The checker accepts any order that contains every letter and respects every rule from the list."
+  - q: "Why do equal-prefix pairs like (\"ab\", \"abc\") give no rule?"
+    a: "A prefix comes first in every alphabet, so the pair is consistent but says nothing about letters."
+follow_ups:
+  - q: "Is the order unique?"
+    a: "Only if at every step of Kahn's algorithm exactly one letter is ready."
+  - q: "Verify that words are sorted under a given alien order."
+    a: "Verifying an Alien Dictionary: map letters to ranks and compare each adjacent pair."
+key_points:
+  - "Adjacent pairs suffice; only the first difference counts."
+  - "Word before its own prefix ⇒ \"\"."
+  - "Include letters with no rules."
+  - "Topological sort; cycle ⇒ \"\"."
+
+tests:
+  - {input: {words: ["wrt", "wrf", "er", "ett", "rftt"]}, tags: [basic, first-difference], visible: true}
+  - {input: {words: ["z", "x", "z"]}, tags: [cycle], visible: true}
+  - {input: {words: ["abc", "ab"]}, tags: [prefix], visible: true}
+  - {input: {words: ["ab"]}, tags: [isolated]}
+  - {input: {words: ["z", "x"]}, tags: [basic]}
+  - {input: {words: ["ba", "b"]}, tags: [prefix]}
+  - {input: {words: ["cb", "a"]}, tags: [first-difference]}
+  - {input: {words: ["ab", "ba", "c"]}, tags: [first-difference]}
+  - {input: {words: ["ab", "abc", "b"]}, tags: [isolated]}
+  - {input: {words: ["ac", "ab", "zc", "zb"]}, tags: [first-difference]}
+  - {generated: {n: 3000, letters: 26, length: 6, broken: 0}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Five words", input: {words: ["wrt", "wrf", "er", "ett", "rftt"]}}
+  - {label: "A contradiction", input: {words: ["z", "x", "z"]}}
+
+common_mistakes:
+  - id: ignores-prefix
+    file: mutants/ignores_prefix.py
+    tags: [prefix]
+    message: "A word listed before its own prefix (\"abc\", \"ab\") is accepted, but no letter order can put it there."
+    fix_hint: "If no difference is found and len(w1) > len(w2), return \"\"."
+  - id: every-difference
+    file: mutants/every_difference.py
+    tags: [first-difference]
+    message: "Every differing position becomes a rule, but only the first difference says anything."
+    fix_hint: "Break out of the loop after the first a != b."
+  - id: only-rule-letters
+    file: mutants/only_rule_letters.py
+    tags: [isolated]
+    message: "Letters that no rule mentions are left out of the answer, but every letter that appears must be included."
+    fix_hint: "Create a node for every letter of every word before adding rules."

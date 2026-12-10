@@ -1,0 +1,207 @@
+id: min-cost-to-connect-all-points
+title: Min Cost to Connect All Points
+difficulty: medium
+pattern: advanced-graphs
+subpattern: minimum spanning tree (Prim)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/min-cost-to-connect-all-points/
+
+statement: |
+  You're given distinct `points` on a grid. Linking two points `[x1, y1]` and `[x2, y2]` costs their Manhattan
+  distance, `|x1 - x2| + |y1 - y2|`. Return the minimum total cost to link the points so every point is connected to
+  every other one (directly or through other points).
+examples:
+  - input: {points: [[0, 0], [2, 2], [3, 10], [5, 2], [7, 0]]}
+    output: 20
+    explanation: "Links (0,0)-(2,2): 4, (2,2)-(5,2): 3, (5,2)-(7,0): 4, (2,2)-(3,10): 9."
+  - input: {points: [[3, 12], [-2, 5], [-4, 1]]}
+    output: 18
+    explanation: "(-4,1)-(-2,5): 6 and (-2,5)-(3,12): 12."
+  - input: {points: [[0, 0]]}
+    output: 0
+    explanation: "A single point is already connected."
+constraints:
+  - "1 ≤ points.length ≤ 1000, coordinates between -10⁶ and 10⁶; all points distinct"
+
+signature:
+  fn: minCostConnectPoints
+  params: [{name: points, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  "Connect **everything** at **minimum total cost**" is a **minimum spanning tree**. Every pair of points can be
+  linked, so the graph is dense (n² edges), which favours **Prim's algorithm** with an array: O(n²) without even
+  building the edge list.
+
+pattern_quiz:
+  - {pattern: advanced-graphs, correct: true, why: "Minimum spanning tree of a complete graph: Prim (or Kruskal)."}
+  - {pattern: greedy, why: "Prim is greedy, but knowing it's an MST problem is what justifies the greedy choice."}
+  - {pattern: graphs, why: "BFS/DFS find connectivity, not the cheapest set of links."}
+  - {pattern: dp-2d, why: "There's no grid of subproblems; it's a graph optimization."}
+
+approach_quiz:
+  - question: "In Prim's algorithm, which point joins the tree next?"
+    options:
+      - {text: "The outside point with the cheapest link to any point already in the tree", correct: true, why: "The cut property: the cheapest edge leaving the tree is in some minimum spanning tree."}
+      - {text: "The point nearest to the last one added", why: "A point added earlier may offer a cheaper link."}
+      - {text: "The point with the smallest coordinates", why: "Coordinates alone don't say what linking costs."}
+  - question: "What does best[j] store?"
+    options:
+      - {text: "The cheapest link from any tree point to j seen so far", correct: true, why: "Updated each time a new point joins, so the minimum is always ready."}
+      - {text: "j's distance to point 0", why: "That's only the initial value after point 0 joins."}
+      - {text: "The total cost so far", why: "That's total."}
+
+lesson:
+  intuition: |
+    Example 1: start from (0,0). The cheapest link out of {(0,0)} goes to (2,2) for 4. From {(0,0), (2,2)}, the
+    cheapest outward link is (2,2)-(5,2) for 3. Then (5,2)-(7,0) for 4, and finally (2,2)-(3,10) for 9: total 20.
+    Always taking the cheapest link out of the current tree never needs to be undone.
+  brute_force: |
+    Grow the tree, rescanning every (tree point, outside point) pair at each step:
+
+    {{brute}}
+
+    n steps, each up to O(n²) pairs: O(n³).
+  bottleneck: |
+    Most pairs were already compared in earlier steps. Keep `best[j]`, the cheapest link from the tree to j: when a
+    point joins, only its own n links can improve `best`.
+  key_insight: |
+    - `best[0] = 0`, everything else ∞.
+    - n times: pick the outside point with the smallest `best`, add `best[i]` to the total, then update `best[j]`
+      with the distance from i for every outside j.
+  optimal: |
+    {{solution}}
+
+    - With n² candidate edges, a heap version would be O(n² log n); the array version is O(n²).
+  invariant: |
+    **`best[j]` is the cheapest link from the current tree to j**, and the tree is always part of some minimum
+    spanning tree (the cheapest edge leaving a set of points is always safe to take).
+  complexity: |
+    - **Time O(n²):** n rounds, each finding a minimum and updating n entries.
+    - **Space O(n)** for `best` and `in_tree`.
+  edge_cases: |
+    - **One point:** 0.
+    - **Ties:** any of the tied points works; the total is the same.
+    - **Collinear points:** handled like any others.
+
+hints:
+  - "Connecting everything as cheaply as possible, with no cycles needed: what kind of tree is that?"
+  - "Grow a tree from one point. Which point should join next?"
+  - "Prim with an array: best[j] = cheapest link from the tree; each round pick the minimum, add it, and update best from the new point."
+pseudocode: |
+  ```
+  best = [∞] * n; best[0] = 0; in_tree = [False] * n; total = 0
+  repeat n times:
+    i = outside point with smallest best
+    in_tree[i] = True; total += best[i]
+    for outside j: best[j] = min(best[j], dist(i, j))
+  return total
+  ```
+scaffold: |
+  class Solution:
+      def minCostConnectPoints(self, points: list[list[int]]) -> int:
+          n = len(points)
+          best = [float("inf")] * n
+          best[0] = 0
+          in_tree = [False] * n
+          total = 0
+          for _ in range(n):
+              i = min((j for j in range(n) if not in_tree[j]), key=lambda j: best[j])
+              in_tree[i] = True
+              total += ___
+              xi, yi = points[i]
+              for j in range(n):
+                  if not in_tree[j]:
+                      d = ___
+                      if d < best[j]:
+                          best[j] = d
+          return total
+scaffold_answers: ["best[i]", "abs(xi - points[j][0]) + abs(yi - points[j][1])"]
+
+walkthrough:
+  - title: "Cheapest known link to each point"
+    explain: "Point 0 starts the tree for free; everything else is unreachable until a tree point offers a link."
+    code: |
+      class Solution:
+          def minCostConnectPoints(self, points: list[list[int]]) -> int:
+              n = len(points)
+              best = [float("inf")] * n  # best[j]: cheapest link from the tree to point j so far
+              best[0] = 0  # grow the tree from point 0
+              in_tree = [False] * n
+              total = 0
+              # next: add the closest outside point, n times
+  - title: "Add the closest outside point, then refresh the links"
+    explain: "The new tree point may offer cheaper links to the remaining points."
+    code: |
+      class Solution:
+          def minCostConnectPoints(self, points: list[list[int]]) -> int:
+              n = len(points)
+              best = [float("inf")] * n  # best[j]: cheapest link from the tree to point j so far
+              best[0] = 0  # grow the tree from point 0
+              in_tree = [False] * n
+              total = 0
+              for _ in range(n):
+                  i = min((j for j in range(n) if not in_tree[j]), key=lambda j: best[j])  # closest point outside
+                  in_tree[i] = True
+                  total += best[i]
+                  xi, yi = points[i]
+                  for j in range(n):
+                      if not in_tree[j]:
+                          d = abs(xi - points[j][0]) + abs(yi - points[j][1])
+                          if d < best[j]:  # i is now in the tree and offers a cheaper link to j
+                              best[j] = d
+              return total
+
+complexity:
+  solution: {time: "O(n²)", space: "O(n)"}
+  brute: {time: "O(n³)", space: "O(n)"}
+
+faq:
+  - q: "Kruskal instead?"
+    a: "Sort all n² edges and add them with union-find when they join different pieces: O(n² log n). Fine, but Prim's array version is simpler and faster on complete graphs."
+  - q: "Why is the greedy choice safe?"
+    a: "Split the points into the tree and the rest. Any spanning tree must cross that split; swapping its crossing edge for the cheapest one never costs more."
+follow_ups:
+  - q: "Some links are forbidden."
+    a: "Then the graph is sparse: use Prim with a heap or Kruskal on the allowed edges."
+  - q: "Return the links themselves."
+    a: "Record which tree point set best[j] (via[j]); when j joins, the link is (via[j], j)."
+key_points:
+  - "Connect everything cheaply = minimum spanning tree."
+  - "Prim: always take the cheapest link out of the tree."
+  - "Dense graph: array Prim, O(n²)."
+  - "Update best only from the newly added point."
+
+tests:
+  - {input: {points: [[0, 0], [2, 2], [3, 10], [5, 2], [7, 0]]}, tags: [basic, distance], visible: true}
+  - {input: {points: [[3, 12], [-2, 5], [-4, 1]]}, tags: [basic, distance], visible: true}
+  - {input: {points: [[0, 0]]}, tags: [single], visible: true}
+  - {input: {points: [[3, 0], [2, 3]]}, tags: [distance]}
+  - {input: {points: [[1, 1], [-2, -2], [0, -2]]}, tags: [order]}
+  - {input: {points: [[0, 0], [10, 0], [1, 1], [9, 1], [5, 5]]}, tags: [order]}
+  - {input: {points: [[-1000000, -1000000], [1000000, 1000000]]}, tags: [distance, large]}
+  - {input: {points: [[0, 0], [1, 0], [2, 0], [3, 0]]}, tags: [basic]}
+  - {generated: {n: 250, span: 1000000}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Five points", input: {points: [[0, 0], [2, 2], [3, 10], [5, 2], [7, 0]]}}
+  - {label: "A later point offers a cheaper link", input: {points: [[1, 1], [-2, -2], [0, -2]]}}
+
+common_mistakes:
+  - id: star-from-first
+    file: mutants/star_from_first.py
+    tags: [order]
+    message: "best[j] keeps the first link found and is never lowered, so cheaper links from points added later are missed."
+    fix_hint: "After adding i, set best[j] = min(best[j], dist(i, j)) for every outside j."
+  - id: nearest-neighbors
+    file: mutants/nearest_neighbors.py
+    tags: [order]
+    message: "Linking each point to its nearest earlier point depends on the input order and can cost more than the minimum tree."
+    fix_hint: "Grow one tree and always add the cheapest link out of it (Prim)."
+  - id: euclidean
+    file: mutants/euclidean.py
+    tags: [distance]
+    message: "Straight-line distance is used, but the cost is the Manhattan distance |dx| + |dy|."
+    fix_hint: "d = abs(x1 - x2) + abs(y1 - y2)."

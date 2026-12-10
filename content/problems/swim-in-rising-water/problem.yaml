@@ -1,0 +1,205 @@
+id: swim-in-rising-water
+title: Swim in Rising Water
+difficulty: hard
+pattern: advanced-graphs
+subpattern: minimax path (Dijkstra)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/swim-in-rising-water/
+
+statement: |
+  `grid` is an `n × n` map of heights, holding each of 0 to n² - 1 exactly once. At time `t` the water level is `t`,
+  and you can swim between two side-by-side cells (up, down, left, right) when both heights are at most `t`.
+  Swimming itself takes no time. Starting at the top-left cell, return the earliest time you can reach the
+  bottom-right cell.
+examples:
+  - input: {grid: [[0, 2], [1, 3]]}
+    output: 3
+    explanation: "You can't stand on the corner (height 3) before t = 3."
+  - input: {grid: [[0, 1, 2, 3, 4], [24, 23, 22, 21, 5], [10, 9, 8, 7, 6], [11, 20, 19, 18, 17], [12, 13, 14, 15, 16]]}
+    output: 16
+    explanation: "Follow the snake 0 → 4, down to 6, left to 10, down to 11, 12, and right to 16. No cell on it is higher than 16."
+  - input: {grid: [[3, 0], [1, 2]]}
+    output: 3
+    explanation: "The start itself has height 3."
+constraints:
+  - "1 ≤ n ≤ 50; the heights are a permutation of 0 .. n² - 1"
+
+signature:
+  fn: swimInWater
+  params: [{name: grid, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  A path whose cost is its **highest** cell (not the sum), minimized: a **minimax path**. Dijkstra works with
+  "cost = max(cost so far, next height)": cells come out of a min-heap in order of the lowest peak needed to reach
+  them.
+
+pattern_quiz:
+  - {pattern: advanced-graphs, correct: true, why: "Dijkstra with a max instead of a sum finds the path with the lowest peak."}
+  - {pattern: binary-search, why: "Binary search on t plus a flood fill also works (O(n² log n)); Dijkstra does it in one pass."}
+  - {pattern: graphs, why: "Plain BFS ignores heights; it finds the fewest moves, not the lowest peak."}
+  - {pattern: dp-2d, why: "Routes can go up and left, so a top-left to bottom-right table misses them."}
+
+approach_quiz:
+  - question: "What is the cost of reaching a neighbor from a cell reached with peak t?"
+    options:
+      - {text: "max(t, height of the neighbor)", correct: true, why: "You wait for the highest cell on the route; swimming is free."}
+      - {text: "t + height of the neighbor", why: "Times don't add up: once the water is high enough, you swim instantly."}
+      - {text: "The neighbor's height", why: "You still had to wait for t to get here."}
+  - question: "Why can we return as soon as the corner is popped?"
+    options:
+      - {text: "Cells are popped in nondecreasing peak, so every other route to the corner has a peak at least as high", correct: true, why: "Same argument as Dijkstra: max never decreases along a route."}
+      - {text: "Because it's the last cell", why: "Other cells may still be pending; it's the order of pops that matters."}
+      - {text: "Because the heap is empty then", why: "It usually isn't."}
+
+lesson:
+  intuition: |
+    Example 2: the direct-looking routes all cross row 1, whose cells are 21 to 24 except the 5 at the far right.
+    Taking that 5, the snake winds left and right without ever climbing above 16. The answer is the **highest cell
+    on the best route**, so we want the route whose maximum is smallest, even if it's long.
+  brute_force: |
+    Try each water level t from the start's height upward, and flood fill through cells ≤ t:
+
+    {{brute}}
+
+    Up to n² levels, each an O(n²) flood fill: O(n⁴).
+  bottleneck: |
+    Each level repeats the previous flood fill. Instead, expand cells **in order of the level they need**, with a
+    min-heap, like Dijkstra: each cell is pushed once.
+  key_insight: |
+    - Heap of `(peak, r, c)`, starting with `(grid[0][0], 0, 0)`.
+    - Pop the lowest peak; if it's the corner, return it.
+    - Push each unseen neighbor with `max(peak, its height)`, marking it seen when pushed.
+  optimal: |
+    {{solution}}
+
+    - Marking on push is safe here: a later route to the same cell comes from a pop with a peak at least as high.
+  invariant: |
+    **Cells are popped in nondecreasing peak, and each cell's pushed peak is the lowest possible.** Its first push
+    comes from the lowest-peak neighbor, since later pops only have higher peaks.
+  complexity: |
+    - **Time O(n² log n):** n² cells, each pushed and popped once, O(log n²) = O(log n) per heap operation.
+    - **Space O(n²)** for the heap and `seen`.
+  edge_cases: |
+    - **1 × 1 grid:** the answer is that cell's height (0).
+    - **High start cell:** the answer is at least grid[0][0].
+    - **Best route goes up or left** (example 2): the four-direction search handles it.
+
+hints:
+  - "A route's cost is the time to wait for its highest cell. How do two routes compare?"
+  - "Dijkstra explores in order of cost. What's the cost of extending a route by one cell?"
+  - "Min-heap of (peak, r, c); push neighbors with max(peak, height); return when the corner pops."
+pseudocode: |
+  ```
+  heap = [(grid[0][0], 0, 0)]; seen = {(0, 0)}
+  while heap:
+    t, r, c = pop min
+    if (r, c) is the corner: return t
+    for each neighbor not seen: mark seen; push (max(t, height), nr, nc)
+  ```
+scaffold: |
+  import heapq
+
+
+  class Solution:
+      def swimInWater(self, grid: list[list[int]]) -> int:
+          n = len(grid)
+          heap = [(___, 0, 0)]
+          seen = {(0, 0)}
+          while heap:
+              t, r, c = heapq.heappop(heap)
+              if r == n - 1 and c == n - 1:
+                  return t
+              for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                  if 0 <= nr < n and 0 <= nc < n and (nr, nc) not in seen:
+                      seen.add((nr, nc))
+                      heapq.heappush(heap, (___, nr, nc))
+          return -1
+scaffold_answers: ["grid[0][0]", "max(t, grid[nr][nc])"]
+
+walkthrough:
+  - title: "Start with the start cell's own height"
+    explain: "You can't even stand on the start before t = grid[0][0]."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def swimInWater(self, grid: list[list[int]]) -> int:
+              n = len(grid)
+              heap = [(grid[0][0], 0, 0)]  # (highest cell on the best route here, r, c)
+              # next: always expand the route with the lowest peak
+  - title: "Expand the lowest peak first"
+    explain: "A route's cost is its highest cell, so extending it costs max(peak, next height)."
+    code: |
+      import heapq
+
+
+      class Solution:
+          def swimInWater(self, grid: list[list[int]]) -> int:
+              n = len(grid)
+              heap = [(grid[0][0], 0, 0)]  # (highest cell on the best route here, r, c)
+              seen = {(0, 0)}
+              while heap:
+                  t, r, c = heapq.heappop(heap)
+                  if r == n - 1 and c == n - 1:
+                      return t  # cells leave the heap in order of t, so no route has a lower peak
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < n and 0 <= nc < n and (nr, nc) not in seen:
+                          seen.add((nr, nc))
+                          heapq.heappush(heap, (max(t, grid[nr][nc]), nr, nc))  # a route's cost is its highest cell
+              return -1
+
+complexity:
+  solution: {time: "O(n² log n)", space: "O(n²)"}
+  brute: {time: "O(n⁴)", space: "O(n²)"}
+
+faq:
+  - q: "Is binary search on t also fine?"
+    a: "Yes: for a given t, a flood fill says whether the corner is reachable, and reachability only improves with t. O(n² log n²)."
+  - q: "Why not add heights like a normal shortest path?"
+    a: "Swimming is instant; you only wait for the water to cover the highest cell on your route."
+follow_ups:
+  - q: "Heights aren't distinct and can be large."
+    a: "Dijkstra doesn't care; binary search would search over the distinct heights."
+  - q: "Path with Minimum Effort: minimize the largest height difference between consecutive cells."
+    a: "Same algorithm, with cost max(t, |h1 - h2|)."
+key_points:
+  - "Minimax path: cost = highest cell on the route."
+  - "Dijkstra with max instead of sum."
+  - "Start at grid[0][0], not 0."
+  - "Return when the corner pops."
+
+tests:
+  - {input: {grid: [[0, 2], [1, 3]]}, tags: [basic], visible: true}
+  - {input: {grid: [[0, 1, 2, 3, 4], [24, 23, 22, 21, 5], [10, 9, 8, 7, 6], [11, 20, 19, 18, 17], [12, 13, 14, 15, 16]]}, tags: [detour, peak], visible: true}
+  - {input: {grid: [[3, 0], [1, 2]]}, tags: [start], visible: true}
+  - {input: {grid: [[0]]}, tags: [single]}
+  - {input: {grid: [[3, 2], [1, 0]]}, tags: [start, peak]}
+  - {input: {grid: [[0, 1, 2], [7, 8, 3], [6, 5, 4]]}, tags: [peak]}
+  - {input: {grid: [[0, 8, 1], [6, 7, 2], [5, 4, 3]]}, tags: [peak]}
+  - {input: {grid: [[2, 31, 7, 13, 17, 15], [19, 23, 18, 33, 20, 10], [21, 8, 27, 9, 16, 22], [35, 26, 1, 4, 0, 29], [24, 5, 32, 34, 25, 30], [28, 14, 3, 6, 12, 11]]}, tags: [detour]}
+  - {generated: {side: 40, peak_last: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "3 × 3 spiral", input: {grid: [[0, 1, 2], [7, 8, 3], [6, 5, 4]]}}
+  - {label: "2 × 2", input: {grid: [[0, 2], [1, 3]]}}
+
+common_mistakes:
+  - id: sums-heights
+    file: mutants/sums_heights.py
+    tags: [peak]
+    message: "Heights are added along the route, but the wait is only for the highest cell."
+    fix_hint: "Push max(t, grid[nr][nc])."
+  - id: ignores-start
+    file: mutants/ignores_start.py
+    tags: [start]
+    message: "The search starts at time 0, but the start cell may be higher than every cell after it."
+    fix_hint: "Start the heap with (grid[0][0], 0, 0)."
+  - id: right-down-only
+    file: mutants/right_down_only.py
+    tags: [detour]
+    message: "Only right and down moves are tried, but the lowest route can wind up and left."
+    fix_hint: "Try all four neighbors."

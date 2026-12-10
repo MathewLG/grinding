@@ -1,0 +1,200 @@
+id: reconstruct-itinerary
+title: Reconstruct Itinerary
+difficulty: hard
+pattern: advanced-graphs
+subpattern: Eulerian path (Hierholzer)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/reconstruct-itinerary/
+
+statement: |
+  You have a pile of plane `tickets`, each `[from, to]` with three-letter airport codes. The trip starts at `"JFK"`
+  and uses every ticket exactly once. Return the trip as the list of airports visited. At least one valid trip
+  exists; if several do, return the one that comes first in alphabetical (lexicographic) order.
+examples:
+  - input: {tickets: [["JFK", "SFO"], ["JFK", "ATL"], ["SFO", "ATL"], ["ATL", "JFK"], ["ATL", "SFO"]]}
+    output: ["JFK", "ATL", "JFK", "SFO", "ATL", "SFO"]
+    explanation: "From JFK, ATL comes before SFO alphabetically, and that choice still lets us use every ticket."
+  - input: {tickets: [["JFK", "KUL"], ["JFK", "NRT"], ["NRT", "JFK"]]}
+    output: ["JFK", "NRT", "JFK", "KUL"]
+    explanation: "Going to KUL first (smaller) would get stuck there with two tickets unused."
+constraints:
+  - "1 ≤ tickets.length ≤ 3000; airports are three uppercase letters; a trip using all tickets from JFK exists"
+
+signature:
+  fn: findItinerary
+  params: [{name: tickets, type: "List[List[str]]"}]
+  returns: "List[str]"
+
+recognition: >
+  "Use **every edge exactly once**" is an **Eulerian path**. Hierholzer's algorithm builds one in linear time: walk
+  until stuck, and the airport where you get stuck goes at the end. Taking the smallest destination first gives the
+  alphabetically smallest trip.
+
+pattern_quiz:
+  - {pattern: advanced-graphs, correct: true, why: "A path that uses every edge once (Eulerian path) found with Hierholzer's algorithm."}
+  - {pattern: backtracking, why: "Trying smallest-first with undo works but can be exponential on bad inputs; Hierholzer never backtracks."}
+  - {pattern: greedy, why: "Pure greedy (always the smallest ticket) gets stuck too early, as in example 2."}
+  - {pattern: graphs, why: "It's a graph, but plain BFS/DFS visits nodes, not every edge exactly once."}
+
+approach_quiz:
+  - question: "In Hierholzer's algorithm, when is an airport appended to the route?"
+    options:
+      - {text: "When it has no unused tickets left: nothing more can follow it", correct: true, why: "So it's placed at the end of what remains; the route is built backwards."}
+      - {text: "When it's first visited", why: "That's the greedy walk, which fails on example 2."}
+      - {text: "When all its incoming tickets are used", why: "Outgoing tickets are what matter for whether you can leave."}
+  - question: "Why reverse the route at the end?"
+    options:
+      - {text: "Airports are finished from the end of the trip back to the start", correct: true, why: "The first airport to get stuck is the final destination."}
+      - {text: "To get alphabetical order", why: "Order comes from popping the smallest destination; reversing fixes direction."}
+      - {text: "Because tickets were sorted descending", why: "That only makes pop() return the smallest."}
+
+lesson:
+  intuition: |
+    Example 2: greedy says JFK → KUL (smallest), and we're stuck at KUL with NRT tickets unused. Hierholzer's insight:
+    getting stuck isn't failure. KUL has no tickets out, so it must be the **last** airport of the trip. Put it at
+    the end, back up to JFK, and keep walking: JFK → NRT → JFK. Read backwards, the trip is JFK, NRT, JFK, KUL.
+  brute_force: |
+    At each step, take the smallest ticket that still leaves every remaining ticket reachable:
+
+    {{brute}}
+
+    E steps, each trying tickets and running an O(E) reachability check: O(E²).
+  bottleneck: |
+    The reachability checks are what keep the greedy walk from getting stuck. Hierholzer skips them: it lets the walk
+    get stuck, and places stuck airports at the end, so each ticket is handled once.
+  key_insight: |
+    - `out[a]`: destinations sorted **descending**, so `pop()` returns the smallest.
+    - Keep a stack (the current walk). If the top has tickets, fly the smallest; otherwise pop it onto `route`.
+    - `route` is the trip backwards: return it reversed.
+  optimal: |
+    {{solution}}
+
+    - Detours are spliced in automatically: an airport stays on the stack until all its tickets are used.
+  invariant: |
+    **`route` reversed is always a valid ending of the trip**, and an airport is moved there only when it has no
+    unused tickets, so nothing can be missing after it.
+  complexity: |
+    - **Time O(E log E)** for sorting the E tickets; the walk itself pushes and pops each ticket once.
+    - **Space O(E)** for the lists, the stack and the route.
+  edge_cases: |
+    - **Dead end that must be last** (example 2): handled by placing stuck airports at the end.
+    - **Repeated identical tickets:** both stay in the list and are both used.
+    - **One ticket:** [JFK, destination].
+
+hints:
+  - "Every ticket must be used exactly once: that's a path through every edge of a directed graph."
+  - "Walk greedily from JFK. If you get stuck, where in the final trip must that airport be?"
+  - "Hierholzer: stack walk taking the smallest ticket; when the top has none left, pop it to route; reverse at the end."
+pseudocode: |
+  ```
+  out[a] = destinations sorted descending
+  stack = [JFK]; route = []
+  while stack:
+    if out[top]: push out[top].pop()
+    else: route.append(stack.pop())
+  return reversed(route)
+  ```
+scaffold: |
+  from collections import defaultdict
+
+
+  class Solution:
+      def findItinerary(self, tickets: list[list[str]]) -> list[str]:
+          out = defaultdict(list)
+          for a, b in sorted(tickets, reverse=True):
+              out[a].append(b)
+          route = []
+          stack = ["JFK"]
+          while stack:
+              if ___:
+                  stack.append(out[stack[-1]].pop())
+              else:
+                  ___
+          return ___
+scaffold_answers: ["out[stack[-1]]", "route.append(stack.pop())", "route[::-1]"]
+
+walkthrough:
+  - title: "Smallest destination on top"
+    explain: "Sorting descending and appending means pop() always returns the alphabetically smallest unused ticket."
+    code: |
+      from collections import defaultdict
+
+
+      class Solution:
+          def findItinerary(self, tickets: list[list[str]]) -> list[str]:
+              out = defaultdict(list)  # airport -> destinations, sorted descending so pop() gives the smallest
+              for a, b in sorted(tickets, reverse=True):
+                  out[a].append(b)
+              # next: walk from JFK, finishing airports that run out of tickets
+  - title: "Walk, and finish airports that are stuck"
+    explain: "A stuck airport is the end of whatever remains, so it's appended to route, which is reversed at the end."
+    code: |
+      from collections import defaultdict
+
+
+      class Solution:
+          def findItinerary(self, tickets: list[list[str]]) -> list[str]:
+              out = defaultdict(list)  # airport -> destinations, sorted descending so pop() gives the smallest
+              for a, b in sorted(tickets, reverse=True):
+                  out[a].append(b)
+              route = []
+              stack = ["JFK"]
+              while stack:
+                  if out[stack[-1]]:
+                      stack.append(out[stack[-1]].pop())  # fly the smallest unused ticket from here
+                  else:
+                      route.append(stack.pop())  # no tickets left here: this airport comes last among what's left
+              return route[::-1]  # airports were finished from the end of the trip backwards
+
+complexity:
+  solution: {time: "O(E log E)", space: "O(E)"}
+  brute: {time: "O(E²)", space: "O(E)"}
+
+faq:
+  - q: "Why does the smallest-first rule still give the alphabetically smallest trip?"
+    a: "At each airport we commit to the smallest ticket; if it leads to a dead end, that dead end is placed at the very end, which is exactly where any valid trip must put it."
+  - q: "Could I use backtracking instead?"
+    a: "Yes, with undo when stuck. It's often fast, but some inputs make it explore many dead ends; Hierholzer is linear after sorting."
+follow_ups:
+  - q: "How do you know whether a valid trip exists at all?"
+    a: "Every airport except the start and the end needs equal in- and out-tickets (start has one extra out, end one extra in), and all tickets must be reachable."
+  - q: "Undirected version: draw a figure without lifting the pen."
+    a: "Same algorithm on an undirected multigraph, removing each edge from both endpoints."
+key_points:
+  - "Every ticket once = Eulerian path."
+  - "Stuck airport ⇒ last among what's left."
+  - "Sort descending, pop the smallest."
+  - "Build backwards, then reverse."
+
+tests:
+  - {input: {tickets: [["JFK", "SFO"], ["JFK", "ATL"], ["SFO", "ATL"], ["ATL", "JFK"], ["ATL", "SFO"]]}, tags: [basic, lexical], visible: true}
+  - {input: {tickets: [["JFK", "KUL"], ["JFK", "NRT"], ["NRT", "JFK"]]}, tags: [dead-end], visible: true}
+  - {input: {tickets: [["JFK", "ATL"]]}, tags: [basic], visible: true}
+  - {input: {tickets: [["BOS", "JFK"], ["JFK", "ATL"], ["JFK", "BOS"]]}, tags: [dead-end]}
+  - {input: {tickets: [["JFK", "ATL"], ["BOS", "JFK"], ["JFK", "BOS"], ["ATL", "JFK"]]}, tags: [lexical]}
+  - {input: {tickets: [["JFK", "SEA"], ["SEA", "JFK"], ["JFK", "SEA"]]}, tags: [basic]}
+  - {input: {tickets: [["MIA", "JFK"], ["JFK", "MIA"], ["JFK", "LAX"], ["LAX", "JFK"], ["JFK", "BOS"]]}, tags: [dead-end, lexical]}
+  - {generated: {n: 3000, airports: 40}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "A dead end that must come last", input: {tickets: [["JFK", "KUL"], ["JFK", "NRT"], ["NRT", "JFK"]]}}
+  - {label: "Five tickets", input: {tickets: [["JFK", "SFO"], ["JFK", "ATL"], ["SFO", "ATL"], ["ATL", "JFK"], ["ATL", "SFO"]]}}
+
+common_mistakes:
+  - id: greedy-no-backtrack
+    file: mutants/greedy_no_backtrack.py
+    tags: [dead-end]
+    message: "Always flying the smallest ticket and stopping when stuck leaves tickets unused when a dead end comes too early."
+    fix_hint: "Keep a stack; when stuck, move the airport to the route and continue from the previous one."
+  - id: unsorted
+    file: mutants/unsorted.py
+    tags: [lexical]
+    message: "Destinations aren't sorted, so the trip is valid but not the alphabetically smallest."
+    fix_hint: "Sort the tickets descending before building out, so pop() gives the smallest."
+  - id: not-reversed
+    file: mutants/not_reversed.py
+    tags: [basic]
+    message: "The route is built from the end of the trip backwards; returning it as is gives the trip in reverse."
+    fix_hint: "Return route[::-1]."

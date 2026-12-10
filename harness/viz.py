@@ -98,9 +98,9 @@ class Viz:
         return self._register("tree", name, getter, ids={}, **opts)
 
     def graph(self, name: str, nodes: Any, edges: Any, directed: bool = False, **opts: Any) -> Any:
-        """A graph drawn with its nodes on a circle. `nodes` is a list of labels and `edges` a list of [a, b] pairs
-        (both may change between steps). Pointers and marks name node labels; a mark keyed by an (a, b) tuple
-        colours that edge."""
+        """A graph drawn with its nodes on a circle. `nodes` is a list of labels and `edges` a list of [a, b] pairs, or
+        [a, b, weight] to label the edge (both lists may change between steps). Pointers and marks name node labels;
+        a mark keyed by an (a, b) tuple colours that edge."""
         return self._register("graph", name, (nodes, edges), directed=directed, **opts)
 
     def heap(self, name: str, obj: Any, show: Any = None, **opts: Any) -> Any:

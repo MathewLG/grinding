@@ -1,0 +1,47 @@
+summary: "Weighted graphs: cheapest paths with Dijkstra, minimum spanning trees with Prim, ordering from comparisons, and paths that must use every edge."
+idea: |
+  Plain BFS finds the fewest **edges**. As soon as edges have **weights** (times, costs, heights), the fewest edges
+  is no longer the cheapest path, and the tools change:
+
+  - **Dijkstra's algorithm** keeps a min-heap of `(cost so far, node)`. The first time a node is popped, its cost is
+    final, because every other route would start from something at least as expensive (weights are non-negative).
+    Network Delay Time, Swim in Rising Water (where a path's cost is its *maximum* edge, not the sum).
+  - **Prim's algorithm** grows a **minimum spanning tree**: repeatedly add the cheapest edge from the tree to a node
+    outside it (Min Cost to Connect All Points).
+  - **Bellman-Ford** relaxes every edge, round after round; after k rounds it knows the cheapest paths with at most
+    k edges, which is exactly what a stop limit needs (Cheapest Flights Within K Stops).
+  - **Topological sort** again, on a graph you first have to build from comparisons (Alien Dictionary).
+  - **Hierholzer's algorithm** finds a path that uses every edge exactly once (Reconstruct Itinerary).
+
+  The common thread: a priority queue (or rounds) decides **which node to settle next**, and a node is settled once.
+signals:
+  - "Edges with costs or times, and 'minimum total cost / time'."
+  - "Connect all points as cheaply as possible: minimum spanning tree."
+  - "A limit on the number of edges (stops) along a cheapest path."
+  - "An order to be inferred from sorted examples."
+  - "Use every ticket/edge exactly once."
+template: |
+  import heapq
+
+  def dijkstra(adj, src):
+      dist = {}
+      heap = [(0, src)]
+      while heap:
+          d, node = heapq.heappop(heap)
+          if node in dist:
+              continue                  # already settled with a smaller cost
+          dist[node] = d
+          for nxt, w in adj[node]:
+              if nxt not in dist:
+                  heapq.heappush(heap, (d + w, nxt))
+      return dist
+complexity: "Dijkstra and Prim with a heap: O(E log E). Bellman-Ford with k rounds: O(k · E). Topological sort: O(V + E)."
+pitfalls:
+  - "Settling a node when it's pushed instead of when it's popped: a cheaper route may still be in the heap."
+  - "Dijkstra with negative weights gives wrong answers; use Bellman-Ford."
+  - "Bellman-Ford with a stop limit must relax from a copy of the previous round, or one round can chain several edges."
+  - "Prim: counting an edge to a node already in the tree."
+related:
+  - "Graphs: BFS is Dijkstra where every edge costs 1."
+  - "Heap: the priority queue that makes Dijkstra and Prim fast."
+  - "Greedy: Prim and Dijkstra are greedy algorithms with a proof that the greedy choice is safe."
