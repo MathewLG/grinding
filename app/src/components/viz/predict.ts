@@ -59,7 +59,9 @@ function questionAt(frames: VizFrame[], i: number): Prediction | null {
   for (const s of b.structs) {
     const prev = before.get(s.name);
     if (!prev || prev.kind !== s.kind) continue;
-    if (s.kind === "array") {
+    // A DP table asks the same question as an array (1-D) or a grid (2-D).
+    const kind = s.kind === "dp" ? (Array.isArray((s.value as unknown[])?.[0]) ? "grid" : "array") : s.kind;
+    if (kind === "array") {
       const xs = arrayOf(prev)!;
       const ys = arrayOf(s)!;
       if (!xs || !ys || xs.length !== ys.length) continue;
@@ -68,7 +70,7 @@ function questionAt(frames: VizFrame[], i: number): Prediction | null {
         const j = changed[0];
         return { kind: "choice", at: i, prompt: `What value goes in ${s.name}[${j}]?`, answer: fmt(ys[j]), options: options(ys[j], xs[j], ys, i) };
       }
-    } else if (s.kind === "grid") {
+    } else if (kind === "grid") {
       const xs = prev.value as unknown[][];
       const ys = s.value as unknown[][];
       if (!Array.isArray(xs) || !Array.isArray(ys) || xs.length !== ys.length) continue;

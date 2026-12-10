@@ -103,7 +103,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Visual recall review format: watch the first half of a run, predict the rest (graded by accuracy)
 - ⬜ The weekly coding/system-design mix comes with M5
 
-## M3 — Visual depth 🚧
+## M3 — Visual depth ✅
 - ✅ Predict mode: the player stops before steps it can ask about (a pointer move: tap the cell; a new array/grid value, a pop, a
   changed variable: pick from four), derived from consecutive frames so every visualization gets it; scored per run
 - ✅ Compare mode: brute force vs optimal on the same generated inputs as n doubles, timed on the device (`harness/race.py`), with a table and a log-log growth chart. Timings replaced operation counters: brute forces that lean on C built-ins run fewer Python lines and still lose.
@@ -113,7 +113,12 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Divergence finder: both versions' produced values (appends, cell/dict writes, set adds, helper returns, the answer)
   are compared in order; the player shows the first difference ("your code did `out[1] = -6` where the reference did
   `out[0] = -3`") with a jump to that step. On the smallest failing input it pinpoints all 374 non-design mutants.
-- ⬜ Remaining primitives: DP table with dependency arrows, intervals timeline, union-find, bits, window bracket
+- ✅ Remaining primitives: `v.dp` (DP table with arrows from the cells a value comes from; axis labels),
+  `v.intervals` (bars on a number line with labelled sweep lines), `v.union_find` (parent array drawn as a forest),
+  `v.bits` (binary rows, bit-column pointers, two's complement), and a window bracket with its size under array ranges.
+  Adopted in climbing-stairs, house-robber, min-cost-climbing-stairs, coin-change, counting-bits, unique-paths, LCS,
+  edit-distance, the five interval problems, both union-find problems and four bit problems. Predict mode asks about
+  DP cells; the tracer draws lists named dp/memo/… as DP tables.
 
 ## M4 — Full core content ✅
 - ✅ All NeetCode 150, in batches per pattern (see "Content after M1")
