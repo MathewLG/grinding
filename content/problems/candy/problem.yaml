@@ -1,0 +1,185 @@
+id: candy
+title: Candy
+difficulty: hard
+pattern: greedy
+subpattern: two passes
+lists: [top150, neet250]
+leetcode_url: https://leetcode.com/problems/candy/
+
+statement: |
+  Children stand in a line with ratings `ratings[i]`. Give each child candies so that every child gets **at least
+  one**, and any child with a **higher** rating than a direct neighbour gets **more** candies than that neighbour
+  (equal ratings impose nothing). Return the smallest total number of candies.
+examples:
+  - input: {ratings: [1, 3, 4, 5, 2]}
+    output: 11
+    explanation: "1, 2, 3, 4, 1: the rise forces 1, 2, 3, 4, and the last child (rated 2, lower than 5) gets 1."
+  - input: {ratings: [3, 2, 1]}
+    output: 6
+    explanation: "From the right: 1, then 2, then 3."
+  - input: {ratings: [2, 2, 2]}
+    output: 3
+    explanation: "Equal neighbours need nothing extra: one candy each."
+constraints:
+  - "1 ≤ ratings.length ≤ 2·10^4"
+  - "0 ≤ ratings[i] ≤ 2·10^4"
+
+signature:
+  fn: candy
+  params: [{name: ratings, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  Each child has constraints from both neighbours. Splitting them into "beat your left neighbour" and "beat your
+  right neighbour" gives two independent one-directional problems, each solved by a single sweep; the answer
+  takes the larger requirement at each position.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Give each child the minimum each direction forces, in two sweeps, and take the max."}
+  - {pattern: dp-1d, why: "Each pass is a tiny DP along one direction, but combining them with max is the greedy insight."}
+  - {pattern: heap, why: "Processing children from lowest rating up with a heap also works, in O(n log n)."}
+  - {pattern: stack, why: "Not needed: the constraints are only between direct neighbours."}
+
+approach_quiz:
+  - question: "Why does one left-to-right pass not suffice?"
+    options:
+      - {text: "It can't see a lower-rated child to the right; [3, 2, 1] would get 1 each", correct: true, why: "Right-neighbour constraints need information from the right."}
+      - {text: "It does suffice", why: "[3, 2, 1] gives 3 instead of 6."}
+      - {text: "Because the first child is special", why: "The problem is the direction, not the first child."}
+  - question: "In the right pass, why max(candies[i], candies[i + 1] + 1) and not just candies[i + 1] + 1?"
+    options:
+      - {text: "The left pass may already require more; overwriting would break the left rule", correct: true, why: "In [1, 2, 3, 1], child 2 needs 3 from the left but only 2 from the right."}
+      - {text: "To avoid giving zero candies", why: "Everyone already has at least 1."}
+      - {text: "It's the same thing", why: "It's not when the left requirement is bigger."}
+
+lesson:
+  intuition: |
+    Look at [1, 3, 4, 5, 2]. Going left to right, each rise forces one more candy than the child before: 1, 2, 3, 4.
+    The last child is lower than the 5, so the left rule gives it 1. Now go right to left: the 5 must beat the 2 on
+    its right, needing 2, but it already has 4, which is enough. Each child needs the larger of what its left
+    side and its right side demand.
+  brute_force: |
+    Start everyone at 1 and keep sweeping, fixing any child who doesn't have more than a lower-rated neighbour,
+    until nothing changes. On a strictly decreasing line each sweep fixes one more child: O(n²).
+  bottleneck: |
+    The left-neighbour demands only depend on what's to the left, and the right ones on what's to the right. One
+    sweep in each direction computes each kind exactly.
+  key_insight: |
+    `candies = [1] * n`. Left to right: if `ratings[i] > ratings[i − 1]`, `candies[i] = candies[i − 1] + 1`. Right to
+    left: if `ratings[i] > ratings[i + 1]`, `candies[i] = max(candies[i], candies[i + 1] + 1)`. Sum.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After the left pass, candies[i] is the least amount satisfying every left-neighbour rule; after the right
+    pass, the least satisfying both.**
+  complexity: |
+    - **Time O(n):** two sweeps and a sum.
+    - **Space O(n)** for candies.
+  edge_cases: |
+    - **One child:** 1.
+    - **All equal:** n (equal neighbours impose nothing).
+    - **Strictly decreasing:** n + (n − 1) + ... + 1.
+
+hints:
+  - "Split the rule for each child into 'beat my left neighbour' and 'beat my right neighbour'. How do you satisfy only the left one?"
+  - "Satisfy the right one with a sweep from the other end. How do you combine both requirements?"
+  - "Right pass: candies[i] = max(candies[i], candies[i + 1] + 1) when ratings[i] > ratings[i + 1]."
+pseudocode: |
+  ```
+  candies = [1] * n
+  for i in 1..n-1:   if ratings[i] > ratings[i-1]: candies[i] = candies[i-1] + 1
+  for i in n-2..0:   if ratings[i] > ratings[i+1]: candies[i] = max(candies[i], candies[i+1] + 1)
+  return sum(candies)
+  ```
+scaffold: |
+  class Solution:
+      def candy(self, ratings: list[int]) -> int:
+          n = len(ratings)
+          candies = [1] * n
+          for i in range(1, n):
+              if ratings[i] > ratings[i - 1]:
+                  candies[i] = ___
+          for i in range(n - 2, -1, -1):
+              if ratings[i] > ratings[i + 1]:
+                  candies[i] = ___
+          return sum(candies)
+scaffold_answers: ["candies[i - 1] + 1", "max(candies[i], candies[i + 1] + 1)"]
+
+walkthrough:
+  - title: "Satisfy the left neighbours"
+    explain: "One sweep from the left gives each child one more than a lower-rated left neighbour."
+    code: |
+      class Solution:
+          def candy(self, ratings: list[int]) -> int:
+              n = len(ratings)
+              candies = [1] * n  # everyone gets at least one
+              for i in range(1, n):  # left to right: beat a lower-rated left neighbour
+                  if ratings[i] > ratings[i - 1]:
+                      candies[i] = candies[i - 1] + 1
+              return sum(candies)
+  - title: "Then the right neighbours, keeping the max"
+    explain: "Sweep from the right; a child that must beat its right neighbour gets at least one more, without dropping below the left requirement."
+    code: |
+      class Solution:
+          def candy(self, ratings: list[int]) -> int:
+              n = len(ratings)
+              candies = [1] * n  # everyone gets at least one
+              for i in range(1, n):  # left to right: beat a lower-rated left neighbour
+                  if ratings[i] > ratings[i - 1]:
+                      candies[i] = candies[i - 1] + 1
+              for i in range(n - 2, -1, -1):  # right to left: beat a lower-rated right neighbour too
+                  if ratings[i] > ratings[i + 1]:
+                      candies[i] = max(candies[i], candies[i + 1] + 1)  # keep what the left pass required
+              return sum(candies)
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Why is the result the minimum, not just valid?"
+    a: "Each pass gives every child the least its direction forces; any valid assignment must give at least the max of the two."
+  - q: "Is there an O(1)-space version?"
+    a: "Yes, by counting the lengths of rising and falling runs and summing arithmetic series, but it's much trickier to get right."
+follow_ups:
+  - q: "Children sit in a circle."
+    a: "Start the passes at a child with the lowest rating (who can get 1) and wrap around."
+  - q: "Equal ratings must get equal candies."
+    a: "Then equal neighbours propagate requirements too; treat runs of equal ratings as one block in each pass."
+key_points:
+  - "Split each child's constraints into left and right."
+  - "Left pass, then right pass with max."
+  - "Equal ratings impose nothing."
+  - "O(n) time."
+
+tests:
+  - {input: {ratings: [1, 3, 4, 5, 2]}, tags: [basic, keep-max], visible: true}
+  - {input: {ratings: [3, 2, 1]}, tags: [right-neighbour], visible: true}
+  - {input: {ratings: [2, 2, 2]}, tags: [equal], visible: true}
+  - {input: {ratings: [5]}, tags: [single]}
+  - {input: {ratings: [1, 2, 3, 1]}, tags: [keep-max]}
+  - {input: {ratings: [1, 6, 10, 8, 7, 3, 2]}, tags: [right-neighbour, basic]}
+  - {input: {ratings: [4, 4, 5, 5, 1]}, tags: [equal, right-neighbour]}
+  - {generated: {n: 1200, falling: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {ratings: [1, 3, 4, 5, 2]}}
+  - {label: "Up and down", input: {ratings: [1, 6, 10, 8, 7, 3, 2]}}
+
+common_mistakes:
+  - id: left-pass-only
+    file: mutants/left_pass_only.py
+    tags: [right-neighbour]
+    message: "A single left-to-right pass never makes a child beat a lower-rated right neighbour: [3, 2, 1] gets 1, 1, 1."
+    fix_hint: "Add a right-to-left pass."
+  - id: overwrites
+    file: mutants/overwrites.py
+    tags: [keep-max]
+    message: "The right pass overwrites the left pass's value, which can drop a child below what its left neighbour requires."
+    fix_hint: "Use max(candies[i], candies[i + 1] + 1)."
+  - id: equal-needs-more
+    file: mutants/equal_needs_more.py
+    tags: [equal]
+    message: "Equal ratings don't require more candies; using >= hands out extra ones."
+    fix_hint: "Only a strictly higher rating requires more: use >."

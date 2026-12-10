@@ -228,4 +228,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     delete and earn
   - ✅ Batch 14 (2-D DP, complete): triangle, minimum path sum, unique paths II, maximal square, ones and zeroes,
     last stone weight II
+  - ✅ Batch 15 (Greedy, complete): lemonade change, assign cookies, best time to buy and sell stock II, H-index,
+    candy
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

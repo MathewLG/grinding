@@ -1,0 +1,188 @@
+id: lemonade-change
+title: Lemonade Change
+difficulty: easy
+pattern: greedy
+subpattern: keep the most useful resources
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/lemonade-change/
+
+statement: |
+  A drink costs 5. Customers arrive in order and each pays with a single bill of 5, 10 or 20 (`bills[i]`). You start
+  with an empty till and must give each customer exact change, using only bills received from earlier customers.
+  Return `true` if every customer can get correct change, `false` otherwise.
+examples:
+  - input: {bills: [5, 5, 5, 5, 10, 20, 10, 10]}
+    output: true
+    explanation: "For the 20, give back 10 + 5 (not 5 + 5 + 5): that leaves two 5s for the last two 10s."
+  - input: {bills: [5, 10, 5, 5, 20, 20]}
+    output: false
+    explanation: "The first 20 takes the 10 and a 5; the second 20 needs 15 but only one 5 is left."
+  - input: {bills: [10]}
+    output: false
+    explanation: "The first customer needs 5 back and the till is empty."
+constraints:
+  - "1 ≤ bills.length ≤ 10^5"
+  - "bills[i] is 5, 10 or 20"
+
+signature:
+  fn: lemonadeChange
+  params: [{name: bills, type: "List[int]"}]
+  returns: bool
+
+recognition: >
+  Serve customers in order with limited resources, where one choice (how to make 15) affects the future. The 5
+  is the most flexible bill (it's needed for every kind of change), so spend the 10 whenever you can: greedy.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "For a 20, give 10 + 5 when possible and keep the more useful 5s; everything else is forced."}
+  - {pattern: dp-1d, why: "A DP over (fives, tens) would work, but the greedy choice is provably safe and O(1) per customer."}
+  - {pattern: stack, why: "Order matters, but there's nothing to match or pop."}
+  - {pattern: arrays-hashing, why: "You only count two bill types; the interesting part is the choice for 20s."}
+
+approach_quiz:
+  - question: "Owing 15 with both options available, why give 10 + 5 instead of 5 + 5 + 5?"
+    options:
+      - {text: "A 10 can only ever be change for a 20, but a 5 is needed for both 10s and 20s; keep the 5s", correct: true, why: "Any future customer the 5 + 5 + 5 choice can serve, the 10 + 5 choice can serve too."}
+      - {text: "It uses fewer bills", why: "True, but the real reason is that 5s are more useful later."}
+      - {text: "It doesn't matter", why: "Example 1 fails with 5 + 5 + 5."}
+  - question: "Why don't you count the 20s?"
+    options:
+      - {text: "No customer ever needs 20 or more in change", correct: true, why: "The largest change is 15."}
+      - {text: "20s are given back immediately", why: "They stay in the till; they're just never useful."}
+      - {text: "You should count them", why: "They can never be part of the change."}
+
+lesson:
+  intuition: |
+    A 5 needs nothing back. A 10 needs one 5 back: no choice there. A 20 needs 15 back: either 10 + 5 or 5 + 5 + 5.
+    Look at Example 1: when the 20 arrives, the till has three 5s and a 10. Paying 5 + 5 + 5 leaves a 10 that no
+    later 10-paying customer can use; paying 10 + 5 leaves two 5s that both later customers need.
+  brute_force: |
+    Try both ways of paying each 20 and see whether any sequence of choices works: 2^(number of 20s) branches.
+  bottleneck: |
+    The branching is unnecessary: keeping more 5s is never worse, because a 5 can do every job a 10 can do as
+    change (two 5s make a 10) and more.
+  key_insight: |
+    Count `five` and `ten`. For a 10: need a 5. For a 20: prefer `ten -= 1; five -= 1`, else `five -= 3`, else fail.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After each customer, the till holds the most 5s that any valid way of giving change so far could hold.**
+  complexity: |
+    - **Time O(n):** constant work per customer.
+    - **Space O(1).**
+  edge_cases: |
+    - **First customer pays 10 or 20:** false.
+    - **Only 5s:** true.
+    - **A 20 with one 10 and fewer than one 5:** false (10 alone isn't 15).
+
+hints:
+  - "What change does each bill need? Where is there a choice?"
+  - "For a 20 you can give 10 + 5 or 5 + 5 + 5. Which bill is more useful to keep for later?"
+  - "Count fives and tens; for 20 prefer 10 + 5, then 5 + 5 + 5, else return false."
+pseudocode: |
+  ```
+  five = ten = 0
+  for b in bills:
+    5:  five += 1
+    10: need five; five -= 1; ten += 1
+    20: if ten and five: ten -= 1; five -= 1
+        elif five >= 3: five -= 3
+        else: return false
+  return true
+  ```
+scaffold: |
+  class Solution:
+      def lemonadeChange(self, bills: list[int]) -> bool:
+          five = ten = 0
+          for b in bills:
+              if b == 5:
+                  five += 1
+              elif b == 10:
+                  if five == 0:
+                      return False
+                  five -= 1
+                  ten += 1
+              elif ___:
+                  ten -= 1
+                  five -= 1
+              elif ___:
+                  five -= 3
+              else:
+                  return False
+          return True
+scaffold_answers: ["ten > 0 and five > 0", "five >= 3"]
+
+walkthrough:
+  - title: "Count the useful bills"
+    explain: "5s need no change; 10s need one 5. For 20s, prefer 10 + 5 and fall back to three 5s."
+    code: |
+      class Solution:
+          def lemonadeChange(self, bills: list[int]) -> bool:
+              five = ten = 0  # bills in the till that can be given as change (20s never can)
+              for b in bills:
+                  if b == 5:
+                      five += 1
+                  elif b == 10:
+                      if five == 0:
+                          return False  # owe 5 and have no 5
+                      five -= 1
+                      ten += 1
+                  elif ten > 0 and five > 0:
+                      ten -= 1  # owe 15: spend the 10 first, since 5s are needed more often
+                      five -= 1
+                  elif five >= 3:
+                      five -= 3
+                  else:
+                      return False  # can't make 15
+              return True
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "How do you know the greedy choice never hurts?"
+    a: "Compare the two tills after a 20: (five − 1, ten − 1) vs (five − 3, ten). The first has two more 5s and one fewer 10. Whatever the second can pay later, the first can pay too, using 5 + 5 wherever a 10 would have been used."
+  - q: "Why no special handling for the order of customers?"
+    a: "The order is fixed by the input; each decision only depends on the current till."
+follow_ups:
+  - q: "Prices and bills are arbitrary."
+    a: "Then greedy can fail (as in coin systems that aren't canonical); you'd need a search or DP over till states."
+  - q: "You may refuse some customers; maximize those served."
+    a: "Refusing a 20 that would consume scarce 5s can help; that needs a DP over (fives, tens)."
+key_points:
+  - "Only 5s and 10s can be change."
+  - "For a 20, give 10 + 5 before 5 + 5 + 5: keep the 5s."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {bills: [5, 5, 5, 5, 10, 20, 10, 10]}, tags: [basic, prefer-ten], visible: true}
+  - {input: {bills: [5, 10, 5, 5, 20, 20]}, tags: [basic], visible: true}
+  - {input: {bills: [10]}, tags: [ten], visible: true}
+  - {input: {bills: [5, 10, 20]}, tags: [ten]}
+  - {input: {bills: [5, 5, 5, 20]}, tags: [three-fives]}
+  - {input: {bills: [5, 5, 10, 20, 5, 5, 5, 20]}, tags: [three-fives]}
+  - {input: {bills: [5, 5, 10, 5, 20]}, tags: [basic]}
+  - {generated: {n: 100000, fives: 0.6, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {bills: [5, 5, 5, 5, 10, 20, 10, 10]}}
+  - {label: "Example 2", input: {bills: [5, 10, 5, 5, 20, 20]}}
+
+common_mistakes:
+  - id: fives-first
+    file: mutants/fives_first.py
+    tags: [prefer-ten]
+    message: "Paying 15 as 5 + 5 + 5 when a 10 is available wastes 5s that later 10s will need."
+    fix_hint: "Try 10 + 5 first."
+  - id: no-three-fives
+    file: mutants/no_three_fives.py
+    tags: [three-fives]
+    message: "Without a 10 in the till, 15 can still be paid with three 5s; that fallback is missing."
+    fix_hint: "elif five >= 3: five -= 3."
+  - id: ten-free
+    file: mutants/ten_free.py
+    tags: [ten]
+    message: "A 10 is accepted without giving back a 5, so the till holds 5s it never kept."
+    fix_hint: "For a 10, require a 5 and spend it."
