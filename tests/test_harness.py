@@ -235,3 +235,16 @@ def test_input_only_param_builds_a_cycle():
     assert head.next.next.next.next is head.next
     (head,) = build_args(params, {"head": [1, 2], "pos": -1})
     assert head.next.next is None
+
+
+def test_random_list_copy_must_use_new_nodes():
+    from harness.structures import list_to_random, serialize, Node
+    head = list_to_random([[7, None], [13, 0], [11, 2]])
+    try:
+        serialize(head)
+        raise AssertionError("returning the input must be rejected")
+    except ValueError as exc:
+        assert "ORIGINAL" in str(exc)
+    a, b = Node(1), Node(2)
+    a.next, a.random, b.random = b, b, b
+    assert serialize(a) == [[1, 1], [2, 1]]

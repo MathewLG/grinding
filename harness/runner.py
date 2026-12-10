@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional
 from . import compare as cmp
 from .errors import USER_FILENAME, describe
 from . import probe as probes
-from .structures import ListNode, TreeNode, build_args, deserialize, serialize
+from .structures import ListNode, Node, TreeNode, build_args, deserialize, serialize
 
 STDOUT_LIMIT = 4_000
 
@@ -43,7 +43,7 @@ def base_namespace() -> Dict[str, Any]:
         "Counter": collections.Counter, "OrderedDict": collections.OrderedDict,
         "heappush": heapq.heappush, "heappop": heapq.heappop, "heapify": heapq.heapify,
         "inf": math.inf, "cache": functools.cache, "lru_cache": functools.lru_cache,
-        "ListNode": ListNode, "TreeNode": TreeNode,
+        "ListNode": ListNode, "TreeNode": TreeNode, "Node": Node,
     })
     return ns
 

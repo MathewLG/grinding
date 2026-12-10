@@ -1,0 +1,288 @@
+id: lru-cache
+title: LRU Cache
+difficulty: medium
+pattern: linked-list
+subpattern: hash map + doubly linked list
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/lru-cache/
+
+statement: |
+  Design a class `LRUCache` that stores up to `capacity` key → value pairs and, when full, throws out the
+  **least recently used** key. **Both operations must run in O(1) time on average.**
+
+  - `LRUCache(capacity)` creates an empty cache.
+  - `get(key)` returns the key's value, or −1 if it isn't cached. A successful get counts as a **use** of that key.
+  - `put(key, value)` inserts or updates the key (this is also a use). If that makes the cache hold more than
+    `capacity` keys, remove the least recently used one.
+
+  **How tests are written:** `ops` lists the calls and `args` their arguments; the output lists each call's
+  return value, with `null` for the constructor and `put`.
+examples:
+  - input: {ops: [LRUCache, put, put, get, put, get, get, get], args: [[2], [1, 10], [2, 20], [1], [3, 30], [2], [1], [3]]}
+    output: [null, null, null, 10, null, -1, 10, 30]
+    explanation: "get(1) makes 1 the most recent, so putting 3 evicts 2 (the least recently used). 1 and 3 remain."
+  - input: {ops: [LRUCache, put, put, put, get], args: [[1], [5, 1], [5, 2], [6, 3], [5]]}
+    output: [null, null, null, null, -1]
+    explanation: "Updating 5 keeps one key. Putting 6 into a capacity-1 cache evicts 5."
+constraints:
+  - "1 ≤ capacity ≤ 3000"
+  - "0 ≤ key ≤ 10^4, 0 ≤ value ≤ 10^5"
+  - "At most 2 · 10^5 calls."
+
+signature:
+  design: LRUCache
+  methods:
+    - {name: __init__, params: [{name: capacity, type: int}]}
+    - {name: get, params: [{name: key, type: int}], returns: int}
+    - {name: put, params: [{name: key, type: int}, {name: value, type: int}], returns: None}
+
+recognition: >
+  O(1) lookup by key needs a **hash map**; O(1) "move to most recent" and "remove the oldest" needs an
+  **ordered structure you can unlink from the middle**: a doubly linked list. The map stores each key's
+  node, so you can jump straight to it in the list.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "A doubly linked list keeps recency order with O(1) unlink and append; the hash map points into it."}
+  - {pattern: arrays-hashing, why: "A hash map alone gives O(1) lookup but no order. It's half the answer."}
+  - {pattern: heap, why: "A heap keyed by last-use time can find the oldest, but updating a key's time is O(log n) or needs lazy deletion."}
+  - {pattern: stack, why: "Recently used items move to the top, but you must also remove from the bottom and from the middle."}
+
+approach_quiz:
+  - question: "Why a *doubly* linked list?"
+    options:
+      - {text: "To unlink a node in O(1) you need its predecessor, which only `prev` gives you directly", correct: true, why: "node.prev.next = node.next and node.next.prev = node.prev, with no scan."}
+      - {text: "So you can walk it in both directions to search", why: "We never search the list: the map finds nodes."}
+      - {text: "Singly linked lists can't be appended to", why: "They can; the problem is removing from the middle."}
+  - question: "What are the two sentinel nodes for?"
+    options:
+      - {text: "Every real node always has a prev and a next, so insert and remove have no edge cases", correct: true, why: "No checks for an empty list or for removing the first or last node."}
+      - {text: "They hold the capacity", why: "They hold nothing; they only bracket the list."}
+      - {text: "They mark which keys were evicted", why: "Evicted keys are simply removed."}
+
+lesson:
+  intuition: |
+    Capacity 2: put 1, put 2, get 1, put 3. Who gets evicted? Key 2: key 1 was used more recently (by the get).
+    So we need to track **recency order** and update it on every get and put, and we need "find by key", "move to the
+    most recent end" and "remove the oldest" all in O(1).
+  brute_force: |
+    Keep a Python list of [key, value] pairs, least recent first. Each call scans for the key.
+
+    {{brute}}
+  bottleneck: |
+    Every call scans the list (O(capacity)), and `pop(i)` shifts the elements after i: with capacity 3,000 and
+    200,000 calls that's hundreds of millions of steps. The problem demands O(1) per call.
+  key_insight: |
+    Split the job. A **hash map** `key → node` answers "where is it?" in O(1). A **doubly linked list** keeps
+    nodes in recency order: least recent next to the left sentinel, most recent next to the right one. Because each
+    node knows its `prev` and `next`, unlinking it from the middle is O(1), and appending before the right sentinel is O(1).
+    The least recently used node is always `left.next`.
+  optimal: |
+    {{solution}}
+
+    - `get` = look up + move to the right end. `put` = remove the old node if any, append a new one, evict `left.next` if over capacity.
+    - Each node stores its key so eviction can delete it from the map too.
+  invariant: |
+    **The map's keys are exactly the nodes between the sentinels, and their left-to-right order is the order of last
+    use.** get and put move the touched key to the right end; eviction removes the leftmost. Both preserve it.
+  complexity: |
+    - **Time O(1)** per get and put: one dictionary operation and a constant number of pointer changes.
+    - **Space O(capacity)** for the map and the list.
+  edge_cases: |
+    - **Updating an existing key:** remove its old node first, so it isn't counted twice and isn't evicted wrongly.
+    - **Capacity 1:** every new key evicts the previous one.
+    - **get on a missing key:** −1 and no change to the order.
+
+hints:
+  - "You need O(1) lookup by key AND O(1) 'least recently used'. One structure won't do both."
+  - "Hash map from key to a node in a doubly linked list ordered by recency. Why doubly linked?"
+  - "Sentinels left and right. get: unlink the node, append before right. put: replace, append, and if over capacity remove left.next."
+pseudocode: |
+  ```
+  map: key -> node;  list: left <-> ... <-> right (least ... most recent)
+  get(k): if k not in map: -1; else move map[k] to the right end; return its value
+  put(k, v): if k in map: unlink it
+             append new node(k, v) at the right end; map[k] = node
+             if size > capacity: unlink left.next and delete its key from map
+  ```
+scaffold: |
+  class Node:
+      def __init__(self, key=0, val=0):
+          self.key, self.val = key, val
+          self.prev = self.next = None
+
+
+  class LRUCache:
+      def __init__(self, capacity: int):
+          self.cap = capacity
+          self.nodes = {}
+          self.left, self.right = Node(), Node()
+          self.left.next, self.right.prev = self.right, self.left
+
+      def _remove(self, node):
+          node.prev.next, node.next.prev = ___
+
+      def _append(self, node):
+          prev = self.right.prev
+          prev.next = node
+          node.prev, node.next = prev, self.right
+          self.right.prev = node
+
+      def get(self, key: int) -> int:
+          if key not in self.nodes:
+              return -1
+          node = self.nodes[key]
+          self._remove(node)
+          ___
+          return node.val
+
+      def put(self, key: int, value: int) -> None:
+          if key in self.nodes:
+              self._remove(self.nodes[key])
+          node = Node(key, value)
+          self.nodes[key] = node
+          self._append(node)
+          if len(self.nodes) > self.cap:
+              lru = ___
+              self._remove(lru)
+              del self.nodes[lru.key]
+scaffold_answers: ["node.next, node.prev", "self._append(node)", "self.left.next"]
+
+walkthrough:
+  - title: "Nodes, a map and two sentinels"
+    explain: "Each node keeps its key (for eviction) and links both ways. The sentinels bracket the recency list."
+    code: |
+      class Node:
+          def __init__(self, key=0, val=0):
+              self.key, self.val = key, val
+              self.prev = self.next = None
+
+
+      class LRUCache:
+          def __init__(self, capacity: int):
+              self.cap = capacity
+              self.nodes = {}  # key -> its node in the recency list
+              self.left, self.right = Node(), Node()  # sentinels: left.next is least recent, right.prev most recent
+              self.left.next, self.right.prev = self.right, self.left
+  - title: "O(1) unlink and append"
+    explain: "Unlinking needs only the node's neighbors. New or touched nodes go just before the right sentinel."
+    code: |
+      class Node:
+          def __init__(self, key=0, val=0):
+              self.key, self.val = key, val
+              self.prev = self.next = None
+
+
+      class LRUCache:
+          def __init__(self, capacity: int):
+              self.cap = capacity
+              self.nodes = {}  # key -> its node in the recency list
+              self.left, self.right = Node(), Node()  # sentinels: left.next is least recent, right.prev most recent
+              self.left.next, self.right.prev = self.right, self.left
+
+          def _remove(self, node):
+              node.prev.next, node.next.prev = node.next, node.prev  # unlink in O(1)
+
+          def _append(self, node):
+              prev = self.right.prev  # insert just before the right sentinel: most recent
+              prev.next = node
+              node.prev, node.next = prev, self.right
+              self.right.prev = node
+  - title: "get and put"
+    explain: "A get moves the node to the most-recent end. A put replaces, appends, and evicts left.next if over capacity."
+    code: |
+      class Node:
+          def __init__(self, key=0, val=0):
+              self.key, self.val = key, val
+              self.prev = self.next = None
+
+
+      class LRUCache:
+          def __init__(self, capacity: int):
+              self.cap = capacity
+              self.nodes = {}  # key -> its node in the recency list
+              self.left, self.right = Node(), Node()  # sentinels: left.next is least recent, right.prev most recent
+              self.left.next, self.right.prev = self.right, self.left
+
+          def _remove(self, node):
+              node.prev.next, node.next.prev = node.next, node.prev  # unlink in O(1)
+
+          def _append(self, node):
+              prev = self.right.prev  # insert just before the right sentinel: most recent
+              prev.next = node
+              node.prev, node.next = prev, self.right
+              self.right.prev = node
+
+          def get(self, key: int) -> int:
+              if key not in self.nodes:
+                  return -1
+              node = self.nodes[key]
+              self._remove(node)
+              self._append(node)  # reading a key makes it the most recent
+              return node.val
+
+          def put(self, key: int, value: int) -> None:
+              if key in self.nodes:
+                  self._remove(self.nodes[key])  # replace the old entry
+              node = Node(key, value)
+              self.nodes[key] = node
+              self._append(node)
+              if len(self.nodes) > self.cap:
+                  lru = self.left.next  # least recently used
+                  self._remove(lru)
+                  del self.nodes[lru.key]
+
+complexity:
+  solution: {time: "O(1) per operation", space: "O(capacity)"}
+  brute: {time: "O(capacity) per operation", space: "O(capacity)"}
+
+faq:
+  - q: "Can I use OrderedDict?"
+    a: "In Python, `OrderedDict` with `move_to_end` and `popitem(last=False)` is exactly an LRU cache, and it passes. Interviewers usually ask you to build the linked list yourself, which is what this lesson does."
+  - q: "Why store the key inside the node?"
+    a: "When you evict `left.next`, you must also delete it from the map, and the map is keyed by key."
+  - q: "Why does put remove the old node instead of updating it in place?"
+    a: "Either works: you can update node.val and move it to the end. Removing and re-adding keeps one code path."
+follow_ups:
+  - q: "LFU cache: evict the least *frequently* used."
+    a: "Map key → node and frequency → doubly linked list of nodes, plus the current minimum frequency (LFU Cache)."
+  - q: "Make it thread-safe."
+    a: "Guard get and put with a lock (both modify the list); or shard the cache by key."
+key_points:
+  - "Hash map for O(1) lookup + doubly linked list for O(1) reordering."
+  - "Sentinels remove all empty/edge cases."
+  - "get and put both move the key to the most-recent end."
+  - "Evict left.next, and delete its key from the map."
+
+tests:
+  - {input: {ops: [LRUCache, put, put, get, put, get, get, get], args: [[2], [1, 10], [2, 20], [1], [3, 30], [2], [1], [3]]}, tags: [basic, get-refresh], visible: true}
+  - {input: {ops: [LRUCache, put, put, put, get], args: [[1], [5, 1], [5, 2], [6, 3], [5]]}, tags: [update-existing, capacity-one], visible: true}
+  - {input: {ops: [LRUCache, get, put, get], args: [[3], [4], [4, 40], [4]]}, tags: [missing], visible: true}
+  - {input: {ops: [LRUCache, put, put, put, get, get, get], args: [[2], [1, 1], [2, 2], [3, 3], [1], [2], [3]]}, tags: [basic, evict]}
+  - {input: {ops: [LRUCache, put, put, put, put, get, get], args: [[2], [1, 1], [2, 2], [1, 5], [3, 3], [1], [2]]}, tags: [update-existing, evict]}
+  - {input: {ops: [LRUCache, put, put, get, get, put, get, get], args: [[2], [1, 1], [2, 2], [1], [2], [3, 3], [1], [2]]}, tags: [get-refresh]}
+  - {input: {ops: [LRUCache, put, put, put, get, get, get], args: [[3], [1, 1], [2, 2], [3, 3], [1], [2], [3]]}, tags: [basic]}
+  - {input: {ops: [LRUCache, put, put, put, get], args: [[2], [1, 1], [2, 2], [2, 7], [1]]}, tags: [update-existing]}
+  - {generated: {n: 6000, seed: 12, heavy: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {ops: [LRUCache, put, put, get, put, get, get, get], args: [[2], [1, 10], [2, 20], [1], [3, 30], [2], [1], [3]]}}
+  - {label: "Updating a key", input: {ops: [LRUCache, put, put, put, put, get], args: [[2], [1, 1], [2, 2], [1, 5], [3, 3], [2]]}}
+
+common_mistakes:
+  - id: get-no-refresh
+    file: mutants/get_no_refresh.py
+    tags: [get-refresh]
+    message: "`get` returns the value but **doesn't mark the key as recently used**, so a key you just read can be evicted next."
+    fix_hint: "In get, unlink the node and append it at the most-recent end."
+  - id: evict-newest
+    file: mutants/evict_newest.py
+    tags: [evict, basic]
+    message: "You evict from the **wrong end** of the list: a recently used key disappears while the least recently used one stays."
+    fix_hint: "The least recently used node is left.next (right after the left sentinel)."
+  - id: evict-before-update
+    file: mutants/evict_before_update.py
+    tags: [update-existing]
+    message: "You evict when the cache is full **before checking whether the key already exists**. Updating a key in a full cache shouldn't evict anything."
+    fix_hint: "Replace the key first, then evict only if the size is now greater than capacity."

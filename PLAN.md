@@ -73,7 +73,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Content: the first 34 problems: every NeetCode 150 problem in Arrays & Hashing, Two Pointers, Sliding Window, Stack and Binary Search
 
 ## Content after M1
-- 🚧 Linked List: 7 of 11 done (left: copy-list-with-random-pointer, lru-cache, merge-k-sorted-lists, reverse-nodes-in-k-group)
+- ✅ Linked List: all 11, plus a pattern guide (45 problems in total)
 
 ## M2 — Retention ⬜
 - ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox

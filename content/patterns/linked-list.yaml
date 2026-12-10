@@ -1,0 +1,42 @@
+summary: "Rewire next pointers without losing your place: dummy heads, prev/curr walks, fast/slow and fixed-gap pointers."
+idea: |
+  A linked list gives you only **forward steps** and **one link per node**. Almost every problem is solved by a
+  handful of moves, combined:
+
+  - **prev / curr walk:** carry the previous node along, because a node can't see its predecessor. Save `curr.next`
+    *before* overwriting it (Reverse Linked List, Reverse Nodes in K-Group).
+  - **Dummy head + tail pointer:** build a result by appending at `tail`; the dummy means the first node isn't a
+    special case, and `dummy.next` is the answer even if the original head was removed (Merge Two Sorted Lists,
+    Add Two Numbers, Remove Nth Node).
+  - **Fast / slow pointers:** speeds 2 and 1 find the middle, detect a cycle, and (with a second phase) find where the
+    cycle starts (Linked List Cycle, Reorder List, Find the Duplicate Number).
+  - **Fixed gap:** send one pointer k nodes ahead and move both; the follower ends k nodes from the end.
+  - **Hash map original → node:** when you need to jump to a node in O(1) (LRU Cache, Copy List with Random Pointer).
+signals:
+  - "The input is a ListNode, or the problem needs O(1) insert/delete in the middle of an ordered sequence."
+  - "'In place', 'O(1) extra space', 'without modifying values'."
+  - "'k-th from the end', 'middle', 'cycle', 'reverse a part of the list'."
+  - "Values 1..n in an array of n + 1 slots: i → nums[i] is a hidden linked list."
+template: |
+  dummy = ListNode(0, head)         # a node before the head
+  prev, curr = dummy, head
+  while curr:
+      nxt = curr.next               # save before rewiring
+      # ... rewire curr.next / prev.next here ...
+      prev, curr = curr, nxt
+  return dummy.next                 # the head may have changed
+
+  slow = fast = head                # fast/slow
+  while fast and fast.next:
+      slow, fast = slow.next, fast.next.next
+complexity: "Usually O(n) time with O(1) extra space: each node is visited a constant number of times."
+pitfalls:
+  - "Overwriting `curr.next` before saving it: the rest of the list is lost."
+  - "Returning `head` when the head may have been removed or moved: return `dummy.next`."
+  - "Forgetting to cut a list (`slow.next = None`) before rewiring, which creates a cycle."
+  - "`while fast.next` without checking `fast` first: AttributeError on even lengths."
+  - "Comparing node values when you mean node identity (`is`)."
+related:
+  - "Two Pointers on arrays: same ideas (gap, converging) without the pointer rewiring."
+  - "Heap: merging k sorted lists picks the smallest of k fronts."
+  - "Stack: an O(n)-space alternative for reversing or reading a list backwards."

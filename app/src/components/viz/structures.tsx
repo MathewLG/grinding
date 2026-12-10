@@ -243,7 +243,8 @@ const SVG_MARK: Record<string, string> = {
 };
 
 export function LinkedView({ s }: { s: VizStruct }) {
-  const nodes = (s.value as [unknown, number | null][]) ?? [];
+  const nodes = (s.value as [unknown, number | null, (number | null)?][]) ?? [];
+  const markerId = `ah-${s.name.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const marks = marksMap(s);
   const rowOf = (i: number) => s.rows?.[i] ?? 0;
   const NW = 44, NH = 34, STEP = 76, ARC = 46, LBL = 17;
@@ -296,22 +297,34 @@ export function LinkedView({ s }: { s: VizStruct }) {
       d = `M ${xi + NW / 2} ${down ? yi + NH : yi} L ${xj + NW / 2} ${down ? yj - 3 : yj + NH + 3}`;
     }
     const back = rj === r && col[next] <= col[i];
-    return <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} markerEnd={`url(#ah-${s.name})`} className={back ? "text-ptr" : "text-muted"} />;
+    return <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} markerEnd={`url(#${markerId})`} className={back ? "text-ptr" : "text-muted"} />;
   });
+  const randoms = nodes.flatMap(([, , rnd], i) => {
+    if (rnd === null || rnd === undefined) return [];
+    const r = rowIndex.get(rowOf(i)) ?? 0, rj = rowIndex.get(rowOf(rnd)) ?? 0;
+    const a = x(col[i]) + NW / 2 - 8, b = x(col[rnd]) + NW / 2 + 8, ya = yTop(r) + NH, yb = yTop(rj) + NH;
+    const h = Math.min(ARC - 4, 18 + 6 * Math.abs(col[rnd] - col[i]));
+    const d = rnd === i
+      ? `M ${a} ${ya} C ${a - 14} ${ya + 22}, ${b + 14} ${ya + 22}, ${b} ${ya + 3}`
+      : `M ${a} ${ya} C ${a} ${Math.max(ya, yb) + h}, ${b} ${Math.max(ya, yb) + h}, ${b} ${yb + 3}`;
+    return [<path key={`r${i}`} d={d} fill="none" stroke="currentColor" strokeWidth={1.25} strokeDasharray="4 3" markerEnd={`url(#${markerId})`} className="text-accent" />];
+  });
+  const hasRandom = nodes.some((n) => n.length > 2);
   return (
     <div>
-      <Title s={s} extra="linked list" />
+      <Title s={s} extra={hasRandom ? "linked list · dashed = random" : "linked list"} />
       <div className="overflow-x-auto scrollbar-thin pb-1">
         {nodes.length === 0 && !showNull ? (
           <div className="flex h-11 items-center px-2 text-xs italic text-faint">empty</div>
         ) : (
           <svg width={width} height={height} role="img" aria-label={`${s.name}: linked list`}>
             <defs>
-              <marker id={`ah-${s.name}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
               </marker>
             </defs>
             {arrows}
+            {randoms}
             {nodes.map(([val], i) => {
               const r = rowIndex.get(rowOf(i)) ?? 0, m = marks.get(key(i));
               const pointed = placed.some((p) => p.r === r && p.c === col[i]);

@@ -86,7 +86,11 @@ class Viz:
             nxt = getattr(n, "next", None)
             if nxt is not None and id(nxt) not in index:
                 raise VizError(f"{s['name']}: a node's next points to a node that isn't registered")
-            value.append([_jsonable(n.val), None if nxt is None else index[id(nxt)]])
+            item = [_jsonable(n.val), None if nxt is None else index[id(nxt)]]
+            if hasattr(n, "random"):  # a second pointer, drawn dashed (Copy List with Random Pointer)
+                rnd = n.random
+                item.append(None if rnd is None else index.get(id(rnd), None))
+            value.append(item)
         entry: Dict[str, Any] = {"value": value}
         rows = s["opts"].get("rows")
         if rows is not None:

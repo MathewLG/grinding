@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import deque
+import weakref
 from typing import Any, Dict, List, Optional
 
 
@@ -22,6 +23,54 @@ class TreeNode:
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"TreeNode({self.val})"
+
+
+class Node:
+    """A linked-list node with an extra `random` pointer (Copy List with Random Pointer)."""
+    def __init__(self, x: int = 0, next: "Optional[Node]" = None, random: "Optional[Node]" = None):
+        self.val = x
+        self.next = next
+        self.random = random
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"Node({self.val})"
+
+
+# Nodes built from test input. A returned node found here means the answer reused the input instead of copying it.
+_INPUT_NODES: "weakref.WeakSet" = weakref.WeakSet()
+
+
+def list_to_random(pairs: Optional[List[Any]]) -> Optional[Node]:
+    """[[val, random_index or None], ...] -> head of a list with random pointers."""
+    nodes = [Node(v) for v, _ in pairs or []]
+    for i, (_, r) in enumerate(pairs or []):
+        if i + 1 < len(nodes):
+            nodes[i].next = nodes[i + 1]
+        nodes[i].random = nodes[r] if r is not None else None
+    for n in nodes:
+        _INPUT_NODES.add(n)
+    return nodes[0] if nodes else None
+
+
+def random_to_list(head: Optional[Node]) -> List[Any]:
+    nodes, index = [], {}
+    while head is not None:
+        if id(head) in index:
+            raise ValueError("The returned list has a cycle (some node's .next points back into it)")
+        if head in _INPUT_NODES:
+            raise ValueError(f"The returned list contains an ORIGINAL node (value {head.val!r}): "
+                             "the answer must be made of new nodes, a deep copy")
+        index[id(head)] = len(nodes)
+        nodes.append(head)
+        head = head.next
+    out = []
+    for n in nodes:
+        r = n.random
+        if r is not None and id(r) not in index:
+            raise ValueError(f"The random pointer of the copied node {n.val!r} points outside the copied list "
+                             "(probably at an original node)")
+        out.append([n.val, None if r is None else index[id(r)]])
+    return out
 
 
 def list_to_linked(values: Optional[List[Any]]) -> Optional[ListNode]:
@@ -96,6 +145,8 @@ def deserialize(value: Any, type_str: str) -> Any:
     t = _base(type_str)
     if t == "ListNode":
         return list_to_linked(value)
+    if t == "Node":
+        return list_to_random(value)
     if t == "TreeNode":
         return list_to_tree(value)
     if t == "List[ListNode]":
@@ -128,10 +179,12 @@ def build_args(params: List[Dict[str, Any]], raw_input: Dict[str, Any]) -> List[
 def serialize(value: Any, type_str: Optional[str] = None) -> Any:
     """Python object -> JSON-friendly value (used for actual outputs). With the declared return type, an empty
     linked list or tree (None) becomes []."""
-    if value is None and type_str and _base(type_str) in ("ListNode", "TreeNode"):
+    if value is None and type_str and _base(type_str) in ("ListNode", "TreeNode", "Node"):
         return []
     if isinstance(value, ListNode):
         return linked_to_list(value)
+    if isinstance(value, Node):
+        return random_to_list(value)
     if isinstance(value, TreeNode):
         return tree_to_list(value)
     if isinstance(value, tuple):

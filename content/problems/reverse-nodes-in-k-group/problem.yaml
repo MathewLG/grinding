@@ -1,0 +1,230 @@
+id: reverse-nodes-in-k-group
+title: Reverse Nodes in K-Group
+difficulty: hard
+pattern: linked-list
+subpattern: reverse sublists and reconnect
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/reverse-nodes-in-k-group/
+
+statement: |
+  You get the `head` of a linked list and a number `k`. Reverse the nodes in consecutive groups of `k` and return
+  the new head. If the last group has fewer than `k` nodes, **leave it as it is**.
+
+  Rearrange the nodes themselves (not their values), using O(1) extra space.
+examples:
+  - input: {head: [1, 2, 3, 4, 5, 6, 7], k: 3}
+    output: [3, 2, 1, 6, 5, 4, 7]
+    explanation: "Groups [1, 2, 3] and [4, 5, 6] are reversed; [7] is shorter than 3 and stays."
+  - input: {head: [1, 2, 3, 4], k: 2}
+    output: [2, 1, 4, 3]
+    explanation: "Two full groups of 2, each reversed."
+constraints:
+  - "1 ≤ k ≤ number of nodes ≤ 5000"
+  - "0 ≤ Node.val ≤ 1000"
+
+signature:
+  fn: reverseKGroup
+  params: [{name: head, type: "Optional[ListNode]"}, {name: k, type: int}]
+  returns: "Optional[ListNode]"
+
+recognition: >
+  It's Reverse Linked List applied to each block of k nodes, plus bookkeeping at the seams: the node **before** a
+  group must point to its new first node, and the group's new last node must point to whatever **follows** it.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Repeated in-place sublist reversal with a dummy head and careful reconnection."}
+  - {pattern: stack, why: "Pushing k nodes and popping them reverses a group, but uses O(k) space; pointer reversal needs O(1)."}
+  - {pattern: two-pointers, why: "Several pointers are involved, but the core skill is relinking a linked list."}
+  - {pattern: arrays-hashing, why: "Copying values into an array and back would work but breaks the 'rearrange the nodes' rule."}
+
+approach_quiz:
+  - question: "Why start the reversal with prev = group_next instead of None?"
+    options:
+      - {text: "The group's old first node ends up last, and it must point to the rest of the list", correct: true, why: "With prev = group_next, the first flipped arrow already connects the group to what follows."}
+      - {text: "To skip the first node", why: "No node is skipped; every node in the group is flipped."}
+      - {text: "Because None isn't allowed", why: "None would cut the list off after this group."}
+  - question: "What does group_prev become after a group is reversed?"
+    options:
+      - {text: "The group's old first node, which is now its last", correct: true, why: "It's the node right before the next group."}
+      - {text: "kth", why: "kth is now the group's first node; the next group starts after the group's last node."}
+      - {text: "group_next", why: "group_next is the next group's first node, not the node before it."}
+
+lesson:
+  intuition: |
+    [1, 2, 3, 4, 5, 6, 7] with k = 3 becomes [3, 2, 1 | 6, 5, 4 | 7]. Inside each group it's the Reverse Linked
+    List loop. The work is at the **seams**: after reversing [1, 2, 3], whatever pointed to 1 must point to 3, and
+    1 (now last) must point to 4's group. And before reversing, we must check that k nodes actually exist.
+  brute_force: |
+    For each group, walk from the start of the list to find it, then reverse it.
+
+    {{brute}}
+  bottleneck: |
+    Walking from the start for every group costs O(n) per group: **O(n² / k)**, 12.5 million steps for n = 5000
+    and k = 1. The node before the next group is the current group's last node, which we just touched.
+  key_insight: |
+    Keep `group_prev`, the node just before the current group (a dummy at first). From it, walk k steps to `kth`;
+    if the list ends first, stop. Reverse the group with `prev` starting at `group_next = kth.next`, so the group's old
+    first node points onward. Then `group_prev.next = kth` attaches the reversed group, and the old first node becomes
+    the next `group_prev`.
+  optimal: |
+    {{solution}}
+
+    - The dummy means the first group is reconnected like every other, and dummy.next is the final head.
+    - `first` must be saved before `group_prev.next` is overwritten.
+  invariant: |
+    **Everything up to `group_prev` is in final order and correctly linked, and `group_prev.next` is the first
+    node not yet processed.** Each pass reverses one full group and moves group_prev to its end, preserving this.
+    A short remainder is left untouched, as required.
+  complexity: |
+    - **Time O(n):** each node is visited a constant number of times (once to find kth, once to reverse).
+    - **Space O(1):** a fixed number of pointers.
+  edge_cases: |
+    - **k = 1:** every group is a single node; the list is unchanged.
+    - **k = length:** the whole list is reversed.
+    - **A short last group:** stays in its original order.
+
+hints:
+  - "Each group is a Reverse Linked List. What has to happen at the boundaries between groups?"
+  - "Track the node before each group. Before reversing, check that k nodes exist."
+  - "Find kth from group_prev; reverse with prev = kth.next; then group_prev.next = kth and group_prev = the group's old first node."
+pseudocode: |
+  ```
+  dummy.next = head; group_prev = dummy
+  loop:
+    kth = k steps after group_prev; if it doesn't exist: return dummy.next
+    group_next = kth.next
+    reverse nodes from group_prev.next up to kth, starting with prev = group_next
+    first = group_prev.next; group_prev.next = kth; group_prev = first
+  ```
+scaffold: |
+  class Solution:
+      def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+          dummy = ListNode(0, head)
+          group_prev = dummy
+          while True:
+              kth = group_prev
+              for _ in range(k):
+                  kth = kth.next
+                  if not kth:
+                      return dummy.next
+              group_next = kth.next
+              prev, curr = ___, group_prev.next
+              while curr is not group_next:
+                  nxt = curr.next
+                  curr.next = prev
+                  prev, curr = curr, nxt
+              first = group_prev.next
+              group_prev.next = ___
+              group_prev = ___
+scaffold_answers: ["group_next", "kth", "first"]
+
+walkthrough:
+  - title: "Find a full group"
+    explain: "From the node before the group, walk k steps. If the list ends first, the rest stays as it is."
+    code: |
+      class Solution:
+          def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              group_prev = dummy  # the node just before the current group
+              while True:
+                  kth = group_prev
+                  for _ in range(k):  # find the group's last node
+                      kth = kth.next
+                      if not kth:
+                          return dummy.next  # fewer than k nodes left: they stay as they are
+  - title: "Reverse it, attached to what follows"
+    explain: "Starting prev at group_next makes the group's last node (after reversal) point onward."
+    code: |
+      class Solution:
+          def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              group_prev = dummy  # the node just before the current group
+              while True:
+                  kth = group_prev
+                  for _ in range(k):  # find the group's last node
+                      kth = kth.next
+                      if not kth:
+                          return dummy.next  # fewer than k nodes left: they stay as they are
+                  group_next = kth.next
+                  prev, curr = group_next, group_prev.next  # the group's first node will end up pointing to group_next
+                  while curr is not group_next:  # reverse the k nodes
+                      nxt = curr.next
+                      curr.next = prev
+                      prev, curr = curr, nxt
+  - title: "Reconnect and move on"
+    explain: "The node before the group points to kth (the new first node); the old first node is the next group_prev."
+    code: |
+      class Solution:
+          def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+              dummy = ListNode(0, head)
+              group_prev = dummy  # the node just before the current group
+              while True:
+                  kth = group_prev
+                  for _ in range(k):  # find the group's last node
+                      kth = kth.next
+                      if not kth:
+                          return dummy.next  # fewer than k nodes left: they stay as they are
+                  group_next = kth.next
+                  prev, curr = group_next, group_prev.next  # the group's first node will end up pointing to group_next
+                  while curr is not group_next:  # reverse the k nodes
+                      nxt = curr.next
+                      curr.next = prev
+                      prev, curr = curr, nxt
+                  first = group_prev.next  # the old first node is now the group's last
+                  group_prev.next = kth  # connect the previous part to the group's new first node
+                  group_prev = first
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n² / k)", space: "O(1)"}
+
+faq:
+  - q: "Why check for k nodes before reversing?"
+    a: "A short last group must stay as it is. Reversing first and then undoing would work, but checking first is simpler."
+  - q: "Is recursion OK?"
+    a: "Recursing on the rest after each group is clean, but uses O(n / k) stack, which breaks the O(1) space requirement."
+  - q: "Why the dummy?"
+    a: "The first group's new head becomes the list's head. With a dummy, it's reconnected like any other group."
+follow_ups:
+  - q: "Reverse only the nodes between positions left and right."
+    a: "One group: walk to the node before `left`, reverse right − left + 1 nodes, reconnect (Reverse Linked List II)."
+  - q: "Also reverse the last group even if it's short."
+    a: "Drop the length check: reverse whatever remains."
+key_points:
+  - "Reverse Linked List per group, plus reconnection at the seams."
+  - "group_prev = node before the group; check that k nodes exist first."
+  - "Start prev at group_next so the group stays attached to the rest."
+  - "group_prev.next = kth; group_prev = old first node."
+
+tests:
+  - {input: {head: [1, 2, 3, 4, 5, 6, 7], k: 3}, tags: [basic, partial, multi-group], visible: true}
+  - {input: {head: [1, 2, 3, 4], k: 2}, tags: [basic, multi-group], visible: true}
+  - {input: {head: [1, 2, 3], k: 1}, tags: [k-one], visible: true}
+  - {input: {head: [4, 5, 6], k: 3}, tags: [whole-list]}
+  - {input: {head: [1, 2, 3, 4, 5], k: 2}, tags: [partial, multi-group]}
+  - {input: {head: [9, 8], k: 3}, tags: [partial]}
+  - {input: {head: [1, 2, 3, 4, 5, 6, 7, 8, 9], k: 3}, tags: [multi-group]}
+  - {generated: {n: 6000, seed: 10, k: 2}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [1, 2, 3, 4, 5, 6, 7], k: 3}}
+  - {label: "Pairs", input: {head: [1, 2, 3, 4, 5], k: 2}}
+
+common_mistakes:
+  - id: reverse-leftover
+    file: mutants/reverse_leftover.py
+    tags: [partial]
+    message: "The last group has fewer than k nodes and should **stay as it is**, but you reverse it too."
+    fix_hint: "Walk k steps from group_prev first; if you reach None, return without reversing."
+  - id: next-from-kth
+    file: mutants/next_from_kth.py
+    tags: [multi-group]
+    message: "After reversing a group you set group_prev = kth, but kth is now the group's **first** node. The next group must attach after the group's last node (its old first)."
+    fix_hint: "Save first = group_prev.next before reconnecting, and set group_prev = first."
+  - id: prev-none
+    file: mutants/prev_none.py
+    tags: [multi-group, partial]
+    message: "You start the reversal with prev = None, so each reversed group **ends in None** and everything after it is cut off."
+    fix_hint: "Start with prev = group_next so the group's last node points to the rest of the list."

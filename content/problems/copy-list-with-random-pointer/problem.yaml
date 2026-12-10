@@ -1,0 +1,199 @@
+id: copy-list-with-random-pointer
+title: Copy List with Random Pointer
+difficulty: medium
+pattern: linked-list
+subpattern: old → new node map
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/copy-list-with-random-pointer/
+
+statement: |
+  Each node of this linked list has a value `val`, a `next` pointer, and a `random` pointer that can point to **any
+  node in the list, or `None`**. Return a **deep copy**: brand-new nodes with the same values, where each copy's
+  `next` and `random` point to the corresponding *copies*. No pointer in the copy may lead back to an original node.
+
+  The class is `Node(x, next=None, random=None)`.
+
+  **How tests are written:** a list is written as `[val, random_index]` per node, in order, with `null` for no
+  random pointer. The checker rejects any answer that reuses an original node.
+examples:
+  - input: {head: [[3, null], [7, 0], [4, 2], [9, 1]]}
+    output: [[3, null], [7, 0], [4, 2], [9, 1]]
+    explanation: "Same shape: the copy of 7 points (random) to the copy of 3, the copy of 4 to itself, the copy of 9 to the copy of 7."
+  - input: {head: [[5, 1], [6, 1]]}
+    output: [[5, 1], [6, 1]]
+    explanation: "Both random pointers lead to the second node, in the copy as well."
+constraints:
+  - "0 ≤ number of nodes ≤ 1000 (the hidden performance test uses more)"
+  - "-10^4 ≤ Node.val ≤ 10^4"
+  - "random is None or points to a node in the list."
+
+signature:
+  fn: copyRandomList
+  params: [{name: head, type: "Optional[Node]"}]
+  returns: "Optional[Node]"
+
+recognition: >
+  A copy's `random` must point to the **copy** of some node, which may not have been created yet. Whenever you need
+  "the copy of this original", keep a **map from original to copy**: create every copy first, then wire the pointers through it.
+
+pattern_quiz:
+  - {pattern: linked-list, correct: true, why: "Linked-list cloning: create nodes, then wire next and random, using an old → new map (or interleaving)."}
+  - {pattern: arrays-hashing, why: "The hash map is the key tool, but the problem is about rebuilding linked structure."}
+  - {pattern: graphs, why: "With random pointers it is a graph with out-degree 2, and Clone Graph uses the same map idea; here a simple walk along next suffices."}
+  - {pattern: two-pointers, why: "There's no pair of pointers moving toward something; we walk the list twice."}
+
+approach_quiz:
+  - question: "Why do we need two passes (or a map filled lazily)?"
+    options:
+      - {text: "A random pointer can point forward, to a node whose copy doesn't exist yet", correct: true, why: "Creating all copies first means every target already has a copy when we wire pointers."}
+      - {text: "To count the nodes", why: "Counting isn't needed."}
+      - {text: "Because next must be set before random", why: "Order between next and random doesn't matter; existence of the copies does."}
+  - question: "Why put None → None in the map?"
+    options:
+      - {text: "So copy[node.next] and copy[node.random] work when they're None, without if-statements", correct: true, why: "The last node's next and any empty random map to None."}
+      - {text: "To mark the end of the list", why: "The loop already stops at None."}
+      - {text: "It's required by Python dictionaries", why: "It isn't; it's a convenience."}
+
+lesson:
+  intuition: |
+    Copying `next` alone is easy: walk and create. The catch is `random`: node 1's random might point to node 3, whose
+    copy we haven't made yet. And when we do make it, how do we find "the copy of node 3" from node 3? We need a
+    lookup from **each original node to its copy**: a dictionary keyed by the original nodes themselves.
+  brute_force: |
+    Copy the nodes into a list, then for each original find its random target's position by scanning.
+
+    {{brute}}
+  bottleneck: |
+    Finding the target's position is a scan: **O(n) per node, O(n²) total**. A dictionary from original node to
+    copy answers "which copy?" in O(1).
+  key_insight: |
+    **Pass 1:** for every original node create `Node(val)` and store `copy[original] = new`. **Pass 2:** for every
+    original, set `copy[node].next = copy[node.next]` and `copy[node].random = copy[node.random]`. Every target's
+    copy exists by now. Adding `None: None` to the map handles the empty pointers.
+  optimal: |
+    {{solution}}
+
+    - Nodes are hashable by identity, so the dictionary keys are the original objects themselves.
+    - Every pointer in the result goes through the map, so it can only lead to copies (or None).
+  invariant: |
+    **After pass 1, `copy` maps every original node (and None) to its unique copy.** Pass 2 sets each copy's
+    pointers to `copy[target]`, so the copy has exactly the original's shape and never references an original.
+  complexity: |
+    - **Time O(n):** two walks, each with O(1) dictionary operations per node.
+    - **Space O(n)** for the map (besides the copy itself).
+  edge_cases: |
+    - **Empty list:** copy[None] = None is returned.
+    - **random pointing to itself:** copy[node].random = copy[node], the copy itself.
+    - **Several nodes with the same random target:** they all point to that target's single copy.
+
+hints:
+  - "Copying next is easy. What's hard about random?"
+  - "You need 'the copy of this original node' quickly. Which structure gives that?"
+  - "Pass 1: copy[node] = Node(node.val) for every node. Pass 2: copy[node].next = copy[node.next], copy[node].random = copy[node.random]. Map None to None."
+pseudocode: |
+  ```
+  copy = {None: None}
+  for node in list: copy[node] = Node(node.val)
+  for node in list:
+    copy[node].next = copy[node.next]
+    copy[node].random = copy[node.random]
+  return copy[head]
+  ```
+scaffold: |
+  class Solution:
+      def copyRandomList(self, head: Optional[Node]) -> Optional[Node]:
+          copy = {None: None}
+          node = head
+          while node:
+              copy[node] = ___
+              node = node.next
+          node = head
+          while node:
+              copy[node].next = ___
+              copy[node].random = ___
+              node = node.next
+          return copy[head]
+scaffold_answers: ["Node(node.val)", "copy[node.next]", "copy[node.random]"]
+
+walkthrough:
+  - title: "Pass 1: every node gets a copy"
+    explain: "The map remembers which copy belongs to which original; None maps to None."
+    code: |
+      class Solution:
+          def copyRandomList(self, head: Optional[Node]) -> Optional[Node]:
+              copy = {None: None}  # original node -> its copy (None maps to None)
+              node = head
+              while node:  # pass 1: one new node per original, links left empty
+                  copy[node] = Node(node.val)
+                  node = node.next
+  - title: "Pass 2: wire pointers through the map"
+    explain: "Both pointers of a copy go to copies, which all exist now."
+    code: |
+      class Solution:
+          def copyRandomList(self, head: Optional[Node]) -> Optional[Node]:
+              copy = {None: None}  # original node -> its copy (None maps to None)
+              node = head
+              while node:  # pass 1: one new node per original, links left empty
+                  copy[node] = Node(node.val)
+                  node = node.next
+              node = head
+              while node:  # pass 2: wire both pointers through the map
+                  copy[node].next = copy[node.next]
+                  copy[node].random = copy[node.random]
+                  node = node.next
+              return copy[head]
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Is there an O(1)-extra-space version?"
+    a: "Yes: insert each copy right after its original (A → A' → B → B'), set A'.random = A.random.next, then separate the two lists. It's clever but fiddly; the map version is the one to write first."
+  - q: "Why can't I just copy random as it is?"
+    a: "Then the copy's random points to an original node: the copy isn't independent. The checker rejects it."
+  - q: "Can I do it in one pass?"
+    a: "Yes, with a lazily filled map: create the copy of next and random on first sight (get-or-create). Same idea, one loop."
+follow_ups:
+  - q: "Clone a general graph."
+    a: "The same original → copy map, filled during BFS or DFS (Clone Graph)."
+  - q: "Copy a binary tree with random pointers."
+    a: "DFS with the same map; wire left, right and random through it."
+key_points:
+  - "random may point to a node not copied yet: create all copies first."
+  - "Map original → copy (with None → None)."
+  - "Every pointer in the copy goes through the map."
+  - "O(n) time and space; interleaving gets O(1) extra space."
+
+tests:
+  - {input: {head: [[3, null], [7, 0], [4, 2], [9, 1]]}, tags: [basic, random], visible: true}
+  - {input: {head: [[5, 1], [6, 1]]}, tags: [random, shared-target], visible: true}
+  - {input: {head: []}, tags: [empty], visible: true}
+  - {input: {head: [[1, null]]}, tags: [single]}
+  - {input: {head: [[1, 0]]}, tags: [single, self-random, random]}
+  - {input: {head: [[2, 3], [2, 3], [2, null], [2, 0]]}, tags: [random, shared-target, forward-random]}
+  - {input: {head: [[-1, null], [0, null], [1, null]]}, tags: [basic]}
+  - {generated: {n: 5000, seed: 14, lo: -10000, hi: 10000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {head: [[3, null], [7, 0], [4, 2], [9, 1]]}}
+  - {label: "Forward random pointers", input: {head: [[2, 2], [5, 2], [8, null]]}}
+
+common_mistakes:
+  - id: return-original
+    file: mutants/return_original.py
+    tags: [basic, single]
+    message: "You returned the **original** list. A deep copy must be made of new nodes."
+    fix_hint: "Create a new Node for every original node, and wire the new nodes together."
+  - id: random-to-original
+    file: mutants/random_to_original.py
+    tags: [random]
+    message: "Each copy's random points to an **original** node (`copy.random = node.random`), so the copy isn't independent of the input."
+    fix_hint: "Map through the dictionary: copy[node].random = copy[node.random]."
+  - id: one-pass-new-random
+    file: mutants/one_pass.py
+    tags: [random]
+    message: "You create a **fresh node** for each random target instead of reusing that node's copy. The random pointers then lead to extra nodes that aren't part of the copied list."
+    fix_hint: "Make exactly one copy per original and look it up (copy[node.random]) instead of creating another."
