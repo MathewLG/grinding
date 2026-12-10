@@ -295,3 +295,15 @@ test("system design: a case study with estimates, staged diagram, flows and fail
   await expect(page.getByRole("heading", { name: "Caching", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "URL shortener" })).toBeVisible();
 });
+
+test("system design: concept simulations respond to their controls", async ({ page }) => {
+  await page.goto("/#/design/concept/consistent-hashing");
+  const sim = page.getByRole("region", { name: "Simulation: consistent hashing" });
+  await sim.getByRole("button", { name: "Add a node" }).click();
+  await expect(sim.locator("[aria-live=polite]")).toContainText(/moved \d+% of the keys on the ring; hash mod N would have moved \d+%/);
+  await page.goto("/#/design/concept/rate-limiting");
+  const rl = page.getByRole("region", { name: "Simulation: rate limiters" });
+  await rl.getByRole("radio", { name: "fixed window" }).click();
+  await rl.getByRole("radio", { name: "boundary" }).click();
+  await expect(rl.locator("[aria-live=polite]")).toContainText("twice the limit");
+});

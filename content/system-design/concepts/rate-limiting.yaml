@@ -1,0 +1,70 @@
+id: rate-limiting
+title: Rate limiting
+area: traffic
+order: 3
+summary: Cap how many requests a client can make in a period, and reject the rest before they cost you anything.
+why: >-
+  One buggy script, scraper or abusive client can eat capacity meant for everyone. Limits protect the service,
+  keep usage fair, and turn overload into a clear "429 Too Many Requests" instead of a slow collapse.
+sim:
+  type: rate-limiter
+  intro: >-
+    Send steady traffic, a burst, or a burst right at a window boundary through three algorithms, and compare what
+    gets through.
+  params: {capacity: 5, rate: 2}
+  checks:
+    - {run: burst, metric: token_bucket, between: [5, 5], say: "a bucket of 5 lets exactly 5 requests of a burst through"}
+    - {run: boundary, metric: fixed, between: [10, 10], say: "a fixed window lets twice the limit through across a boundary"}
+    - {run: boundary, metric: sliding, between: [5, 5], say: "a sliding window holds the limit across the boundary"}
+how: |
+  **Token bucket.** A bucket holds up to B tokens and refills at R per second; each request takes one, and a request
+  with no token is rejected. It allows bursts up to B and an average of R. Cheap: two numbers per client.
+
+  **Leaky bucket.** Requests join a queue drained at a fixed rate: smooth output, but bursts wait or overflow.
+
+  **Fixed window.** Count requests per calendar minute. Simple, but a client can send the full limit at 0:59 and
+  again at 1:00: twice the limit in two seconds.
+
+  **Sliding window.** Count requests in the last 60 seconds. A log of timestamps is exact but memory-hungry; the
+  common approximation weights the previous window's count by how much of it still overlaps.
+
+  **Where.** Usually at the API gateway or load balancer, keyed by API key, user or IP, with counters in a shared
+  in-memory store so all servers agree. Return 429 with a Retry-After header.
+tradeoffs:
+  use_when:
+    - Public or multi-tenant APIs.
+    - Protecting expensive endpoints (login, search, uploads).
+  avoid_when:
+    - As the only overload defence; you still need autoscaling and load shedding for traffic that is legitimately high.
+  alternatives:
+    - {name: "Load shedding", note: "Drop low-priority work when the whole system is overloaded, regardless of client."}
+    - {name: "Quotas", note: "Daily or monthly caps for billing, enforced more loosely."}
+anchors:
+  - Public APIs publish per-key limits and answer 429 when they're exceeded.
+  - Login pages limit attempts per account and per IP to slow password guessing.
+questions:
+  - q: "Token bucket with 10 tokens and 1 token a second. A client sends 20 requests at once. What happens?"
+    a: "10 pass immediately, 10 are rejected; after that roughly one request a second gets through."
+  - q: "Where do the counters live with 50 API servers?"
+    a: "In a shared fast store (an in-memory cache cluster), updated atomically, so every server sees the same count. Per-server counters would allow 50× the limit."
+pitfalls:
+  - Counting per server instead of globally.
+  - Limiting by IP alone, which punishes many users behind one network address.
+  - Not deciding whether to fail open or closed when the counter store is down.
+quiz:
+  - question: Which algorithm allows a short burst above the average rate?
+    options:
+      - {text: "Token bucket", correct: true, why: "Saved-up tokens let a burst through, up to the bucket size."}
+      - {text: "Leaky bucket", correct: false, why: "It drains at a fixed rate; bursts wait in the queue."}
+      - {text: "None of them", correct: false, why: "Allowing bursts is exactly the token bucket's design."}
+  - question: What's the weakness of a fixed window counter?
+    options:
+      - {text: "Up to twice the limit can pass around a window boundary", correct: true, why: "The full limit at the end of one window plus the full limit at the start of the next."}
+      - {text: "It needs a timestamp per request", correct: false, why: "That's the sliding log; fixed windows keep one counter."}
+      - {text: "It can't reject requests", correct: false, why: "It rejects once the window's count reaches the limit."}
+  - question: The limiter's counter store goes down. What must you have decided?
+    options:
+      - {text: "Fail open (allow all) or fail closed (reject all)", correct: true, why: "Both are reasonable for different endpoints; the point is to choose deliberately."}
+      - {text: "Nothing, requests just queue", correct: false, why: "Without a decision, requests may hang or error unpredictably."}
+      - {text: "Switch to a fixed window", correct: false, why: "Any algorithm still needs its counters."}
+related: [load-balancing]

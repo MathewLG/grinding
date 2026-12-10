@@ -134,7 +134,11 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Estimation calculator: editable inputs, formulas shown, whiteboard rounding (same grammar as CI, no eval).
 - ✅ Pages: System design tab on the home page (`#/design`), concept pages, case study pages (10 framework sections).
 - ✅ Content: URL shortener case study; concepts: estimation, load balancing, caching, sharding, consistent hashing.
-- ⬜ Simulations: consistent hashing, caching (LRU/LFU, hit ratio), replication lag, rate limiters, sharding, queues
+- ✅ Simulations (`app/src/sd/sims/`): consistent hashing (ring, virtual nodes, keys moved vs mod N), caching
+  (LRU/LFU on skewed traffic, live hit ratio), replication lag (stale follower reads), rate limiters (token bucket,
+  sliding and fixed windows), sharding (range vs hash, hot keys), queues (partitions, consumer group, lag). Concept
+  YAML states scripted checks; `e2e/sims.spec.ts` runs them against the same logic in CI.
+- ✅ Concepts added: replication, rate limiting, message queues (8 in total).
 - ⬜ Auto-graded SD drills (estimation, decision quiz, spot the bottleneck, order the flow, match) in the review queue
 - ⬜ ~15 concept pages and 5 starter case studies in total
 

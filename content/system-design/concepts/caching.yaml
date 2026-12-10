@@ -62,3 +62,12 @@ quiz:
       - {text: "A popular product's description", correct: false, why: "Read often, changes rarely: ideal for caching."}
       - {text: "A user's avatar URL", correct: false, why: "Minutes of staleness are harmless."}
 related: [consistent-hashing, sharding]
+sim:
+  type: cache
+  intro: >-
+    Requests follow a skewed popularity curve, like real traffic. Step through them, change the cache size and the
+    eviction policy, and watch how many reads the database would still see.
+  params: {capacity: 5, items: 30, skew: 1, seed: 3}
+  checks:
+    - {run: lru, metric: hit_ratio, between: [0.2, 0.9], say: "a small cache already absorbs a good share of skewed reads"}
+    - {run: lru, metric: hit_ratio_double, between: [0.3, 1], say: "doubling the cache raises the hit ratio"}

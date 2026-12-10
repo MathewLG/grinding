@@ -7,6 +7,7 @@ import { href } from "../lib/router";
 import { AREA_TITLES, useSd } from "../sd/data";
 import { DiagramPlayer } from "../sd/DiagramPlayer";
 import { Estimator } from "../sd/Estimator";
+import { Simulation } from "../sd/sims/Sims";
 import { failureFrames, flowFrames, stageFrames } from "../sd/frames";
 import type { Case, SdContent } from "../sd/types";
 
@@ -105,6 +106,7 @@ export function SdConceptPage({ id }: { id: string }) {
         <p className="mt-2 text-lg text-muted">{c.summary}</p>
       </header>
       <section><SectionTitle>Why it exists</SectionTitle><Markdown text={c.why} /></section>
+      {c.sim && <section><SectionTitle>Try it</SectionTitle>{c.sim.intro && <p className="mb-2 text-sm text-muted">{String(c.sim.intro)}</p>}<Simulation sim={c.sim} /></section>}
       <section><SectionTitle>How it works</SectionTitle><Markdown text={c.how} /></section>
       <section>
         <SectionTitle>Trade-offs</SectionTitle>

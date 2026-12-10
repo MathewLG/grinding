@@ -60,3 +60,12 @@ quiz:
       - {text: "Go to shard 0", correct: false, why: "Shard 0 only has its own slice."}
       - {text: "Fail", correct: false, why: "It works, just slowly and expensively."}
 related: [consistent-hashing, caching]
+sim:
+  type: sharding
+  intro: >-
+    Compare range and hash sharding on three workloads. Watch what sequential IDs do to range sharding, and what one
+    celebrity key does to any scheme.
+  params: {shards: 4}
+  checks:
+    - {run: hot, metric: range_hottest, between: [0.9, 1], say: "with range sharding, the newest IDs all land on one shard"}
+    - {run: hot, metric: hash_hottest, between: [0.2, 0.35], say: "hashing spreads the same IDs across shards"}
