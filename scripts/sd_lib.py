@@ -24,7 +24,8 @@ FUNCS = {"ceil": math.ceil, "floor": math.floor, "max": max, "min": min, "log2":
 AREAS = ["basics", "traffic", "caching", "data", "distributed", "async", "storage", "communication", "architecture",
          "operations"]
 LEVELS = ["starter", "core", "advanced"]
-SIMS = {"hash-ring", "cache", "replication", "rate-limiter", "sharding", "queue"}  # app/src/sd/sims/logic.ts
+SIMS = {"hash-ring", "cache", "replication", "rate-limiter", "sharding", "queue", "quorum", "load-balancer", "cap", "fanout",
+        "geo", "bloom", "clocks"}  # app/src/sd/sims/logic.ts
 CASE_REQUIRED = ["id", "title", "level", "summary", "concepts", "requirements", "estimation", "api", "data_model",
                  "components", "edges", "stages", "flows", "deep_dives", "failures", "follow_ups", "rubric", "quiz"]
 CONCEPT_REQUIRED = ["id", "title", "area", "summary", "why", "how", "tradeoffs", "anchors", "questions", "pitfalls",

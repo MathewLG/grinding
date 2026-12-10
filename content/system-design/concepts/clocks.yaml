@@ -62,4 +62,13 @@ quiz:
       - {text: "Clock skew can make an older write look newer, silently dropping the real latest one", correct: true, why: "Writes are lost without any error."}
       - {text: "It's slow", correct: false, why: "It's fast; correctness is the issue."}
       - {text: "Clocks don't have milliseconds", correct: false, why: "Precision isn't the issue."}
+sim:
+  type: clocks
+  intro: >-
+    Node 1 writes A; node 2 sees it and then writes B. Node 2's clock runs behind. Who wins under last-write-wins by
+    wall clock, and under Lamport clocks?
+  params: {skew: 200, gap: 50}
+  checks:
+    - {run: skewed, metric: wall_correct, between: [0, 0], say: "skew larger than the gap makes wall clocks keep the older write"}
+    - {run: skewed, metric: lamport_correct, between: [1, 1], say: "Lamport clocks order B after A"}
 related: [consistency, replication]

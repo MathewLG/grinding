@@ -175,7 +175,9 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   proxies and API gateways, cache invalidation/stampedes/hot keys, quorums, consensus, retries/backpressure/DLQ/outbox,
   pagination and webhooks, monolith vs microservices, event-driven, CQRS/event sourcing, sagas, service discovery,
   observability, SLIs/SLOs, availability/failover/multi-region, security basics
-- ⬜ Remaining simulations: quorum, load balancing, CAP, fan-out, geospatial, probabilistic structures, clocks
+- ✅ Remaining simulations: quorums (N/W/R), load balancing (round robin vs random vs least connections), CAP
+  during a partition, feed fan-out (push/pull/hybrid), geospatial (fixed grid vs quadtree), Bloom filter, clocks
+  (wall clock vs Lamport); 13 simulations, each with scripted checks in CI
 - ⬜ "Spot the bottleneck" drill (needs authored traffic numbers per case)
 
 ## M7 — Extended tier & polish ⬜

@@ -59,4 +59,14 @@ quiz:
       - {text: "Delivery is at least once, so events can arrive twice", correct: true, why: "Retries after crashes redeliver events."}
       - {text: "Events arrive out of order", correct: false, why: "Ordering is a separate concern."}
       - {text: "To make them faster", correct: false, why: "It's about correctness."}
+sim:
+  type: fanout
+  intro: >-
+    A social feed can copy each post into every follower's timeline (push), assemble timelines when they're read
+    (pull), or mix the two. Pick an author's audience and compare the work each strategy does.
+  params: {threshold: 10000, following: 300, celebs: 3}
+  checks:
+    - {run: celebrity, metric: push_writes, between: [1000000, 100000000], say: "pushing a celebrity's post means millions of writes"}
+    - {run: celebrity, metric: hybrid_writes, between: [1, 1], say: "hybrid skips fan-out for celebrities"}
+    - {run: celebrity, metric: hybrid_reads, between: [1, 10], say: "and pays only a few extra reads per feed load"}
 related: [message-queues, caching]

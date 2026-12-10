@@ -56,4 +56,13 @@ quiz:
       - {text: "Kilobytes per sketch, ~1% error, and sketches merge across servers and hours", correct: true, why: "Exact sets would need gigabytes."}
       - {text: "It stores every visitor id", correct: false, why: "It stores only bucket maxima."}
       - {text: "It's exact", correct: false, why: "It's an estimate."}
+sim:
+  type: bloom
+  intro: >-
+    Add 200 items to a Bloom filter, then test 2,000 items that were never added. Change the bits per item and the
+    number of hash functions and watch the false-positive rate.
+  params: {items: 200, bits_per_item: 10, k: 7}
+  checks:
+    - {run: normal, metric: fp_rate, between: [0, 0.03], say: "10 bits per item and 7 hashes give about 1% false positives"}
+    - {run: small, metric: fp_rate, between: [0.3, 1], say: "too few bits make the filter say yes to almost everything"}
 related: [caching, event-streams]

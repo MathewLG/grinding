@@ -306,6 +306,14 @@ test("system design: concept simulations respond to their controls", async ({ pa
   await rl.getByRole("radio", { name: "fixed window" }).click();
   await rl.getByRole("radio", { name: "boundary" }).click();
   await expect(rl.locator("[aria-live=polite]")).toContainText("twice the limit");
+  await page.goto("/#/design/concept/consistency");
+  const cap = page.getByRole("region", { name: "Simulation: CAP during a partition" });
+  await cap.getByRole("radio", { name: "AP" }).click();
+  await expect(cap.locator("[aria-live=polite]")).toContainText("a stale 0");
+  await page.goto("/#/design/concept/geospatial");
+  const geo = page.getByRole("region", { name: "Simulation: geospatial indexing" });
+  await geo.getByRole("radio", { name: "quadtree" }).click();
+  await expect(geo.locator("[aria-live=polite]")).toContainText("none holding more than 8");
 });
 
 test("system design: study a concept, schedule it, and review it from today's session", async ({ page }) => {
