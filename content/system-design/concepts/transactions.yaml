@@ -1,0 +1,64 @@
+id: transactions
+title: Transactions and isolation
+area: data
+order: 6
+summary: Group writes so they all happen or none do, and control what concurrent transactions see of each other.
+why: >-
+  Booking the last seat, moving money between accounts or decrementing stock all read something, decide, and write.
+  Two such operations running at once can both read "1 left" and both succeed. Transactions and isolation levels are
+  how databases stop that, and knowing their limits is how you avoid double bookings.
+how: |
+  **ACID.** Atomic (all or nothing), Consistent (invariants hold), Isolated (concurrent transactions don't see each
+  other's partial work), Durable (committed means saved).
+
+  **Isolation levels**, from weak to strong: *read committed* (never see uncommitted data), *snapshot / repeatable
+  read* (each transaction sees one consistent snapshot), *serializable* (the result is as if transactions ran one at
+  a time). Weaker levels allow anomalies; the classic one is the **lost update** or **write skew**: two transactions
+  read the same row, both decide based on it, both write.
+
+  **Preventing double booking:**
+  - *Pessimistic locking*: `SELECT ... FOR UPDATE` locks the row; the second transaction waits.
+  - *Optimistic concurrency*: read a version number, and write "only if the version is still 7"; if not, retry.
+  - *Constraints*: a unique index on (seat, show) makes the database reject the second booking outright.
+  - *Atomic conditional updates*: `UPDATE stock SET n = n - 1 WHERE id = 5 AND n > 0` checks and writes in one step.
+
+  **Across services**, there's no single database transaction. Use a **saga**: a sequence of local transactions, each
+  with a compensating action (refund, release the seat) if a later step fails.
+tradeoffs:
+  use_when:
+    - Several writes must succeed or fail together.
+    - Concurrent requests compete for the same scarce thing.
+  avoid_when:
+    - "Serializable everywhere: it costs throughput where weaker isolation is safe."
+  alternatives:
+    - {name: "Sagas", note: "For workflows across services, with compensating steps instead of rollback."}
+    - {name: "Single-writer per key", note: "Route all updates for one key through one worker, so no two run at once."}
+anchors:
+  - Ticketing systems hold seats with short reservations and confirm them in a transaction at payment.
+  - Inventory systems decrement stock with conditional updates so it never goes negative.
+questions:
+  - q: "Two users try to book the last seat at the same moment. How do you make sure only one succeeds?"
+    a: "Make the check and the write one atomic step: a conditional update ('set status = booked where seat = 12 and status = free') or a unique constraint on the booking. The second request updates zero rows or violates the constraint, and gets 'sold out'."
+  - q: "Optimistic or pessimistic locking?"
+    a: "Optimistic when conflicts are rare: no locks held, and the occasional loser retries. Pessimistic when conflicts are frequent (a hot item), so requests queue instead of retrying in a storm."
+pitfalls:
+  - Reading a value, checking it in application code, then writing, without a lock or condition.
+  - Holding database locks while calling slow external services.
+  - Assuming the default isolation level is serializable; it usually isn't.
+quiz:
+  - question: What does `UPDATE seats SET status='booked' WHERE id=12 AND status='free'` prevent?
+    options:
+      - {text: "Two bookings of the same seat, since only one update can match", correct: true, why: "The condition and the write are one atomic step."}
+      - {text: "Slow queries", correct: false, why: "It's about correctness."}
+      - {text: "Deadlocks in every case", correct: false, why: "It avoids a race, not all deadlocks."}
+  - question: Optimistic concurrency works best when…
+    options:
+      - {text: "Conflicts are rare", correct: true, why: "No locking cost, and retries are uncommon."}
+      - {text: "Everyone updates the same row", correct: false, why: "Most attempts would fail and retry."}
+      - {text: "Writes must never be retried", correct: false, why: "It relies on retries."}
+  - question: A booking spans payments, seats and email in three services. How do you undo a failure halfway?
+    options:
+      - {text: "A saga with compensating actions (refund, release the seat)", correct: true, why: "Each service commits locally; failures run the compensations."}
+      - {text: "One database transaction across the three", correct: false, why: "Separate services don't share a transaction."}
+      - {text: "Ignore it", correct: false, why: "You'd charge people for seats they don't get."}
+related: [consistency, sql-vs-nosql, idempotency]

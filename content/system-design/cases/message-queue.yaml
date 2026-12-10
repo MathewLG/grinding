@@ -1,0 +1,185 @@
+id: message-queue
+title: Distributed message queue
+level: advanced
+order: 19
+summary: >-
+  Build the partitioned, replicated log that other systems publish events to and consume from: durable, ordered per
+  partition, fast to append, and able to lose a broker without losing acknowledged messages.
+concepts: [event-streams, replication, consistency, sharding, idempotency, estimation]
+
+requirements:
+  functional:
+    - Producers append messages to a topic; topics have many partitions.
+    - Consumer groups read partitions by offset and commit their progress.
+    - Messages are retained for a configurable time (7 days by default).
+  non_functional:
+    - Millions of messages per second across the cluster.
+    - An acknowledged message survives any single broker failure.
+    - Order is guaranteed within a partition.
+  out_of_scope:
+    - Per-message priorities and delayed delivery.
+    - Cross-data-center replication (a follow-up).
+  why: >-
+    Throughput comes from sequential disk writes and batching; durability comes from replicating each partition to
+    several brokers before acknowledging; scale comes from spreading partitions across brokers.
+
+estimation:
+  inputs:
+    msgs_per_s: {value: 2000000, label: "Messages per second", min: 1000, max: 50000000}
+    msg_bytes: {value: 1000, label: "Average message size in bytes", min: 100, max: 100000}
+    replication: {value: 3, label: "Replicas per partition", min: 1, max: 5}
+    retention_days: {value: 7, label: "Retention in days", min: 1, max: 365}
+    broker_disk: {value: 20000000000000, label: "Disk per broker in bytes", min: 1000000000000, max: 200000000000000}
+    broker_write: {value: 300000000, label: "Disk write bytes per second per broker", min: 50000000, max: 3000000000}
+  outputs:
+    - {id: ingest, label: "Ingest bandwidth", formula: "msgs_per_s * msg_bytes", unit: bytes_per_s, stated: 2000000000}
+    - {id: stored, label: "Stored bytes with replicas", formula: "ingest * replication * retention_days * 86400", unit: bytes,
+       stated: 3600000000000000}
+    - {id: brokers_disk, label: "Brokers for disk", formula: "ceil(stored / broker_disk)", unit: count, stated: 180}
+    - {id: brokers_write, label: "Brokers for write throughput", formula: "ceil(ingest * replication / broker_write)", unit: count, stated: 20,
+       note: "Retention, not throughput, sets the cluster size here: shorter retention or tiered storage would shrink it."}
+
+api:
+  - method: produce
+    path: produce(topic, key, value, acks=all)
+    response: '{"partition": 7, "offset": 991204}'
+    notes: The key picks the partition (hash of key mod partitions). acks=all waits for all in-sync replicas.
+  - method: fetch
+    path: fetch(topic, partition, offset, max_bytes)
+    response: 'a batch of messages starting at offset'
+  - method: commit
+    path: commit(group, topic, partition, offset)
+    response: 'ok'
+    notes: Stored in an internal compacted topic, so offsets are replicated like everything else.
+
+data_model:
+  entities:
+    - name: partition log (per broker, on disk)
+      key: "(topic, partition, offset)"
+      fields:
+        - [segment files, "append-only, ~1 GB each", "old segments are deleted whole when retention passes"]
+        - [offset index, "sparse", "maps offsets to file positions for fast fetches"]
+    - name: cluster metadata
+      key: "(topic, partition)"
+      fields:
+        - [leader, broker_id, ""]
+        - [isr, "list of brokers", "in-sync replicas allowed to become leader"]
+  why: >-
+    Appending to a file and reading it sequentially is the fastest thing a disk does, and the OS page cache serves
+    recent reads from memory. Metadata about leaders and replicas is small and must be strongly consistent, so it lives
+    in a consensus-backed controller.
+
+components:
+  - {id: producers, type: service, at: [0, 0], label: "Producers"}
+  - {id: consumers, type: service, at: [0, 2], label: "Consumer groups"}
+  - {id: b1, type: queue, at: [2, 1], label: "Broker 1 (leader)"}
+  - {id: b2, type: queue, at: [2, 0], label: "Broker 2"}
+  - {id: b3, type: queue, at: [2, 2], label: "Broker 3"}
+  - {id: controller, type: kv_store, at: [3, 1], label: "Controller"}
+  - {id: client_lb, type: service, at: [1, 1], label: "Client library"}
+
+edges:
+  - [producers, client_lb]
+  - [consumers, client_lb]
+  - [client_lb, b1]
+  - [client_lb, b2]
+  - [client_lb, b3]
+  - [b1, b2]
+  - [b1, b3]
+  - [b1, controller]
+
+stages:
+  - add: [producers, consumers, client_lb, b1]
+    title: One broker, one log per partition
+    say: >-
+      A single broker appends messages to per-partition files and serves fetches by offset. Fast, simple, and one disk
+      failure away from losing everything.
+  - add: [b2, b3, controller]
+    title: Replicate partitions, elect leaders
+    trigger: "A broker's disk died and took three days of events with it."
+    say: >-
+      Each partition has a leader and two followers on other brokers. Followers fetch from the leader like consumers do.
+      With acks=all, the leader acknowledges a write only once every in-sync replica has it. A controller (backed by a
+      consensus group) tracks leaders and in-sync replicas and promotes a follower when a leader dies.
+
+flows:
+  - id: produce
+    title: Produce with acks=all
+    steps:
+      - {from: producers, to: client_lb, ms: 0, say: "The client library batches messages for 5 ms and hashes key 'user:42' to partition 7."}
+      - {from: client_lb, to: b1, ms: 1, say: "It sends the batch to partition 7's leader, broker 1, which appends it to the log."}
+      - {from: b1, to: b2, ms: 2, say: "Broker 2, a follower, fetches the new batch and appends it."}
+      - {from: b1, to: b3, ms: 2, say: "Broker 3, the other follower, fetches and appends it too."}
+      - {from: client_lb, to: producers, ms: 1, say: "All in-sync replicas have it: acknowledged with offset 991204."}
+  - id: consume
+    title: Consume and commit
+    steps:
+      - {from: consumers, to: client_lb, ms: 0, say: "A consumer in group 'billing' owns partition 7 and asks for messages after offset 991100."}
+      - {from: client_lb, to: b1, ms: 1, say: "Fetch from the leader; recent data comes straight from memory (page cache)."}
+      - {from: client_lb, to: consumers, ms: 1, say: "A batch of 100 messages."}
+      - {from: client_lb, to: b1, ms: 2, say: "After processing, commit offset 991200 for group 'billing'."}
+
+deep_dives:
+  - title: Why it's fast
+    body: >-
+      Sequential appends, batching on the producer, compression of whole batches, and sending file data to the network
+      without copying it through the application (zero-copy). Consumers reading recent data hit the OS page cache.
+  - title: Durability settings
+    body: >-
+      acks=1 acknowledges once the leader has it: faster, but a leader crash before replication loses the write.
+      acks=all with a minimum of 2 in-sync replicas survives one broker failure. Followers that fall behind drop out of
+      the in-sync set, so they can never be elected with missing data unless you allow "unclean" elections, which
+      trade data loss for availability.
+  - title: Exactly-once processing
+    body: >-
+      Producers get ids and sequence numbers so brokers drop retried duplicates. Consumers that write results back to
+      the queue can commit offsets and outputs in one transaction. Otherwise, consumers make their side effects
+      idempotent.
+
+failures:
+  - kill: [b1]
+    title: The leader broker for partition 7 dies
+    say: >-
+      The controller notices missed heartbeats and promotes an in-sync follower (broker 2) to leader within seconds.
+      Clients refresh metadata and continue. With acks=all nothing acknowledged is lost; unacknowledged sends are retried
+      by producers.
+  - kill: [controller]
+    title: The controller is unavailable
+    say: >-
+      Existing leaders keep serving reads and writes. Only changes that need the controller wait: electing new leaders,
+      creating topics. The controller is itself a replicated group, so a new one is elected quickly.
+
+follow_ups:
+  - q: How many partitions should a topic have?
+    a: >-
+      Enough for the consumer parallelism you'll need (each partition is read by one consumer per group) and the
+      throughput per partition, but not thousands per broker, since each costs file handles, memory and failover time.
+  - q: How would you keep data for years cheaply?
+    a: >-
+      Tiered storage: keep recent segments on broker disks and move older segments to object storage, fetching them
+      on demand when a consumer reads old offsets.
+
+rubric:
+  - Designs the log as append-only partitioned segments with offsets.
+  - Replicates partitions with leaders, followers and in-sync replicas.
+  - Explains acks settings and their durability trade-off.
+  - Uses a consensus-backed controller for metadata and leader election.
+  - Sizes the cluster by both retention and throughput.
+  - Explains ordering per partition and consumer group parallelism.
+
+quiz:
+  - question: With acks=all and min in-sync replicas 2, what happens if the leader dies right after acknowledging?
+    options:
+      - {text: "Nothing is lost; another in-sync replica had the write and becomes leader", correct: true, why: "Acknowledgment waited for the replicas."}
+      - {text: "The last write is lost", correct: false, why: "That's the risk with acks=1."}
+      - {text: "The partition is gone", correct: false, why: "Replicas survive."}
+  - question: What makes appends so fast?
+    options:
+      - {text: "Sequential writes, batching and the OS page cache", correct: true, why: "Disks and networks love big sequential transfers."}
+      - {text: "Storing everything in RAM only", correct: false, why: "It's on disk; the page cache helps reads."}
+      - {text: "Skipping replication", correct: false, why: "Replication still happens."}
+  - question: In the estimate, what sets the number of brokers?
+    options:
+      - {text: "Disk for 7 days of replicated data", correct: true, why: "180 brokers for disk vs 20 for write throughput."}
+      - {text: "Write throughput", correct: false, why: "That needs far fewer."}
+      - {text: "The number of consumers", correct: false, why: "Consumers don't drive broker count here."}

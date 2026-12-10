@@ -1,0 +1,61 @@
+id: geospatial
+title: Geospatial indexing
+area: storage
+order: 2
+summary: Geohashes, grids and quadtrees turn "what's near this point?" into a few key lookups instead of a scan of every location.
+why: >-
+  "Find drivers within 2 km" or "restaurants near me" can't compute the distance to millions of points on every
+  request. A spatial index groups nearby points under shared keys, so a search only looks at a handful of cells.
+how: |
+  **Geohash.** Split the world into a grid recursively, alternating longitude and latitude bits, and write the cell
+  as a short string. Points in the same cell share a prefix: a 6-character geohash is a cell about 1.2 km × 0.6 km.
+  A nearby search looks up the point's cell **and its 8 neighbors** (a point near an edge has neighbors just across
+  it), then filters by exact distance. Cells are plain strings, so any key-value store or B-tree index works.
+
+  **Quadtree.** Start with one square; when it holds more than K points, split it into four. Dense cities get small
+  cells and empty oceans stay as one big cell, so each leaf holds a similar number of points. Usually kept in memory
+  and rebuilt or updated as points move.
+
+  **Fixed grid / S2-style cells.** Cover the sphere with a hierarchy of cells with ids; a search region becomes a
+  small set of cell id ranges.
+
+  **Moving points.** For drivers who report every few seconds, keep the index in memory keyed by cell: update means
+  remove from the old cell, add to the new one. Durable storage of every position isn't needed for matching.
+tradeoffs:
+  use_when:
+    - Queries are "near this point" or "inside this box" over many locations.
+    - Points are dense in some areas and sparse in others (quadtree).
+  avoid_when:
+    - There are only a few thousand points; a scan is fine.
+  alternatives:
+    - {name: "Database spatial index", note: "R-trees in relational databases; great for static places at moderate scale."}
+    - {name: "Lat/long range on two indexes", note: "Works poorly: each index alone matches a whole band of the globe."}
+anchors:
+  - Ride-hailing apps keep drivers' latest positions in memory, bucketed by cell.
+  - Store finders index static locations with geohash prefixes in an ordinary database.
+questions:
+  - q: "Why search the 8 neighboring geohash cells too?"
+    a: "A point near the edge of its cell can be closer to points across the boundary than to most points in its own cell. Checking neighbors catches them; then filter by real distance."
+  - q: "When would you pick a quadtree over geohash?"
+    a: "When density varies a lot. A quadtree splits only where points are, so a downtown cell and a rural cell hold similar numbers of points and searches do similar work."
+pitfalls:
+  - Searching only the point's own cell and missing close points across the border.
+  - Picking a cell size too small for the search radius, forcing many cells to be read.
+  - Writing every position update of moving objects to durable storage when only the latest matters.
+quiz:
+  - question: Two points share a 6-character geohash prefix. What does that tell you?
+    options:
+      - {text: "They're in the same cell of about a kilometer", correct: true, why: "Shared prefixes mean the same grid cell."}
+      - {text: "They're exactly 6 km apart", correct: false, why: "Prefix length sets cell size, not distance."}
+      - {text: "Nothing", correct: false, why: "It's the whole point of geohashes."}
+  - question: A rider stands on a cell boundary. Which cells do you search?
+    options:
+      - {text: "Their cell and its 8 neighbors", correct: true, why: "Close drivers may be just across the boundary."}
+      - {text: "Only their cell", correct: false, why: "You'd miss nearby drivers next door."}
+      - {text: "Every cell in the city", correct: false, why: "That's a scan."}
+  - question: Why does a quadtree suit uneven density?
+    options:
+      - {text: "It splits busy areas into smaller cells, so each leaf holds a similar number of points", correct: true, why: "Search work stays even."}
+      - {text: "It uses less memory than any grid", correct: false, why: "Not necessarily; balance is the benefit."}
+      - {text: "It never needs updating", correct: false, why: "Moving points require updates."}
+related: [indexing, sharding]

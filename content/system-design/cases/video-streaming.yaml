@@ -1,0 +1,193 @@
+id: video-streaming
+title: Video streaming
+level: advanced
+order: 13
+summary: >-
+  Let creators upload videos and millions of viewers watch them smoothly on any connection. The work splits into a
+  heavy offline pipeline (transcoding into many sizes) and a read path that is almost entirely CDN.
+concepts: [object-storage, cdn, message-queues, estimation, sql-vs-nosql, caching]
+
+requirements:
+  functional:
+    - Creators upload videos (up to a few GB).
+    - Viewers watch with quality that adapts to their bandwidth, and can seek.
+    - Video pages show title, description and view count.
+  non_functional:
+    - Playback starts in under 2 seconds and rarely stalls.
+    - Uploads survive flaky connections.
+    - Storage and bandwidth costs dominate; design for them.
+  out_of_scope:
+    - Recommendations, comments and live streaming.
+  why: >-
+    A video is written once, transcoded once, and watched up to billions of times. So spend heavily on the upload
+    pipeline to make the cheapest possible bytes, then serve them from caches close to viewers.
+
+estimation:
+  inputs:
+    uploads_per_day: {value: 500000, label: "Videos uploaded per day", min: 1000, max: 10000000}
+    upload_bytes: {value: 300000000, label: "Average original size in bytes", min: 10000000, max: 5000000000}
+    renditions_factor: {value: 1.5, label: "Stored size of all renditions vs the original", min: 0.5, max: 5}
+    views_per_day: {value: 5000000000, label: "Views per day", min: 1000000, max: 20000000000}
+    view_minutes: {value: 6, label: "Minutes watched per view", min: 1, max: 60}
+    bitrate: {value: 375000, label: "Average delivered bytes per second (3 Mbit/s)", min: 50000, max: 3000000}
+  outputs:
+    - {id: storage_day, label: "New storage per day", formula: "uploads_per_day * upload_bytes * (1 + renditions_factor)", unit: bytes,
+       stated: 380000000000000, note: "About 380 TB a day; object storage with colder tiers for old, rarely watched videos."}
+    - {id: egress, label: "Average delivery bandwidth", formula: "views_per_day * view_minutes * 60 * bitrate / 86400", unit: bytes_per_s,
+       stated: 7800000000000, note: "Terabytes per second: only a CDN (and caches inside internet providers) can serve that."}
+
+api:
+  - method: POST
+    path: /api/uploads
+    request: '{"filename": "trip.mp4", "size": 2147483648}'
+    response: '201 {"upload_id": "up_1", "part_urls": ["https://...part1", ...]}'
+    notes: Multipart upload straight to object storage; each part can be retried alone.
+  - method: POST
+    path: /api/uploads/{id}/complete
+    response: '202 {"video_id": "v_99", "status": "processing"}'
+  - method: GET
+    path: /api/videos/{id}
+    response: '200 {"title": "...", "manifest": "https://cdn.../v_99/master.m3u8", "views": 1032}'
+    notes: The player fetches the manifest and then segments directly from the CDN.
+
+data_model:
+  entities:
+    - name: videos
+      key: video_id
+      fields:
+        - [video_id, id, ""]
+        - [owner_id, id, ""]
+        - [title, text, ""]
+        - [status, enum, "uploading, processing, ready, failed"]
+        - [manifest_key, string, "object key of the master playlist"]
+    - name: segments (object storage)
+      key: "video_id/rendition/segment_number"
+      fields:
+        - [bytes, "2-6 s of video", "immutable, cacheable forever"]
+  why: >-
+    Metadata is small and relational (owners, status); video bytes are huge, immutable and served by key. Splitting
+    each rendition into short segments lets players switch quality between segments and lets CDNs cache them.
+
+components:
+  - {id: creator, type: client, at: [0, 0], label: "Creator"}
+  - {id: viewer, type: client, at: [0, 2], label: "Viewer"}
+  - {id: api, type: service, at: [1, 1], label: "Video API"}
+  - {id: db, type: database, at: [2, 1], label: "Metadata"}
+  - {id: raw, type: blob_store, at: [1, 0], label: "Original uploads"}
+  - {id: queue, type: queue, at: [3, 0], label: "Transcode jobs"}
+  - {id: transcoders, type: worker, at: [2, 0], label: "Transcoders"}
+  - {id: segments, type: blob_store, at: [3, 1], label: "Segments"}
+  - {id: cdn, type: cdn, at: [1, 2]}
+
+edges:
+  - [creator, raw]
+  - [creator, api]
+  - [api, db]
+  - [api, queue]
+  - [queue, transcoders]
+  - [transcoders, raw]
+  - [transcoders, segments]
+  - [transcoders, db]
+  - [viewer, api]
+  - [viewer, cdn]
+  - [cdn, segments]
+
+stages:
+  - add: [creator, viewer, api, db, raw]
+    title: Upload and play the original file
+    say: >-
+      Store the uploaded file and stream it as is. It plays on fast connections, but a 4K file stalls on a phone and
+      many devices can't decode its format.
+  - add: [queue, transcoders, segments]
+    title: Transcode into renditions and segments
+    trigger: "40% of mobile viewers gave up before playback started on large originals."
+    say: >-
+      After upload, a job queue feeds transcoders that produce several renditions (240p to 4K, several codecs), each
+      cut into short segments with a manifest. Players pick a rendition per segment based on measured bandwidth
+      (adaptive bitrate), so playback starts low and climbs.
+  - add: [cdn]
+    title: Deliver from the edge
+    trigger: "Delivery bandwidth reached terabytes per second; origin storage can't serve it."
+    say: >-
+      Segments are immutable, so CDNs cache them indefinitely. Popular videos are served almost entirely from edges
+      near viewers; the long tail is fetched from object storage on first view in each region.
+
+flows:
+  - id: upload
+    title: Upload and process
+    steps:
+      - {from: creator, to: api, ms: 50, say: "Start an upload: the API returns pre-signed URLs for each part."}
+      - {from: creator, to: raw, ms: 60000, say: "Parts upload in parallel straight to object storage; a failed part is retried alone."}
+      - {from: creator, to: api, ms: 50, say: "Complete the upload. Status becomes 'processing'."}
+      - {from: api, to: queue, ms: 5, say: "Enqueue a transcode job, split into chunks so many workers share one video."}
+      - {from: queue, to: transcoders, ms: 100, async: true, say: "Transcoders pick up chunks."}
+      - {from: transcoders, to: raw, ms: 500, async: true, say: "Each reads its chunk of the original."}
+      - {from: transcoders, to: segments, ms: 120000, async: true, say: "They write every rendition's segments and the manifests."}
+      - {from: transcoders, to: db, ms: 5, async: true, say: "When all chunks are done, mark the video ready."}
+  - id: watch
+    title: Watch a video
+    steps:
+      - {from: viewer, to: api, ms: 80, say: "Open the page: metadata and the manifest URL."}
+      - {from: viewer, to: cdn, ms: 20, say: "Fetch the manifest and the first low-quality segment from the nearest edge."}
+      - {from: cdn, to: segments, ms: 100, say: "On a regional miss the edge fetches from storage once and keeps it."}
+      - {from: viewer, to: cdn, ms: 20, say: "As bandwidth measurements come in, the player requests higher-quality segments."}
+
+deep_dives:
+  - title: Parallel transcoding
+    body: >-
+      Transcoding a long 4K video on one machine takes hours. Split the original at keyframes into chunks, transcode
+      chunks in parallel on many workers, then stitch manifests. A coordinator tracks chunk status so a failed chunk is
+      retried alone.
+  - title: Cost control
+    body: >-
+      Most views go to a small share of videos. Transcode the long tail into fewer renditions at first and add more if a
+      video gets popular; move old, rarely watched originals to cold storage; and place CDN caches inside internet
+      providers' networks to cut transit costs.
+
+failures:
+  - kill: [transcoders]
+    title: Transcoders fall behind after a spike
+    say: >-
+      New uploads stay in 'processing' longer; already-ready videos play normally. Jobs wait in the queue; autoscale
+      workers and prioritize short videos and creators with large audiences.
+  - kill: [cdn]
+    title: A CDN region fails
+    say: >-
+      DNS or anycast moves viewers to the next-nearest edge, which has a colder cache: more origin fetches and higher
+      start times for a while. Origin storage must be able to absorb that burst.
+
+follow_ups:
+  - q: How would you add live streaming?
+    a: >-
+      The broadcaster sends a stream to an ingest server that transcodes in real time into short segments, appended to a
+      rolling manifest. Viewers fetch segments from the CDN a few seconds behind live; lower latency needs smaller
+      segments or a different protocol.
+  - q: How do you count views at this scale?
+    a: >-
+      Players send view events to a stream; aggregate counts per video per minute and update the displayed count
+      periodically. Exactness isn't needed in real time.
+
+rubric:
+  - Separates the upload/transcode pipeline from the playback path.
+  - Uses multipart uploads directly to object storage.
+  - Explains renditions, segments and adaptive bitrate.
+  - Puts delivery on a CDN and estimates egress bandwidth.
+  - Parallelizes transcoding by chunks.
+  - Considers cost (cold storage, fewer renditions for the long tail).
+
+quiz:
+  - question: Why cut videos into short segments?
+    options:
+      - {text: "Players can switch quality between segments, and CDNs cache small immutable files", correct: true, why: "Both adaptive bitrate and caching depend on it."}
+      - {text: "To save storage", correct: false, why: "Segmenting doesn't reduce size."}
+      - {text: "Because databases store small files", correct: false, why: "Segments live in object storage."}
+  - question: What dominates the cost at scale?
+    options:
+      - {text: "Delivery bandwidth and storage", correct: true, why: "Terabytes per second of egress and hundreds of TB a day of storage."}
+      - {text: "Metadata queries", correct: false, why: "Tiny by comparison."}
+      - {text: "The API servers", correct: false, why: "They handle small requests."}
+  - question: Transcoders are overloaded. What do viewers of existing videos notice?
+    options:
+      - {text: "Nothing; ready videos are served from the CDN", correct: true, why: "Playback doesn't touch transcoders."}
+      - {text: "Playback stalls", correct: false, why: "Playback is independent of the pipeline."}
+      - {text: "Lower quality", correct: false, why: "Renditions already exist."}

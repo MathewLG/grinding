@@ -1,0 +1,176 @@
+id: ticket-booking
+title: Ticket booking
+level: advanced
+order: 17
+summary: >-
+  Sell seats for concerts and events where a popular show sells out in minutes. Every seat must be sold once, users
+  hold seats while they pay, and the system must survive a million people arriving at the same second.
+concepts: [transactions, idempotency, rate-limiting, caching, message-queues, consistency]
+
+requirements:
+  functional:
+    - Browse events and see a seat map with availability.
+    - Select seats, hold them for 10 minutes while paying, then confirm.
+    - Holds that aren't paid expire and the seats return to sale.
+  non_functional:
+    - A seat is never sold twice.
+    - Fair and stable when demand is 100× the seats; the site stays up.
+    - Seat maps can be a few seconds stale; the booking itself must be exact.
+  out_of_scope:
+    - Resale marketplace, dynamic pricing.
+  why: >-
+    The data is tiny (a stadium has 60,000 seats), but contention is extreme: many buyers want the same seats at the
+    same moment. Correctness comes from atomic holds; survival comes from admitting buyers at a controlled rate.
+
+estimation:
+  inputs:
+    seats: {value: 60000, label: "Seats in the venue", min: 100, max: 200000}
+    fans: {value: 2000000, label: "Fans arriving at on-sale time", min: 1000, max: 20000000}
+    admit_per_s: {value: 2000, label: "Buyers admitted per second", min: 10, max: 50000}
+    seat_requests: {value: 3, label: "Hold attempts per admitted buyer", min: 1, max: 20}
+  outputs:
+    - {id: ratio, label: "Fans per seat", formula: "fans / seats", unit: count, stated: 33}
+    - {id: hold_qps, label: "Hold attempts per second (admitted)", formula: "admit_per_s * seat_requests", unit: qps, stated: 6000,
+       note: "Easy for one well-indexed database, as long as the queue keeps the other 2 million out."}
+    - {id: queue_minutes, label: "Minutes to admit everyone", formula: "fans / admit_per_s / 60", unit: count, stated: 17,
+       note: "Most of the queue will see 'sold out' long before; tell them early."}
+
+api:
+  - method: POST
+    path: /api/events/{id}/queue
+    response: '200 {"queue_token": "qt_...", "position": 48211}'
+    notes: The waiting room. The token becomes valid for booking when the buyer's turn comes.
+  - method: POST
+    path: /api/holds
+    request: '{"event_id": "e_1", "seat_ids": ["A-12", "A-13"], "queue_token": "qt_...", "idempotency_key": "k1"}'
+    response: '201 {"hold_id": "h_9", "expires_at": "..."}  or  409 {"unavailable": ["A-13"]}'
+  - method: POST
+    path: /api/holds/{id}/confirm
+    request: '{"payment_id": "pay_5"}'
+    response: '200 {"order_id": "o_3"}'
+
+data_model:
+  entities:
+    - name: seats
+      key: "(event_id, seat_id)"
+      fields:
+        - [status, enum, "available, held, sold"]
+        - [hold_id, id, "set while held"]
+        - [hold_expires_at, timestamp, "a held seat past this time counts as available"]
+        - [version, int, "for optimistic updates"]
+    - name: orders
+      key: order_id
+      fields:
+        - [hold_id, id, "unique: one order per hold"]
+        - [payment_id, id, ""]
+  why: >-
+    One row per seat makes "hold these seats" a conditional update on a few rows inside one transaction. Expiry is a
+    timestamp check, so an abandoned hold frees itself without a background job racing the buyer.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: cdn, type: cdn, at: [1, 0]}
+  - {id: waiting, type: rate_limiter, at: [1, 1], label: "Waiting room"}
+  - {id: api, type: service, at: [2, 1], label: "Booking API"}
+  - {id: db, type: database, at: [3, 1], label: "Seats & orders"}
+  - {id: map_cache, type: cache, at: [2, 0], label: "Seat map cache"}
+  - {id: payments, type: service, at: [3, 2], label: "Payments"}
+
+edges:
+  - [client, cdn]
+  - [client, waiting]
+  - [waiting, api]
+  - [api, db]
+  - [api, map_cache]
+  - [map_cache, db]
+  - [api, payments]
+
+stages:
+  - add: [client, api, db, payments]
+    title: Read availability, then write
+    say: >-
+      The API reads which seats are free and writes the booking. Under load, two buyers read "A-12 free" at the same
+      moment and both book it.
+  - add: [map_cache]
+    title: Atomic holds and a cached seat map
+    trigger: "A sold-out show produced 140 double-sold seats and every seat-map load hit the database."
+    say: >-
+      Holding becomes one conditional update ("set held where status is available or the hold expired"); if any seat
+      fails, the whole transaction rolls back and the buyer picks again. The seat map is served from a cache refreshed
+      every couple of seconds; it's a hint, and the hold is the truth.
+  - add: [waiting, cdn]
+    title: A waiting room in front
+    trigger: "Two million fans arrived in one minute; the API fell over and nobody could buy."
+    say: >-
+      Fans join a queue and get a position; tokens are released at a rate the booking system can handle. Static pages
+      and the queue status are served from the CDN, so the crowd mostly hits the edge.
+
+flows:
+  - id: book
+    title: Hold and buy two seats
+    steps:
+      - {from: client, to: waiting, ms: 40, say: "The fan's turn comes; the waiting room validates their token."}
+      - {from: waiting, to: api, ms: 2, say: "Admitted requests reach the booking API."}
+      - {from: api, to: map_cache, ms: 1, say: "Show the seat map from the cache (a couple of seconds old)."}
+      - {from: api, to: db, ms: 8, say: "Hold A-12 and A-13 in one transaction: both rows must be available (or expired). Both succeed."}
+      - {from: api, to: payments, ms: 900, say: "The fan pays within the 10-minute hold, using the hold id as the idempotency key."}
+      - {from: api, to: db, ms: 8, say: "Confirm: mark seats sold and create the order, only if the hold is still ours and unexpired."}
+
+deep_dives:
+  - title: Contention on hot seats
+    body: >-
+      Everyone wants the front rows. With optimistic updates most attempts on those rows fail and retry, which is fine
+      because each failure is a cheap, fast answer ("taken, pick another"). Offering "best available" (the server picks
+      seats) spreads load better than letting everyone click the same seats.
+  - title: Payment and hold expiry races
+    body: >-
+      A payment can succeed just as the hold expires and someone else grabs the seat. Confirm with a condition on the
+      hold, and if it fails after payment succeeded, refund automatically. Extending a hold while payment is in flight
+      makes this rare.
+
+failures:
+  - kill: [payments]
+    title: The payment provider is slow
+    say: >-
+      Holds tick down while payments hang. Extend holds for in-flight payments, show progress, and refund any payment
+      that completes after its hold was lost. Seats are never sold twice because confirmation is conditional.
+  - kill: [map_cache]
+    title: The seat-map cache is down
+    say: >-
+      Seat maps fall back to the database or show "best available" only, to protect the database. Holds still work,
+      because they never relied on the cache.
+
+follow_ups:
+  - q: How do you stop bots from buying everything?
+    a: >-
+      Verify humans before the waiting room, limit tickets per account and payment card, and randomize queue order for
+      everyone who arrived before the on-sale time.
+  - q: Why not a distributed lock per seat?
+    a: >-
+      A conditional update in the database already gives exclusivity without another system whose failures (an expired
+      lock while still working) create their own double-booking bugs.
+
+rubric:
+  - Identifies contention, not data size, as the core problem.
+  - Makes holds atomic (conditional update or constraint) across all selected seats.
+  - Expires holds by timestamp and handles the payment/expiry race.
+  - Adds a waiting room that admits buyers at a sustainable rate.
+  - Treats the seat map as a cached hint and the hold as the truth.
+  - Uses idempotency keys for holds and payments.
+
+quiz:
+  - question: Two fans click A-12 at the same moment. What guarantees only one gets it?
+    options:
+      - {text: "The hold is a conditional update that succeeds only if the seat is still available", correct: true, why: "Exactly one update can match."}
+      - {text: "The seat map cache", correct: false, why: "The cache is only a hint."}
+      - {text: "The waiting room", correct: false, why: "It limits volume, not individual races."}
+  - question: Why a waiting room instead of more servers?
+    options:
+      - {text: "Demand is 30× the seats; admitting at a steady rate keeps the system stable and fair", correct: true, why: "More servers can't sell more seats."}
+      - {text: "Servers can't be added quickly", correct: false, why: "Even with infinite servers, the database rows are the contention point."}
+      - {text: "To slow down sales on purpose", correct: false, why: "It's about stability and fairness."}
+  - question: A hold expires while the payment is still processing, and another fan takes the seat. Then the payment succeeds. What should happen?
+    options:
+      - {text: "The conditional confirm fails and the payment is refunded automatically", correct: true, why: "The seat stays with the fan who holds it."}
+      - {text: "Both fans get the seat", correct: false, why: "That's a double sale."}
+      - {text: "The second fan's hold is cancelled", correct: false, why: "Their hold is valid."}

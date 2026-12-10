@@ -1,0 +1,178 @@
+id: proximity-search
+title: Proximity search
+level: advanced
+order: 16
+summary: >-
+  Find restaurants, shops or places near a user, filtered and sorted by distance and rating. Places change rarely and
+  searches are frequent, so the design is a read-optimized spatial index with heavy caching.
+concepts: [geospatial, caching, replication, indexing, sql-vs-nosql, estimation]
+
+requirements:
+  functional:
+    - Search places within a radius (500 m to 20 km) of a point, optionally by category.
+    - Show place details, photos and reviews.
+    - Business owners add or edit places; changes appear by the next day.
+  non_functional:
+    - Search in under 200 ms.
+    - Very read-heavy; high availability.
+  out_of_scope:
+    - Turn-by-turn directions.
+    - Writing reviews.
+  why: >-
+    Places are almost static and searches vastly outnumber edits, so precompute a spatial index, replicate it widely
+    and cache popular areas. Unlike ride sharing, nothing moves.
+
+estimation:
+  inputs:
+    places: {value: 200000000, label: "Places", min: 100000, max: 1000000000}
+    dau: {value: 100000000, label: "Daily active users", min: 100000, max: 1000000000}
+    searches_per_user: {value: 5, label: "Searches per user per day", min: 1, max: 50}
+    index_bytes: {value: 64, label: "Index bytes per place (id, cell, lat, lng)", min: 16, max: 256}
+  outputs:
+    - {id: search_qps, label: "Searches per second", formula: "dau * searches_per_user / 86400", unit: qps, stated: 5800}
+    - {id: peak_qps, label: "Peak searches per second", formula: "search_qps * 3", unit: qps, stated: 17000}
+    - {id: index_size, label: "Spatial index size", formula: "places * index_bytes", unit: bytes, stated: 13000000000,
+       note: "About 13 GB: the whole index fits in memory on each search server."}
+
+api:
+  - method: GET
+    path: /api/search?lat=40.41&lng=-3.70&radius=2000&category=cafe&cursor=...
+    response: '200 {"places": [{"id": "pl_1", "name": "...", "distance_m": 140, "rating": 4.6}], "next_cursor": "..."}'
+  - method: GET
+    path: /api/places/{id}
+    response: '200 {"name": "...", "hours": "...", "photos": [...]}'
+  - method: PUT
+    path: /api/places/{id}
+    request: '{"hours": "..."}'
+    response: '202'
+    notes: Edits are stored at once and reach the search index in the next rebuild.
+
+data_model:
+  entities:
+    - name: places
+      key: place_id
+      fields:
+        - [place_id, id, ""]
+        - [name, text, ""]
+        - [lat_lng, point, ""]
+        - [category, string, ""]
+        - [rating, float, "updated nightly from reviews"]
+    - name: geo_index (in memory, per search server)
+      key: geohash_6
+      fields:
+        - [cell, string, "~1 km cell"]
+        - [place_ids, list, "with lat/lng and category for filtering"]
+  why: >-
+    The source of truth is an ordinary database of places. Search servers hold a read-only geohash index built from
+    it, so searches never touch the database; details come from a cache in front of it.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: search, type: service, at: [2, 1], label: "Search servers"}
+  - {id: details, type: service, at: [2, 0], label: "Place details"}
+  - {id: cache, type: cache, at: [3, 0], label: "Details cache"}
+  - {id: db, type: database, at: [4, 0], label: "Places DB"}
+  - {id: builder, type: worker, at: [3, 2], label: "Index builder"}
+  - {id: snapshots, type: blob_store, at: [2, 2], label: "Index snapshots"}
+
+edges:
+  - [client, lb]
+  - [lb, search]
+  - [lb, details]
+  - [details, cache]
+  - [cache, db]
+  - [builder, db]
+  - [builder, snapshots]
+  - [snapshots, search]
+
+stages:
+  - add: [client, lb, details, db, search]
+    title: Query the database by bounding box
+    say: >-
+      Search runs "latitude between A and B and longitude between C and D" on the places table. Each index matches a
+      whole band around the world, so the database scans millions of rows per search.
+  - add: [builder, snapshots]
+    title: A geohash index in memory
+    trigger: "Searches took 1.5 seconds and the database CPU sat at 100%."
+    say: >-
+      A nightly job builds a geohash → places index from the database and writes a snapshot. Every search server loads
+      it into memory (13 GB), so a search reads 9 cells and filters by distance and category without any I/O.
+  - add: [cache]
+    title: Cache place details
+    trigger: "Opening a place hit the database 20,000 times a second, mostly for the same popular places."
+    say: >-
+      Details are read far more than they change, so cache them with a TTL of an hour and invalidate on edit.
+
+flows:
+  - id: search
+    title: Search nearby
+    steps:
+      - {from: client, to: lb, ms: 40, say: "Cafés within 2 km of the user."}
+      - {from: lb, to: search, ms: 1, say: "Any search server holds the full index."}
+      - {from: search, to: lb, ms: 5, say: "A 2 km radius needs a few cells at this precision: read them plus neighbors, filter by distance and category, sort."}
+      - {from: lb, to: client, ms: 40, say: "Results with distances; the map draws pins."}
+  - id: details
+    title: Open a place
+    steps:
+      - {from: client, to: lb, ms: 40, say: "Tap a result."}
+      - {from: lb, to: details, ms: 1, say: "The details service handles it."}
+      - {from: details, to: cache, ms: 1, say: "Popular places are in the cache."}
+      - {from: cache, to: db, ms: 5, say: "On a miss, read the database and fill the cache."}
+
+deep_dives:
+  - title: Choosing the cell size
+    body: >-
+      Cells should be about the size of a typical search radius. If they're much smaller, a 20 km search reads hundreds
+      of cells; much larger, and each cell holds too many places to filter. Keep several precisions (or a quadtree) and
+      pick by radius; in dense cities use smaller cells.
+  - title: Index freshness
+    body: >-
+      A nightly rebuild is fine for most edits. For urgent ones (a place closes permanently), apply a small overlay of
+      recent changes at query time, merged into results until the next build.
+
+failures:
+  - kill: [builder]
+    title: The nightly index build fails
+    say: >-
+      Search servers keep yesterday's snapshot; new places and edits show up a day late. Sanity-check every snapshot
+      before servers load it.
+  - kill: [db]
+    title: The places database is down
+    say: >-
+      Search keeps working from the in-memory index. Details work for cached places; uncached ones fail until the
+      database (or a replica) is back.
+
+follow_ups:
+  - q: How would you rank by distance and rating together?
+    a: >-
+      Fetch candidates from the cells, then score each with a formula mixing distance decay, rating and popularity, and
+      sort by score. Keep the formula on the search servers so it needs no extra lookups.
+  - q: How would you scale to many more searches?
+    a: >-
+      Add search servers: each holds the full index, so they scale linearly. Cache results for popular (cell, category)
+      pairs for a few minutes.
+
+rubric:
+  - Explains why two separate lat/lng indexes don't work.
+  - Uses geohash or a quadtree and searches neighboring cells.
+  - Notices the index fits in memory and replicates it to every search server.
+  - Rebuilds offline and accepts eventual freshness.
+  - Caches place details.
+
+quiz:
+  - question: Why do separate indexes on latitude and longitude perform poorly?
+    options:
+      - {text: "Each one matches a band around the whole planet", correct: true, why: "Intersecting two huge bands is expensive."}
+      - {text: "Databases can't index decimals", correct: false, why: "They can."}
+      - {text: "They don't; they're ideal", correct: false, why: "That's the trap."}
+  - question: The index is 13 GB. How do you serve 17,000 searches a second?
+    options:
+      - {text: "Load the full index on every search server and add servers as needed", correct: true, why: "Read-only and small enough to replicate."}
+      - {text: "Shard it across 1,000 servers", correct: false, why: "Unnecessary, and searches would cross shards."}
+      - {text: "Query the database with more replicas", correct: false, why: "Replicas don't fix the bad query."}
+  - question: The places database fails. Which still works?
+    options:
+      - {text: "Search, from the in-memory index", correct: true, why: "Search never reads the database."}
+      - {text: "Nothing", correct: false, why: "Search is independent."}
+      - {text: "Only edits", correct: false, why: "Edits need the database."}

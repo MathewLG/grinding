@@ -1,0 +1,62 @@
+id: event-streams
+title: Logs and event streams
+area: async
+order: 3
+summary: An append-only, partitioned log that many consumers read at their own pace by offset, and can replay.
+why: >-
+  A queue forgets a message once it's processed. Many systems need the opposite: keep events for days, let several
+  independent consumers read them, let a new consumer start from the beginning, and replay after a bug. A log does all
+  of that and is the backbone of most data pipelines.
+how: |
+  A **topic** is split into **partitions**; each partition is an ordered, append-only log on disk, replicated across
+  brokers. A producer picks the partition by key (all events for one user go to one partition, so they stay in order).
+
+  **Consumers** track an **offset** per partition: "I've processed up to event 8,412". Committing the offset after
+  processing gives at-least-once; a crash re-reads from the last commit. Different consumer groups keep separate
+  offsets, so analytics and billing read the same events independently.
+
+  **Consumer groups** spread partitions across their members: 12 partitions and 4 consumers means 3 each. More
+  consumers than partitions leaves some idle, so the partition count caps parallelism.
+
+  **Retention** keeps events for a time (days) or forever with **compaction** (keep the latest event per key).
+
+  **Backpressure.** If consumers fall behind, **lag** grows but producers aren't blocked; the log absorbs the burst.
+tradeoffs:
+  use_when:
+    - Several consumers need the same events, or you need replay.
+    - High-throughput ingestion (clicks, metrics, logs) that downstream systems process at their own pace.
+  avoid_when:
+    - "Per-message routing, priorities or delays: a job queue fits better."
+    - Low volume with one consumer; a simple queue is less to run.
+  alternatives:
+    - {name: "Job queue", note: "Per-message acknowledgment and redelivery; messages disappear once handled."}
+    - {name: "Database change capture", note: "Turn a database's commit log into a stream of row changes."}
+anchors:
+  - Click and view events flow through partitioned logs into real-time counters and nightly batch jobs.
+  - Services publish domain events to topics that other teams consume without coordination.
+questions:
+  - q: "Events for one account must be processed in order. How?"
+    a: "Use the account id as the partition key, so all its events land in one partition, which is ordered, and is read by one consumer in the group at a time."
+  - q: "A bug corrupted a day of computed totals. How does a log help?"
+    a: "Fix the bug, reset the consumer group's offsets to yesterday (or start a new group) and reprocess the retained events to recompute the totals."
+pitfalls:
+  - More consumers than partitions, expecting more throughput.
+  - Committing offsets before processing (events lost on a crash).
+  - Choosing a partition key with a few very hot values, which overloads one partition.
+quiz:
+  - question: A topic has 8 partitions. You run 12 consumers in one group. What happens?
+    options:
+      - {text: "8 consumers work and 4 sit idle", correct: true, why: "Each partition is read by one consumer in the group."}
+      - {text: "All 12 share the load", correct: false, why: "Partitions are the unit of parallelism."}
+      - {text: "Events are duplicated to all 12", correct: false, why: "That happens across groups, not within one."}
+  - question: How do you keep one user's events in order?
+    options:
+      - {text: "Partition by user id", correct: true, why: "One partition is one ordered log."}
+      - {text: "Use more partitions", correct: false, why: "Order holds only within a partition."}
+      - {text: "Commit offsets more often", correct: false, why: "Offsets don't affect order."}
+  - question: What makes replay possible?
+    options:
+      - {text: "Events are retained after being read, and consumers can move their offset back", correct: true, why: "The log keeps history."}
+      - {text: "Producers resend everything", correct: false, why: "They don't need to."}
+      - {text: "Consumers cache events", correct: false, why: "The log is the history."}
+related: [message-queues, pub-sub, idempotency]

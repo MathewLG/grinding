@@ -1,0 +1,186 @@
+id: ride-sharing
+title: Ride sharing
+level: advanced
+order: 15
+summary: >-
+  Match riders with nearby drivers in seconds, track drivers live on a map, and make sure a driver is never given two
+  rides at once. Millions of location updates a minute meet a matching step that must be both fast and exclusive.
+concepts: [geospatial, realtime, transactions, sharding, event-streams, estimation]
+
+requirements:
+  functional:
+    - Drivers send their location every few seconds while online.
+    - A rider requests a ride and is matched with a nearby available driver who accepts.
+    - Rider and driver see each other's position live during the trip.
+    - Fare estimate before the request.
+  non_functional:
+    - Matching in under about 10 seconds; location updates are cheap.
+    - A driver is offered one ride at a time and never double-booked.
+    - Works city by city; one city's outage shouldn't affect another.
+  out_of_scope:
+    - Payments (see the payment system), pricing models in depth, ratings.
+  why: >-
+    Locations change constantly and only the latest one matters, so they live in memory in a spatial index. Matching
+    reserves a scarce resource (a driver), so it needs an atomic claim.
+
+estimation:
+  inputs:
+    online_drivers: {value: 2000000, label: "Drivers online at peak", min: 1000, max: 20000000}
+    update_seconds: {value: 4, label: "Seconds between location updates", min: 1, max: 60}
+    rides_per_day: {value: 20000000, label: "Rides per day", min: 10000, max: 100000000}
+    loc_bytes: {value: 100, label: "Bytes per driver in the index", min: 32, max: 500}
+  outputs:
+    - {id: loc_qps, label: "Location updates per second", formula: "online_drivers / update_seconds", unit: qps, stated: 500000}
+    - {id: ride_qps, label: "Ride requests per second", formula: "rides_per_day / 86400", unit: qps, stated: 230}
+    - {id: index_memory, label: "Memory for current positions", formula: "online_drivers * loc_bytes", unit: bytes, stated: 200000000,
+       note: "Only 200 MB: the hard part is the update rate, not the size."}
+
+api:
+  - method: WS
+    path: "driver connection, upstream"
+    request: '{"type": "location", "lat": 40.41, "lng": -3.70, "ts": 1765400000}'
+    response: 'none'
+    notes: Fire and forget over the driver's open connection; a lost update is replaced 4 seconds later.
+  - method: POST
+    path: /api/rides
+    request: '{"pickup": {...}, "dropoff": {...}, "quote_id": "q_7"}'
+    response: '202 {"ride_id": "r_31", "status": "matching"}'
+  - method: WS
+    path: "driver connection, downstream"
+    request: '{"type": "offer", "ride_id": "r_31", "expires_in": 15}'
+    response: '{"type": "accept", "ride_id": "r_31"}'
+
+data_model:
+  entities:
+    - name: driver_locations (in memory)
+      key: "city/geo cell"
+      fields:
+        - [driver_id, id, ""]
+        - [lat_lng, point, "latest only"]
+        - [status, enum, "available, offered, on_trip"]
+    - name: rides
+      key: ride_id
+      fields:
+        - [rider_id, id, ""]
+        - [driver_id, id, "set once, atomically"]
+        - [status, enum, "matching, accepted, in_progress, completed, cancelled"]
+  why: >-
+    Positions are hot, small and disposable: an in-memory geospatial index partitioned by city. Rides are durable
+    records whose state transitions must be exclusive, so they live in a database with conditional updates.
+
+components:
+  - {id: driver, type: client, at: [0, 0], label: "Driver app"}
+  - {id: rider, type: client, at: [0, 2], label: "Rider app"}
+  - {id: gw, type: realtime_gateway, at: [1, 1]}
+  - {id: location, type: service, at: [2, 0], label: "Location service"}
+  - {id: geo, type: cache, at: [3, 0], label: "Geo index (per city)"}
+  - {id: matching, type: service, at: [2, 2], label: "Matching"}
+  - {id: rides, type: database, at: [3, 2], label: "Rides"}
+  - {id: stream, type: queue, at: [1, 0], label: "Location stream"}
+
+edges:
+  - [driver, gw]
+  - [rider, gw]
+  - [gw, location]
+  - [location, geo]
+  - [location, stream]
+  - [gw, matching]
+  - [matching, geo]
+  - [matching, rides]
+
+stages:
+  - add: [driver, rider, gw, location, rides, matching]
+    title: Store positions in the rides database
+    say: >-
+      Drivers post their position; matching queries the database for nearby available drivers. With 500,000 updates a
+      second, the database spends all its time rewriting rows nobody reads twice.
+  - add: [geo]
+    title: An in-memory geo index per city
+    trigger: "The database write rate maxed out at a fraction of the location updates."
+    say: >-
+      Keep only the latest position of each driver in memory, bucketed by geohash cell and partitioned by city. An
+      update moves the driver between cells; a nearby search reads the rider's cell and its neighbors.
+  - add: [stream]
+    title: Stream positions to everyone else
+    trigger: "Trip tracking, ETA models and analytics all wanted positions, and each hammered the location service."
+    say: >-
+      The location service also appends updates to a partitioned stream. Trip tracking pushes the assigned driver's
+      position to the rider, and analytics consume at their own pace.
+
+flows:
+  - id: match
+    title: Request and match a ride
+    steps:
+      - {from: rider, to: gw, ms: 40, say: "The rider requests a ride from a quoted price."}
+      - {from: gw, to: matching, ms: 2, say: "Matching creates ride r_31 with status 'matching'."}
+      - {from: matching, to: geo, ms: 2, say: "Find available drivers in the pickup cell and its neighbors; rank by estimated time to pickup."}
+      - {from: matching, to: rides, ms: 5, say: "Claim the best driver atomically: set them 'offered' only if they're still 'available'."}
+      - {from: matching, to: gw, ms: 2, say: "Send the offer to that driver, with 15 seconds to accept."}
+      - {from: gw, to: driver, ms: 40, say: "The driver taps accept."}
+      - {from: gw, to: matching, ms: 40, say: "Accept: set ride.driver and status 'accepted' (only if still 'matching'). If the offer expired, try the next driver."}
+      - {from: gw, to: rider, ms: 40, say: "The rider sees the driver and their live position."}
+  - id: location
+    title: A driver's location update
+    steps:
+      - {from: driver, to: gw, ms: 40, say: "Every 4 seconds the app sends its position over its open connection."}
+      - {from: gw, to: location, ms: 1, say: "The gateway forwards it to the location service for that city."}
+      - {from: location, to: geo, ms: 1, say: "Move the driver from their old cell to the new one if it changed."}
+      - {from: location, to: stream, ms: 1, async: true, say: "Append to the stream for trip tracking and analytics."}
+
+deep_dives:
+  - title: Never double-book a driver
+    body: >-
+      Two matchers (two riders nearby) can pick the same driver at the same time. The claim must be atomic: a
+      conditional update ("status = offered where driver = d and status = available") or a lock with a short lease on
+      the driver. The loser moves to its next candidate. Offers expire, releasing the driver if they don't answer.
+  - title: Partition by city
+    body: >-
+      Rides almost never cross cities, so cities are natural shards for the geo index, matching and even deployment
+      cells. A city's load fits a few machines, and an outage stays local. Big cities can be split further by region.
+
+failures:
+  - kill: [geo]
+    title: A city's geo index node fails
+    say: >-
+      Matching in that city stalls for a few seconds. A standby takes over and is refilled within one update interval
+      (4 seconds), because every online driver sends a fresh position anyway. No durable data was lost.
+  - kill: [gw]
+    title: A gateway server drops connections
+    say: >-
+      Drivers and riders on it reconnect to another gateway. Missed location updates don't matter; pending offers are
+      re-sent from the rides database state when the driver reconnects.
+
+follow_ups:
+  - q: How would you do surge pricing?
+    a: >-
+      Count open requests and available drivers per cell over the last few minutes from the stream, compute a multiplier
+      per area, and attach it to quotes, which riders accept before requesting.
+  - q: How do you compute ETAs better than straight-line distance?
+    a: >-
+      Use a road graph with live traffic speeds (from the location stream) and a routing engine with precomputed
+      shortcuts, scoring candidate drivers by estimated drive time.
+
+rubric:
+  - Keeps live positions in an in-memory geospatial index, not the main database.
+  - Searches neighboring cells and ranks by time to pickup.
+  - Claims drivers atomically and handles offer expiry.
+  - Uses persistent connections for location updates and live tracking.
+  - Partitions by city and explains why.
+  - Estimates the location update rate as the dominant load.
+
+quiz:
+  - question: Where do drivers' live positions belong?
+    options:
+      - {text: "In an in-memory geo index; only the latest position matters", correct: true, why: "500,000 updates a second of disposable data."}
+      - {text: "In the rides database, one row per update", correct: false, why: "A huge write load for data nobody keeps."}
+      - {text: "In object storage", correct: false, why: "Far too slow for live search."}
+  - question: Two riders' requests pick the same driver. How is a double booking avoided?
+    options:
+      - {text: "An atomic claim that succeeds only if the driver is still available", correct: true, why: "The loser tries the next candidate."}
+      - {text: "Both offers are sent and the driver chooses", correct: false, why: "The other rider would wait for nothing."}
+      - {text: "Matching runs once a minute", correct: false, why: "Too slow, and races remain."}
+  - question: A city's geo index node dies. How long until it's fully rebuilt?
+    options:
+      - {text: "About one update interval, since drivers resend positions every few seconds", correct: true, why: "The data refreshes itself."}
+      - {text: "Hours, restoring from backups", correct: false, why: "There's nothing to restore."}
+      - {text: "It can't be rebuilt", correct: false, why: "Positions arrive continuously."}

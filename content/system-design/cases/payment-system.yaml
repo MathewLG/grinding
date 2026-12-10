@@ -1,0 +1,195 @@
+id: payment-system
+title: Payment system
+level: advanced
+order: 18
+summary: >-
+  Take payments for an online store through external card processors, record every movement of money in a ledger,
+  and never charge twice or lose a payment, even when networks time out mid-charge.
+concepts: [idempotency, transactions, event-streams, consistency, sql-vs-nosql, api-design]
+
+requirements:
+  functional:
+    - Checkout charges a customer's card through an external payment processor.
+    - Refunds, full or partial.
+    - Pay out sellers their balance daily.
+    - Every movement of money is recorded and can be audited.
+  non_functional:
+    - Never charge twice for one checkout; never lose a successful charge.
+    - Balances always reconcile with the processor's records.
+    - Moderate volume (thousands per second) but zero tolerance for errors.
+  out_of_scope:
+    - Storing raw card numbers (the processor handles them; we keep tokens).
+    - Fraud models in depth.
+  why: >-
+    Volume is modest; correctness is everything. Calls to processors can time out with unknown outcomes, so every step
+    is idempotent, every state change is recorded, and a reconciliation process catches what slipped through.
+
+estimation:
+  inputs:
+    payments_per_day: {value: 10000000, label: "Payments per day", min: 1000, max: 1000000000}
+    peak_factor: {value: 10, label: "Peak-to-average ratio (sales events)", min: 1, max: 50}
+    ledger_rows: {value: 4, label: "Ledger entries per payment", min: 2, max: 10}
+    row_bytes: {value: 300, label: "Bytes per ledger entry", min: 100, max: 1000}
+    years: {value: 7, label: "Years records must be kept", min: 1, max: 15}
+  outputs:
+    - {id: avg_qps, label: "Payments per second", formula: "payments_per_day / 86400", unit: qps, stated: 120}
+    - {id: peak_qps, label: "Peak payments per second", formula: "avg_qps * peak_factor", unit: qps, stated: 1200}
+    - {id: ledger_size, label: "Ledger size over the retention period", formula: "payments_per_day * ledger_rows * row_bytes * 365 * years", unit: bytes,
+       stated: 31000000000000, note: "About 30 TB over seven years: a relational database, partitioned by time."}
+
+api:
+  - method: POST
+    path: /v1/payments
+    request: '{"order_id": "o_88", "amount": 4999, "currency": "EUR", "payment_method": "pm_tok_1", "idempotency_key": "checkout-o_88"}'
+    response: '201 {"payment_id": "pay_5", "status": "succeeded"}  or  202 {"status": "pending"}'
+    notes: Amounts in minor units (cents) as integers, never floats. The same key always returns the same payment.
+  - method: POST
+    path: /v1/payments/{id}/refunds
+    request: '{"amount": 1000, "idempotency_key": "refund-o_88-1"}'
+    response: '201 {"refund_id": "re_2"}'
+  - method: POST
+    path: /webhooks/processor
+    request: '{"event": "charge.succeeded", "processor_charge_id": "ch_9", "metadata": {"payment_id": "pay_5"}}'
+    response: '200'
+    notes: The processor tells us outcomes asynchronously; handlers are idempotent by event id.
+
+data_model:
+  entities:
+    - name: payments
+      key: payment_id
+      fields:
+        - [idempotency_key, string, "unique"]
+        - [order_id, id, ""]
+        - [amount, "integer, minor units", ""]
+        - [status, enum, "created, pending, succeeded, failed, refunded"]
+        - [processor_charge_id, string, "unique once known"]
+    - name: ledger_entries
+      key: entry_id
+      fields:
+        - [transaction_id, id, "entries of one transaction sum to zero"]
+        - [account, string, "customer_receivable, seller_payable, fees, ..."]
+        - [amount, "signed integer", "debits positive, credits negative"]
+        - [created_at, timestamp, "append-only: never updated or deleted"]
+  why: >-
+    A relational database gives transactions across the payment row, the ledger entries and the outbox. The ledger is
+    double-entry and append-only: corrections are new entries, so history can always be audited and balances are sums.
+
+components:
+  - {id: checkout, type: service, at: [0, 1], label: "Checkout"}
+  - {id: pay, type: service, at: [1, 1], label: "Payment service"}
+  - {id: db, type: database, at: [2, 1], label: "Payments & ledger"}
+  - {id: processor, type: push_provider, at: [1, 0], label: "Card processor"}
+  - {id: outbox, type: queue, at: [2, 2], label: "Event outbox"}
+  - {id: recon, type: worker, at: [3, 0], label: "Reconciliation"}
+  - {id: payouts, type: worker, at: [3, 2], label: "Payouts"}
+
+edges:
+  - [checkout, pay]
+  - [pay, processor]
+  - [pay, db]
+  - [db, outbox]
+  - [outbox, payouts]
+  - [recon, db]
+  - [recon, processor]
+
+stages:
+  - add: [checkout, pay, processor, db]
+    title: Call the processor, record the result
+    say: >-
+      The payment service charges the card and records the payment and its ledger entries in one transaction. It works
+      until a call times out and nobody knows whether the customer was charged.
+  - add: [outbox]
+    title: Idempotency and an outbox
+    trigger: "A timeout followed by a retry charged 312 customers twice during a sale."
+    say: >-
+      Store the payment as 'created' under the idempotency key before calling the processor, and pass our payment id as
+      the processor's idempotency key too, so a retry can never create a second charge. State changes write an event
+      into an outbox table in the same transaction; a relay publishes them for order fulfilment and payouts.
+  - add: [recon, payouts]
+    title: Reconcile and pay out
+    trigger: "A webhook was lost, and an order stayed 'pending' for a customer who had been charged."
+    say: >-
+      A reconciliation job compares our payments and ledger with the processor's daily settlement file and queries the
+      processor for anything still pending, fixing states and raising alerts for mismatches. Payouts read settled
+      balances and pay sellers daily.
+
+flows:
+  - id: charge
+    title: Charge at checkout
+    steps:
+      - {from: checkout, to: pay, ms: 5, say: "Create payment for order o_88 with key 'checkout-o_88'. A repeat of this key returns the existing payment."}
+      - {from: pay, to: db, ms: 5, say: "Insert the payment as 'created' (the unique key blocks duplicates)."}
+      - {from: pay, to: processor, ms: 800, say: "Charge the card, passing pay_5 as the processor's idempotency key."}
+      - {from: pay, to: db, ms: 10, say: "In one transaction: status 'succeeded', ledger entries (customer owes 49.99; seller payable 47.49; fees 2.50), and an outbox event."}
+      - {from: db, to: outbox, ms: 50, async: true, say: "The relay publishes 'payment succeeded'; fulfilment ships the order."}
+      - {from: pay, to: checkout, ms: 5, say: "The customer sees the confirmation."}
+  - id: timeout
+    title: The processor times out
+    steps:
+      - {from: checkout, to: pay, ms: 5, say: "Create payment, same as before."}
+      - {from: pay, to: db, ms: 5, say: "Recorded as 'created'."}
+      - {from: pay, to: processor, ms: 10000, say: "No answer within 10 seconds: the outcome is unknown."}
+      - {from: pay, to: db, ms: 5, say: "Mark it 'pending', never 'failed', because the card may have been charged."}
+      - {from: pay, to: checkout, ms: 5, say: "Tell the customer the payment is processing."}
+      - {from: recon, to: processor, ms: 300, async: true, say: "A minute later, ask the processor about pay_5: it succeeded."}
+      - {from: recon, to: db, ms: 10, async: true, say: "Record the success and its ledger entries; the order proceeds."}
+
+deep_dives:
+  - title: Double-entry ledger
+    body: >-
+      Every transaction writes entries that sum to zero: a 49.99 sale debits "customer receivable" and credits "seller
+      payable" 47.49 and "fees" 2.50. Any balance is the sum of its account's entries, and the sum of all entries is
+      always zero, which makes errors detectable. Entries are never edited; a refund is a new transaction that
+      reverses the original.
+  - title: Unknown outcomes
+    body: >-
+      A timeout doesn't mean failure. Mark the payment pending, retry the same request with the same idempotency key
+      (the processor returns the original result), and let reconciliation settle anything still unknown. Telling the
+      customer "failed" and letting them pay again is how double charges happen.
+
+failures:
+  - kill: [processor]
+    title: The card processor is down
+    say: >-
+      New charges can't complete. Fail fast with a clear message, or route to a second processor if you have one.
+      Payments in flight stay pending until reconciliation learns their outcome; none are marked failed on guesswork.
+  - kill: [outbox]
+    title: The outbox relay stops
+    say: >-
+      Payments still succeed and are recorded, but fulfilment and payouts don't hear about them. Events wait in the
+      outbox table; when the relay resumes it publishes them all (at least once, so consumers deduplicate).
+
+follow_ups:
+  - q: Why integers instead of floating-point amounts?
+    a: >-
+      Floats can't represent most decimal fractions exactly, so sums drift by fractions of a cent. Integer minor units
+      (cents) are exact; currencies with different minor units are handled by a per-currency exponent.
+  - q: How do you handle a partial refund twice requested?
+    a: >-
+      Each refund request carries its own idempotency key; the service checks the remaining refundable amount inside
+      the transaction, so two refunds can't exceed the original charge.
+
+rubric:
+  - Makes payment creation idempotent end to end (client key, processor key).
+  - Treats timeouts as unknown, never as failure.
+  - Uses a double-entry, append-only ledger with integer amounts.
+  - Publishes events with an outbox in the same transaction.
+  - Reconciles against the processor's records.
+  - Keeps card data out of the system (tokens).
+
+quiz:
+  - question: The processor call times out. What status do you record?
+    options:
+      - {text: "Pending, until the processor confirms the outcome", correct: true, why: "The card may already be charged."}
+      - {text: "Failed, so the customer can retry", correct: false, why: "That's how double charges happen."}
+      - {text: "Succeeded", correct: false, why: "You don't know that either."}
+  - question: Why must ledger entries of a transaction sum to zero?
+    options:
+      - {text: "Money moves between accounts, never appears or vanishes, so imbalances reveal errors", correct: true, why: "That's double-entry bookkeeping."}
+      - {text: "To save space", correct: false, why: "It's for correctness."}
+      - {text: "Processors require it", correct: false, why: "It's our own accounting."}
+  - question: What does the outbox pattern guarantee?
+    options:
+      - {text: "The event is published if and only if the payment change committed", correct: true, why: "Both are written in one transaction; a relay publishes later."}
+      - {text: "Events are delivered exactly once", correct: false, why: "At least once; consumers deduplicate."}
+      - {text: "Payments are faster", correct: false, why: "It's about consistency."}
