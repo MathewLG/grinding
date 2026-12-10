@@ -1,0 +1,179 @@
+id: subarray-sum-equals-k
+title: Subarray Sum Equals K
+difficulty: medium
+pattern: arrays-hashing
+subpattern: prefix sums + hash map
+lists: [extended, neet250]
+leetcode_url: https://leetcode.com/problems/subarray-sum-equals-k/
+
+statement: |
+  Count the **contiguous, non-empty** subarrays of `nums` whose values add up to exactly `k`. Values can be
+  negative.
+examples:
+  - input: {nums: [1, 1, 1], k: 2}
+    output: 2
+  - input: {nums: [1, 2, 3], k: 3}
+    output: 2
+constraints:
+  - "1 ≤ nums.length ≤ 2·10^4"
+  - "-1000 ≤ nums[i] ≤ 1000"
+  - "-10^7 ≤ k ≤ 10^7"
+
+signature:
+  fn: subarraySum
+  params: [{name: nums, type: "List[int]"}, {name: k, type: int}]
+  returns: int
+
+recognition: >
+  "Count subarrays with sum exactly k" **with negatives allowed**: a sliding window won't work, so use
+  prefix sums: `sum(i..j) = prefix[j] - prefix[i-1]`, and count earlier prefixes equal to `prefix[j] - k` in a map.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Prefix sums plus a hash map of how often each prefix sum appeared."}
+  - {pattern: sliding-window, why: "With negative values, growing the window can lower the sum, so you can't decide when to shrink."}
+  - {pattern: two-pointers, why: "Same problem as the window: the sum isn't monotonic."}
+  - {pattern: dp-1d, why: "No optimal-substructure choice is involved; it's counting matches."}
+
+approach_quiz:
+  - question: "Why does `count` start as {0: 1}?"
+    options:
+      - {text: "It stands for the empty prefix, so subarrays that start at index 0 are counted", correct: true, why: "When the prefix sum itself equals k, the earlier prefix you need sums to 0."}
+      - {text: "To avoid a KeyError", why: "`count.get` already handles missing keys."}
+      - {text: "Because k can be 0", why: "It matters for every k."}
+  - question: "Why a count map and not a set?"
+    options:
+      - {text: "The same prefix sum can appear several times, and each one starts a different subarray", correct: true, why: "With zeros or negatives, prefix sums repeat."}
+      - {text: "Sets are slower", why: "Both are O(1) on average."}
+      - {text: "Sets can't hold negative numbers", why: "They can."}
+
+lesson:
+  intuition: |
+    Write the running total under each index. The sum of a subarray is the difference of two running totals: the
+    one at its end minus the one just before its start. So "a subarray ending here sums to k" means "some earlier
+    running total equals today's total minus k".
+  brute_force: |
+    Fix a start, extend the end, and keep a running sum.
+
+    {{brute}}
+  bottleneck: |
+    That's **O(n²)** pairs (start, end). For each end, we're really asking how many starts give the right
+    difference, and that question has a lookup answer.
+  key_insight: |
+    **`sum(i..j) = total_j - total_{i-1}`, so it equals k exactly when `total_{i-1} = total_j - k`.** Keep a map
+    from each prefix sum to how many times it has appeared. At each index, add `count[total - k]` to the answer,
+    then record the current total.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Before processing index j, `count` holds every prefix sum `total_{-1}, ..., total_{j-1}`** (with
+    `total_{-1} = 0`), so `count[total_j - k]` is exactly the number of subarrays ending at j that sum to k.
+  complexity: |
+    - **Time O(n):** one pass, O(1) average per map operation.
+    - **Space O(n):** up to n + 1 distinct prefix sums.
+  edge_cases: |
+    - **Subarray starting at index 0** (`[1, 2, 3]`, k = 3 counts `[1, 2]`): needs the empty prefix 0.
+    - **Zeros and negatives** (`[1, -1, 0]`, k = 0): prefix sums repeat; each repeat is another subarray.
+    - **k not reachable:** answer 0.
+
+hints:
+  - "Can you express the sum of nums[i..j] with two running totals?"
+  - "For each end j, you need the number of earlier running totals equal to total - k."
+  - "Keep a map count[sum] of earlier running totals, starting with {0: 1}."
+pseudocode: |
+  ```
+  count = {0: 1}; total = 0; found = 0
+  for x in nums:
+      total += x
+      found += count[total - k] (0 if missing)
+      count[total] += 1
+  return found
+  ```
+scaffold: |
+  class Solution:
+      def subarraySum(self, nums: List[int], k: int) -> int:
+          count = {0: 1}  # the empty prefix
+          total = 0
+          found = 0
+          for x in nums:
+              total += x
+              found += ___
+              count[total] = count.get(total, 0) + 1
+          return found
+scaffold_answers: ["count.get(total - k, 0)"]
+
+walkthrough:
+  - title: "A map of prefix sums"
+    explain: "Seed it with the empty prefix, which sums to 0."
+    code: |
+      class Solution:
+          def subarraySum(self, nums: List[int], k: int) -> int:
+              count = {0: 1}  # the empty prefix
+              total = 0
+              found = 0
+  - title: "Look back, then record"
+    explain: "Count earlier prefixes equal to total - k before adding the current total, so a subarray is never empty."
+    code: |
+      class Solution:
+          def subarraySum(self, nums: List[int], k: int) -> int:
+              count = {0: 1}  # the empty prefix
+              total = 0
+              found = 0
+              for x in nums:
+                  total += x
+                  found += count.get(total - k, 0)
+                  count[total] = count.get(total, 0) + 1
+              return found
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why look up before recording the current total?"
+    a: "If you recorded first, with k = 0 every index would match itself and count an empty subarray."
+  - q: "When does a sliding window work?"
+    a: "When all values are positive: then the sum only grows as the window grows, so shrinking from the left is safe (see Minimum Size Subarray Sum)."
+follow_ups:
+  - q: "Longest subarray with sum k?"
+    a: "Store the **first** index of each prefix sum instead of a count; the answer at j is j - first[total - k]."
+  - q: "Count subarrays whose sum is divisible by k?"
+    a: "Same idea with prefix sums mod k: two prefixes with equal remainders bound a divisible subarray."
+key_points:
+  - "Subarray sum = difference of two prefix sums."
+  - "Count earlier prefixes equal to total - k with a hash map."
+  - "Seed the map with {0: 1} for subarrays that start at index 0."
+  - "Works with negatives, unlike a sliding window. O(n) time and space."
+
+tests:
+  - {input: {nums: [1, 1, 1], k: 2}, tags: [basic, repeated-prefix], visible: true}
+  - {input: {nums: [1, 2, 3], k: 3}, tags: [from-start], visible: true}
+  - {input: {nums: [1, -1, 0], k: 0}, tags: [negatives, repeated-prefix], visible: true}
+  - {input: {nums: [3], k: 3}, tags: [from-start]}
+  - {input: {nums: [1, 2, 1], k: 5}, tags: [none]}
+  - {input: {nums: [-1, -1, 1], k: 0}, tags: [negatives]}
+  - {input: {nums: [2, -2, 2, -2], k: 0}, tags: [negatives, repeated-prefix]}
+  - {input: {nums: [0, 0, 0], k: 0}, tags: [repeated-prefix, from-start]}
+  - {generated: {n: 4000, lo: -1, hi: 1, k: 3, seed: 11}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 2", input: {nums: [1, 2, 3], k: 3}}
+  - {label: "Negatives", input: {nums: [1, -1, 0], k: 0}}
+
+common_mistakes:
+  - id: no-empty-prefix
+    file: mutants/no_empty_prefix.py
+    tags: [from-start]
+    message: "Your map starts empty, so subarrays that begin at index 0 are never counted."
+    fix_hint: "Start with `count = {0: 1}` for the empty prefix."
+  - id: set-not-count
+    file: mutants/set_not_count.py
+    tags: [repeated-prefix]
+    message: "You store prefix sums in a set, so a sum seen several times only counts once."
+    fix_hint: "Keep how many times each prefix sum appeared, and add that count."
+  - id: sliding-window
+    file: mutants/sliding_window.py
+    tags: [negatives]
+    message: "A sliding window assumes the sum grows as the window grows. With negative values that's false, so windows are missed."
+    fix_hint: "Use prefix sums and a hash map of their counts."

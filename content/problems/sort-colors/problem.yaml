@@ -1,0 +1,175 @@
+id: sort-colors
+title: Sort Colors
+difficulty: medium
+pattern: arrays-hashing
+subpattern: three-way partition
+lists: [extended, top150, neet250]
+leetcode_url: https://leetcode.com/problems/sort-colors/
+
+statement: |
+  `nums` contains only the values `0`, `1` and `2` (think red, white and blue). Sort it **in place** so that all
+  0s come first, then the 1s, then the 2s, without calling a library sort. Return nothing.
+examples:
+  - input: {nums: [2, 0, 2, 1, 1, 0]}
+    output: [0, 0, 1, 1, 2, 2]
+  - input: {nums: [2, 0, 1]}
+    output: [0, 1, 2]
+constraints:
+  - "1 ≤ nums.length ≤ 300 (larger in our perf test)"
+  - "nums[i] is 0, 1 or 2."
+
+signature:
+  fn: sortColors
+  params: [{name: nums, type: "List[int]"}]
+  returns: None
+  mutates: nums
+
+recognition: >
+  Sorting **only three distinct values** in place, in one pass: a three-way partition (the "Dutch national flag"),
+  with one pointer per boundary.
+
+pattern_quiz:
+  - {pattern: arrays-hashing, correct: true, why: "Counting values (or partitioning in place) beats a general sort when there are only 3 keys."}
+  - {pattern: two-pointers, why: "Close: the one-pass solution does use pointers from both ends. Either label fits; we file it under counting/partitioning."}
+  - {pattern: heap, why: "A heap sorts in O(n log n); with 3 values you can do O(n)."}
+  - {pattern: binary-search, why: "Nothing is sorted yet to search in."}
+
+approach_quiz:
+  - question: "After swapping a 2 from mid to hi, why don't you advance mid?"
+    options:
+      - {text: "The value that came from hi hasn't been looked at yet", correct: true, why: "It might be a 0 that still needs to move left."}
+      - {text: "Because mid must always equal lo", why: "mid runs ahead of lo whenever 1s are found."}
+      - {text: "You should advance it", why: "Then an unchecked 0 or 2 could be left in the middle."}
+  - question: "A simpler O(n) idea?"
+    options:
+      - {text: "Count the 0s, 1s and 2s, then overwrite the array", correct: true, why: "Two passes and O(1) space. The one-pass partition just avoids the second pass."}
+      - {text: "Bubble sort", why: "That's O(n²)."}
+      - {text: "Sort with a set", why: "A set drops duplicates."}
+
+lesson:
+  intuition: |
+    Imagine sorting a pile of red, white and blue cards from left to right. Whenever you see red, toss it onto
+    the red pile at the left. Blue goes onto the blue pile at the right. White stays where it is, which ends up
+    being the middle.
+  brute_force: |
+    Any comparison sort works. Bubble sort is the simplest to write in place.
+
+    {{brute}}
+  bottleneck: |
+    Bubble sort is **O(n²)**, and even a good sort is O(n log n). Neither uses the fact that there are only three
+    possible values.
+  key_insight: |
+    **Keep three zones and grow them from both ends.** `[0, lo)` is 0s, `[lo, mid)` is 1s, `(hi, end]` is 2s, and
+    `[mid, hi]` is unchecked. Look at `nums[mid]`: a 0 swaps to `lo`, a 2 swaps to `hi`, a 1 stays. Each step shrinks
+    the unchecked part by one, so one pass sorts everything.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **`nums[0..lo-1]` are 0, `nums[lo..mid-1]` are 1, `nums[hi+1..]` are 2.** When `mid > hi`, nothing is unchecked,
+    so the three zones cover the array in order.
+  complexity: |
+    - **Time O(n):** every iteration either advances mid or shrinks hi, so at most n iterations.
+    - **Space O(1):** three indices.
+  edge_cases: |
+    - **One element:** already sorted; the loop runs once.
+    - **Reverse order** (`[2, 2, 1, 0]`): the 2s go right one by one, and each swapped-in value is rechecked.
+    - **Only one color:** nothing moves.
+
+hints:
+  - "There are only three values. Could you count them?"
+  - "For one pass: keep a boundary for the 0s on the left and one for the 2s on the right."
+  - "Look at nums[mid]: 0 → swap with lo, advance both; 2 → swap with hi, shrink hi only; 1 → advance mid."
+pseudocode: |
+  ```
+  lo, mid, hi = 0, 0, n - 1
+  while mid <= hi:
+      if nums[mid] == 0: swap(lo, mid); lo++; mid++
+      elif nums[mid] == 2: swap(mid, hi); hi--
+      else: mid++
+  ```
+scaffold: |
+  class Solution:
+      def sortColors(self, nums: List[int]) -> None:
+          lo, mid, hi = 0, 0, len(nums) - 1
+          while ___:
+              if nums[mid] == 0:
+                  nums[lo], nums[mid] = nums[mid], nums[lo]
+                  lo += 1
+                  mid += 1
+              elif nums[mid] == 2:
+                  nums[mid], nums[hi] = nums[hi], nums[mid]
+                  hi -= 1  # the swapped-in value is still unchecked
+              else:
+                  mid += 1  # a 1 stays in the middle
+scaffold_answers: ["mid <= hi"]
+
+walkthrough:
+  - title: "Three boundaries"
+    explain: "lo ends the 0s, hi starts the 2s, mid scans what's in between."
+    code: |
+      class Solution:
+          def sortColors(self, nums: List[int]) -> None:
+              lo, mid, hi = 0, 0, len(nums) - 1
+  - title: "Route each value"
+    explain: "0s swap left (both advance), 2s swap right (only hi moves, since the swapped-in value is unchecked), 1s are left in place."
+    code: |
+      class Solution:
+          def sortColors(self, nums: List[int]) -> None:
+              lo, mid, hi = 0, 0, len(nums) - 1
+              while mid <= hi:
+                  if nums[mid] == 0:
+                      nums[lo], nums[mid] = nums[mid], nums[lo]
+                      lo += 1
+                      mid += 1
+                  elif nums[mid] == 2:
+                      nums[mid], nums[hi] = nums[hi], nums[mid]
+                      hi -= 1  # the swapped-in value is still unchecked
+                  else:
+                      mid += 1  # a 1 stays in the middle
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Why can mid advance after swapping a 0 with lo?"
+    a: "Everything in [lo, mid) is a 1 (or lo == mid). So what comes back from lo is a 1, or the 0 itself, and either is fine where it lands."
+  - q: "Why `mid <= hi` and not `mid < hi`?"
+    a: "When mid == hi that element is still unchecked. With `<`, a 0 sitting there would be left after the 1s."
+follow_ups:
+  - q: "k different values?"
+    a: "Counting sort: O(n + k) time and O(k) space. The in-place three-way partition is also the core of quicksort with many duplicates."
+key_points:
+  - "Three zones: 0s | 1s | unchecked | 2s."
+  - "0 → swap with lo, advance lo and mid. 2 → swap with hi, only hi moves. 1 → advance mid."
+  - "Stop when mid passes hi."
+  - "One pass, O(n) time, O(1) space."
+
+tests:
+  - {input: {nums: [2, 0, 2, 1, 1, 0]}, tags: [basic], visible: true}
+  - {input: {nums: [2, 0, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [0]}, tags: [single], visible: true}
+  - {input: {nums: [2, 2, 1, 0]}, tags: [two-swap]}
+  - {input: {nums: [1, 0]}, tags: [last-unchecked]}
+  - {input: {nums: [2, 0]}, tags: [two-swap, last-unchecked]}
+  - {input: {nums: [1, 1, 1]}, tags: [one-color]}
+  - {input: {nums: [1, 2, 0]}, tags: [last-unchecked, two-swap]}
+  - {generated: {n: 5000, seed: 6, reverse: true}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [2, 0, 2, 1, 1, 0]}}
+  - {label: "Reverse order", input: {nums: [2, 2, 1, 0]}}
+
+common_mistakes:
+  - id: advances-after-two
+    file: mutants/advances_after_two.py
+    tags: [two-swap]
+    message: "After swapping a 2 to the right you also advance mid, skipping the value that just came back from hi without checking it."
+    fix_hint: "Only `hi -= 1` after the swap with hi; look at nums[mid] again."
+  - id: stops-early
+    file: mutants/stops_early.py
+    tags: [last-unchecked]
+    message: "Your loop stops at `mid < hi`, leaving the last unchecked element unsorted."
+    fix_hint: "Loop while `mid <= hi`."
