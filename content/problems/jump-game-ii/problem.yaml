@@ -1,0 +1,177 @@
+id: jump-game-ii
+title: Jump Game II
+difficulty: medium
+pattern: greedy
+subpattern: BFS by ranges
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/jump-game-ii/
+
+statement: |
+  You start at index 0 of `nums`. From index `i` you may jump forward by any number of positions from 1 to `nums[i]`.
+  The last index is guaranteed to be reachable. Return the fewest jumps needed to get there.
+examples:
+  - input: {nums: [2, 3, 1, 1, 4]}
+    output: 2
+    explanation: "0 → 1 → 4."
+  - input: {nums: [2, 3, 0, 1, 4]}
+    output: 2
+  - input: {nums: [0]}
+    output: 0
+    explanation: "Already at the last index."
+constraints:
+  - "1 ≤ nums.length ≤ 10⁴, 0 ≤ nums[i] ≤ 1000, the last index is reachable"
+
+signature:
+  fn: jump
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  **Fewest jumps** where each jump covers *up to* k: the indices reachable with exactly j jumps form a contiguous
+  range, so a BFS by ranges needs only two numbers (end of this level, farthest for the next).
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Implicit BFS: each level is a range [start, end], extended greedily to the farthest reach."}
+  - {pattern: dp-1d, why: "dp[j] = fewest jumps to j works in O(n²); the levels make it O(n)."}
+  - {pattern: graphs, why: "It is BFS, but the levels are ranges, so no queue is needed."}
+  - {pattern: backtracking, why: "Trying jump sequences is exponential."}
+
+approach_quiz:
+  - question: "Why does 'always take the longest jump' fail?"
+    options:
+      - {text: "It can land on a small value; a shorter jump to a big value goes further next", correct: true, why: "[2, 3, 1, 1, 4]: jumping 2 lands on 1, while jumping 1 lands on 3."}
+      - {text: "It overshoots the end", why: "Overshooting isn't possible; you can stop at the end."}
+      - {text: "It doesn't fail", why: "Longest jumps need 3 jumps on [2, 3, 1, 1, 4]; the answer is 2."}
+  - question: "When do you add a jump?"
+    options:
+      - {text: "When i reaches end, the last index of the current level", correct: true, why: "All indices reachable with this many jumps are scanned; the next level ends at far."}
+      - {text: "At every index", why: "That counts indices, not jumps."}
+      - {text: "When far grows", why: "far can grow many times inside one level."}
+
+lesson:
+  intuition: |
+    nums = [2, 3, 1, 1, 4]. With 0 jumps: {0}. With 1 jump: indices 1..2 (index 0 jumps up to 2). With 2 jumps: from
+    1 up to 4, from 2 up to 3, so 3..4, which contains the last index. Answer 2. Each level is a range; scan it to find
+    how far the next level goes.
+  brute_force: |
+    Relax every landing spot from every index:
+
+    {{brute}}
+
+    O(n · max jump), up to O(n²).
+  bottleneck: |
+    The indices reachable in j jumps form a contiguous range, because jumps can be any length up to nums[i]. So BFS
+    levels are ranges, and while scanning one level we only need the farthest index it reaches.
+  key_insight: |
+    - end = last index of the current level, far = farthest reach from it.
+    - For i in 0..n - 2: far = max(far, i + nums[i]); if i == end: jumps += 1, end = far.
+    - Skip the last index: you don't jump out of it.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **While scanning level j (indices up to end), far is the farthest index reachable with j + 1 jumps from the
+    indices scanned so far.**
+  complexity: |
+    - **Time O(n):** each index scanned once.
+    - **Space O(1).**
+  edge_cases: |
+    - **One element:** 0 jumps (the loop doesn't run).
+    - **Zeros inside a level** ([2, 3, 0, 1, 4]): fine, other indices in the level carry the reach.
+    - **Last index:** never triggers a jump of its own.
+
+hints:
+  - "Which indices can you reach with exactly 1 jump? With 2? What shape do those sets have?"
+  - "Each level is a range. Scan it to find how far the next one goes."
+  - "Track end and far; when i == end, count a jump and set end = far. Stop before the last index."
+pseudocode: |
+  ```
+  jumps = end = far = 0
+  for i in 0..n-2:
+    far = max(far, i + nums[i])
+    if i == end: jumps += 1; end = far
+  return jumps
+  ```
+scaffold: |
+  class Solution:
+      def jump(self, nums: list[int]) -> int:
+          jumps = 0
+          end = far = 0
+          for i in range(___):
+              far = max(far, i + nums[i])
+              if ___:
+                  jumps += 1
+                  end = far
+          return jumps
+scaffold_answers: ["len(nums) - 1", "i == end"]
+
+walkthrough:
+  - title: "Scan levels"
+    explain: "Track where the current level ends and how far the next one can reach."
+    code: |
+      class Solution:
+          def jump(self, nums: list[int]) -> int:
+              jumps = 0
+              end = far = 0  # end: the last index reachable with `jumps` jumps; far: the farthest with one more
+              for i in range(len(nums) - 1):  # the last index needs no jump out of it
+                  far = max(far, i + nums[i])
+                  # next: close the level at its last index
+              return jumps
+  - title: "Close each level"
+    explain: "At the end of a level, one more jump moves the boundary to far."
+    code: |
+      class Solution:
+          def jump(self, nums: list[int]) -> int:
+              jumps = 0
+              end = far = 0  # end: the last index reachable with `jumps` jumps; far: the farthest with one more
+              for i in range(len(nums) - 1):  # the last index needs no jump out of it
+                  far = max(far, i + nums[i])
+                  if i == end:  # every index reachable with `jumps` jumps has been seen
+                      jumps += 1
+                      end = far  # the next jump can land anywhere up to far
+              return jumps
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Why the range(len(nums) - 1)?"
+    a: "If the last index happened to close a level, we'd count a jump out of it that never happens."
+  - q: "Is this really BFS?"
+    a: "Yes: level j = indices first reachable in j jumps. They're contiguous, so a range replaces the queue."
+follow_ups:
+  - q: "Return the indices you land on."
+    a: "Remember, for each level, the index that produced far; follow them."
+key_points:
+  - "Levels are ranges."
+  - "far = farthest reach of the current level."
+  - "i == end ⇒ jumps += 1, end = far."
+  - "Skip the last index."
+
+tests:
+  - {input: {nums: [2, 3, 1, 1, 4]}, tags: [basic], visible: true}
+  - {input: {nums: [2, 3, 0, 1, 4]}, tags: [basic], visible: true}
+  - {input: {nums: [0]}, tags: [last-index], visible: true}
+  - {input: {nums: [1, 1]}, tags: [last-index]}
+  - {input: {nums: [1, 2, 3]}, tags: [last-index]}
+  - {input: {nums: [3, 1, 1, 1, 5, 1, 1]}, tags: [basic]}
+  - {input: {nums: [5, 1, 1, 1, 1]}, tags: [basic, last-index]}
+  - {generated: {n: 5000, big: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Two jumps", input: {nums: [2, 3, 1, 1, 4]}}
+  - {label: "Longest jump is a trap", input: {nums: [3, 1, 1, 1, 5, 1, 1]}}
+
+common_mistakes:
+  - id: count-last-index
+    file: mutants/count_last_index.py
+    tags: [last-index]
+    message: "Scanning the last index can close a level there and count a jump out of the end."
+    fix_hint: "Loop over range(len(nums) - 1)."
+  - id: longest-jump
+    file: mutants/longest_jump.py
+    tags: [basic]
+    message: "Always jumping as far as possible can land on a small value and need more jumps."
+    fix_hint: "Consider every index of the current level and keep the farthest reach."

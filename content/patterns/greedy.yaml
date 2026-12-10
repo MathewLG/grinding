@@ -1,0 +1,45 @@
+summary: "Make the locally best choice at each step and never undo it: running sums, farthest reach, smallest card first."
+idea: |
+  A **greedy** algorithm builds the answer one step at a time, always taking the choice that looks best **right now**,
+  and never revisits it. It's usually one pass, O(n), with O(1) extra space.
+
+  The catch: greedy is only correct when you can argue that the local choice is **safe**, meaning some optimal answer
+  agrees with it. Two standard arguments:
+
+  - **Exchange argument:** take any optimal answer that disagrees with the greedy choice and swap in the greedy
+    choice; the answer doesn't get worse. ("The smallest card must start a group, so starting there is safe.")
+  - **Stays-ahead argument:** after every step, the greedy state is at least as good as any other strategy's
+    ("the farthest index reachable so far" can only be beaten by nobody).
+
+  The recipe:
+
+  1. Find the quantity to track in one pass: a running sum, the farthest reachable index, the last index of a letter,
+     a range of possible open counts.
+  2. Decide the rule for each element: extend, reset, cut, skip.
+  3. Convince yourself with an exchange or stays-ahead argument, then test it on a small counterexample hunt.
+
+  When no local rule is safe (Coin Change with coins 1, 3, 4), fall back to dynamic programming.
+signals:
+  - "One pass seems enough; you only need to remember a running best, a farthest point, or a count."
+  - "Choosing the smallest/largest/earliest option first never hurts."
+  - "A DP solution exists, but each state only ever uses the best previous choice."
+  - "Words like 'minimum jumps', 'can you reach', 'partition into as many as possible', 'any valid'."
+template: |
+  def solve(nums):
+      best = state = START
+      for x in nums:
+          state = update(state, x)      # the locally best choice, never undone
+          if state_is_hopeless(state):
+              state = RESET
+          best = max(best, state)
+      return best
+complexity: "Usually O(n) time and O(1) space; O(n log n) when the greedy order needs sorting (Hand of Straights)."
+pitfalls:
+  - "Trusting a greedy rule without a proof: try small counterexamples first."
+  - "Resetting at the wrong moment (Kadane resets when the running sum is negative, not when an element is)."
+  - "Off-by-one when deciding a jump or a cut happens at the end of a range."
+  - "Forgetting the 'impossible' check (Gas Station when total gas < total cost)."
+related:
+  - "1-D DP: greedy is DP where only the best previous choice ever matters."
+  - "Intervals: sorting by start or end turns many interval problems greedy."
+  - "Heap: when the 'best right now' changes, a heap keeps it ready."

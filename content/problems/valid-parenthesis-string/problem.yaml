@@ -1,0 +1,192 @@
+id: valid-parenthesis-string
+title: Valid Parenthesis String
+difficulty: medium
+pattern: greedy
+subpattern: track a range of possible counts
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/valid-parenthesis-string/
+
+statement: |
+  `s` contains only `'('`, `')'` and `'*'`. Each `'*'` may be read as `'('`, as `')'`, or as nothing. Return `true` if
+  some reading turns `s` into a balanced string: every `'('` closed by a later `')'`, and no `')'` without a match.
+examples:
+  - input: {s: "()"}
+    output: true
+  - input: {s: "(*)"}
+    output: true
+    explanation: "Read '*' as nothing."
+  - input: {s: "(*))"}
+    output: true
+    explanation: "Read '*' as '('."
+constraints:
+  - "1 ≤ s.length ≤ 100"
+
+signature:
+  fn: checkValidString
+  params: [{name: s, type: str}]
+  returns: bool
+
+recognition: >
+  **Balanced parentheses with wildcards**: instead of trying every reading, track the *range* of possible open
+  counts [lo, hi]. Every count in between is achievable, so two numbers describe all readings at once.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "One pass keeping the lowest and highest possible open count."}
+  - {pattern: stack, why: "Two stacks (indices of '(' and '*') also work in O(n), but the range is simpler."}
+  - {pattern: dp-2d, why: "dp[i][open] works in O(n²); the reachable opens form a range, so two numbers suffice."}
+  - {pattern: backtracking, why: "Trying all 3^k readings is exponential."}
+
+approach_quiz:
+  - question: "Why is lo clamped at 0?"
+    options:
+      - {text: "A negative count is an invalid reading; dropping it leaves the valid ones, whose minimum is 0", correct: true, why: "Some '*' read as ')' would close nothing; read it as empty instead."}
+      - {text: "To avoid negative numbers in Python", why: "Python handles negatives fine; it's about which readings are valid."}
+      - {text: "It shouldn't be clamped", why: "Then '(*)' ends with lo = -1 and is wrongly rejected."}
+  - question: "When can you answer false early?"
+    options:
+      - {text: "When hi < 0: even the most '(' reading has an unmatched ')'", correct: true, why: "No later character can fix an unmatched ')' before it."}
+      - {text: "When lo < 0", why: "That only removes some readings; others may still work."}
+      - {text: "Never; only at the end", why: "')(*' ends with lo = 0, but the first ')' can never be matched."}
+
+lesson:
+  intuition: |
+    s = "(*))". After '(' the open count is 1. The '*' makes it 0, 1 or 2: range [0, 2]. ')' → [-1, 1]; -1 is a bad
+    reading, so [0, 1]. ')' → [-1, 0] → [0, 0]. 0 is in range at the end: valid ('*' read as '(').
+  brute_force: |
+    Try every reading of the stars and check the balance:
+
+    {{brute}}
+
+    O(3^k · n) for k stars.
+  bottleneck: |
+    Different readings only matter through the open count they produce. The set of reachable counts has no gaps (a
+    '*' moves by -1, 0 or +1), so it's a range [lo, hi].
+  key_insight: |
+    - '(' → both +1; ')' → both -1; '*' → lo - 1, hi + 1.
+    - hi < 0 ⇒ false.
+    - lo = max(lo, 0).
+    - Answer: lo == 0 at the end.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After each character, the open counts reachable by valid readings of the prefix are exactly [lo, hi].**
+  complexity: |
+    - **Time O(n):** one pass.
+    - **Space O(1).**
+  edge_cases: |
+    - **Only stars:** valid (read them all as empty).
+    - **A ')' too early** (")(*"): false at once.
+    - **Unclosed '(' at the end** ("(("): lo > 0, false.
+
+hints:
+  - "Without stars you'd keep one open count. With stars, what does the count become?"
+  - "A set of possible counts. Does it have gaps?"
+  - "Track [lo, hi]; fail if hi < 0, clamp lo at 0, answer lo == 0."
+pseudocode: |
+  ```
+  lo = hi = 0
+  for c in s:
+    '(' : lo++, hi++
+    ')' : lo--, hi--
+    '*' : lo--, hi++
+    if hi < 0: return false
+    lo = max(lo, 0)
+  return lo == 0
+  ```
+scaffold: |
+  class Solution:
+      def checkValidString(self, s: str) -> bool:
+          lo = hi = 0
+          for ch in s:
+              if ch == "(":
+                  lo, hi = lo + 1, hi + 1
+              elif ch == ")":
+                  lo, hi = lo - 1, hi - 1
+              else:
+                  lo, hi = ___
+              if hi < 0:
+                  return False
+              lo = ___
+          return lo == 0
+scaffold_answers: ["lo - 1, hi + 1", "max(lo, 0)"]
+
+walkthrough:
+  - title: "A range of open counts"
+    explain: "Each character moves both ends; '*' widens the range."
+    code: |
+      class Solution:
+          def checkValidString(self, s: str) -> bool:
+              lo = hi = 0  # the fewest and the most '(' that can be open, over all choices for the '*'s
+              for ch in s:
+                  if ch == "(":
+                      lo, hi = lo + 1, hi + 1
+                  elif ch == ")":
+                      lo, hi = lo - 1, hi - 1
+                  else:
+                      lo, hi = lo - 1, hi + 1  # '*' as ')' lowers the count, as '(' raises it
+                  # next: drop the impossible readings
+              return lo == 0  # some choice closes every '('
+  - title: "Drop impossible readings"
+    explain: "hi < 0 is fatal; counts below 0 are just invalid readings to discard."
+    code: |
+      class Solution:
+          def checkValidString(self, s: str) -> bool:
+              lo = hi = 0  # the fewest and the most '(' that can be open, over all choices for the '*'s
+              for ch in s:
+                  if ch == "(":
+                      lo, hi = lo + 1, hi + 1
+                  elif ch == ")":
+                      lo, hi = lo - 1, hi - 1
+                  else:
+                      lo, hi = lo - 1, hi + 1  # '*' as ')' lowers the count, as '(' raises it
+                  if hi < 0:
+                      return False  # too many ')' even if every '*' so far is '('
+                  lo = max(lo, 0)  # a count below zero is an invalid choice; drop it
+              return lo == 0  # some choice closes every '('
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(3^k · n)", space: "O(n)"}
+
+faq:
+  - q: "Why is every count between lo and hi reachable?"
+    a: "Each step moves a count by -1, 0 or +1 and the stars can pick any of them, so the reachable set never skips a value."
+  - q: "What's the two-stack solution?"
+    a: "Push indices of '(' and '*'; match ')' with '(' first, else '*'; at the end, each leftover '(' needs a later '*'."
+follow_ups:
+  - q: "Count the readings that are valid."
+    a: "DP over (index, open count): the range trick only answers yes/no."
+key_points:
+  - "Track [lo, hi]."
+  - "'*' widens: lo - 1, hi + 1."
+  - "hi < 0 ⇒ false; clamp lo at 0."
+  - "Valid iff lo == 0 at the end."
+
+tests:
+  - {input: {s: "()"}, tags: [basic], visible: true}
+  - {input: {s: "(*)"}, tags: [clamp], visible: true}
+  - {input: {s: "(*))"}, tags: [basic], visible: true}
+  - {input: {s: ")(*"}, tags: [order]}
+  - {input: {s: "(("}, tags: [basic]}
+  - {input: {s: "***"}, tags: [clamp]}
+  - {input: {s: "(*()"}, tags: [basic]}
+  - {input: {s: "((*)(*))((*"}, tags: [basic]}
+  - {generated: {n: 12, trap: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Star as '('", input: {s: "(*))"}}
+  - {label: "Too many ')'", input: {s: "(*)))"}}
+
+common_mistakes:
+  - id: no-clamp
+    file: mutants/no_clamp.py
+    tags: [clamp]
+    message: "lo goes negative by reading too many stars as ')', so valid strings look unbalanced."
+    fix_hint: "After each character, lo = max(lo, 0)."
+  - id: no-early-fail
+    file: mutants/no_early_fail.py
+    tags: [order]
+    message: "Never fails when hi < 0, so a ')' that can't be matched is forgotten after clamping."
+    fix_hint: "Return false as soon as hi < 0."
