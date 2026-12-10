@@ -1,0 +1,150 @@
+id: missing-number
+title: Missing Number
+difficulty: easy
+pattern: bit-manipulation
+subpattern: XOR indices against values
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/missing-number/
+
+statement: |
+  `nums` holds `n` distinct numbers taken from the range `0..n` (which has `n + 1` numbers), so exactly one is
+  missing. Return it, using O(1) extra space.
+examples:
+  - input: {nums: [3, 0, 1]}
+    output: 2
+  - input: {nums: [0, 1]}
+    output: 2
+    explanation: "n = 2, so the range is 0..2."
+  - input: {nums: [9, 6, 4, 2, 3, 5, 7, 0, 1]}
+    output: 8
+constraints:
+  - "1 ≤ n ≤ 10⁴, 0 ≤ nums[i] ≤ n, all distinct"
+
+signature:
+  fn: missingNumber
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  **One number missing from 0..n**: XOR every index and every value (plus n); each present number cancels with its
+  index twin. Or compare the sum with n(n + 1)/2.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "XOR pairs each value with an equal index; the leftover is the missing one."}
+  - {pattern: arrays-hashing, why: "A set finds it in O(n) space; the O(1) requirement suggests XOR or a sum."}
+  - {pattern: math-geometry, why: "The sum formula works too; the XOR version never overflows in fixed-width languages."}
+  - {pattern: binary-search, why: "Only after sorting, which costs O(n log n)."}
+
+approach_quiz:
+  - question: "Why start acc at n?"
+    options:
+      - {text: "Indices go 0..n - 1, so n needs to be added once to complete 0..n", correct: true, why: "Otherwise a missing n can't be found."}
+      - {text: "To avoid 0", why: "0 is XOR's identity and harmless."}
+      - {text: "It doesn't matter", why: "[0, 1] would return 0 instead of 2."}
+  - question: "What does the sum method compute?"
+    options:
+      - {text: "n(n + 1)/2 − sum(nums)", correct: true, why: "0 + 1 + … + n minus what's present."}
+      - {text: "n(n − 1)/2 − sum(nums)", why: "That's the sum of 0..n − 1."}
+      - {text: "max(nums) + 1", why: "Wrong when the gap is in the middle."}
+
+lesson:
+  intuition: |
+    [3, 0, 1], n = 3. XOR 3 (for n), then indices 0, 1, 2 and values 3, 0, 1: 3 ^ 0 ^ 1 ^ 2 ^ 3 ^ 0 ^ 1. The 0s, 1s and
+    3s cancel in pairs, leaving 2.
+  brute_force: |
+    Look for each candidate in the list:
+
+    {{brute}}
+
+    O(n²). A set makes it O(n) time but O(n) space.
+  bottleneck: |
+    We only need the one value without a partner. Pairing values with indices via XOR finds it with no memory.
+  key_insight: |
+    - acc = n.
+    - acc ^= i ^ nums[i] for every i.
+    - Return acc.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **acc equals the XOR of the numbers in 0..n that have been seen an odd number of times so far.**
+  complexity: |
+    - **Time O(n).**
+    - **Space O(1).**
+  edge_cases: |
+    - **Missing n:** only the initial acc = n catches it.
+    - **Missing 0.**
+    - **n = 1.**
+
+hints:
+  - "The values should match the indices 0..n − 1 plus n. Which one has no partner?"
+  - "x ^ x = 0. What if you XOR all indices, all values, and n?"
+  - "acc = n; acc ^= i ^ nums[i] for every i."
+pseudocode: |
+  ```
+  acc = n
+  for i in 0..n-1: acc ^= i ^ nums[i]
+  return acc
+  ```
+scaffold: |
+  class Solution:
+      def missingNumber(self, nums: list[int]) -> int:
+          acc = ___
+          for i, x in enumerate(nums):
+              acc ^= ___
+          return acc
+scaffold_answers: ["len(nums)", "i ^ x"]
+
+walkthrough:
+  - title: "XOR indices, values and n"
+    explain: "Every present number cancels with its index; the missing one is left."
+    code: |
+      class Solution:
+          def missingNumber(self, nums: list[int]) -> int:
+              acc = len(nums)  # n is never an index, so start with it
+              for i, x in enumerate(nums):
+                  acc ^= i ^ x  # each number in 0..n shows up twice (as an index and as a value) except the missing one
+              return acc
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "XOR or sum?"
+    a: "Both are O(n), O(1). The sum can overflow in fixed-width integers; XOR can't."
+  - q: "What if two numbers are missing?"
+    a: "XOR gives a ^ b; split by a set bit (like Single Number III) to separate them."
+follow_ups:
+  - q: "Find the duplicate in 1..n with one repeat."
+    a: "Floyd's cycle detection on index → value (Find the Duplicate Number)."
+key_points:
+  - "Pair values with indices."
+  - "Start at n."
+  - "XOR leaves the unpaired one."
+  - "O(n), O(1)."
+
+tests:
+  - {input: {nums: [3, 0, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [0, 1]}, tags: [missing-last], visible: true}
+  - {input: {nums: [9, 6, 4, 2, 3, 5, 7, 0, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [1]}, tags: [basic]}
+  - {input: {nums: [0]}, tags: [missing-last]}
+  - {input: {nums: [2, 0, 3, 1]}, tags: [missing-last]}
+  - {generated: {n: 3000, last: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Missing 2", input: {nums: [3, 0, 1]}}
+
+common_mistakes:
+  - id: start-at-zero
+    file: mutants/start_at_zero.py
+    tags: [missing-last]
+    message: "Never XORs in n, so a missing n can't be found."
+    fix_hint: "Start acc at len(nums)."
+  - id: sum-off-by-one
+    file: mutants/sum_off_by_one.py
+    tags: [basic, missing-last]
+    message: "Uses the sum of 0..n − 1 instead of 0..n."
+    fix_hint: "The expected total is n(n + 1)/2."

@@ -1,0 +1,44 @@
+summary: "Work on the binary digits directly: XOR to cancel pairs, n & (n - 1) to drop a bit, shifts to read and build numbers."
+idea: |
+  Every integer is a row of bits. Bit tricks answer questions about those bits in O(1) per operation, often with
+  O(1) extra space.
+
+  The operators:
+
+  - `a & b` keeps bits set in both; `a | b` bits set in either; `a ^ b` (XOR) bits set in exactly one.
+  - `x << k` multiplies by 2^k; `x >> k` drops the lowest k bits.
+  - `x & 1` reads the lowest bit; `(x >> k) & 1` reads bit k.
+
+  The identities worth memorising:
+
+  - **x ^ x = 0 and x ^ 0 = x**, and XOR is order-independent. XOR-ing a list cancels every value that appears
+    twice (Single Number, Missing Number).
+  - **x & (x - 1)** clears the lowest set bit (counting bits in O(set bits)).
+  - **bits(i) = bits(i >> 1) + (i & 1)**: a number has the bits of its half plus its last bit (Counting Bits).
+  - **a + b = (a ^ b) + ((a & b) << 1)**: XOR adds without carries, AND-then-shift is the carry (Sum of Two
+    Integers).
+
+  Python integers are unbounded, so problems about 32-bit values need a **mask** (`& 0xFFFFFFFF`) and a manual
+  sign conversion when the 32nd bit means negative.
+signals:
+  - "'Every element appears twice except one', 'find the missing number'."
+  - "Count, reverse or test the bits of an integer."
+  - "Do arithmetic without + or -, or within 32-bit limits."
+  - "O(1) extra space is required where a set would be the obvious answer."
+template: |
+  def bits_of(x):
+      count = 0
+      while x:
+          x &= x - 1        # drop the lowest set bit
+          count += 1
+      return count
+complexity: "Bit operations are O(1); a loop over the bits of a 32-bit value is O(32) = O(1). Array problems stay O(n) with O(1) space."
+pitfalls:
+  - "Python's integers never overflow and negatives have infinitely many leading 1s: mask with 0xFFFFFFFF."
+  - "Operator precedence: write (x >> k) & 1 with parentheses."
+  - "Forgetting to convert a 32-bit pattern with the top bit set back to a negative number."
+  - "Shifting the wrong direction when building a reversed number."
+related:
+  - "Arrays & Hashing: the set-based answers that bit tricks replace with O(1) space."
+  - "1-D DP: Counting Bits is a DP over the number's half."
+  - "Math & Geometry: digit tricks in base 10 mirror bit tricks in base 2."

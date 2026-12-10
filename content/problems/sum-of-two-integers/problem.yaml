@@ -1,0 +1,164 @@
+id: sum-of-two-integers
+title: Sum of Two Integers
+difficulty: medium
+pattern: bit-manipulation
+subpattern: XOR sum + AND carry
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/sum-of-two-integers/
+
+statement: |
+  Return `a + b` without using the `+` or `-` operators. Treat the numbers as 32-bit signed integers.
+examples:
+  - input: {a: 1, b: 2}
+    output: 3
+  - input: {a: 2, b: 3}
+    output: 5
+  - input: {a: -2, b: 3}
+    output: 1
+constraints:
+  - "a, b and a + b fit in a 32-bit signed integer"
+
+signature:
+  fn: getSum
+  params: [{name: a, type: int}, {name: b, type: int}]
+  returns: int
+
+recognition: >
+  **Add with bit operations**: a ^ b is the sum without carries and (a & b) << 1 is the carry. Repeat until the
+  carry is 0. In Python, mask to 32 bits so negative numbers behave.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "Binary addition rebuilt from XOR (sum) and AND (carry)."}
+  - {pattern: math-geometry, why: "It's arithmetic, but the tools are bitwise."}
+  - {pattern: dp-1d, why: "Nothing is tabulated."}
+  - {pattern: greedy, why: "There are no choices."}
+
+approach_quiz:
+  - question: "What does a ^ b compute?"
+    options:
+      - {text: "The sum of each column, ignoring carries", correct: true, why: "1 + 1 = 10: the column shows 0 and the 1 carries."}
+      - {text: "The carry", why: "That's (a & b) << 1."}
+      - {text: "The difference", why: "XOR is addition mod 2 per bit."}
+  - question: "Why mask with 0xFFFFFFFF in Python?"
+    options:
+      - {text: "Python integers are unbounded; with negatives the carry would grow forever", correct: true, why: "The mask makes the carry fall off bit 31 like in a 32-bit machine."}
+      - {text: "For speed", why: "It's for termination and correctness."}
+      - {text: "To make numbers positive", why: "That's a side effect; the sign is restored at the end."}
+
+lesson:
+  intuition: |
+    2 + 3 = 010 + 011. XOR: 001 (columns without carry). AND shifted: 100 (the carry from the middle column). Now add
+    001 + 100: XOR 101, AND 000. No carry: 101 = 5.
+  brute_force: |
+    Count up one at a time:
+
+    {{brute}}
+
+    O(|b|) steps (and it uses +, which is banned).
+  bottleneck: |
+    Counting is unary. Binary addition handles all 32 columns at once with XOR and AND, and the carry chain is at most
+    32 long.
+  key_insight: |
+    - Mask a and b to 32 bits.
+    - While b: a, b = a ^ b, (a & b) << 1 (masked).
+    - If bit 31 of a is set, convert it to a negative number: ~(a ^ mask).
+  optimal: |
+    {{solution}}
+  invariant: |
+    **a + b (as 32-bit numbers) never changes**: a ^ b plus the carry (a & b) << 1 is exactly a + b.
+  complexity: |
+    - **Time O(32) = O(1):** the carry moves left each round and drops off after 32 bits.
+    - **Space O(1).**
+  edge_cases: |
+    - **Negative operands:** two's complement handles them once masked.
+    - **Negative result:** convert from the 32-bit pattern.
+    - **b = 0:** a.
+
+hints:
+  - "Add two bits: what's the result bit, and when is there a carry?"
+  - "Result bits: a ^ b. Carry bits: a & b, moved one column left."
+  - "Repeat with (a ^ b, (a & b) << 1) until the carry is 0; mask to 32 bits in Python."
+pseudocode: |
+  ```
+  mask = 0xFFFFFFFF
+  a &= mask; b &= mask
+  while b: a, b = (a ^ b) & mask, ((a & b) << 1) & mask
+  return a if a <= 0x7FFFFFFF else ~(a ^ mask)
+  ```
+scaffold: |
+  class Solution:
+      def getSum(self, a: int, b: int) -> int:
+          mask = 0xFFFFFFFF
+          a, b = a & mask, b & mask
+          while b:
+              a, b = ___, ___
+          return a if a <= 0x7FFFFFFF else ~(a ^ mask)
+scaffold_answers: ["(a ^ b) & mask", "((a & b) << 1) & mask"]
+
+walkthrough:
+  - title: "Sum without carry, then the carry"
+    explain: "Repeat until there's nothing left to carry."
+    code: |
+      class Solution:
+          def getSum(self, a: int, b: int) -> int:
+              mask = 0xFFFFFFFF  # keep 32 bits, like a fixed-width integer
+              a, b = a & mask, b & mask
+              while b:
+                  a, b = (a ^ b) & mask, ((a & b) << 1) & mask  # XOR adds without carrying; AND shifted left is the carry
+              return a
+  - title: "Restore the sign"
+    explain: "A 32-bit pattern with the top bit set stands for a negative number."
+    code: |
+      class Solution:
+          def getSum(self, a: int, b: int) -> int:
+              mask = 0xFFFFFFFF  # keep 32 bits, like a fixed-width integer
+              a, b = a & mask, b & mask
+              while b:
+                  a, b = (a ^ b) & mask, ((a & b) << 1) & mask  # XOR adds without carrying; AND shifted left is the carry
+              return a if a <= 0x7FFFFFFF else ~(a ^ mask)  # top bit set means negative: convert back
+
+complexity:
+  solution: {time: "O(1) (at most 32 rounds)", space: "O(1)"}
+  brute: {time: "O(|b|)", space: "O(1)"}
+
+faq:
+  - q: "What does ~(a ^ mask) do?"
+    a: "a ^ mask flips the low 32 bits; ~ then flips all bits of Python's infinite-precision number, giving the negative value."
+  - q: "Is the mask needed in Java or C++?"
+    a: "No: ints are 32 bits and wrap around on their own."
+follow_ups:
+  - q: "Subtract without -."
+    a: "a + (~b + 1): add the two's complement of b (with the same loop)."
+key_points:
+  - "a ^ b: sum without carry."
+  - "(a & b) << 1: carry."
+  - "Mask to 32 bits in Python."
+  - "Convert the sign back."
+
+tests:
+  - {input: {a: 1, b: 2}, tags: [basic], visible: true}
+  - {input: {a: 2, b: 3}, tags: [basic], visible: true}
+  - {input: {a: -2, b: 3}, tags: [negative], visible: true}
+  - {input: {a: -1, b: 1}, tags: [negative]}
+  - {input: {a: -2, b: -3}, tags: [negative, negative-result]}
+  - {input: {a: -12, b: 5}, tags: [negative-result]}
+  - {input: {a: 0, b: 0}, tags: [basic]}
+  - {generated: {n: 5000000, exact: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "2 + 3", input: {a: 2, b: 3}}
+  - {label: "-2 + 3", input: {a: -2, b: 3}}
+
+common_mistakes:
+  - id: no-mask
+    file: mutants/no_mask.py
+    tags: [negative]
+    message: "Without a 32-bit mask, adding a negative number makes the carry grow without end in Python."
+    fix_hint: "AND every intermediate value with 0xFFFFFFFF."
+  - id: no-sign
+    file: mutants/no_sign.py
+    tags: [negative-result]
+    message: "Returns the raw 32-bit pattern, so negative results come out as large positive numbers."
+    fix_hint: "If a > 0x7FFFFFFF, return ~(a ^ mask)."

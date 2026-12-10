@@ -1,0 +1,153 @@
+id: reverse-bits
+title: Reverse Bits
+difficulty: easy
+pattern: bit-manipulation
+subpattern: shift out, shift in
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/reverse-bits/
+
+statement: |
+  Treat `n` as a 32-bit unsigned integer (with leading zeros). Reverse the order of its 32 bits and return the
+  resulting unsigned integer.
+examples:
+  - input: {n: 43261596}
+    output: 964176192
+    explanation: "00000010100101000001111010011100 reversed is 00111001011110000010100101000000."
+  - input: {n: 1}
+    output: 2147483648
+    explanation: "The lowest bit moves to position 31."
+  - input: {n: 0}
+    output: 0
+constraints:
+  - "0 ≤ n < 2³²"
+
+signature:
+  fn: reverseBits
+  params: [{name: n, type: int}]
+  returns: int
+
+recognition: >
+  **Rebuild a number bit by bit in reverse**: pop the lowest bit of n, push it onto the low end of the result, 32
+  times. Like reversing digits, in base 2.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "Shifts and masks move one bit per step."}
+  - {pattern: two-pointers, why: "Swapping bit i with bit 31 − i works, but bit-by-bit shifting is simpler."}
+  - {pattern: math-geometry, why: "Similar to reversing decimal digits, but here the width is fixed at 32."}
+  - {pattern: stack, why: "Bits come out in reverse naturally; no stack needed."}
+
+approach_quiz:
+  - question: "Why loop exactly 32 times instead of while n?"
+    options:
+      - {text: "Leading zeros of n become trailing zeros of the answer and must be shifted in", correct: true, why: "n = 1 must give 2³¹, not 1."}
+      - {text: "It's faster", why: "It's about correctness."}
+      - {text: "while n works the same", why: "It stops before the zeros are placed."}
+  - question: "What does out = (out << 1) | (n & 1) do?"
+    options:
+      - {text: "Makes room at the low end of out and puts n's lowest bit there", correct: true, why: "Earlier bits move one position higher each step."}
+      - {text: "Adds n to out", why: "Only one bit of n is used per step."}
+      - {text: "Reverses out", why: "It appends; the reversal comes from the order bits are taken."}
+
+lesson:
+  intuition: |
+    Think of 8 bits for a moment: 00001011. Take bits from the right: 1, 1, 0, 1, 0, 0, 0, 0. Appending them in that
+    order builds 11010000. With 32 bits the same thing happens over 32 steps.
+  brute_force: |
+    Use a string:
+
+    {{brute}}
+
+    Correct and short, but it hides the bit mechanics and allocates a string.
+  bottleneck: |
+    No real bottleneck at 32 bits; the point is to do it with shifts, which also works where strings are unavailable
+    (and in fixed-width languages).
+  key_insight: |
+    - Repeat 32 times: out = (out << 1) | (n & 1); n >>= 1.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After k steps, out holds n's lowest k bits in reverse order.**
+  complexity: |
+    - **Time O(32) = O(1).**
+    - **Space O(1).**
+  edge_cases: |
+    - **n = 0:** 0.
+    - **n = 1:** 2³¹: the leading zeros matter.
+    - **All bits set:** unchanged.
+
+hints:
+  - "How do you read the lowest bit of n and remove it?"
+  - "How do you append a bit to the right end of out?"
+  - "32 times: out = (out << 1) | (n & 1); n >>= 1."
+pseudocode: |
+  ```
+  out = 0
+  repeat 32 times:
+    out = (out << 1) | (n & 1)
+    n >>= 1
+  return out
+  ```
+scaffold: |
+  class Solution:
+      def reverseBits(self, n: int) -> int:
+          out = 0
+          for _ in range(___):
+              out = ___
+              n >>= 1
+          return out
+scaffold_answers: ["32", "(out << 1) | (n & 1)"]
+
+walkthrough:
+  - title: "Shift bits from n into out"
+    explain: "Each step moves n's lowest bit to out's lowest position, pushing earlier bits up."
+    code: |
+      class Solution:
+          def reverseBits(self, n: int) -> int:
+              out = 0
+              for _ in range(32):  # all 32 positions, leading zeros included
+                  out = (out << 1) | (n & 1)  # append n's lowest bit to the end of out
+                  n >>= 1
+              return out
+
+complexity:
+  solution: {time: "O(1)", space: "O(1)"}
+  brute: {time: "O(1)", space: "O(1)"}
+
+faq:
+  - q: "Why isn't there a perf test?"
+    a: "The input is always 32 bits, so every approach runs in constant time."
+  - q: "If this is called many times?"
+    a: "Precompute reversals of all 256 bytes and reverse 4 bytes at a time, or swap halves with masks (16, 8, 4, 2, 1)."
+follow_ups:
+  - q: "Reverse the decimal digits of an integer."
+    a: "Reverse Integer: same loop with % 10 and * 10, plus overflow checks."
+key_points:
+  - "32 steps, always."
+  - "out = (out << 1) | (n & 1)."
+  - "n >>= 1."
+  - "O(1)."
+
+tests:
+  - {input: {n: 43261596}, tags: [basic], visible: true}
+  - {input: {n: 1}, tags: [leading-zeros], visible: true}
+  - {input: {n: 0}, tags: [zero], visible: true}
+  - {input: {n: 4294967293}, tags: [basic]}
+  - {input: {n: 6}, tags: [leading-zeros, basic]}
+  - {input: {n: 4294967295}, tags: [basic]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "n = 6", input: {n: 6}}
+
+common_mistakes:
+  - id: stop-when-zero
+    file: mutants/stop_when_zero.py
+    tags: [leading-zeros]
+    message: "Stops once n is 0, so the leading zeros never get shifted in and the result is too small."
+    fix_hint: "Always run 32 steps."
+  - id: same-position
+    file: mutants/same_position.py
+    tags: [basic]
+    message: "Puts bit k back at position k, which copies n instead of reversing it."
+    fix_hint: "Shift out left and append, so the first bit taken ends up highest."

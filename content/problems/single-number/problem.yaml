@@ -1,0 +1,150 @@
+id: single-number
+title: Single Number
+difficulty: easy
+pattern: bit-manipulation
+subpattern: XOR cancels pairs
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/single-number/
+
+statement: |
+  In the non-empty array `nums`, every value appears exactly twice except one, which appears once. Return that one.
+  Use O(n) time and O(1) extra space.
+examples:
+  - input: {nums: [2, 2, 1]}
+    output: 1
+  - input: {nums: [4, 1, 2, 1, 2]}
+    output: 4
+  - input: {nums: [1]}
+    output: 1
+constraints:
+  - "1 ≤ nums.length ≤ 3 · 10⁴, -3 · 10⁴ ≤ nums[i] ≤ 3 · 10⁴"
+
+signature:
+  fn: singleNumber
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  **Everything appears twice except one, in O(1) space**: XOR all values. x ^ x = 0, x ^ 0 = x, and XOR doesn't care
+  about order, so the pairs cancel.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "XOR of everything leaves exactly the unpaired value."}
+  - {pattern: arrays-hashing, why: "A set or counter works in O(n) space; the O(1) requirement points to XOR."}
+  - {pattern: two-pointers, why: "Sorting and pairing works in O(n log n), not O(n)."}
+  - {pattern: math-geometry, why: "2 · sum(set) − sum(nums) works but needs the set."}
+
+approach_quiz:
+  - question: "Why does XOR-ing everything work?"
+    options:
+      - {text: "XOR is order-independent, x ^ x = 0 and x ^ 0 = x", correct: true, why: "Rearrange so pairs sit together; each pair becomes 0."}
+      - {text: "XOR finds the largest value", why: "It doesn't compare values."}
+      - {text: "XOR adds the numbers", why: "It's addition without carries, which is exactly why pairs vanish."}
+  - question: "What should acc start at?"
+    options:
+      - {text: "0", correct: true, why: "0 is XOR's identity: 0 ^ x = x."}
+      - {text: "nums[0]", why: "Then nums[0] is XOR-ed twice and cancels."}
+      - {text: "1", why: "That flips the lowest bit of the answer."}
+
+lesson:
+  intuition: |
+    [4, 1, 2, 1, 2]. XOR them: 4 ^ 1 ^ 2 ^ 1 ^ 2. Regroup: 4 ^ (1 ^ 1) ^ (2 ^ 2) = 4 ^ 0 ^ 0 = 4. The pairs cancel
+    no matter where they are.
+  brute_force: |
+    Count each value by rescanning the array:
+
+    {{brute}}
+
+    O(n²). A hash map makes it O(n) but uses O(n) space.
+  bottleneck: |
+    We don't need counts, only parity (odd or even), and XOR tracks parity of every bit at once in a single integer.
+  key_insight: |
+    - acc = 0.
+    - acc ^= x for every x.
+    - Return acc.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **acc is the XOR of the prefix, which equals the XOR of the values that appear an odd number of times in it.**
+  complexity: |
+    - **Time O(n):** one pass.
+    - **Space O(1):** one integer.
+  edge_cases: |
+    - **One element:** it's the answer.
+    - **Negative numbers:** XOR works on Python's negative integers too.
+    - **The single value first or last.**
+
+hints:
+  - "What is x ^ x? What is x ^ 0?"
+  - "Does the order of XOR operations matter?"
+  - "XOR all the numbers together."
+pseudocode: |
+  ```
+  acc = 0
+  for x in nums: acc ^= x
+  return acc
+  ```
+scaffold: |
+  class Solution:
+      def singleNumber(self, nums: list[int]) -> int:
+          acc = ___
+          for x in nums:
+              ___
+          return acc
+scaffold_answers: ["0", "acc ^= x"]
+
+walkthrough:
+  - title: "XOR everything"
+    explain: "Pairs cancel; the single value survives."
+    code: |
+      class Solution:
+          def singleNumber(self, nums: list[int]) -> int:
+              acc = 0
+              for x in nums:
+                  acc ^= x  # pairs cancel (x ^ x = 0), and order doesn't matter, so only the single one survives
+              return acc
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Does it work with negative numbers?"
+    a: "Yes: XOR is defined bit by bit, and Python represents negatives consistently."
+  - q: "What if the others appear three times?"
+    a: "XOR fails; count each bit position modulo 3 instead (Single Number II)."
+follow_ups:
+  - q: "Two values appear once, the rest twice."
+    a: "XOR all to get a ^ b; split the numbers by any set bit of it and XOR each group (Single Number III)."
+key_points:
+  - "x ^ x = 0, x ^ 0 = x."
+  - "Order doesn't matter."
+  - "Start at 0."
+  - "O(n), O(1)."
+
+tests:
+  - {input: {nums: [2, 2, 1]}, tags: [basic, last], visible: true}
+  - {input: {nums: [4, 1, 2, 1, 2]}, tags: [first], visible: true}
+  - {input: {nums: [1]}, tags: [single], visible: true}
+  - {input: {nums: [-1, -1, -2]}, tags: [negative, last]}
+  - {input: {nums: [3, 5, 3]}, tags: [basic]}
+  - {input: {nums: [7, 7, 9]}, tags: [last]}
+  - {input: {nums: [0, 6, 6]}, tags: [first]}
+  - {generated: {n: 1500, lo: -30000, hi: 30000, last: true}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 10}
+
+viz_inputs:
+  - {label: "Single 4", input: {nums: [4, 1, 2, 1, 2]}}
+
+common_mistakes:
+  - id: start-with-first
+    file: mutants/start_with_first.py
+    tags: [first]
+    message: "Starts acc at nums[0] and XORs it in again, cancelling the first value."
+    fix_hint: "Start acc at 0."
+  - id: sorted-pairs
+    file: mutants/sorted_pairs.py
+    tags: [last]
+    message: "Pairs up sorted values but returns the wrong element when the single value is the largest."
+    fix_hint: "If every pair matched, the single value is the last element."
