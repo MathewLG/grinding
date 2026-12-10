@@ -1,0 +1,7 @@
+// Cloudflare Workers deployment: serve the static build in dist/ (no server code).
+// _headers in dist/ is applied by Workers static assets.
+{
+  "name": "grinding",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}
