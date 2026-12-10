@@ -189,7 +189,10 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   No hints/lesson/visualizer and the pattern isn't named; write a plan, code, submit, answer the authored follow-ups,
   then a debrief (plan vs key insight and complexity, your code vs the reference, model answers, key-point checklist)
   and a grade that schedules the problem (format `mock`).
-- ⬜ Stats: progress per list (Blind 75, NeetCode 150), accuracy and time trends, mistake journal from failing tags
+- ✅ Stats (#/stats): streak, days practised, solved, share solved without hints; 12-week activity; accuracy (submits,
+  first-try unaided solves, review recall) for 30 days and all time; mistake journal (failing edge-case tags, now
+  stored on attempts, plus recently matched known mistakes); per-pattern solved/mastery/acceptance. Per-list
+  progress stays on Home.
 - ⬜ Accessibility pass (keyboard, focus, contrast, screen-reader labels) across pages
 - ⬜ Extended tier problems, unlocked per pattern after core mastery
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

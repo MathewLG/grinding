@@ -32,6 +32,9 @@ export interface Attempt {
   /** Reviews only: the format (pattern-id, approach, parsons, spot-bug, complexity, resolve) and the grade 1–4. */
   format?: string;
   grade?: number;
+  /** Failed runs and submits: the edge-case tags of the failing tests, and the best-matching known mistake's id. */
+  failedTags?: string[];
+  mistake?: string;
 }
 /** "I still don't get…" (SPEC §11.2). Deleting sets `deleted` so other devices learn about it. */
 export interface Question { id: string; problemId: string; text: string; createdAt: number; updatedAt: number; resolved?: boolean; deleted?: boolean }

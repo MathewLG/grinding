@@ -32,6 +32,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
         </a>
         <div className="ml-auto flex items-center gap-1">{children}<UpdateButton /></div>
         <a href={href.today()} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">Today</a>
+        <a href={href.stats()} className="hidden rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink sm:inline">Stats</a>
         <a href={href.inbox()} className="hidden rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink sm:inline">Inbox</a>
         <a href={href.settings()} className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">
           <SyncDot />

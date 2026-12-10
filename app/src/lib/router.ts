@@ -13,6 +13,7 @@ export type Route =
   | { name: "settings" }
   | { name: "today" }
   | { name: "mock-picker" }
+  | { name: "stats" }
   | { name: "mock"; id: string; minutes: number }
   | { name: "review"; id: string; format: string }
   | { name: "drill"; pattern?: string }
@@ -26,6 +27,7 @@ export function parse(hash: string): Route {
   if (parts[0] === "today") return { name: "today" };
   if (parts[0] === "mock" && parts[1]) return { name: "mock", id: parts[1], minutes: Number(parts[2]) > 0 ? Number(parts[2]) : 45 };
   if (parts[0] === "mock") return { name: "mock-picker" };
+  if (parts[0] === "stats") return { name: "stats" };
   if (parts[0] === "review" && parts[1] && parts[2]) return { name: "review", id: parts[1], format: parts[2] };
   if (parts[0] === "drill") return { name: "drill", pattern: parts[1] };
   if (parts[0] === "inbox") return { name: "inbox" };
@@ -56,6 +58,7 @@ export const href = {
   worksheet: (id: string) => `#/design/worksheet/${encodeURIComponent(id)}`,
   mock: (id: string) => `#/design/mock/${encodeURIComponent(id)}`,
   codingMockPicker: () => "#/mock",
+  stats: () => "#/stats",
   codingMock: (id: string, minutes = 45) => `#/mock/${encodeURIComponent(id)}/${minutes}`,
 };
 

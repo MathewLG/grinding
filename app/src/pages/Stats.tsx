@@ -1,0 +1,131 @@
+// Stats (SPEC §15 M7): activity, accuracy and retention trends, per-pattern progress, and a mistake journal.
+import { useMemo } from "react";
+import { patterns, problems } from "../content";
+import { TopBar } from "../components/Shell";
+import { SectionTitle, cx } from "../components/ui";
+import { useAllProgress, useAttempts } from "../lib/db";
+import { href } from "../lib/router";
+import { DAY, masteryLevel } from "../lib/srs";
+import { isSolved, mistakeJournal, recentMistakes, streak, totals, unaidedShare, weekly } from "../lib/stats";
+
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+
+export function StatsPage() {
+  const attempts = useAttempts();
+  const progress = useAllProgress();
+  const now = Date.now();
+  const all = useMemo(() => totals(attempts), [attempts]);
+  const month = useMemo(() => totals(attempts, now - 30 * DAY), [attempts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weeks = useMemo(() => weekly(attempts), [attempts]);
+  const journal = useMemo(() => mistakeJournal(attempts).slice(0, 10), [attempts]);
+  const recent = useMemo(() => recentMistakes(attempts), [attempts]);
+  const unaided = unaidedShare(attempts);
+  const max = Math.max(1, ...weeks.map((w) => w.coding + w.reviews));
+  const coding = attempts.filter((a) => !a.problemId.startsWith("sd:"));
+
+  return (
+    <div className="min-h-full">
+      <TopBar />
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-6">
+        <h1 className="text-2xl font-semibold">Stats</h1>
+
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Summary">
+          <Tile label="Streak" value={`${streak(attempts)} day${streak(attempts) === 1 ? "" : "s"}`} />
+          <Tile label="Days practised" value={String(all.activeDays)} />
+          <Tile label="Problems solved" value={String(Object.values(progress).filter(isSolved).length)} />
+          <Tile label="Solved without hints" value={unaided === null ? "–" : `${Math.round(unaided * 100)}%`} />
+        </section>
+
+        <section aria-label="Activity">
+          <SectionTitle>Last 12 weeks</SectionTitle>
+          <div className="flex h-32 items-end gap-1.5" role="img" aria-label={`Weekly activity: ${weeks.map((w) => w.coding + w.reviews).join(", ")}`}>
+            {weeks.map((w) => (
+              <div key={w.start} className="flex flex-1 flex-col justify-end" title={`Week of ${new Date(w.start).toLocaleDateString()}: ${w.coding} runs and submits, ${w.reviews} reviews`}>
+                <div className="rounded-t bg-violet-400/70" style={{ height: (w.reviews / max) * 112 }} />
+                <div className="bg-accent/70" style={{ height: (w.coding / max) * 112 }} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-faint"><span className="text-accent">■</span> runs and submits · <span className="text-violet-400">■</span> reviews and drills</p>
+        </section>
+
+        <section aria-label="Accuracy">
+          <SectionTitle>Accuracy</SectionTitle>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium"></th><th className="font-medium">Last 30 days</th><th className="font-medium">All time</th></tr></thead>
+            <tbody>
+              <Row label="Submits accepted" a={pct(month.accepted, month.submits)} b={pct(all.accepted, all.submits)} />
+              <Row label="Problems solved on the first submit, unaided" a={pct(month.firstTry, month.solvedProblems)} b={pct(all.firstTry, all.solvedProblems)} />
+              <Row label="Reviews recalled (Good or Easy)" a={pct(month.recalled, month.reviews)} b={pct(all.recalled, all.reviews)} />
+            </tbody>
+          </table>
+        </section>
+
+        <section aria-label="Mistake journal">
+          <SectionTitle>Mistake journal</SectionTitle>
+          {journal.length === 0 ? <p className="text-sm text-muted">No failing tests recorded yet. When a submit fails, the edge cases it missed show up here, so you can see what keeps tripping you up.</p> : (
+            <>
+              <p className="mb-2 text-sm text-muted">Edge cases your failing tests had in common, counted once per problem per day.</p>
+              <ul className="flex flex-col gap-1.5">
+                {journal.map((j) => (
+                  <li key={j.tag} className="flex items-center gap-3 text-sm">
+                    <span className="w-40 shrink-0 font-mono text-xs">{j.tag}</span>
+                    <div className="h-2 rounded bg-bad/60" style={{ width: `${(j.count / journal[0].count) * 40}%` }} />
+                    <span className="text-xs text-muted">{j.count}× · {j.problems.slice(0, 3).map((id) => problems[id]?.title ?? id).join(", ")}{j.problems.length > 3 ? "…" : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {recent.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-1 text-xs font-semibold text-muted">Known mistakes you made recently</p>
+              <ul className="flex flex-col gap-1 text-sm">
+                {recent.map((r) => {
+                  const m = problems[r.problemId]?.mistakes.find((x) => x.id === r.mistake);
+                  return <li key={`${r.problemId}|${r.mistake}`}><a className="text-accent underline underline-offset-2" href={href.problem(r.problemId)}>{problems[r.problemId]?.title ?? r.problemId}</a>: <span className="text-muted">{m?.message ?? r.mistake}</span></li>;
+                })}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section aria-label="By pattern">
+          <SectionTitle>By pattern</SectionTitle>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium">Pattern</th><th className="font-medium">Solved</th><th className="font-medium">Mastery</th><th className="font-medium">Submits accepted</th></tr></thead>
+            <tbody>
+              {patterns.map((p) => {
+                const ids = p.problems.map((s) => s.id);
+                const solved = ids.filter((id) => isSolved(progress[id])).length;
+                const mastery = ids.reduce((a, id) => a + masteryLevel(progress[id]), 0) / Math.max(1, ids.length);
+                const subs = coding.filter((a) => a.mode === "submit" && ids.includes(a.problemId));
+                return (
+                  <tr key={p.id} className="border-t border-line">
+                    <td className="py-1.5"><a href={href.pattern(p.id)} className="hover:underline">{p.title}</a></td>
+                    <td className="font-mono text-xs">{solved}/{ids.length}</td>
+                    <td><div className="flex items-center gap-2"><div className="h-1.5 w-16 rounded bg-line"><div className={cx("h-1.5 rounded bg-ok")} style={{ width: `${(mastery / 5) * 100}%` }} /></div><span className="font-mono text-xs text-muted">{mastery.toFixed(1)}</span></div></td>
+                    <td className="font-mono text-xs">{pct(subs.filter((a) => a.status === "accepted").length, subs.length)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function Tile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface p-3">
+      <div className="text-xs text-muted">{label}</div>
+      <div className="mt-1 text-xl font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function Row({ label, a, b }: { label: string; a: string; b: string }) {
+  return <tr className="border-t border-line"><td className="py-1.5 pr-2">{label}</td><td className="font-mono text-xs">{a}</td><td className="font-mono text-xs">{b}</td></tr>;
+}
