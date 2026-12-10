@@ -1,0 +1,181 @@
+id: sum-of-all-subset-xor-totals
+title: Sum of All Subset XOR Totals
+difficulty: easy
+pattern: backtracking
+subpattern: include or exclude
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/sum-of-all-subset-xor-totals/
+
+statement: |
+  The **XOR total** of a list is the bitwise XOR of all its values (0 for an empty list). Given a list `nums`,
+  consider every subset of it (pick any positions, including none or all) and return the sum of their XOR totals.
+  Positions are what make subsets different, so equal values at two positions give two separate subsets.
+examples:
+  - input: {nums: [1, 3]}
+    output: 6
+    explanation: "Subsets: {} → 0, {1} → 1, {3} → 3, {1, 3} → 1 XOR 3 = 2. Sum: 0 + 1 + 3 + 2 = 6."
+  - input: {nums: [5, 1, 6]}
+    output: 28
+    explanation: "The 8 subsets have XOR totals 0, 5, 1, 6, 4, 3, 7 and 2, which add up to 28."
+  - input: {nums: [2, 2]}
+    output: 4
+    explanation: "{} → 0, {2} → 2, the other {2} → 2, {2, 2} → 0."
+constraints:
+  - "1 ≤ nums.length ≤ 12"
+  - "1 ≤ nums[i] ≤ 20"
+
+signature:
+  fn: subsetXORSum
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Every subset" with at most 12 elements: 2¹² = 4096 subsets is tiny, so you can visit them all. Visiting all
+  subsets is the take/skip decision tree of backtracking; here each leaf contributes a number instead of a list.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Take or skip each value; each leaf of the decision tree is one subset, and you add up its XOR."}
+  - {pattern: bit-manipulation, why: "There is a bit trick (OR of all values times 2ⁿ⁻¹), and the XOR itself is a bit operation, but you discover the answer by enumerating subsets first."}
+  - {pattern: dp-1d, why: "No overlapping subproblems to reuse; with 2ⁿ ≤ 4096 leaves, enumerating them is the plan."}
+  - {pattern: sliding-window, why: "Subsets aren't contiguous windows."}
+
+approach_quiz:
+  - question: "Why pass x (the XOR so far) down the recursion instead of keeping a list of taken values?"
+    options:
+      - {text: "XOR can be updated one value at a time, so the leaf already knows its total without rescanning", correct: true, why: "x ^ nums[i] is the XOR of the subset with nums[i] added: O(1) per step."}
+      - {text: "Lists can't be passed to recursive functions", why: "They can; it's just unnecessary work here."}
+      - {text: "XOR is not defined on lists", why: "True but beside the point: you'd XOR the list's values at the leaf, which costs O(n) per leaf."}
+  - question: "What should a call that hasn't decided every element return?"
+    options:
+      - {text: "The sum of what its two branches return", correct: true, why: "Its subtree's leaves are exactly the subsets that extend its decisions."}
+      - {text: "x plus its two branches", why: "Then partial decisions are counted as extra subsets."}
+      - {text: "Only the take branch", why: "Half the subsets (those without nums[i]) would be lost."}
+
+lesson:
+  intuition: |
+    For [1, 3] there are four subsets: {}, {1}, {3}, {1, 3}, with XOR totals 0, 1, 3 and 1 XOR 3 = 2. Their sum is
+    6. Listing subsets is the same take/skip tree as in Subsets: one level per value, two branches each. The only
+    new part is what each leaf gives back: a number, its XOR total.
+  brute_force: |
+    Build every subset as a list, then XOR its values: 2ⁿ subsets × up to n values = O(n · 2ⁿ). With n ≤ 12 that
+    is about 50,000 operations, which is fine, but you can drop the extra factor n.
+  bottleneck: |
+    Rebuilding each subset's XOR from scratch repeats work: {1, 3} and {1} share the XOR of 1. XOR updates
+    incrementally: adding a value v to a subset with total x gives x ^ v.
+  key_insight: |
+    `backtrack(i, x)` decides nums[i], carrying x = the XOR of what's taken so far:
+    - If `i == len(nums)`, the subset is complete: **return x**.
+    - Otherwise return `backtrack(i + 1, x ^ nums[i])` (take) **plus** `backtrack(i + 1, x)` (skip).
+  optimal: |
+    {{solution}}
+
+    - Nothing to undo: x is passed by value, so each branch gets its own copy.
+  invariant: |
+    **backtrack(i, x) returns the sum of the XOR totals of all subsets whose choices for nums[:i] are the ones that
+    produced x.** At the root (i = 0, x = 0) that's every subset.
+  complexity: |
+    - **Time O(2ⁿ):** the tree has 2ⁿ leaves and 2ⁿ − 1 internal calls, each doing O(1) work.
+    - **Space O(n):** the recursion is n levels deep.
+  edge_cases: |
+    - **One value v:** subsets {} and {v}, sum v.
+    - **Equal values:** they are different positions, so both {2} subsets count, and {2, 2} has total 0.
+    - **The empty subset** always contributes 0, so it never changes the sum.
+
+hints:
+  - "List the subsets of [1, 3] and their XOR totals by hand. What tree do the take/skip choices form?"
+  - "Instead of storing the subset, carry its XOR total x. What is the new total after taking nums[i]?"
+  - "backtrack(i, x): at i == n return x; otherwise return backtrack(i + 1, x ^ nums[i]) + backtrack(i + 1, x)."
+pseudocode: |
+  ```
+  backtrack(i, x):
+    if i == n: return x
+    return backtrack(i + 1, x XOR nums[i]) + backtrack(i + 1, x)
+  return backtrack(0, 0)
+  ```
+scaffold: |
+  class Solution:
+      def subsetXORSum(self, nums: list[int]) -> int:
+          def backtrack(i, x):
+              if i == len(nums):
+                  return ___
+              take = backtrack(i + 1, ___)
+              skip = backtrack(i + 1, x)
+              return take + skip
+
+          return backtrack(0, 0)
+scaffold_answers: ["x", "x ^ nums[i]"]
+
+walkthrough:
+  - title: "A leaf returns its subset's total"
+    explain: "backtrack(i, x) has decided nums[:i]; x is the XOR of the taken ones. When i reaches the end, x is a finished subset's total."
+    code: |
+      class Solution:
+          def subsetXORSum(self, nums: list[int]) -> int:
+              def backtrack(i, x):  # x = XOR of the values taken so far among nums[:i]
+                  if i == len(nums):
+                      return x  # every element is decided: this subset adds its XOR total
+                  # next: take or skip nums[i]
+
+              return backtrack(0, 0)
+  - title: "Take or skip, and add both"
+    explain: "Taking nums[i] updates x with one XOR; skipping keeps x. The answer below this call is the sum of both branches."
+    code: |
+      class Solution:
+          def subsetXORSum(self, nums: list[int]) -> int:
+              def backtrack(i, x):  # x = XOR of the values taken so far among nums[:i]
+                  if i == len(nums):
+                      return x  # every element is decided: this subset adds its XOR total
+                  take = backtrack(i + 1, x ^ nums[i])  # choice 1: nums[i] joins the subset
+                  skip = backtrack(i + 1, x)  # choice 2: it doesn't
+                  return take + skip
+
+              return backtrack(0, 0)
+
+complexity:
+  solution: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "Is there something faster than visiting every subset?"
+    a: "Yes. For any bit set in at least one value, exactly half of the 2ⁿ subsets have that bit set in their XOR. So the answer is (OR of all values) · 2ⁿ⁻¹, in O(n). It's a nice follow-up, but the search is what you'd find first."
+  - q: "Why no perf test?"
+    a: "With n ≤ 12 every approach finishes in well under a millisecond, so timing can't tell them apart."
+follow_ups:
+  - q: "Do it in O(n)."
+    a: "Return (nums[0] | nums[1] | ... ) << (n − 1): each bit present anywhere appears in the XOR of exactly half the subsets."
+  - q: "Return the sum of the subsets' sums instead."
+    a: "Same search with x + nums[i]; or count directly: each value is in 2ⁿ⁻¹ subsets, so the answer is sum(nums) · 2ⁿ⁻¹."
+key_points:
+  - "Same take/skip tree as Subsets; each leaf returns a number."
+  - "Carry the XOR down: adding v turns x into x ^ v."
+  - "Internal calls return take + skip; only leaves add a subset."
+  - "O(2ⁿ) time, O(n) space."
+
+tests:
+  - {input: {nums: [1, 3]}, tags: [basic, overlap, leaf-only], visible: true}
+  - {input: {nums: [5, 1, 6]}, tags: [basic, overlap, leaf-only], visible: true}
+  - {input: {nums: [2, 2]}, tags: [duplicates, overlap], visible: true}
+  - {input: {nums: [7]}, tags: [single]}
+  - {input: {nums: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]}, tags: [basic, overlap, leaf-only]}
+  - {input: {nums: [1, 2, 4, 8]}, tags: [basic, leaf-only]}
+  # No perf test: with at most 12 values every approach finishes in well under a millisecond.
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 3]}}
+  - {label: "Three values", input: {nums: [5, 1, 6]}}
+
+common_mistakes:
+  - id: or-not-xor
+    file: mutants/or_not_xor.py
+    tags: [overlap]
+    message: "Using | instead of ^ gives the OR total: values that share bits (1 and 3 share bit 1) no longer cancel."
+    fix_hint: "Update x with x ^ nums[i]."
+  - id: only-take
+    file: mutants/only_take.py
+    tags: [basic]
+    message: "Returning only the take branch visits a single path, the subset with every value, and misses the rest."
+    fix_hint: "Return take + skip."
+  - id: sums-every-call
+    file: mutants/sums_every_call.py
+    tags: [leaf-only]
+    message: "Adding x at every call counts each partial decision as if it were a subset, so totals are counted several times."
+    fix_hint: "Only a leaf (i == len(nums)) returns x; internal calls return take + skip."

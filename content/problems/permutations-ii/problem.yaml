@@ -1,0 +1,231 @@
+id: permutations-ii
+title: Permutations II
+difficulty: medium
+pattern: backtracking
+subpattern: duplicates
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/permutations-ii/
+
+statement: |
+  Given a list `nums` that **may contain repeated values**, return every distinct ordering of it. Two orderings
+  that read the same are one answer, even if they swap the positions of equal values. The order of the answers
+  doesn't matter.
+examples:
+  - input: {nums: [1, 1, 2]}
+    output: [[1, 1, 2], [1, 2, 1], [2, 1, 1]]
+    explanation: "3! = 6 orders of the positions, but swapping the two 1s doesn't change anything: 6 / 2 = 3."
+  - input: {nums: [1, 2, 3]}
+    output: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+    explanation: "No repeats: all 6 orders are distinct."
+  - input: {nums: [5, 5]}
+    output: [[5, 5]]
+constraints:
+  - "1 ≤ nums.length ≤ 8 (9 in our perf test)"
+  - "-10 ≤ nums[i] ≤ 10"
+
+signature:
+  fn: permuteUnique
+  params: [{name: nums, type: "List[int]"}]
+  returns: "List[List[int]]"
+  compare: unordered
+
+recognition: >
+  "All orderings" is Permutations; "may contain duplicates, return distinct ones" means the same search must never
+  build an ordering twice. Sorting plus a rule about which copy may be used next is the standard backtracking fix.
+
+pattern_quiz:
+  - {pattern: backtracking, correct: true, why: "Place values one slot at a time with a used[] array; a rule on equal values prunes repeated orders."}
+  - {pattern: arrays-hashing, why: "A set can remove repeated orders afterwards, but only after generating all n! of them."}
+  - {pattern: two-pointers, why: "The next-permutation trick also works, but the expected tool here is the backtracking search."}
+  - {pattern: dp-1d, why: "Nothing is optimized or counted; every distinct order must be listed."}
+
+approach_quiz:
+  - question: "Sorted nums = [1, 1, 2]. Why skip nums[1] when nums[0] is not in path?"
+    options:
+      - {text: "Using the second 1 before the first one builds exactly the orders the first 1 already builds", correct: true, why: "Forcing equal copies to be used left to right picks one representative for each distinct order."}
+      - {text: "Because nums[1] can never be used", why: "It is used, right after nums[0] is placed, e.g. in [1, 1, 2]."}
+      - {text: "To keep path sorted", why: "Paths like [2, 1, 1] are fine; only the order among equal copies is fixed."}
+  - question: "Why sort nums first?"
+    options:
+      - {text: "The skip rule compares nums[j] with nums[j − 1], which only sees duplicates when they are neighbours", correct: true, why: "In [1, 2, 1] the two 1s aren't adjacent, so the rule would miss them."}
+      - {text: "The answer must be in sorted order", why: "The order of the answers doesn't matter."}
+      - {text: "Sorting makes the search O(n log n)", why: "The search is still exponential; sorting only lines up the copies."}
+
+lesson:
+  intuition: |
+    With [1, 1, 2], call the 1s 1a and 1b. Permutations would build 6 orders, but 1a 1b 2 and 1b 1a 2 read the
+    same. Fix one rule: 1a always comes before 1b. Every distinct order has exactly one arrangement that obeys it,
+    so the search builds each order once: 1a 1b 2, 1a 2 1b, 2 1a 1b.
+  brute_force: |
+    Generate all n! orders of the positions and put them in a set of tuples. For 8 values that are all equal, that
+    builds 40,320 orders to keep a single one.
+  bottleneck: |
+    The repeats are created and then thrown away. Prune them at the moment they'd be created: when choosing the
+    value for a slot, never choose a later copy of a value while an earlier copy is still unused.
+  key_insight: |
+    Sort nums. In the permutation search with `used[]`, skip j when
+    `nums[j] == nums[j - 1] and not used[j - 1]`: the earlier copy is still free, so using this one would start an
+    order that the earlier copy already covers.
+  optimal: |
+    {{solution}}
+
+    - No set is needed: every recorded order is new.
+  invariant: |
+    **Among equal values, the copies in path were taken from left to right in sorted nums.** Each distinct order
+    corresponds to exactly one such assignment of copies, so it is built exactly once.
+  complexity: |
+    - **Time O(n · n!)** in the worst case (all distinct), the same as Permutations; with duplicates the search
+      only visits distinct orders, each costing O(n) to copy and O(n) per level to scan for a free value.
+    - **Space O(n)** for path, used and the recursion, plus the output.
+  edge_cases: |
+    - **All values equal:** one order.
+    - **All distinct:** the skip rule never fires; it's plain Permutations.
+    - **Duplicates not adjacent in the input** ([1, 2, 1]): sorting makes the rule see them.
+
+hints:
+  - "Start from the Permutations search with used[]. With two equal values, which orders get built twice?"
+  - "Name the copies 1a and 1b. If you only allow 1a to be placed before 1b, how many times is each order built?"
+  - "Sort; skip j when nums[j] == nums[j − 1] and used[j − 1] is False."
+pseudocode: |
+  ```
+  sort nums
+  backtrack():
+    if len(path) == n: out.append(copy of path); return
+    for j in 0..n-1:
+      if used[j]: continue
+      if j > 0 and nums[j] == nums[j-1] and not used[j-1]: continue
+      used[j] = True; path.append(nums[j])
+      backtrack()
+      path.pop(); used[j] = False
+  ```
+scaffold: |
+  class Solution:
+      def permuteUnique(self, nums: list[int]) -> list[list[int]]:
+          nums = ___
+          out = []
+          path = []
+          used = [False] * len(nums)
+
+          def backtrack():
+              if len(path) == len(nums):
+                  out.append(path[:])
+                  return
+              for j in range(len(nums)):
+                  if used[j]:
+                      continue
+                  if j > 0 and nums[j] == nums[j - 1] and ___:
+                      continue
+                  used[j] = True
+                  path.append(nums[j])
+                  backtrack()
+                  path.pop()
+                  used[j] = False
+
+          backtrack()
+          return out
+scaffold_answers: ["sorted(nums)", "not used[j - 1]"]
+
+walkthrough:
+  - title: "Start from Permutations"
+    explain: "Fill slots left to right with any unused position. With duplicates this builds some orders several times."
+    code: |
+      class Solution:
+          def permuteUnique(self, nums: list[int]) -> list[list[int]]:
+              out = []
+              path = []
+              used = [False] * len(nums)  # used[j]: nums[j] is already in path
+
+              def backtrack():
+                  if len(path) == len(nums):
+                      out.append(path[:])  # every value is placed: one distinct order
+                      return
+                  for j in range(len(nums)):
+                      if used[j]:
+                          continue  # already placed earlier in this order
+                      used[j] = True
+                      path.append(nums[j])
+                      backtrack()
+                      path.pop()
+                      used[j] = False  # free it again for the other orders
+
+              backtrack()
+              return out
+  - title: "Sort, and use equal copies left to right"
+    explain: "After sorting, copies are neighbours. Skipping a copy whose left neighbour is still unused means copies enter path in order, so each distinct order is built once."
+    code: |
+      class Solution:
+          def permuteUnique(self, nums: list[int]) -> list[list[int]]:
+              nums = sorted(nums)  # equal values become neighbours
+              out = []
+              path = []
+              used = [False] * len(nums)  # used[j]: nums[j] is already in path
+
+              def backtrack():
+                  if len(path) == len(nums):
+                      out.append(path[:])  # every value is placed: one distinct order
+                      return
+                  for j in range(len(nums)):
+                      if used[j]:
+                          continue  # already placed earlier in this order
+                      if j > 0 and nums[j] == nums[j - 1] and not used[j - 1]:
+                          continue  # equal copies are placed left to right only, so each order appears once
+                      used[j] = True
+                      path.append(nums[j])
+                      backtrack()
+                      path.pop()
+                      used[j] = False  # free it again for the other orders
+
+              backtrack()
+              return out
+
+complexity:
+  solution: {time: "O(n · n!)", space: "O(n) besides the output"}
+
+faq:
+  - q: "I've seen the rule written with used[j − 1] instead of not used[j − 1]. Is that wrong?"
+    a: "Both are correct: one forces copies left to right, the other right to left. The 'not used' version prunes earlier, so it explores fewer dead branches."
+  - q: "Could I count the values instead of sorting?"
+    a: "Yes: loop over the distinct values with a remaining count, decrement, recurse, increment. It never sees duplicates at all and is equally fast."
+follow_ups:
+  - q: "Return only how many distinct orders there are."
+    a: "n! divided by the factorial of each value's count (the multinomial coefficient)."
+  - q: "Produce the orders one at a time in sorted order, without recursion."
+    a: "Next Permutation: from the sorted list, repeatedly find the next lexicographic order; it skips repeats naturally."
+key_points:
+  - "Permutations search with used[], plus one skip rule."
+  - "Sort so equal values are neighbours."
+  - "Skip nums[j] if it equals nums[j − 1] and that copy is still unused."
+  - "Each distinct order is built once; no set needed."
+
+tests:
+  - {input: {nums: [1, 1, 2]}, tags: [basic, dupes], visible: true}
+  - {input: {nums: [1, 2, 3]}, tags: [distinct], visible: true}
+  - {input: {nums: [5, 5]}, tags: [all-equal, dupes], visible: true}
+  - {input: {nums: [3, 1, 3]}, tags: [unsorted, dupes]}
+  - {input: {nums: [2, -1, 2, -1]}, tags: [unsorted, dupes]}
+  - {input: {nums: [0]}, tags: [single]}
+  - {input: {nums: [1, 2, 1, 2, 3]}, tags: [basic, unsorted, dupes]}
+  - {generated: {n: 9, values: 2, seed: 3}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 1, 2]}}
+  - {label: "Unsorted copies", input: {nums: [2, 1, 2]}}
+
+common_mistakes:
+  - id: no-sort
+    file: mutants/no_sort.py
+    tags: [unsorted]
+    message: "Without sorting, equal values that aren't neighbours ([3, 1, 3]) slip past the skip rule and orders repeat."
+    fix_hint: "Sort nums before searching."
+  - id: skips-every-copy
+    file: mutants/skips_every_copy.py
+    tags: [dupes]
+    message: "Skipping every copy after the first means the second copy can never be placed, so no full order is ever built."
+    fix_hint: "Skip a copy only while the previous copy is unused: add and not used[j - 1]."
+  - id: no-dedupe
+    file: mutants/no_dedupe.py
+    tags: [dupes]
+    message: "Plain Permutations builds the same order once per arrangement of equal copies: [1, 1, 2] comes out twice."
+    fix_hint: "Sort, and skip nums[j] when it equals nums[j − 1] and nums[j − 1] is unused."

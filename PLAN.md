@@ -218,4 +218,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     constructor), count complete tree nodes
   - ✅ Batch 9 (Tries + Heap, complete): replace words, longest word in dictionary, find K pairs with smallest
     sums, reorganize string, longest happy string, IPO
+  - ✅ Batch 10 (Backtracking, complete): sum of all subset XOR totals, combinations, permutations II,
+    N-Queens II
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
