@@ -19,7 +19,7 @@ examples:
     output: []
     explanation: "An empty list reversed is still empty: return None."
 constraints:
-  - "0 ≤ number of nodes ≤ 5000"
+  - "0 ≤ number of nodes ≤ 5000 (the hidden performance test uses more)"
   - "-5000 ≤ Node.val ≤ 5000"
 
 signature:
@@ -156,7 +156,7 @@ tests:
   - {input: {head: [1, 2]}, tags: [two]}
   - {input: {head: [5, 5, 3, 5]}, tags: [basic, duplicates]}
   - {input: {head: [-1, 0, 1, -2, 2, 9, 8]}, tags: [basic]}
-  - {generated: {n: 4000, seed: 3, lo: -5000, hi: 5000}, tags: [perf]}
+  - {generated: {n: 8000, seed: 3, lo: -5000, hi: 5000}, tags: [perf]}
 
 perf: {ratio: 10, floor_ms: 40}
 
