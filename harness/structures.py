@@ -154,12 +154,26 @@ def deserialize(value: Any, type_str: str) -> Any:
     return value
 
 
+def find_tree_node(root: Optional[TreeNode], val: Any, name: str = "node") -> TreeNode:
+    """The first node (in level order) of the tree holding val."""
+    queue = [root] if root is not None else []
+    for node in queue:
+        if node.val == val:
+            return node
+        queue += [c for c in (node.left, node.right) if c is not None]
+    raise ValueError(f"{name} = {val!r} is not a value in the tree")
+
+
 def build_args(params: List[Dict[str, Any]], raw_input: Dict[str, Any]) -> List[Any]:
     """Turn a JSON test input into call arguments. A param with `input_only` is part of the input (shown and
     editable) but not passed to the function; `cycle_to: <param>` links a linked list's tail to the node at that
-    index (-1: no cycle)."""
+    index (-1: no cycle); `node_in: <tree param>` turns a value into the node of that tree holding it."""
     import copy
-    built = {p["name"]: deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in params}
+    built = {p["name"]: copy.deepcopy(raw_input[p["name"]]) if p.get("node_in")
+             else deserialize(copy.deepcopy(raw_input[p["name"]]), p["type"]) for p in params}
+    for p in params:
+        if p.get("node_in"):  # the input gives a value; pass the node of that tree holding it
+            built[p["name"]] = find_tree_node(built[p["node_in"]], built[p["name"]], p["name"])
     for p in params:
         if p.get("cycle_to"):
             pos = raw_input[p["cycle_to"]]

@@ -1,0 +1,202 @@
+id: binary-tree-level-order-traversal
+title: Binary Tree Level Order Traversal
+difficulty: medium
+pattern: trees
+subpattern: BFS by levels
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/binary-tree-level-order-traversal/
+
+statement: |
+  You get the `root` of a binary tree. Return its values **level by level**: a list with one inner list per level,
+  from the top level down, and within a level from left to right.
+
+  Tests write a tree in level order, with `None` for a missing child.
+examples:
+  - input: {root: [3, 9, 20, null, null, 15, 7]}
+    output: [[3], [9, 20], [15, 7]]
+    explanation: "Level 0 is the root 3; level 1 holds 9 and 20; level 2 holds 15 and 7."
+  - input: {root: [1]}
+    output: [[1]]
+    explanation: "A single level with a single node."
+  - input: {root: []}
+    output: []
+    explanation: "No nodes, so no levels (not one empty level)."
+constraints:
+  - "0 ≤ number of nodes ≤ 2000 (the hidden performance test uses more)"
+  - "-1000 ≤ Node.val ≤ 1000"
+
+signature:
+  fn: levelOrder
+  params: [{name: root, type: "Optional[TreeNode]"}]
+  returns: "List[List[int]]"
+
+recognition: >
+  "Level by level" or "row by row" is **breadth-first search**: a queue releases nodes in the order they were found,
+  which is top to bottom, left to right. Taking `len(queue)` nodes at a time separates the levels.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "BFS with a queue, one level per round, is the standard tree traversal for anything per level."}
+  - {pattern: stack, why: "A stack gives depth-first order, which dives to the bottom of the left side before finishing the top level."}
+  - {pattern: arrays-hashing, why: "A dict from depth to values works with DFS, but BFS produces the levels directly in order."}
+  - {pattern: sliding-window, why: "There's no contiguous window over an array here."}
+
+approach_quiz:
+  - question: "The queue holds [9, 20] when a round starts. How many nodes does that round take out?"
+    options:
+      - {text: "2: the size of the queue when the round starts", correct: true, why: "Those are exactly the nodes of this level; children added during the round belong to the next one."}
+      - {text: "Until the queue is empty", why: "Children are appended during the round, so you'd mix the next level into this one."}
+      - {text: "4: twice the size, for the children", why: "The children are added, not taken, in this round."}
+  - question: "Why a queue and not a stack?"
+    options:
+      - {text: "A queue releases nodes in the order they were added, so left to right and top to bottom", correct: true, why: "First in, first out keeps each level's left-to-right order."}
+      - {text: "A stack is slower", why: "Both are O(1) per operation; the order is what differs."}
+      - {text: "No difference", why: "A stack pops the most recent child first, so each level comes out right to left and levels interleave."}
+
+lesson:
+  intuition: |
+    Read Example 1 like a book: 3, then 9 and 20, then 15 and 7. Each level is made of the children of the
+    previous level, in order. So if you hold the current level in a line, you can build the next one by walking
+    that line and putting each node's children at the back. A line where you add at the back and take from the
+    front is a **queue**.
+  brute_force: |
+    You could compute each node's depth with a DFS, store the values in a dict keyed by depth, and output the
+    dict in order of depth. It's O(n) as well, so there's no slow version to time, but it needs the extra
+    bookkeeping that BFS gets for free.
+  bottleneck: |
+    With a plain BFS the nodes come out in the right order, but as one flat list: you can't see where a level
+    ends. The fix is to notice that when a level starts, the queue contains **exactly** that level.
+  key_insight: |
+    Repeat while the queue isn't empty:
+    1. `size = len(queue)`: the number of nodes on this level.
+    2. Pop `size` nodes, record their values, and push their children.
+    3. The recorded values are one level.
+
+    Children pushed in step 2 wait behind the rest of the level, so they're never taken too early.
+  optimal: |
+    {{solution}}
+
+    - `deque.popleft()` is O(1); `list.pop(0)` would be O(n).
+    - `range(len(queue))` is evaluated once, before the loop starts, so it uses the level's size.
+  invariant: |
+    **At the start of each round, the queue holds exactly the next level, from left to right.** True for the root.
+    During the round, each level node is replaced by its children in order, so at the end the queue holds the
+    level below, still left to right.
+  complexity: |
+    - **Time O(n):** each node enters and leaves the queue once.
+    - **Space O(w):** the queue holds at most one level plus part of the next, where w is the widest level (up to
+      about n/2 in a full tree). The output itself is O(n).
+  edge_cases: |
+    - **Empty tree:** return `[]`, not `[[]]`.
+    - **A chain:** every level has one node.
+    - **Missing children:** don't push None into the queue.
+
+hints:
+  - "Which data structure gives you nodes in the order you discovered them?"
+  - "A queue. How can you tell where one level ends and the next begins?"
+  - "At the start of a round, len(queue) is the size of the level. Pop exactly that many, pushing their children."
+pseudocode: |
+  ```
+  queue = [root] if root else []
+  while queue:
+    level = []
+    repeat len(queue) times:
+      node = pop front; level.append(node.val)
+      push node.left, node.right if present
+    levels.append(level)
+  ```
+scaffold: |
+  class Solution:
+      def levelOrder(self, root: Optional[TreeNode]) -> List[List[int]]:
+          levels = []
+          queue = deque([root] if root else [])
+          while queue:
+              level = []
+              for _ in range(___):
+                  node = queue.___()
+                  level.append(node.val)
+                  if node.left:
+                      queue.append(node.left)
+                  if node.right:
+                      queue.append(node.right)
+              levels.append(___)
+          return levels
+scaffold_answers: ["len(queue)", "popleft", "level"]
+
+walkthrough:
+  - title: "A queue that starts with the root"
+    explain: "An empty tree starts with an empty queue, so the loop never runs and the answer is []."
+    code: |
+      class Solution:
+          def levelOrder(self, root: Optional[TreeNode]) -> List[List[int]]:
+              levels = []
+              queue = deque([root] if root else [])
+  - title: "One round per level"
+    explain: "Take exactly len(queue) nodes: that's the level. Their children go to the back for the next round."
+    code: |
+      class Solution:
+          def levelOrder(self, root: Optional[TreeNode]) -> List[List[int]]:
+              levels = []
+              queue = deque([root] if root else [])
+              while queue:
+                  level = []
+                  for _ in range(len(queue)):  # exactly the nodes of the current level
+                      node = queue.popleft()
+                      level.append(node.val)
+                      if node.left:
+                          queue.append(node.left)  # children wait behind the rest of this level
+                      if node.right:
+                          queue.append(node.right)
+                  levels.append(level)
+              return levels
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Can I do it with DFS?"
+    a: "Yes: pass the depth into the recursion and append node.val to levels[depth], creating the list the first time you reach that depth. Visiting left before right keeps each level in order."
+  - q: "Why not use two lists (current level, next level) instead of a queue?"
+    a: "That works too and is just as fast: build `nxt` from the children of `cur`, then set cur = nxt."
+follow_ups:
+  - q: "Return the levels bottom-up, or in zigzag order."
+    a: "Same BFS. Reverse the list of levels at the end, or reverse every other level before appending it."
+  - q: "Return only the last value of each level."
+    a: "That's the right side view: Binary Tree Right Side View."
+key_points:
+  - "Level by level = BFS with a queue."
+  - "len(queue) at the start of a round is the level's size."
+  - "Use deque.popleft(), not list.pop(0)."
+  - "O(n) time; the queue holds at most about one level."
+
+tests:
+  - {input: {root: [3, 9, 20, null, null, 15, 7]}, tags: [basic], visible: true}
+  - {input: {root: [1]}, tags: [single], visible: true}
+  - {input: {root: []}, tags: [empty], visible: true}
+  - {input: {root: [1, 2, 3, 4, 5, 6, 7]}, tags: [basic, full]}
+  - {input: {root: [1, 2, null, 3, null, 4]}, tags: [chain]}
+  - {input: {root: [1, 2, 3, 4, null, null, 5]}, tags: [basic, gaps]}
+  - {input: {root: [1, 2, 3, null, 4, 5, null, 6, 7]}, tags: [gaps, full]}
+  - {generated: {n: 30000, seed: 21, lo: -1000, hi: 1000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {root: [3, 9, 20, null, null, 15, 7]}}
+  - {label: "With gaps", input: {root: [1, 2, 3, 4, null, null, 5]}}
+
+common_mistakes:
+  - id: one-flat-level
+    file: mutants/one_flat_level.py
+    tags: [basic]
+    message: "You visit the nodes in the right order but put them all in **one list**, so the levels aren't separated."
+    fix_hint: "Start each round with size = len(queue) and collect exactly size nodes into a new list."
+  - id: stack-instead-of-queue
+    file: mutants/stack_instead_of_queue.py
+    tags: [full]
+    message: "A stack pops the **most recent** node first, so levels come out right to left and the next level's nodes get mixed in."
+    fix_hint: "Use a queue: deque with popleft()."
+  - id: empty-level
+    file: mutants/empty_level.py
+    tags: [empty, basic]
+    message: "You push None children and filter them later, which adds an **empty level** at the end (and [[]] for an empty tree)."
+    fix_hint: "Only push children that exist, and start with an empty queue when root is None."

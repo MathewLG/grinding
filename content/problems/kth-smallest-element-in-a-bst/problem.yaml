@@ -1,0 +1,198 @@
+id: kth-smallest-element-in-a-bst
+title: Kth Smallest Element in a BST
+difficulty: medium
+pattern: trees
+subpattern: inorder traversal
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/kth-smallest-element-in-a-bst/
+
+statement: |
+  You get the `root` of a **binary search tree** and an integer `k`. Return the `k`-th smallest value in the tree,
+  counting from 1.
+
+  In a BST, every value in a node's left subtree is smaller than the node, and every value in its right subtree is
+  larger. Tests write the tree in level order, with `None` for a missing child.
+examples:
+  - input: {root: [3, 1, 4, null, 2], k: 1}
+    output: 1
+    explanation: "The values in order are 1, 2, 3, 4; the first is 1."
+  - input: {root: [5, 3, 6, 2, 4, null, null, 1], k: 3}
+    output: 3
+    explanation: "In order: 1, 2, 3, 4, 5, 6. The third is 3."
+  - input: {root: [2, 1, 3], k: 3}
+    output: 3
+    explanation: "In order: 1, 2, 3. The third is the largest."
+constraints:
+  - "1 ≤ k ≤ number of nodes ≤ 10⁴"
+  - "0 ≤ Node.val ≤ 10⁴"
+
+signature:
+  fn: kthSmallest
+  params: [{name: root, type: "Optional[TreeNode]"}, {name: k, type: int}]
+  returns: "int"
+
+recognition: >
+  "k-th smallest" in a **BST**: an inorder traversal (left, node, right) lists a BST's values in sorted order. Walk
+  it and stop after k values; with an explicit stack you can stop the moment you get there.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "Inorder traversal of a BST yields sorted values; count k of them and stop."}
+  - {pattern: heap, why: "A heap of size k works for any tree, but it ignores the BST order that already sorts the values."}
+  - {pattern: binary-search, why: "With subtree sizes stored in nodes you could binary-search by rank, but plain nodes don't have sizes."}
+  - {pattern: arrays-hashing, why: "Collecting and sorting all values is O(n log n) and ignores the BST order."}
+
+approach_quiz:
+  - question: "In which order does an inorder traversal visit a BST?"
+    options:
+      - {text: "Increasing values", correct: true, why: "Everything left is smaller and everything right is larger, so left, node, right is sorted order."}
+      - {text: "Level by level", why: "That's BFS (level order)."}
+      - {text: "Root first, then children", why: "That's preorder; it doesn't give sorted values."}
+  - question: "With an explicit stack, when do you count a node?"
+    options:
+      - {text: "When you pop it: everything smaller has been visited by then", correct: true, why: "A node is pushed on the way down the left side and popped once its left subtree is done."}
+      - {text: "When you push it", why: "Pushing happens on the way down, before the smaller values on its left."}
+      - {text: "When you visit its right child", why: "The node itself comes before its right subtree."}
+
+lesson:
+  intuition: |
+    In Example 2, list the values the BST way: before 5 come all of its left subtree (1, 2, 3, 4), then 5, then 6.
+    Inside the left subtree, the same rule applies. That's an **inorder traversal**, and on a BST it reads the
+    values in sorted order: 1, 2, 3, 4, 5, 6. The k-th smallest is simply the k-th value of that walk.
+  brute_force: |
+    Collect all values, sort them, and return element k - 1. That's O(n log n) time and O(n) space, and it reads
+    the whole tree even when k = 1.
+  bottleneck: |
+    Sorting throws away the order the BST already has, and reading every node is wasted when k is small. An
+    inorder walk produces values in order one at a time, so you can stop after the k-th.
+  key_insight: |
+    Iterative inorder with a stack:
+    1. Push nodes while going left (they wait for their smaller values).
+    2. Pop one: it's the next value in sorted order. Count it; at k, return it.
+    3. Move to its right subtree and repeat.
+
+    The walk stops after k pops, having gone down at most h levels on the way.
+  optimal: |
+    {{solution}}
+
+    - The stack holds the path of nodes still waiting for their turn.
+    - `while True` is fine: k is at most the number of nodes, so the return is always reached.
+  invariant: |
+    **Every popped node is the smallest value not yet popped.** Its left subtree (all smaller values) was fully
+    handled before it, and everything still on the stack is larger.
+  complexity: |
+    - **Time O(h + k):** you go down at most h levels to the smallest value, then pop k nodes (with some extra
+      descents along the way, each paid for by a later pop).
+    - **Space O(h):** the stack holds at most one root-to-leaf path.
+  edge_cases: |
+    - **k = 1:** the leftmost node.
+    - **k = n:** the rightmost node; the whole tree is walked.
+    - **A chain to the left or right:** still correct; h = n there.
+
+hints:
+  - "Which traversal of a BST lists the values in sorted order?"
+  - "Inorder: left, node, right. Can you stop it after k values instead of collecting everything?"
+  - "Use a stack: push while going left, pop to visit (count it), then go to the popped node's right child."
+pseudocode: |
+  ```
+  stack = []; node = root
+  loop:
+    while node: push node; node = node.left
+    node = pop
+    k -= 1; if k == 0: return node.val
+    node = node.right
+  ```
+scaffold: |
+  class Solution:
+      def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+          stack = []
+          node = root
+          while True:
+              while node:
+                  stack.append(node)
+                  node = ___
+              node = stack.pop()
+              k -= 1
+              if k == 0:
+                  return ___
+              node = ___
+scaffold_answers: ["node.left", "node.val", "node.right"]
+
+walkthrough:
+  - title: "Go left, saving the path"
+    explain: "The smallest value is the leftmost node. Every node on the way waits on the stack until its left side is done."
+    code: |
+      class Solution:
+          def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+              stack = []
+              node = root
+              while True:
+                  while node:
+                      stack.append(node)  # go as far left as possible: smaller values first
+                      node = node.left
+  - title: "Pop, count, go right"
+    explain: "The popped node is the next value in sorted order. Stop at the k-th; otherwise its right subtree comes next."
+    code: |
+      class Solution:
+          def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+              stack = []
+              node = root
+              while True:
+                  while node:
+                      stack.append(node)  # go as far left as possible: smaller values first
+                      node = node.left
+                  node = stack.pop()  # the smallest value not visited yet
+                  k -= 1
+                  if k == 0:
+                      return node.val
+                  node = node.right  # next come the values just above node.val
+
+complexity:
+  solution: {time: "O(h + k)", space: "O(h)"}
+
+faq:
+  - q: "Can I use a recursive inorder traversal?"
+    a: "Yes. Keep a counter outside the recursion and record the value when it reaches k; return early afterwards to avoid walking the rest."
+  - q: "What if the tree changes often and k-th queries are frequent?"
+    a: "Store in each node the size of its subtree. Then compare k with the left size to go left, return the node, or go right with k reduced: O(h) per query."
+follow_ups:
+  - q: "Find the k-th largest instead."
+    a: "Reverse inorder: right, node, left."
+key_points:
+  - "Inorder traversal of a BST visits values in sorted order."
+  - "Iterative inorder: push while going left, pop to visit, then go right."
+  - "Stop after k pops: O(h + k) time."
+  - "O(h) space for the stack."
+
+tests:
+  - {input: {root: [3, 1, 4, null, 2], k: 1}, tags: [basic, smallest], visible: true}
+  - {input: {root: [5, 3, 6, 2, 4, null, null, 1], k: 3}, tags: [basic], visible: true}
+  - {input: {root: [2, 1, 3], k: 3}, tags: [largest], visible: true}
+  - {input: {root: [1], k: 1}, tags: [single]}
+  - {input: {root: [5, 3, 6, 2, 4, null, null, 1], k: 6}, tags: [largest]}
+  - {input: {root: [5, 3, 6, 2, 4, null, null, 1], k: 4}, tags: [basic]}
+  - {input: {root: [1, null, 2, null, 3, null, 4], k: 2}, tags: [chain]}
+  - {input: {root: [8, 4, 12, 2, 6, 10, 14], k: 5}, tags: [basic]}
+  - {generated: {n: 20000, seed: 41, lo: 0, hi: 1000000, k: 10000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 2", input: {root: [5, 3, 6, 2, 4, null, null, 1], k: 3}}
+  - {label: "Balanced, k = 5", input: {root: [8, 4, 12, 2, 6, 10, 14], k: 5}}
+
+common_mistakes:
+  - id: kth-largest
+    file: mutants/kth_largest.py
+    tags: [smallest, basic]
+    message: "You walk **right** first, which visits values in decreasing order: you get the k-th largest."
+    fix_hint: "Go left first: push while node = node.left."
+  - id: off-by-one
+    file: mutants/off_by_one.py
+    tags: [basic, smallest]
+    message: "You check k before counting the popped node, so you return the **(k+1)-th** value."
+    fix_hint: "Decrement k for the popped node first, then return when it hits 0."
+  - id: preorder
+    file: mutants/preorder.py
+    tags: [basic]
+    message: "Preorder (node, left, right) doesn't list a BST in sorted order: the root comes before smaller values."
+    fix_hint: "Use inorder: left subtree, node, right subtree."

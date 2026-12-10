@@ -237,6 +237,16 @@ def test_input_only_param_builds_a_cycle():
     assert head.next.next is None
 
 
+def test_node_in_param_passes_the_tree_node_holding_a_value():
+    import pytest
+    from harness.structures import build_args
+    params = [{"name": "root", "type": "TreeNode"}, {"name": "p", "type": "TreeNode", "node_in": "root"}]
+    root, p = build_args(params, {"root": [6, 2, 8, 0, 4], "p": 4})
+    assert p is root.left.right
+    with pytest.raises(ValueError):
+        build_args(params, {"root": [6, 2, 8], "p": 5})
+
+
 def test_random_list_copy_must_use_new_nodes():
     from harness.structures import list_to_random, serialize, Node
     head = list_to_random([[7, None], [13, 0], [11, 2]])

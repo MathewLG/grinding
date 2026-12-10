@@ -1,0 +1,208 @@
+id: construct-binary-tree-from-preorder-and-inorder-traversal
+title: Construct Binary Tree from Preorder and Inorder Traversal
+difficulty: medium
+pattern: trees
+subpattern: divide and conquer on traversals
+lists: [blind75, neet150]
+leetcode_url: https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/
+
+statement: |
+  You get two lists of the same **distinct** values: `preorder`, the order a preorder traversal visits a binary
+  tree (node, then left subtree, then right subtree), and `inorder`, the order an inorder traversal visits it (left
+  subtree, node, right subtree). Rebuild the tree and return its root.
+
+  The output shows the tree in level order, with `None` for a missing child.
+examples:
+  - input: {preorder: [3, 9, 20, 15, 7], inorder: [9, 3, 15, 20, 7]}
+    output: [3, 9, 20, null, null, 15, 7]
+    explanation: "3 comes first in preorder, so it's the root. In inorder, 9 is before 3 (the left subtree) and 15, 20, 7 are after it (the right subtree)."
+  - input: {preorder: [-1], inorder: [-1]}
+    output: [-1]
+    explanation: "A single node."
+  - input: {preorder: [1, 2, 3], inorder: [3, 2, 1]}
+    output: [1, 2, null, 3]
+    explanation: "Each value comes after the next one in inorder, so each is the left child of the one before: a chain to the left."
+constraints:
+  - "1 ≤ n ≤ 3000 (the hidden performance test uses more)"
+  - "Values are distinct; both lists describe the same tree"
+
+signature:
+  fn: buildTree
+  params: [{name: preorder, type: "List[int]"}, {name: inorder, type: "List[int]"}]
+  returns: "Optional[TreeNode]"
+
+recognition: >
+  Two traversals that each lose information: preorder tells you **which node is a root**, inorder tells you **what's
+  on each side of it**. Combining them splits the problem into two smaller ones of the same kind: divide and
+  conquer, recursively.
+
+pattern_quiz:
+  - {pattern: trees, correct: true, why: "The first preorder value is the root; its inorder position splits the rest into the left and right subtrees, built recursively."}
+  - {pattern: arrays-hashing, why: "A dict from value to inorder index makes each split O(1), but it's a helper for the recursion, not the idea."}
+  - {pattern: two-pointers, why: "There are two lists, but they aren't walked in lockstep from the ends."}
+  - {pattern: stack, why: "An iterative stack-based build exists, but the recursive split is the standard derivation."}
+
+approach_quiz:
+  - question: "In Example 1, how many values go to the left subtree of 3, and how do you know?"
+    options:
+      - {text: "1: in inorder, only 9 is before 3", correct: true, why: "Inorder lists the whole left subtree before the root."}
+      - {text: "1: in preorder, 9 is right after 3", why: "Preorder says 9 is the left child's root, but not how big the left subtree is; that comes from inorder."}
+      - {text: "4: everything after 3 in preorder", why: "Those are both subtrees together."}
+  - question: "Using one shared preorder index, why must the left subtree be built before the right?"
+    options:
+      - {text: "Preorder lists the whole left subtree before the right one, so the next values belong to the left", correct: true, why: "Building right first would take left-subtree values as right-subtree roots."}
+      - {text: "It doesn't matter", why: "With a shared index it does: the order of the calls decides which values each side consumes."}
+      - {text: "Because left children are smaller", why: "This is not a BST; values are arbitrary."}
+
+lesson:
+  intuition: |
+    Preorder starts with the root, so in Example 1 the root is 3. Where are 3's subtrees? Inorder answers it:
+    everything before 3 ([9]) is the left subtree, everything after ([15, 20, 7]) is the right one. Now repeat
+    inside each part: the next preorder value, 9, is the left subtree's root; then 20 is the right subtree's root,
+    which splits [15, 20, 7] into [15] and [7]. Each step is the same problem on a smaller range.
+  brute_force: |
+    The direct version slices the lists and calls `inorder.index(root)` at each step. Slicing copies O(n) values and
+    `index` scans O(n), at every node: O(n²) on a tall tree.
+  bottleneck: |
+    The scans repeat work. Value positions in inorder never change, so look them up in a dict built once. And
+    instead of slicing preorder, notice the roots are consumed in preorder order: one shared index can just move
+    forward.
+  key_insight: |
+    `build(lo, hi)` builds the subtree whose values are `inorder[lo:hi]`:
+    - empty range: None;
+    - take the next preorder value as the root, find its inorder position `mid`;
+    - `left = build(lo, mid)`, then `right = build(mid + 1, hi)`.
+
+    The left call must happen first, because preorder lists the left subtree before the right.
+  optimal: |
+    {{solution}}
+
+    - `where` gives each split in O(1).
+    - `nxt` moves forward exactly once per node, in preorder.
+  invariant: |
+    **When `build(lo, hi)` is called, `preorder[nxt]` is the root of the subtree made of `inorder[lo:hi]`.** At the
+    top, preorder[0] is the root of everything. After a root is taken, the next preorder values list its left
+    subtree completely, then its right subtree, which is the order the two calls consume them.
+  complexity: |
+    - **Time O(n):** building the dict is O(n), and each node is created once with O(1) work.
+    - **Space O(n):** the dict, plus the call stack of depth h.
+  edge_cases: |
+    - **One node:** the empty ranges on both sides give two None children.
+    - **A chain** (Example 3): one side is always empty.
+    - **Negative values:** they're just keys in the dict.
+
+hints:
+  - "Which list tells you the root? Which one tells you what's left and right of it?"
+  - "Preorder[0] is the root. Its position in inorder splits the rest. How do you find that position in O(1)?"
+  - "Map value -> inorder index. Recurse on inorder ranges with a shared preorder index, building left before right."
+pseudocode: |
+  ```
+  where = {value: inorder index}; nxt = 0
+  build(lo, hi):
+    if lo >= hi: return None
+    val = preorder[nxt]; nxt += 1
+    node = TreeNode(val); mid = where[val]
+    node.left = build(lo, mid); node.right = build(mid + 1, hi)
+    return node
+  return build(0, n)
+  ```
+scaffold: |
+  class Solution:
+      def buildTree(self, preorder: List[int], inorder: List[int]) -> Optional[TreeNode]:
+          where = {v: i for i, v in enumerate(inorder)}
+          nxt = 0
+
+          def build(lo, hi):
+              nonlocal nxt
+              if ___:
+                  return None
+              val = preorder[nxt]
+              nxt += 1
+              mid = where[val]
+              node = TreeNode(val)
+              node.left = build(___)
+              node.right = build(___)
+              return node
+
+          return build(0, len(inorder))
+scaffold_answers: ["lo >= hi", "lo, mid", "mid + 1, hi"]
+
+walkthrough:
+  - title: "Where is each value in inorder?"
+    explain: "A dict gives the split position of any root in O(1). A shared index walks preorder, one root at a time."
+    code: |
+      class Solution:
+          def buildTree(self, preorder: List[int], inorder: List[int]) -> Optional[TreeNode]:
+              where = {v: i for i, v in enumerate(inorder)}  # value -> its position in inorder
+              nxt = 0  # the next root to take from preorder
+  - title: "Build a range: root, then left, then right"
+    explain: "Take the next preorder value as the root of inorder[lo:hi], split at its position, and build the left part before the right part."
+    code: |
+      class Solution:
+          def buildTree(self, preorder: List[int], inorder: List[int]) -> Optional[TreeNode]:
+              where = {v: i for i, v in enumerate(inorder)}  # value -> its position in inorder
+              nxt = 0  # the next root to take from preorder
+
+              def build(lo, hi):  # the subtree whose values are inorder[lo:hi]
+                  nonlocal nxt
+                  if lo >= hi:
+                      return None  # no values: an empty subtree
+                  val = preorder[nxt]
+                  nxt += 1
+                  mid = where[val]
+                  node = TreeNode(val)
+                  node.left = build(lo, mid)  # values before the root in inorder
+                  node.right = build(mid + 1, hi)  # values after it
+                  return node
+
+              return build(0, len(inorder))
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Why must the values be distinct?"
+    a: "With duplicates, a root value could appear at several inorder positions, and the split (and even the tree) would be ambiguous."
+  - q: "Can preorder and postorder rebuild a tree?"
+    a: "Not uniquely in general: with a single child you can't tell left from right. Inorder is what pins down the sides."
+follow_ups:
+  - q: "Build the tree from inorder and postorder instead."
+    a: "Postorder ends with the root. Walk postorder backwards, and build the right subtree before the left."
+key_points:
+  - "Preorder gives the roots, in order; inorder gives what's left and right of each."
+  - "A dict of inorder positions makes each split O(1)."
+  - "A shared preorder index; build left before right."
+  - "O(n) time and space."
+
+tests:
+  - {input: {preorder: [3, 9, 20, 15, 7], inorder: [9, 3, 15, 20, 7]}, tags: [basic], visible: true}
+  - {input: {preorder: [-1], inorder: [-1]}, tags: [single], visible: true}
+  - {input: {preorder: [1, 2, 3], inorder: [3, 2, 1]}, tags: [chain], visible: true}
+  - {input: {preorder: [1, 2, 3], inorder: [1, 2, 3]}, tags: [chain]}
+  - {input: {preorder: [1, 2, 4, 5, 3, 6, 7], inorder: [4, 2, 5, 1, 6, 3, 7]}, tags: [basic, full]}
+  - {input: {preorder: [1, 2], inorder: [1, 2]}, tags: [basic, chain]}
+  - {input: {preorder: [4, 2, 1, 3, 6, 5], inorder: [1, 2, 3, 4, 5, 6]}, tags: [basic]}
+  - {generated: {n: 20000, seed: 51, lo: -100000, hi: 100000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {preorder: [3, 9, 20, 15, 7], inorder: [9, 3, 15, 20, 7]}}
+  - {label: "Full tree", input: {preorder: [1, 2, 4, 5, 3, 6, 7], inorder: [4, 2, 5, 1, 6, 3, 7]}}
+
+common_mistakes:
+  - id: right-first
+    file: mutants/right_first.py
+    tags: [basic]
+    message: "You build the **right** subtree first, so it consumes preorder values that belong to the left subtree."
+    fix_hint: "Preorder lists the left subtree first: call build(lo, mid) before build(mid + 1, hi)."
+  - id: swapped-children
+    file: mutants/swapped_children.py
+    tags: [basic, chain]
+    message: "The range before the root in inorder is the **left** subtree, but you attach it on the right: the tree comes out mirrored."
+    fix_hint: "node.left = build(lo, mid); node.right = build(mid + 1, hi)."
+  - id: loose-base-case
+    file: mutants/loose_base_case.py
+    tags: [basic, single]
+    message: "With `lo > hi`, an **empty range** (lo == hi) still takes a preorder value and creates a node."
+    fix_hint: "inorder[lo:hi] is empty when lo >= hi; return None then."
