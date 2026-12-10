@@ -3,6 +3,7 @@ import { getProblem, getPattern } from "../content";
 import { python, type PyState } from "../py/client";
 import { climbTo, loadCode, recordAttempt, saveCode, startFresh, updateProgress, useProgress } from "../lib/db";
 import { href } from "../lib/router";
+import { matchMistakes } from "../lib/mistakes";
 import type { Problem, RunResult, SmallFailure } from "../types";
 import { CodeEditor, type CodeEditorHandle } from "../components/CodeEditor";
 import { Debrief } from "../components/Debrief";
@@ -102,7 +103,10 @@ function ProblemView({ problem }: { problem: Problem }) {
         setSmall("searching");
         python.shrink(problem, code).then(setSmall);
       }
-      await recordAttempt({ problemId: problem.id, at: Date.now(), mode, status: res.status, passed: res.passed ?? 0, total: res.total ?? 0, rung: progress.rung }, mode === "submit" && res.status === "accepted");
+      const failedTags = res.status === "accepted" ? undefined : res.failed_tags?.length ? res.failed_tags : undefined;
+      const mistake = res.status === "accepted" ? undefined : matchMistakes(res, problem.mistakes)[0]?.mistake.id;
+      await recordAttempt({ problemId: problem.id, at: Date.now(), mode, status: res.status, passed: res.passed ?? 0, total: res.total ?? 0, rung: progress.rung,
+        ...(failedTags ? { failedTags } : {}), ...(mistake ? { mistake } : {}) }, mode === "submit" && res.status === "accepted");
     } catch (e) {
       setNotice(`Couldn't run your code: ${e instanceof Error ? e.message : String(e)}`);
     } finally {

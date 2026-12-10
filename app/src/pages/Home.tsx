@@ -67,6 +67,11 @@ export function Home({ track: initial }: { track?: "design" }) {
               <span className="shrink-0 whitespace-nowrap rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink group-hover:bg-sky-300">Start →</span>
             </a>
 
+            <div className="-mt-2 flex flex-wrap gap-4 text-sm">
+              <a href={href.codingMockPicker()} className="text-accent underline underline-offset-2">Practice a timed mock interview →</a>
+              <a href={href.stats()} className="text-accent underline underline-offset-2">Your stats →</a>
+            </div>
+
             <Heatmap progress={progress} attempts={attempts} />
 
             <div className="flex flex-wrap items-center justify-between gap-2">

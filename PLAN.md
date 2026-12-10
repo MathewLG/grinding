@@ -181,5 +181,18 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ "Spot the bottleneck" drill: every case has a traffic scenario with demand and capacity per component; verify
   checks that exactly one component clearly saturates first. Joins the case drill rotation.
 
-## M7 — Extended tier & polish ⬜
-- Extended problems, PWA/offline service worker, mock interviews, stats, accessibility pass
+## M7 — Extended tier & polish 🚧
+- ✅ Installable PWA, offline: web manifest + icons; a service worker (emitted by the build with the list of built
+  files) precaches the app and fetches Pyodide in the background, so coding works offline; /api/* always goes to the
+  network; "Update ready: reload" in the top bar when a new deploy is waiting. Playwright checks offline loading.
+- ✅ Coding mock interview (#/mock): pick a difficulty and 25 or 45 minutes; problems solved longest ago come first.
+  No hints/lesson/visualizer and the pattern isn't named; write a plan, code, submit, answer the authored follow-ups,
+  then a debrief (plan vs key insight and complexity, your code vs the reference, model answers, key-point checklist)
+  and a grade that schedules the problem (format `mock`).
+- ✅ Stats (#/stats): streak, days practised, solved, share solved without hints; 12-week activity; accuracy (submits,
+  first-try unaided solves, review recall) for 30 days and all time; mistake journal (failing edge-case tags, now
+  stored on attempts, plus recently matched known mistakes); per-pattern solved/mastery/acceptance. Per-list
+  progress stays on Home.
+- ⬜ Accessibility pass (keyboard, focus, contrast, screen-reader labels) across pages
+- ⬜ Extended tier problems, unlocked per pattern after core mastery
+- (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

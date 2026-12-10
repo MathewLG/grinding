@@ -6,6 +6,8 @@ import { PatternPage } from "./pages/PatternPage";
 import { ProblemPage } from "./pages/ProblemPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { Settings } from "./pages/Settings";
+import { MockInterviewPage, MockPickerPage } from "./pages/MockInterview";
+import { StatsPage } from "./pages/Stats";
 import { Today } from "./pages/Today";
 import { SdCasePage, SdConceptPage } from "./pages/SdPages";
 import { SdPracticePage, SdReviewPage } from "./pages/SdReview";
@@ -17,6 +19,9 @@ export function App() {
     case "problem": return <ProblemPage id={route.id} />;
     case "pattern": return <PatternPage id={route.id} />;
     case "settings": return <Settings />;
+    case "mock-picker": return <MockPickerPage />;
+    case "stats": return <StatsPage />;
+    case "mock": return <MockInterviewPage id={route.id} minutes={route.minutes} />;
     case "today": return <Today />;
     case "review": return <ReviewPage id={route.id} format={route.format} />;
     case "drill": return <Drill pattern={route.pattern} />;

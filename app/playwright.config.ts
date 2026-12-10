@@ -7,7 +7,8 @@ export default defineConfig({
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://localhost:4173", trace: "off" },
+  // The service worker is tested in pwa.spec.ts; elsewhere it would only download Pyodide again for every test.
+  use: { baseURL: "http://localhost:4173", trace: "off", serviceWorkers: "block" },
   webServer: { command: "npm run preview -- --port 4173 --strictPort", port: 4173, reuseExistingServer: !process.env.CI },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec\.ts/ },

@@ -426,3 +426,29 @@ test("system design drill: spot the bottleneck", async ({ page }) => {
   await expect(list).toContainText("12,000 / 8,000 req/s = 150%");
   await expect(page.getByText(/Fix:/)).toBeVisible();
 });
+
+test("coding mock interview: timed attempt, follow-ups, debrief and grade", async ({ page }) => {
+  await page.goto("/#/mock");
+  await expect(page.getByRole("heading", { name: "Mock interview" })).toBeVisible();
+  await page.goto("/#/mock/two-sum/25");
+  await expect(page.getByRole("timer", { name: "Time left" })).toHaveText(/^2[45]:\d\d$/);
+  await expect(page.getByText("Hints")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Your plan" }).fill("Hash map of value to index, one pass. O(n) time, O(n) space.");
+  await setCode(page, solution("two-sum"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Accepted" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Continue to follow-ups →" }).click();
+  await expect(page.getByText("The interviewer asks (1 of")).toBeVisible();
+  await page.getByRole("textbox", { name: "Your answer" }).fill("Two pointers from both ends.");
+  for (let i = 0; i < 10; i++) {
+    const finish = page.getByRole("button", { name: "Finish and see the debrief" });
+    if (await finish.isVisible()) { await finish.click(); break; }
+    await page.getByRole("button", { name: "Next question" }).click();
+  }
+  await expect(page.getByRole("region", { name: "Summary" })).toContainText("Accepted");
+  await expect(page.getByText("Two pointers from both ends.")).toBeVisible();
+  const kp = page.getByRole("region", { name: "Key points" });
+  for (const box of await kp.getByRole("checkbox").all()) await box.check();
+  await kp.getByRole("button", { name: "Easy" }).click();
+  await expect(kp).toContainText("Saved as Easy");
+});

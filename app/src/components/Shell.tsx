@@ -1,5 +1,6 @@
 import { useSyncState } from "../lib/sync";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { applyUpdate, onUpdateReady } from "../pwa/register";
 import { href } from "../lib/router";
 
 /** A small dot beside Settings: green synced, pulsing while syncing, red when it failed. */
@@ -13,6 +14,14 @@ function SyncDot() {
   return <span role="img" aria-label={label} title={label} className={`inline-block h-2 w-2 rounded-full ${cls}`} />;
 }
 
+/** Shown when a new deploy has been downloaded; reloading switches to it (the editor saves drafts as you type). */
+function UpdateButton() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => onUpdateReady(setReady), []);
+  if (!ready) return null;
+  return <button onClick={applyUpdate} className="rounded-md border border-accent/50 px-2 py-0.5 text-xs text-accent hover:bg-accent/10">Update ready: reload</button>;
+}
+
 export function TopBar({ children }: { children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur">
@@ -21,8 +30,9 @@ export function TopBar({ children }: { children?: ReactNode }) {
           <svg viewBox="0 0 32 32" className="h-6 w-6" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#38bdf8" /><path d="M9 21l5-10 4 7 3-4 3 7" stroke="#0d1117" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
           Grinding
         </a>
-        <div className="ml-auto flex items-center gap-1">{children}</div>
+        <div className="ml-auto flex items-center gap-1">{children}<UpdateButton /></div>
         <a href={href.today()} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">Today</a>
+        <a href={href.stats()} className="hidden rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink sm:inline">Stats</a>
         <a href={href.inbox()} className="hidden rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink sm:inline">Inbox</a>
         <a href={href.settings()} className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">
           <SyncDot />
