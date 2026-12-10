@@ -294,3 +294,13 @@ def test_too_slow_perf_test_reports_a_growth_curve():
     perf = [t for t in res["tests"] if "perf" in t["tags"]][0]
     assert perf["tle"] and len(perf["growth"]["n"]) >= 2
     assert perf["growth"]["exponent"] > 1.5  # the brute force is quadratic
+
+
+def test_bug_lines_point_at_the_mutated_lines():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from build_content import bug_lines
+    ref = "def f(x):\n    if x > 0:  # positive\n        return 1\n    return 0\n"
+    assert bug_lines(ref, "def f(x):\n    if x >= 0:\n        return 1\n    return 0\n") == [2]
+    assert bug_lines(ref, "def f(x):\n    if x > 0:\n        return 1\n") == [3]  # a deleted line marks its neighbour

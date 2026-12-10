@@ -1,12 +1,13 @@
 // Pure merge rules for cross-device sync, shared by the app and the Worker (worker/index.ts).
 // Progress and saved code: per problem, the record with the newest updatedAt wins.
-// Attempts: a log; both sides are combined, keyed by problem, time and mode (local ids differ between devices).
+// Attempts (runs, submits and reviews): a log; both sides are combined, keyed by problem, time and mode (local ids
+// differ between devices). Questions (the inbox): per question, the newest updatedAt wins; deleting is a flag.
 
 export interface Stamped { id: string; updatedAt: number; [k: string]: unknown }
 export interface AttemptRow { problemId: string; at: number; mode: string; [k: string]: unknown }
-export interface SyncDoc { progress: Stamped[]; code: Stamped[]; attempts: AttemptRow[] }
+export interface SyncDoc { progress: Stamped[]; code: Stamped[]; attempts: AttemptRow[]; questions: Stamped[] }
 
-export const emptyDoc = (): SyncDoc => ({ progress: [], code: [], attempts: [] });
+export const emptyDoc = (): SyncDoc => ({ progress: [], code: [], attempts: [], questions: [] });
 export const attemptKey = (a: { problemId: string; at: number; mode: string }) => `${a.problemId}|${a.at}|${a.mode}`;
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -22,6 +23,7 @@ export function cleanDoc(raw: unknown): SyncDoc {
     progress: arr("progress").filter(isStamped),
     code: arr("code").filter(isStamped),
     attempts: arr("attempts").filter(isAttempt).map(({ id: _id, ...rest }) => rest as AttemptRow),
+    questions: arr("questions").filter(isStamped),
   };
 }
 
@@ -41,5 +43,6 @@ export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
     progress: newest(a.progress, b.progress),
     code: newest(a.code, b.code),
     attempts: [...attempts.values()].sort((x, y) => x.at - y.at),
+    questions: newest(a.questions ?? [], b.questions ?? []),
   };
 }

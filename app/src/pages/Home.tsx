@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { patterns, problems, totals } from "../content";
-import { useAllProgress, type ProblemProgress } from "../lib/db";
+import { useAllProgress, useAttempts, type ProblemProgress } from "../lib/db";
+import { buildSession } from "../lib/session";
+import { Heatmap } from "../components/Heatmap";
 import { href } from "../lib/router";
 import { TopBar } from "../components/Shell";
 import { Chip, DifficultyBadge, StatusDot, cx } from "../components/ui";
@@ -24,17 +26,11 @@ export function Home() {
       neet: count(all),
       blind: count(all.filter((s) => s.lists.includes("blind75"))),
       mastered: all.filter((s) => progress[s.id]?.status === "mastered").length,
-      retry: all.filter((s) => progress[s.id]?.status === "learned").map((s) => s.id),
     };
   }, [all, progress]);
 
-  const next = useMemo(() => {
-    if (stats.retry.length) return { id: stats.retry[0], why: "Retry unaided: you learned this one with help" };
-    const attempted = all.find((s) => progress[s.id]?.status === "attempted" && problems[s.id]);
-    if (attempted) return { id: attempted.id, why: "Pick up where you left off" };
-    const fresh = all.find((s) => problems[s.id] && !progress[s.id]?.firstSolvedAt && (filter === "neet150" || s.lists.includes("blind75")));
-    return fresh ? { id: fresh.id, why: "Next new problem in curriculum order" } : null;
-  }, [all, progress, stats.retry, filter]);
+  const attempts = useAttempts();
+  const session = useMemo(() => buildSession(progress), [progress]);
 
   return (
     <div className="min-h-full">
@@ -57,16 +53,19 @@ export function Home() {
               <Stat label="Mastered" value={stats.mastered} total={totals.neet150} hint="Solved unaided on a later day" />
             </section>
 
-            {next && problems[next.id] && (
-              <a href={href.problem(next.id)} className="group flex items-center justify-between gap-4 rounded-xl border border-accent/40 bg-accent/5 p-4 hover:bg-accent/10">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-accent">Continue</div>
-                  <div className="mt-1 text-lg font-semibold">{problems[next.id].title}</div>
-                  <div className="text-sm text-muted">{next.why}</div>
+            <a href={href.today()} className="group flex items-center justify-between gap-4 rounded-xl border border-accent/40 bg-accent/5 p-4 hover:bg-accent/10">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-accent">Today · 30 minutes</div>
+                <div className="mt-1 text-lg font-semibold">{session.main ? problems[session.main.problemId].title : "Reviews and drills"}</div>
+                <div className="text-sm text-muted">
+                  {session.warmup.length ? `${session.warmup.length} review${session.warmup.length > 1 ? "s" : ""} due, then ` : ""}
+                  {session.main ? session.main.why.toLowerCase() : "nothing new to start"}
                 </div>
-                <span className="shrink-0 whitespace-nowrap rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink group-hover:bg-sky-300">Start →</span>
-              </a>
-            )}
+              </div>
+              <span className="shrink-0 whitespace-nowrap rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink group-hover:bg-sky-300">Start →</span>
+            </a>
+
+            <Heatmap progress={progress} attempts={attempts} />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Patterns</h2>

@@ -138,3 +138,67 @@ test("without a sync server, settings say sync is off and progress stays local",
   await expect(page.getByText(/Sync is off: .*no sync server/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Export progress" })).toBeVisible();
 });
+
+test("retention: a solve is scheduled, due reviews appear in today's session, questions reach the inbox", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/#/problem/contains-duplicate");
+  await setCode(page, solution("contains-duplicate"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Accepted" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("How did it go?")).toBeVisible();
+  await page.getByRole("group", { name: "Self-rating" }).getByRole("button", { name: "Hard" }).click();
+  await expect(page.getByRole("group", { name: "Self-rating" }).getByRole("button", { name: "Hard" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Next review:/)).toBeVisible();
+
+  // Ask a question from the debrief; it shows up in the inbox.
+  await page.getByText("I still don't get…").first().click();
+  await page.getByRole("textbox", { name: "Your question" }).fill("Why is a set enough here?");
+  await page.getByRole("button", { name: "Save question" }).click();
+  await expect(page.getByText("Saved to the inbox.")).toBeVisible();
+  await page.goto("/#/inbox");
+  await expect(page.getByText("Why is a set enough here?")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Export open questions/ })).toBeEnabled();
+
+  // Make the card due (as if days had passed) and mastered: it becomes a warm-up review in a fast format.
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("grinding");
+    open.onsuccess = () => {
+      const tx = open.result.transaction("progress", "readwrite");
+      const store = tx.objectStore("progress");
+      const get = store.get("contains-duplicate");
+      get.onsuccess = () => { const p = get.result; p.card.due = Date.now() - 1000; p.status = "mastered"; store.put(p); };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+  }));
+  await page.goto("/#/today");
+  await expect(page.getByRole("heading", { name: "Today's session" })).toBeVisible();
+  const warm = page.getByRole("link", { name: /Contains Duplicate/ });
+  await expect(warm).toBeVisible();
+  await warm.click();
+  await expect(page).toHaveURL(/#\/review\/contains-duplicate\//);
+  // Whatever the format, revealing or answering leads to a save button.
+  const url = page.url();
+  if (url.endsWith("/parsons")) {
+    await page.getByRole("button", { name: "Check" }).click();
+    await page.getByRole("button", { name: "Show the answer" }).click();
+  } else if (url.endsWith("/approach")) {
+    await page.getByRole("button", { name: "Compare with the key points" }).click();
+  } else if (url.endsWith("/complexity")) {
+    for (const g of await page.locator("fieldset").all()) await g.getByRole("button").first().click();
+  } else {
+    await page.locator("button.font-mono, div.font-mono button").first().click();
+    if (await page.getByRole("button", { name: "show the bug" }).isVisible()) await page.getByRole("button", { name: "show the bug" }).click();
+  }
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page).toHaveURL(/#\/today/);
+  await expect(page.getByRole("link", { name: /done: Contains Duplicate/ })).toBeVisible();
+});
+
+test("pattern ID drill asks for the pattern of a statement and explains the answer", async ({ page }) => {
+  await page.goto("/#/drill/stack");
+  await expect(page.getByText("Pattern ID")).toBeVisible();
+  await page.locator("main div.flex-col.gap-2 > div > button").first().click();
+  await expect(page.getByRole("button", { name: /Next →/ })).toBeVisible();
+  await expect(page.getByText(/It was/)).toBeVisible();
+});

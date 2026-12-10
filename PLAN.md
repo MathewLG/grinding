@@ -78,8 +78,14 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Linked List: all 11, plus a pattern guide (45 problems in total)
 - ✅ Trees: all 15, plus a pattern guide (60 problems in total). Problems can take a node of another input by value (`node_in`)
 
-## M2 — Retention ⬜
-- ts-fsrs scheduling, the 30-minute session builder (weekly mix), review formats (approach recall, pattern ID, Parsons, spot the bug, complexity quiz), heatmap, export/import, questions inbox
+## M2 — Retention ✅
+- ✅ FSRS scheduling per problem (ts-fsrs, whole days, fuzzed); the grade is suggested from rung, failed submits and time, and the debrief's self-rating replaces it
+- ✅ Today: the 30-minute session (warm-up reviews capped at 4, one main problem: parked → retry → re-solve → in progress → new, a wrap-up flashcard), session clock and the overflow rule (park or climb after minute 25)
+- ✅ Review formats: approach recall, Parsons puzzle, spot the bug (mutants shipped with the lines that differ from the reference), complexity quiz, pattern ID drill (per pattern from the heatmap), full re-solve
+- ✅ Pattern mastery heatmap with pattern-ID accuracy
+- ✅ Questions inbox ("I still don't get…" on the lesson and debrief), Markdown export, synced across devices
+- ✅ Export/import includes questions; reviews are part of the synced attempts log
+- ⬜ Visual recall (predict the remaining frames) comes with M3's Predict mode; the weekly coding/system-design mix comes with M5
 
 ## M3 — Visual depth ⬜
 - Remaining primitives, Predict and Compare modes, visualizing the user's own code (tracer + AST pointer inference), divergence finder

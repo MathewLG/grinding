@@ -1,3 +1,4 @@
+import { AskBox } from "./AskBox";
 import type { Problem } from "../types";
 import { Markdown } from "./Markdown";
 
@@ -55,6 +56,7 @@ export function Lesson({ problem }: { problem: Problem }) {
           </div>
         </section>
       )}
+      <AskBox problemId={problem.id} />
     </article>
   );
 }

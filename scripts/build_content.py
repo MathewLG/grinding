@@ -6,6 +6,7 @@ Usage: python3 scripts/build_content.py [--check]
 """
 from __future__ import annotations
 
+import difflib
 import sys
 from pathlib import Path
 
@@ -35,9 +36,28 @@ def build_problem(d: Path) -> dict:
     for m in meta.get("common_mistakes", []):
         sig = mutant_signature(spec, m["code"])
         problem["mistakes"].append({"id": m["id"], "tags": m["tags"], "message": m["message"],
-                                    "fix_hint": m.get("fix_hint", ""), "failed": sig["failed"]})
+                                    "fix_hint": m.get("fix_hint", ""), "failed": sig["failed"],
+                                    "code": m["code"], "bug_lines": bug_lines(files["solution"], m["code"])})
     problem["starter"] = starter_code(meta)
     return problem
+
+
+def _norm(line: str) -> str:
+    return line.split("  #")[0].strip()
+
+
+def bug_lines(solution: str, mutant: str) -> list[int]:
+    """1-based lines of the mutant that differ from the reference (comments and spacing ignored), for the
+    'spot the bug' review. A deleted line marks its neighbours in the mutant."""
+    a = [_norm(x) for x in solution.splitlines()]
+    b = [_norm(x) for x in mutant.splitlines()]
+    out: set[int] = set()
+    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag in ("replace", "insert"):
+            out.update(j for j in range(j1, j2) if b[j])
+        elif tag == "delete":
+            out.update(j for j in (j1 - 1, j1) if 0 <= j < len(b) and b[j])
+    return sorted(j + 1 for j in out)
 
 
 def starter_code(meta: dict) -> str:
