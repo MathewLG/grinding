@@ -273,3 +273,24 @@ def test_tree_viz_keeps_node_ids_stable_across_frames():
     assert a["nodes"] == [[0, 2, 1, 2], [1, 1, None, None], [2, 3, None, None]]
     assert b["nodes"] == [[0, 2, 2, 1], [2, 3, None, None], [1, 1, None, None]]
     assert v.frames[0]["structs"][0]["pointers"] == {"node": 1}
+
+
+def test_fit_exponent_recovers_power_laws():
+    from harness.runner import fit_exponent
+    sizes = [100, 200, 400, 800]
+    assert fit_exponent(sizes, [n * 0.01 for n in sizes]) == 1.0
+    assert fit_exponent(sizes, [n * n * 1e-4 for n in sizes]) == 2.0
+    assert fit_exponent([100], [1.0]) is None
+
+
+def test_too_slow_perf_test_reports_a_growth_curve():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from content_lib import build_spec, load_problem
+    from harness import runner
+    meta = load_problem(Path(__file__).resolve().parent.parent / "content" / "problems" / "two-sum")
+    res = runner.run_suite(build_spec(meta), meta["_files"]["brute"], "submit")
+    perf = [t for t in res["tests"] if "perf" in t["tags"]][0]
+    assert perf["tle"] and len(perf["growth"]["n"]) >= 2
+    assert perf["growth"]["exponent"] > 1.5  # the brute force is quadratic

@@ -111,6 +111,16 @@ test("a linear scan on a binary-search problem is caught by the read counter", a
   await expect(page.getByText(/reads too much of the input/)).toBeVisible();
 });
 
+test("a quadratic solution times out and shows its growth curve", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/#/problem/two-sum");
+  await setCode(page, readFileSync(join(root, "content", "problems", "two-sum", "brute.py"), "utf8"));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Time limit exceeded" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/about quadratic/).first()).toBeVisible();
+  await expect(page.getByRole("img", { name: /Running time against input size/ })).toBeVisible();
+});
+
 test("pipeline problems check that encode returns a string and round-trip the input", async ({ page }) => {
   await page.goto("/#/problem/encode-and-decode-strings");
   await expect(page.locator(".cm-content").first()).toContainText("class Codec");

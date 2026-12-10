@@ -243,6 +243,8 @@ def _run_one(spec, test, user_fn, reference, code, progress, timed=False) -> Dic
             out["expected"] = _short(expected)
         if correct and elapsed > budget:
             out["tle"] = True
+            if test.get("generated"):
+                out["growth"] = growth_curve(spec, test["generated"], user_fn, reference)
             return out
         if correct and counter is not None:
             limit = probes.read_limit(spec["probe"], raw)
@@ -257,6 +259,62 @@ def _run_one(spec, test, user_fn, reference, code, progress, timed=False) -> Dic
         out["actual"] = actual
     out["passed"] = correct
     return out
+
+
+GROWTH_POINTS = 4
+GROWTH_CAP_MS = 4000.0
+
+
+def _best_ms(fn: Callable, spec: Dict, raw: Dict[str, Any]) -> float:
+    """The fastest of a few timed calls (one call if it is slow), to damp timer noise on small inputs."""
+    times: List[float] = []
+    while len(times) < 3:
+        clock: List[float] = []
+        with redirect_stdout(io.StringIO()):
+            call(fn, spec, raw, clock)
+        times.append(clock[0])
+        if sum(times) > 30:
+            break
+    return min(times)
+
+
+def fit_exponent(sizes: List[int], ms: List[float]) -> Optional[float]:
+    """Least-squares slope of log(time) against log(n): about 1 for O(n), 1.1 for O(n log n), 2 for O(n²)."""
+    pts = [(math.log(n), math.log(max(t, 1e-3))) for n, t in zip(sizes, ms)]
+    if len(pts) < 2:
+        return None
+    mx = sum(x for x, _ in pts) / len(pts)
+    my = sum(y for _, y in pts) / len(pts)
+    den = sum((x - mx) ** 2 for x, _ in pts)
+    return round(sum((x - mx) * (y - my) for x, y in pts) / den, 2) if den else None
+
+
+def growth_curve(spec: Dict, gen_params: Dict[str, Any], user_fn: Callable, reference: Callable) -> Optional[Dict]:
+    """After a too-slow perf test, time the learner's code and the reference at n/16, n/8, n/4 and n/2 of the perf
+    size (n, 2n, 4n, 8n for a base n) and fit the growth exponent of each. Smaller than the perf size on purpose,
+    so a slow solution still finishes; stops early after GROWTH_CAP_MS of the learner's time."""
+    n = gen_params.get("n")
+    if not isinstance(n, int) or n < 64 or not spec.get("generator"):
+        return None
+    base = max(8, n // 16)
+    sizes: List[int] = []
+    ms: List[float] = []
+    ref_ms: List[float] = []
+    try:
+        for k in range(GROWTH_POINTS):
+            size = base << k
+            raw = generate_input(spec["generator"], {**gen_params, "n": size})
+            ms.append(round(_best_ms(user_fn, spec, raw), 3))
+            ref_ms.append(round(_best_ms(reference, spec, raw), 3))
+            sizes.append(size)
+            if sum(ms) > GROWTH_CAP_MS:
+                break
+    except BaseException:  # noqa: BLE001 - the curve is a bonus; the TLE verdict stands without it
+        return None
+    if len(sizes) < 2:
+        return None
+    return {"n": sizes, "ms": ms, "ref_ms": ref_ms, "exponent": fit_exponent(sizes, ms),
+            "ref_exponent": fit_exponent(sizes, ref_ms)}
 
 
 def _short(v: Any, limit: int = 300) -> str:

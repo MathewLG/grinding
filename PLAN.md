@@ -66,7 +66,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Smallest failing input: search over small generated inputs (CI proves every mutant is exposed by one), shown with "Add as custom input"
 - ✅ Perf timing measures only the solution call (not input copying)
 - ✅ Read-count complexity check (`probe`): input lists count element reads, so O(log n) problems reject linear scans deterministically
-- ⬜ Growth-curve complexity check (time at n, 2n, 4n, 8n)
+- ✅ Growth-curve complexity check: after a too-slow perf test, time at n, 2n, 4n, 8n (n = perf size / 16), fit the exponent and plot it against O(n), O(n log n), O(n²)
 - ✅ Grid primitive (`v.grid`, with optional 3×3 block lines)
 - ✅ Linked-list primitive (`v.linked`): next arrows, back-links, cycles, several rows
 - ✅ Tree primitive (`v.tree`)

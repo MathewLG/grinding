@@ -3,6 +3,7 @@ import type { Problem, RunResult, SmallFailure, TestResult } from "../types";
 import { matchMistakes } from "../lib/mistakes";
 import { InlineMarkdown } from "./Markdown";
 import { Chip, Spinner, cx } from "./ui";
+import { GrowthChart } from "./GrowthChart";
 import { fmt } from "./viz/structures";
 
 const STATUS: Record<RunResult["status"], { label: string; tone: string }> = {
@@ -158,6 +159,7 @@ function TestRow({ t, defaultOpen, onJumpToLine }: { t: TestResult; defaultOpen:
               The logic is probably right, but the <b>time complexity</b> is too high. Look for a nested loop or a repeated scan you could replace with a lookup.
             </p>
           )}
+          {t.tle && !t.too_many_reads && t.growth && <GrowthChart g={t.growth} />}
           {t.stdout && <Field label="stdout"><pre className="max-h-40 overflow-auto rounded-md border border-line bg-canvas px-2 py-1 font-mono text-xs">{t.stdout}</pre></Field>}
         </div>
       )}
