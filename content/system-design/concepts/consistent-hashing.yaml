@@ -57,3 +57,13 @@ quiz:
       - {text: "Hash collisions between keys", correct: false, why: "Colliding keys just share a server; that's fine."}
       - {text: "The need to move keys at all", correct: false, why: "Keys still move; virtual nodes spread where they go."}
 related: [sharding, caching, load-balancing]
+sim:
+  type: hash-ring
+  intro: >-
+    Each server is drawn as tick marks on the ring; each dot is a key, coloured by the server that owns it. Add or
+    remove a server and compare how many keys move against hash mod N. Then switch virtual nodes from 1 to 100.
+  params: {nodes: 4, vnodes: 1}
+  checks:
+    - {run: add_node, metric: moved_fraction, between: [0.12, 0.3], say: "adding a 5th server moves about 1/5 of the keys"}
+    - {run: add_node, metric: mod_n_moved, between: [0.7, 0.9], say: "hash mod N moves about 4/5 of the keys"}
+    - {run: spread, metric: max_over_min, between: [2, 100], say: "with one point per server the load is uneven"}

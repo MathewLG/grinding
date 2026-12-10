@@ -1,0 +1,76 @@
+id: message-queues
+title: Message queues and streams
+area: async
+order: 1
+summary: Let producers hand off work and move on, while consumers process it at their own pace.
+why: >-
+  Doing slow work (sending email, resizing images, fan-out) inside a request makes users wait and couples your
+  service's speed to the slowest dependency. A queue decouples them: the request just records the job, and bursts
+  are absorbed instead of overloading consumers.
+sim:
+  type: queue
+  intro: >-
+    Producers write messages across partitions; each consumer in the group owns whole partitions. Change the rate,
+    partitions and consumers, and watch the lag.
+  params: {rate: 100, partitions: 4, consumers: 2, per_consumer: 40}
+  checks:
+    - {run: balanced, metric: final_lag, between: [0, 0], say: "with enough consumers, lag stays at zero"}
+    - {run: too_few, metric: final_lag, between: [1000, 100000], say: "with too few consumers, lag grows without bound"}
+    - {run: too_many, metric: idle, between: [2, 2], say: "consumers beyond the partition count sit idle"}
+how: |
+  **Queue** (work queue): each message goes to one consumer, which acknowledges it when done. Unacknowledged
+  messages are redelivered, so delivery is **at least once** and consumers must be **idempotent**.
+
+  **Log / stream** (partitioned log): messages are appended to partitions and kept for a retention period.
+  Consumers track their **offset**; different consumer groups read the same data independently, and a group can
+  rewind to reprocess. Order is guaranteed only within a partition, so pick the partition key (e.g. user ID) for the
+  ordering you need.
+
+  **Consumer groups.** Each partition is read by one consumer in the group, so parallelism is capped by the
+  number of partitions.
+
+  **Backpressure and lag.** If consumers are slower than producers, lag grows. Alert on lag, add consumers (up to
+  the partition count), or slow producers down.
+
+  **Poison messages.** A message that always fails would be retried forever; after N attempts move it to a
+  **dead-letter queue** for inspection.
+tradeoffs:
+  use_when:
+    - Work can finish after the response (emails, thumbnails, notifications, analytics).
+    - Traffic is bursty and consumers should run at a steady rate.
+    - Several systems need the same events (with a log and consumer groups).
+  avoid_when:
+    - The caller needs the result right now.
+    - You need strict global ordering across all messages.
+  alternatives:
+    - {name: "Synchronous call", note: "Simpler and immediate, but couples latency and availability."}
+    - {name: "Outbox pattern", note: "Write the event in the same database transaction as the data, then publish it, so neither is lost."}
+anchors:
+  - Sign-up flows enqueue the welcome email instead of sending it inline.
+  - Event pipelines feed clicks and page views into a partitioned log read by several teams.
+questions:
+  - q: "Why must consumers be idempotent?"
+    a: "A consumer can crash after doing the work but before acknowledging; the message is redelivered and processed again. Idempotency (e.g. a processed-ID table) makes the repeat harmless."
+  - q: "You have 4 partitions and add 8 consumers. What happens?"
+    a: "Only 4 get partitions; the other 4 idle. Add partitions to scale further."
+pitfalls:
+  - Expecting exactly-once delivery from the queue alone; get it with idempotent processing.
+  - No dead-letter queue, so one bad message blocks a partition.
+  - A partition key with a few hot values, leaving most partitions idle.
+quiz:
+  - question: Most queues deliver messages…
+    options:
+      - {text: "At least once, so consumers must tolerate duplicates", correct: true, why: "Redelivery after a crash is how they avoid losing messages."}
+      - {text: "Exactly once, always", correct: false, why: "End-to-end exactly-once needs idempotent consumers or transactions."}
+      - {text: "At most once", correct: false, why: "That would mean losing messages on crashes; most systems prefer duplicates."}
+  - question: What caps the parallelism of one consumer group on a partitioned log?
+    options:
+      - {text: "The number of partitions", correct: true, why: "Each partition is read by one consumer in the group at a time."}
+      - {text: "The number of producers", correct: false, why: "Producers don't limit how many consumers can read."}
+      - {text: "Message size", correct: false, why: "Size affects throughput, not the number of parallel consumers."}
+  - question: A message crashes every consumer that reads it. What should happen?
+    options:
+      - {text: "After a few attempts, move it to a dead-letter queue", correct: true, why: "The rest of the partition keeps flowing and someone can inspect it."}
+      - {text: "Retry forever", correct: false, why: "It blocks everything behind it."}
+      - {text: "Drop it silently", correct: false, why: "You lose data and never learn about the bug."}
+related: [rate-limiting]

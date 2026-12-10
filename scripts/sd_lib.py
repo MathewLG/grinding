@@ -24,6 +24,7 @@ FUNCS = {"ceil": math.ceil, "floor": math.floor, "max": max, "min": min, "log2":
 AREAS = ["basics", "traffic", "caching", "data", "distributed", "async", "storage", "communication", "architecture",
          "operations"]
 LEVELS = ["starter", "core", "advanced"]
+SIMS = {"hash-ring", "cache", "replication", "rate-limiter", "sharding", "queue"}  # app/src/sd/sims/logic.ts
 CASE_REQUIRED = ["id", "title", "level", "summary", "concepts", "requirements", "estimation", "api", "data_model",
                  "components", "edges", "stages", "flows", "deep_dives", "failures", "follow_ups", "rubric", "quiz"]
 CONCEPT_REQUIRED = ["id", "title", "area", "summary", "why", "how", "tradeoffs", "anchors", "questions", "pitfalls",
@@ -166,6 +167,16 @@ def check_concept(c: Dict[str, Any], cases: set) -> List[str]:
     errs += _text_list_errors(c)
     if c["area"] not in AREAS:
         errs.append(f"area must be one of {AREAS}")
+    sim = c.get("sim")
+    if sim:
+        if sim.get("type") not in SIMS:
+            errs.append(f"sim: unknown type {sim.get('type')!r}")
+        for ch in sim.get("checks", []):
+            if not (ch.get("run") and ch.get("metric") and ch.get("say") and isinstance(ch.get("between"), list)
+                    and len(ch["between"]) == 2):
+                errs.append(f"sim check {ch}: needs run, metric, say and between: [lo, hi]")
+        if not sim.get("checks"):
+            errs.append("sim: needs at least one scripted check (run in CI by e2e/sims.spec.ts)")
     if not 3 <= len(c["quiz"]) <= 5:
         errs.append("concept quiz needs 3–5 questions")
     errs += _quiz_errors(c["quiz"], c["id"])

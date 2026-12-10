@@ -1,0 +1,71 @@
+id: replication
+title: Replication
+area: data
+order: 5
+summary: Keep copies of the same data on several machines, for durability, availability and read capacity.
+why: >-
+  One machine can die and take your data with it, and it can only serve so many reads. Copies on other machines
+  survive the failure and share the read load. The price is keeping the copies in sync, and deciding what readers
+  see while they aren't.
+sim:
+  type: replication
+  intro: >-
+    The leader takes writes; the follower applies each one some time later. Move the read time and the lag to see
+    when a follower answers with old data.
+  params: {lag: 400}
+  checks:
+    - {run: read_soon, metric: follower_stale, between: [1, 1], say: "a follower read right after a write returns the old value"}
+    - {run: read_soon, metric: leader_stale, between: [0, 0], say: "the leader always has the latest write"}
+    - {run: read_after_lag, metric: follower_stale, between: [0, 0], say: "once the lag has passed, the follower catches up"}
+how: |
+  **Leader–follower** (primary–replica): all writes go to one leader, which streams changes to followers. Reads can
+  go to any follower. Simple and common; the leader is the write bottleneck and a failover is needed when it dies.
+
+  **Synchronous vs asynchronous.** A synchronous follower confirms each write before the client gets "OK", so no
+  acknowledged write is lost if the leader dies, but every write waits for it. Asynchronous followers are faster but
+  **lag** behind: a read from a follower can return old data, and writes the leader acknowledged but hadn't shipped
+  are lost on failover. A common compromise is one synchronous follower and the rest asynchronous.
+
+  **Read-your-writes.** Users notice when their own update disappears. Fixes: read from the leader for a few seconds
+  after a user writes, or route a user's reads by the last write position they've seen.
+
+  **Multi-leader** and **leaderless** setups accept writes in several places (useful across regions or for
+  offline clients) at the cost of resolving conflicting writes.
+tradeoffs:
+  use_when:
+    - Losing a machine must not lose data or availability.
+    - Reads far outnumber writes and one machine can't serve them all.
+  avoid_when:
+    - Writes are the bottleneck, because every copy still applies every write; that calls for sharding.
+  alternatives:
+    - {name: "Backups only", note: "Cheaper, but recovery takes hours and loses recent writes."}
+    - {name: "Caching", note: "Offloads hot reads without full copies, but isn't durable."}
+anchors:
+  - Most production relational databases run with one or more replicas for failover and reporting.
+  - Read-heavy apps send analytics and search queries to replicas so the leader stays fast.
+questions:
+  - q: "A user updates their profile, refreshes, and sees the old version. Why, and how do you fix it?"
+    a: "The refresh read hit an asynchronous follower that hadn't applied the write yet. Read that user's data from the leader for a short time after they write, or track their last write position."
+  - q: "What can be lost when an asynchronous leader fails?"
+    a: "Writes it acknowledged but hadn't sent to any follower. The promoted follower never saw them."
+pitfalls:
+  - Assuming replicas add write capacity. Every replica applies every write.
+  - Promoting a lagging follower silently drops recent writes; know your replication lag before failover.
+  - Two nodes both believing they're leader after a network split (split brain); use fencing or a consensus system.
+quiz:
+  - question: Why can a read from a follower return old data?
+    options:
+      - {text: "Asynchronous followers apply writes after a delay", correct: true, why: "Until the follower catches up, it serves the previous value."}
+      - {text: "Followers cache reads", correct: false, why: "They serve their own copy, which simply lags the leader."}
+      - {text: "The leader sends writes in random order", correct: false, why: "Replication preserves order; the issue is delay."}
+  - question: Synchronous replication to one follower guarantees what?
+    options:
+      - {text: "An acknowledged write survives losing the leader", correct: true, why: "The follower had it before the client got OK."}
+      - {text: "Followers never lag", correct: false, why: "Other asynchronous followers can still lag."}
+      - {text: "Writes get faster", correct: false, why: "Slower: each write waits for the follower."}
+  - question: Writes are the bottleneck. Do more replicas help?
+    options:
+      - {text: "No, every replica applies every write; shard instead", correct: true, why: "Replication multiplies read capacity, not write capacity."}
+      - {text: "Yes, writes are spread across replicas", correct: false, why: "In leader–follower, only the leader accepts writes."}
+      - {text: "Yes, if they're synchronous", correct: false, why: "Synchronous replicas make writes slower, not more parallel."}
+related: [sharding, caching]

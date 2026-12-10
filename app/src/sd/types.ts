@@ -5,11 +5,14 @@ export interface CatalogEntry { label: string; shape: "box" | "cylinder" | "queu
 export interface QuizQ { question: string; options: QuizOption[] }
 export interface QA { q: string; a: string }
 
+/** A scripted assertion about a simulation, run in CI (e2e/sims.spec.ts). */
+export interface SimCheck { run: string; metric: string; between: [number, number]; say: string }
+
 export interface Concept {
   id: string; title: string; area: string; summary: string; why: string; how: string;
   tradeoffs: { use_when: string[]; avoid_when: string[]; alternatives: { name: string; note: string }[] };
   anchors: string[]; questions: QA[]; pitfalls: string[]; quiz: QuizQ[]; related?: string[]; cases: string[];
-  sim?: { type: string; [k: string]: unknown };
+  sim?: { type: string; intro?: string; params?: Record<string, number>; checks?: SimCheck[] };
 }
 
 export interface EstInput { value: number; label: string; min?: number; max?: number }
