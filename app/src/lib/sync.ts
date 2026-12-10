@@ -1,6 +1,6 @@
 // Cross-device sync. The app stays offline-first: everything is read and written in IndexedDB, and this module
-// exchanges the whole (small) dataset with the Worker's /api/sync when online. Login is handled by Cloudflare Access
-// in front of the site, so a request either carries a valid session or is redirected to the login page.
+// exchanges the whole (small) dataset with the Worker's /api/sync when online. You sign in
+// with GitHub (the Worker's /api/login), which leaves an HttpOnly session cookie that these requests carry.
 import { useEffect, useState } from "react";
 import { db, notify, onLocalWrite, type Attempt, type ProblemProgress, type SavedCode } from "./db";
 import { attemptKey, cleanDoc, type SyncDoc } from "./merge";
@@ -8,16 +8,16 @@ import { attemptKey, cleanDoc, type SyncDoc } from "./merge";
 export type SyncState =
   | { kind: "idle" } // not tried yet
   | { kind: "unavailable"; why: string } // no sync server (local dev, offline, or not configured)
-  | { kind: "signed-out" } // the login session expired
-  | { kind: "syncing"; email?: string; lastSync?: number }
-  | { kind: "ok"; email: string; lastSync: number }
-  | { kind: "error"; email?: string; message: string };
+  | { kind: "signed-out" } // sync is available on this site but this device isn't signed in (or the session expired)
+  | { kind: "syncing"; user?: string; lastSync?: number }
+  | { kind: "ok"; user: string; lastSync: number }
+  | { kind: "error"; user?: string; message: string };
 
 const API = "/api/sync";
 let state: SyncState = { kind: "idle" };
 const subs = new Set<(s: SyncState) => void>();
 const set = (s: SyncState) => { state = s; subs.forEach((fn) => fn(s)); };
-const emailOf = (s: SyncState) => ("email" in s ? s.email : undefined);
+const userOf = (s: SyncState) => ("user" in s ? s.user : undefined);
 
 async function localDoc(): Promise<SyncDoc> {
   const [progress, code, attempts] = await Promise.all([db.progress.toArray(), db.code.toArray(), db.attempts.toArray()]);
@@ -45,7 +45,7 @@ async function applyRemote(doc: SyncDoc) {
   if (changed) notify();
 }
 
-async function call(method: "PUT" | "DELETE", body?: string): Promise<{ email: string; doc: SyncDoc } | null> {
+async function call(method: "PUT" | "DELETE", body?: string): Promise<{ user: string; doc: SyncDoc } | null> {
   let r: Response;
   try {
     r = await fetch(API, {
@@ -53,20 +53,19 @@ async function call(method: "PUT" | "DELETE", body?: string): Promise<{ email: s
       body,
       headers: body ? { "content-type": "application/json" } : undefined,
       credentials: "same-origin",
-      redirect: "manual", // an expired Access session answers with a redirect to the login page
       cache: "no-store",
     });
   } catch {
     set({ kind: "unavailable", why: navigator.onLine ? "The sync server could not be reached." : "You're offline." });
     return null;
   }
-  if (r.type === "opaqueredirect" || r.status === 401 || r.status === 403) { set({ kind: "signed-out" }); return null; }
+  if (r.status === 401) { set({ kind: "signed-out" }); return null; }
   const isJson = (r.headers.get("content-type") ?? "").includes("application/json");
   if (!isJson || r.status === 404 || r.status === 405) { set({ kind: "unavailable", why: "This copy of the app has no sync server." }); return null; }
-  const data = (await r.json().catch(() => ({}))) as { email?: string; doc?: unknown; error?: string };
+  const data = (await r.json().catch(() => ({}))) as { user?: string; doc?: unknown; error?: string };
   if (r.status === 503) { set({ kind: "unavailable", why: data.error ?? "Sync is not configured." }); return null; }
-  if (!r.ok || !data.email) { set({ kind: "error", email: emailOf(state), message: data.error ?? `HTTP ${r.status}` }); return null; }
-  return { email: data.email, doc: cleanDoc(data.doc) };
+  if (!r.ok || !data.user) { set({ kind: "error", user: userOf(state), message: data.error ?? `HTTP ${r.status}` }); return null; }
+  return { user: data.user, doc: cleanDoc(data.doc) };
 }
 
 let running: Promise<void> | null = null;
@@ -78,11 +77,11 @@ export function syncNow(): Promise<void> {
   running = (async () => {
     do {
       again = false;
-      set({ kind: "syncing", email: emailOf(state), lastSync: "lastSync" in state ? state.lastSync : undefined });
+      set({ kind: "syncing", user: userOf(state), lastSync: "lastSync" in state ? state.lastSync : undefined });
       const res = await call("PUT", JSON.stringify(await localDoc()));
       if (!res) break;
       await applyRemote(res.doc);
-      set({ kind: "ok", email: res.email, lastSync: Date.now() });
+      set({ kind: "ok", user: res.user, lastSync: Date.now() });
     } while (again);
   })().finally(() => { running = null; });
   return running;
@@ -90,11 +89,26 @@ export function syncNow(): Promise<void> {
 
 /** Delete the copy stored in the account (used by "Delete everything"). Returns false if it couldn't. */
 export async function deleteRemote(): Promise<boolean> {
-  if (state.kind === "unavailable" || state.kind === "idle") return true;
+  if (state.kind === "unavailable" || state.kind === "idle" || state.kind === "signed-out") return true;
   const res = await call("DELETE");
-  if (res) set({ kind: "ok", email: res.email, lastSync: Date.now() });
+  if (res) set({ kind: "ok", user: res.user, lastSync: Date.now() });
   return !!res;
 }
+
+/** Start the GitHub sign-in (a full-page navigation; GitHub sends you back to Settings). */
+export function signIn() {
+  location.href = "/api/login";
+}
+
+export async function signOut() {
+  await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+  set({ kind: "signed-out" });
+}
+
+/** The outcome of a sign-in redirect (?signin=ok|denied|expired|failed). Read at load and removed from the URL. */
+const signInResult = new URLSearchParams(location.search).get("signin");
+if (signInResult) history.replaceState(null, "", location.pathname + location.hash);
+export const takeSignInResult = (): string | null => signInResult;
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pending = false;
@@ -109,7 +123,7 @@ const hasServer = () => !(state.kind === "unavailable" && !state.why.startsWith(
 /** Start background sync: at launch, a few seconds after local changes, when back online, and when the tab returns. */
 export function startSync() {
   void syncNow();
-  onLocalWrite(() => { if (hasServer()) soon(); });
+  onLocalWrite(() => { if (hasServer() && state.kind !== "signed-out") soon(); });
   window.addEventListener("online", () => { if (hasServer()) soon(0); });
   document.addEventListener("visibilitychange", () => {
     if (!hasServer() || state.kind === "signed-out") return;

@@ -7,6 +7,9 @@
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Created automatically on the first deploy.
   "kv_namespaces": [{ "binding": "SYNC" }],
-  // ACCESS_TEAM_DOMAIN and ACCESS_AUD are set in the dashboard (Settings → Variables); keep them across deploys.
+  // Who may sign in (comma-separated GitHub usernames).
+  "vars": { "ALLOWED_GITHUB_USERS": "MathewLG" },
+  // GITHUB_CLIENT_ID and the GITHUB_CLIENT_SECRET secret are set in the dashboard (Settings → Variables and
+  // Secrets); keep them across deploys.
   "keep_vars": true
 }

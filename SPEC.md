@@ -630,7 +630,7 @@ Devices: JSON export/import in v1; optional private GitHub Gist sync later.
 | Topic | Decision |
 |---|---|
 | Language | Python only |
-| Users | Single user (you); email login (Cloudflare Access one-time PIN) to sync across devices |
+| Users | Single user (you); sign in with GitHub to sync across devices |
 | AI | **None at runtime.** All guidance is precomputed in Claude Code sessions; questions are handled asynchronously via the inbox (§11.2) |
 | Architecture | Static PWA, offline-first local storage (IndexedDB); a tiny Worker + KV syncs progress across devices |
 | Hosting | Cloudflare Workers (static assets + `/api/sync`) |

@@ -2,14 +2,13 @@ import { useSyncState } from "../lib/sync";
 import type { ReactNode } from "react";
 import { href } from "../lib/router";
 
-/** A small dot beside Settings: green synced, pulsing while syncing, amber when you need to sign in again or it failed. */
+/** A small dot beside Settings: green synced, pulsing while syncing, red when it failed. */
 function SyncDot() {
   const s = useSyncState();
-  if (s.kind === "idle" || s.kind === "unavailable") return null;
+  if (s.kind === "idle" || s.kind === "unavailable" || s.kind === "signed-out") return null;
   const [cls, label] =
-    s.kind === "ok" ? ["bg-ok", `Synced as ${s.email}`]
+    s.kind === "ok" ? ["bg-ok", `Synced as @${s.user}`]
     : s.kind === "syncing" ? ["bg-accent animate-pulse", "Syncing…"]
-    : s.kind === "signed-out" ? ["bg-warn", "Signed out: reload to sign in and sync"]
     : ["bg-bad", `Sync failed: ${s.message}`];
   return <span role="img" aria-label={label} title={label} className={`inline-block h-2 w-2 rounded-full ${cls}`} />;
 }

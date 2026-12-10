@@ -52,7 +52,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 - ✅ Local progress (Dexie): code autosave, status, attempts
 - ✅ CI workflow: pytest, verify, generated-file check, build, Playwright smoke
 - ✅ Deploy instructions for Cloudflare Workers (README) + `_headers`
-- ✅ Email login (Cloudflare Access) and cross-device sync of progress, code and attempts (Worker + KV)
+- ✅ Sign in with GitHub and cross-device sync of progress, code and attempts (Worker + KV)
 
 **Verification:** 14 harness tests, 5/5 problems verified (reference passes, brute force exceeds the perf budget by ≥3×, every mutant
 caught by its tagged tests, viz matches the reference on 60 random inputs, scaffold and walkthrough consistent), and 9 Playwright

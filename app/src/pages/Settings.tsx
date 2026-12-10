@@ -1,11 +1,19 @@
 import { useRef, useState } from "react";
+
+const SIGNIN_MESSAGES: Record<string, { tone: "ok" | "bad"; text: string }> = {
+  ok: { tone: "ok", text: "Signed in with GitHub. Your progress now syncs across devices." },
+  denied: { tone: "bad", text: "That GitHub account isn't allowed to sign in here." },
+  expired: { tone: "bad", text: "The sign-in took too long or was started elsewhere. Please try again." },
+  failed: { tone: "bad", text: "GitHub sign-in failed. Please try again." },
+};
 import { db, exportData, importData } from "../lib/db";
-import { deleteRemote, syncNow, useSyncState, type SyncState } from "../lib/sync";
+import { deleteRemote, signIn, signOut, syncNow, takeSignInResult, useSyncState, type SyncState } from "../lib/sync";
 import { TopBar } from "../components/Shell";
 import { Button, Chip } from "../components/ui";
 
 export function Settings() {
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [signin] = useState(() => { const r = takeSignInResult(); return r ? SIGNIN_MESSAGES[r] ?? null : null; });
   const file = useRef<HTMLInputElement>(null);
   const sync = useSyncState();
 
@@ -47,7 +55,7 @@ export function Settings() {
       <TopBar />
       <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <SyncSection s={sync} />
+        <SyncSection s={sync} notice={signin} />
         <section className="rounded-xl border border-line bg-surface p-5">
           <h2 className="font-semibold">Backup file</h2>
           <p className="mt-1 text-sm text-muted">Your progress is always kept in this browser, so the app works offline. You can also save it to a file, or restore from one.</p>
@@ -73,8 +81,8 @@ const ago = (t: number) => {
   return s < 10 ? "just now" : s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(t).toLocaleString();
 };
 
-function SyncSection({ s }: { s: SyncState }) {
-  const email = "email" in s ? s.email : undefined;
+function SyncSection({ s, notice }: { s: SyncState; notice: { tone: "ok" | "bad"; text: string } | null }) {
+  const user = "user" in s ? s.user : undefined;
   return (
     <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="sync-h">
       <h2 id="sync-h" className="font-semibold">Account &amp; sync</h2>
@@ -84,24 +92,29 @@ function SyncSection({ s }: { s: SyncState }) {
         </p>
       ) : s.kind === "signed-out" ? (
         <>
-          <p className="mt-1 text-sm text-muted">Your sign-in expired. Reload to sign in with your email again; nothing on this device is lost.</p>
-          <Button className="mt-3" onClick={() => location.reload()}>Sign in again</Button>
+          <p className="mt-1 text-sm text-muted">
+            Sign in with GitHub to sync progress, saved code and attempts across your devices. Until then everything
+            stays in this browser, and nothing is lost when you sign in: this device's progress is merged into your account.
+          </p>
+          <Button className="mt-3" variant="primary" onClick={signIn}>Sign in with GitHub</Button>
         </>
       ) : (
         <>
           <p className="mt-1 text-sm text-muted">
-            Signed in as <span className="font-medium text-ink">{email ?? "…"}</span>. Progress, saved code and attempts sync
-            across your devices automatically; when two devices change the same problem, the newer change wins.
+            Signed in as <span className="font-medium text-ink">{user ? `@${user}` : "…"}</span> (GitHub). Progress, saved
+            code and attempts sync across your devices automatically; when two devices change the same problem, the newer
+            change wins.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {s.kind === "ok" && <Chip tone="ok">Synced {ago(s.lastSync)}</Chip>}
             {s.kind === "syncing" && <Chip tone="accent">Syncing…</Chip>}
             {s.kind === "error" && <Chip tone="bad">Sync failed: {s.message}</Chip>}
             <Button onClick={() => void syncNow()} disabled={s.kind === "syncing"}>Sync now</Button>
-            <a href="/cdn-cgi/access/logout" className="rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">Sign out</a>
+            <Button onClick={() => void signOut()}>Sign out</Button>
           </div>
         </>
       )}
+      {notice && <div className="mt-3"><Chip tone={notice.tone}>{notice.text}</Chip></div>}
     </section>
   );
 }

@@ -1,85 +1,101 @@
-// Cloudflare Worker: serves the static app (assets) and a tiny sync API under /api/.
-// Login is done by Cloudflare Access (email one-time PIN) in front of the whole site. This Worker verifies the
-// Access token on every API call and stores one JSON document per email in KV. See DEPLOY.md.
+// Cloudflare Worker: serves the static app (assets) and a tiny API under /api/:
+//   GET  /api/login     → redirect to GitHub to sign in
+//   GET  /api/callback  → GitHub redirects back here; creates a session (HttpOnly cookie) for allowed users only
+//   POST /api/logout    → ends the session
+//   GET|PUT|DELETE /api/sync → the signed-in user's progress document (one JSON value per user in KV)
+// Setup (README → "Sign in with GitHub"): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET (secret), ALLOWED_GITHUB_USERS.
 import { cleanDoc, emptyDoc, mergeDocs, type SyncDoc } from "../src/lib/merge";
 
 interface KV {
   get(key: string, type: "json"): Promise<unknown>;
-  put(key: string, value: string): Promise<void>;
+  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
   delete(key: string): Promise<void>;
 }
-interface Env {
+export interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
   SYNC: KV;
-  ACCESS_TEAM_DOMAIN?: string; // e.g. https://yourteam.cloudflareaccess.com
-  ACCESS_AUD?: string; // the Access application's "Application Audience (AUD) Tag"
-  DEV_USER_EMAIL?: string; // local `wrangler dev` only: honored for localhost requests, never in production
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  ALLOWED_GITHUB_USERS?: string; // comma-separated GitHub usernames allowed to sign in
+  DEV_USER?: string; // local `wrangler dev` only: treated as signed in for localhost requests, never in production
 }
+interface Session { id: number; login: string }
 
 const MAX_BODY = 5 * 1024 * 1024;
+const SESSION_DAYS = 90;
+const SESSION_COOKIE = "__Host-grinding_session";
+const STATE_COOKIE = "__Host-grinding_oauth_state";
+const UA = "grinding-sync";
 
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra },
   });
+const redirect = (to: string, cookies: string[] = []) => {
+  const h = new Headers({ location: to, "cache-control": "no-store" });
+  for (const c of cookies) h.append("set-cookie", c);
+  return new Response(null, { status: 302, headers: h });
+};
+const cookie = (name: string, value: string, maxAge: number) =>
+  `${name}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+const readCookie = (req: Request, name: string) =>
+  new RegExp(`(?:^|;\\s*)${name.replace(/[-_]/g, "\\$&")}=([^;]+)`).exec(req.headers.get("cookie") ?? "")?.[1];
+const randomId = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const isLocal = (url: URL) => url.hostname === "localhost" || url.hostname === "127.0.0.1";
+const allowed = (env: Env) => (env.ALLOWED_GITHUB_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+const configured = (env: Env) => !!env.SYNC && (!!env.DEV_USER || (!!env.GITHUB_CLIENT_ID && !!env.GITHUB_CLIENT_SECRET && allowed(env).length > 0));
 
-const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
-const parsePart = (s: string) => JSON.parse(new TextDecoder().decode(b64url(s))) as Record<string, unknown>;
-
-let certs: { at: number; keys: JsonWebKey[] } | null = null;
-async function accessKeys(team: string, refresh = false): Promise<JsonWebKey[]> {
-  if (!refresh && certs && Date.now() - certs.at < 3600_000) return certs.keys;
-  const r = await fetch(`${team}/cdn-cgi/access/certs`);
-  if (!r.ok) throw new Error(`certs ${r.status}`);
-  const keys = ((await r.json()) as { keys: JsonWebKey[] }).keys;
-  certs = { at: Date.now(), keys };
-  return keys;
+async function currentUser(req: Request, env: Env): Promise<Session | null> {
+  if (env.DEV_USER && isLocal(new URL(req.url))) return { id: 0, login: env.DEV_USER };
+  const sid = readCookie(req, SESSION_COOKIE);
+  if (!sid || !/^[0-9a-f]{64}$/.test(sid)) return null;
+  const s = (await env.SYNC.get(`session:${sid}`, "json")) as Session | null;
+  // Re-check the allow-list so removing a name takes effect immediately.
+  return s && allowed(env).includes(s.login.toLowerCase()) ? s : null;
 }
 
-/** Returns the signed-in email, or null if the request carries no valid Access token. */
-async function userEmail(req: Request, env: Env): Promise<string | null> {
-  const host = new URL(req.url).hostname;
-  if (env.DEV_USER_EMAIL && (host === "localhost" || host === "127.0.0.1")) return env.DEV_USER_EMAIL.toLowerCase();
-  const team = env.ACCESS_TEAM_DOMAIN?.replace(/\/+$/, "");
-  if (!team || !env.ACCESS_AUD) return null;
-  const cookie = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1];
-  const token = req.headers.get("cf-access-jwt-assertion") ?? cookie;
-  if (!token) return null;
-  const [h, p, s] = token.split(".");
-  if (!h || !p || !s) return null;
-  try {
-    const header = parsePart(h), payload = parsePart(p);
-    if (header.alg !== "RS256") return null;
-    let jwk = (await accessKeys(team)).find((k) => (k as { kid?: string }).kid === header.kid);
-    if (!jwk) jwk = (await accessKeys(team, true)).find((k) => (k as { kid?: string }).kid === header.kid);
-    if (!jwk) return null;
-    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64url(s), new TextEncoder().encode(`${h}.${p}`));
-    const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-    const now = Date.now() / 1000;
-    if (!ok || !aud.includes(env.ACCESS_AUD) || payload.iss !== team) return null;
-    if (typeof payload.exp !== "number" || payload.exp < now) return null;
-    if (typeof payload.nbf === "number" && payload.nbf > now + 60) return null;
-    return typeof payload.email === "string" && payload.email ? payload.email.toLowerCase() : null;
-  } catch {
-    return null;
-  }
+async function login(url: URL, env: Env): Promise<Response> {
+  const state = randomId();
+  const gh = new URL("https://github.com/login/oauth/authorize");
+  gh.searchParams.set("client_id", env.GITHUB_CLIENT_ID!);
+  gh.searchParams.set("redirect_uri", `${url.origin}/api/callback`);
+  gh.searchParams.set("state", state);
+  gh.searchParams.set("allow_signup", "false"); // no scope: only the public profile is read
+  return redirect(gh.toString(), [cookie(STATE_COOKIE, state, 600)]);
 }
 
-async function handleApi(req: Request, env: Env, path: string): Promise<Response> {
-  if (path !== "/api/sync") return json({ error: "not found" }, 404);
-  if (!env.SYNC || (!env.DEV_USER_EMAIL && (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD)))
-    return json({ error: "sync is not configured on the server" }, 503);
-  const email = await userEmail(req, env);
-  if (!email) return json({ error: "not signed in" }, 401);
-  const key = `doc:${email}`;
+async function callback(req: Request, url: URL, env: Env): Promise<Response> {
+  const fail = (why: string) => redirect(`/?signin=${why}#/settings`, [cookie(STATE_COOKIE, "", 0)]);
+  const code = url.searchParams.get("code"), state = url.searchParams.get("state");
+  const expected = readCookie(req, STATE_COOKIE);
+  if (!code || !state || !expected || state !== expected) return fail("expired");
+  const tok = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json", "user-agent": UA },
+    body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: `${url.origin}/api/callback` }),
+  });
+  const token = tok.ok ? ((await tok.json()) as { access_token?: string }).access_token : undefined;
+  if (!token) return fail("failed");
+  const me = await fetch("https://api.github.com/user", {
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": UA },
+  });
+  const user = me.ok ? ((await me.json()) as { id?: number; login?: string }) : {};
+  if (typeof user.id !== "number" || typeof user.login !== "string") return fail("failed");
+  if (!allowed(env).includes(user.login.toLowerCase())) return fail("denied");
+  const sid = randomId();
+  const ttl = SESSION_DAYS * 86400;
+  await env.SYNC.put(`session:${sid}`, JSON.stringify({ id: user.id, login: user.login } satisfies Session), { expirationTtl: ttl });
+  return redirect("/?signin=ok#/settings", [cookie(SESSION_COOKIE, sid, ttl), cookie(STATE_COOKIE, "", 0)]);
+}
+
+async function sync(req: Request, env: Env, user: Session): Promise<Response> {
+  const key = `doc:gh:${user.id}`; // keyed by GitHub's numeric id, which survives username changes
   const stored = async (): Promise<SyncDoc> => cleanDoc((await env.SYNC.get(key, "json")) ?? emptyDoc());
-
-  if (req.method === "GET") return json({ email, doc: await stored() });
+  if (req.method === "GET") return json({ user: user.login, doc: await stored() });
   if (req.method === "DELETE") {
     await env.SYNC.delete(key);
-    return json({ email, doc: emptyDoc() });
+    return json({ user: user.login, doc: emptyDoc() });
   }
   if (req.method === "PUT") {
     if (!(req.headers.get("content-type") ?? "").includes("application/json")) return json({ error: "expected JSON" }, 415);
@@ -93,15 +109,38 @@ async function handleApi(req: Request, env: Env, path: string): Promise<Response
     }
     const merged = mergeDocs(await stored(), incoming);
     await env.SYNC.put(key, JSON.stringify(merged));
-    return json({ email, doc: merged });
+    return json({ user: user.login, doc: merged });
+  }
+  return json({ error: "method not allowed" }, 405);
+}
+
+async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
+  const route = `${req.method} ${url.pathname}`;
+  if (!["/api/login", "/api/callback", "/api/logout", "/api/sync"].includes(url.pathname)) return json({ error: "not found" }, 404);
+  if (!configured(env)) return json({ error: "sync is not configured on the server" }, 503);
+  // Requests that change data must come from this site's own pages (cookies are SameSite=Lax as well).
+  const origin = req.headers.get("origin");
+  if (!["GET", "HEAD"].includes(req.method) && origin !== null && origin !== url.origin) return json({ error: "bad origin" }, 403);
+
+  if (route === "GET /api/login") return login(url, env);
+  if (route === "GET /api/callback") return callback(req, url, env);
+  if (route === "POST /api/logout") {
+    const sid = readCookie(req, SESSION_COOKIE);
+    if (sid && /^[0-9a-f]{64}$/.test(sid)) await env.SYNC.delete(`session:${sid}`);
+    return json({ ok: true }, 200, { "set-cookie": cookie(SESSION_COOKIE, "", 0) });
+  }
+  if (url.pathname === "/api/sync") {
+    const user = await currentUser(req, env);
+    if (!user) return json({ error: "not signed in" }, 401);
+    return sync(req, env, user);
   }
   return json({ error: "method not allowed" }, 405);
 }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const path = new URL(req.url).pathname;
-    if (path.startsWith("/api/")) return handleApi(req, env, path);
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/api/")) return handleApi(req, env, url);
     return env.ASSETS.fetch(req);
   },
 };

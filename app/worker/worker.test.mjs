@@ -1,43 +1,84 @@
-// Checks the Worker's Access-token verification and the sync merge rules. Run: npm run test:worker
+// Checks the Worker's GitHub sign-in, sessions and sync API, and the merge rules. Run: npm run test:worker
 import { build } from "esbuild";
 import { mergeDocs } from "../src/lib/merge.ts";
+
 const out = await build({ entryPoints: [new URL("./index.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "warning" });
 const worker = (await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"))).default;
 let failed = 0;
 const check = (ok, name, extra = "") => { console.log(ok ? "PASS" : "FAIL", name, extra); if (!ok) failed++; };
-const team = "https://t.cloudflareaccess.com", aud = "AUD1";
-const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
-const jwk = { ...(await crypto.subtle.exportKey("jwk", publicKey)), kid: "k1" };
-globalThis.fetch = async (u) => { if (String(u) === team + "/cdn-cgi/access/certs") return new Response(JSON.stringify({ keys: [jwk] })); throw new Error("unexpected " + u); };
-const b64 = (x) => Buffer.from(typeof x === "string" ? x : new Uint8Array(x)).toString("base64url");
-async function tok(p, kid = "k1", key = privateKey) {
-  const h = b64(JSON.stringify({ alg: "RS256", kid })), b = b64(JSON.stringify(p));
-  return `${h}.${b}.${b64(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${h}.${b}`)))}`;
-}
-const store = new Map();
-const env = { ASSETS: {}, SYNC: { get: async (k) => (store.has(k) ? JSON.parse(store.get(k)) : null), put: async (k, v) => store.set(k, v), delete: async (k) => store.delete(k) }, ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud, DEV_USER_EMAIL: undefined };
-const now = Math.floor(Date.now() / 1000), good = { aud: [aud], iss: team, exp: now + 600, email: "Me@X.com" };
-const other = (await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign"])).privateKey;
-const cases = [
-  ["valid", await tok(good), 200],
-  ["no token", null, 401],
-  ["wrong aud", await tok({ ...good, aud: ["X"] }), 401],
-  ["wrong iss", await tok({ ...good, iss: "https://evil.cloudflareaccess.com" }), 401],
-  ["expired", await tok({ ...good, exp: now - 5 }), 401],
-  ["unknown kid", await tok(good, "zz"), 401],
-  ["forged signature", await tok(good, "k1", other), 401],
-  ["tampered payload", (await tok(good)).replace(/^([^.]+)\.[^.]+/, (m, h) => h + "." + b64(JSON.stringify({ ...good, email: "victim@x.com" }))), 401],
-];
-for (const [name, t, want] of cases) {
-  const r = await worker.fetch(new Request("https://grinding.example.workers.dev/api/sync", { headers: t ? { "cf-access-jwt-assertion": t } : {} }), env);
-  const email = r.status === 200 ? (await r.json()).email : "";
-  check(r.status === want && (want !== 200 || email === "me@x.com"), name, `${r.status} ${email}`);
-}
-const devEnv = { ...env, DEV_USER_EMAIL: "dev@x.com" };
-const r = await worker.fetch(new Request("https://grinding.example.workers.dev/api/sync"), devEnv);
-check(r.status === 401, "dev bypass ignored on a real host", r.status);
 
-// Merge: newest record wins per id; attempts are combined without duplicates.
+// Fake GitHub: code "good" → user alice (allowed), code "eve" → user eve (not allowed), anything else fails.
+const users = { "tok-good": { id: 42, login: "Alice" }, "tok-eve": { id: 7, login: "eve" } };
+globalThis.fetch = async (u, init = {}) => {
+  u = String(u);
+  if (u === "https://github.com/login/oauth/access_token") {
+    const { code, client_secret } = JSON.parse(init.body);
+    const ok = client_secret === "shh" && (code === "good" || code === "eve");
+    return new Response(JSON.stringify(ok ? { access_token: `tok-${code}` } : { error: "bad_verification_code" }));
+  }
+  if (u === "https://api.github.com/user") {
+    const user = users[(init.headers.authorization ?? "").replace("Bearer ", "")];
+    return user ? new Response(JSON.stringify(user)) : new Response("{}", { status: 401 });
+  }
+  throw new Error("unexpected fetch " + u);
+};
+
+const store = new Map();
+const kv = { get: async (k) => (store.has(k) ? JSON.parse(store.get(k)) : null), put: async (k, v) => store.set(k, v), delete: async (k) => store.delete(k) };
+const env = { ASSETS: { fetch: async () => new Response("asset") }, SYNC: kv, GITHUB_CLIENT_ID: "cid", GITHUB_CLIENT_SECRET: "shh", ALLOWED_GITHUB_USERS: "alice, bob" };
+const BASE = "https://grinding.example.workers.dev";
+const req = (path, opts = {}, e = env) => worker.fetch(new Request(BASE + path, opts), e);
+const cookiesOf = (r) => r.headers.getSetCookie().map((c) => c.split(";")[0]);
+const loc = (r) => r.headers.get("location") ?? "";
+
+// 1. Login redirects to GitHub with a state that is also set as a cookie.
+const login = await req("/api/login");
+const authorize = new URL(loc(login));
+const state = authorize.searchParams.get("state");
+const stateCookie = cookiesOf(login).find((c) => c.startsWith("__Host-grinding_oauth_state="));
+check(login.status === 302 && authorize.host === "github.com" && authorize.searchParams.get("client_id") === "cid", "login redirects to GitHub");
+check(stateCookie === `__Host-grinding_oauth_state=${state}` && login.headers.getSetCookie()[0].includes("HttpOnly"), "state cookie is set (HttpOnly)");
+check(authorize.searchParams.get("redirect_uri") === `${BASE}/api/callback`, "redirect_uri points back to this site");
+
+// 2. Callback rules.
+const cb = (code, st, cookie = stateCookie) => req(`/api/callback?code=${code}&state=${st}`, { headers: cookie ? { cookie } : {} });
+check(loc(await cb("good", "wrong")).includes("signin=expired"), "state mismatch is rejected");
+check(loc(await cb("good", state, null)).includes("signin=expired"), "missing state cookie is rejected");
+check(loc(await cb("nope", state)).includes("signin=failed"), "bad code is rejected");
+const eve = await cb("eve", state);
+check(loc(eve).includes("signin=denied") && !cookiesOf(eve).some((c) => c.startsWith("__Host-grinding_session=") && c.length > 30), "a user who isn't allowed gets no session");
+const ok = await cb("good", state);
+const session = cookiesOf(ok).find((c) => c.startsWith("__Host-grinding_session="));
+check(loc(ok).includes("signin=ok") && /=[0-9a-f]{64}$/.test(session ?? ""), "allowed user (case-insensitive) gets a session");
+check(ok.headers.getSetCookie().some((c) => c.includes("Secure") && c.includes("SameSite=Lax") && c.includes("Max-Age=7776000")), "session cookie is Secure, SameSite=Lax, 90 days");
+
+// 3. Sync needs a valid session.
+check((await req("/api/sync")).status === 401, "sync without a session is 401");
+check((await req("/api/sync", { headers: { cookie: "__Host-grinding_session=" + "a".repeat(64) } })).status === 401, "a made-up session id is 401");
+const me = await req("/api/sync", { headers: { cookie: session } });
+check(me.status === 200 && (await me.json()).user === "Alice", "sync with the session works");
+const put = (doc, headers = {}) => req("/api/sync", { method: "PUT", headers: { cookie: session, "content-type": "application/json", ...headers }, body: JSON.stringify(doc) });
+await put({ progress: [{ id: "x", updatedAt: 10, s: "A" }] });
+const res = await (await put({ progress: [{ id: "x", updatedAt: 4, s: "B" }, { id: "y", updatedAt: 1 }] })).json();
+check(res.doc.progress.length === 2 && res.doc.progress[0].s === "A", "PUT merges with the stored copy (older change loses)");
+check(store.has("doc:gh:42"), "data is keyed by GitHub's numeric id");
+check((await put({}, { origin: "https://evil.example" })).status === 403, "PUT from another site is refused");
+const bad = await req("/api/sync", { method: "PUT", headers: { cookie: session, "content-type": "application/json" }, body: "{" });
+check(bad.status === 400, "invalid JSON is rejected", bad.status);
+
+// 4. Removing the user from the allow-list locks them out at once; logout ends the session.
+check((await req("/api/sync", { headers: { cookie: session } }, { ...env, ALLOWED_GITHUB_USERS: "bob" })).status === 401, "allow-list is re-checked on every request");
+const out2 = await req("/api/logout", { method: "POST", headers: { cookie: session, origin: BASE } });
+check(out2.status === 200 && cookiesOf(out2)[0] === "__Host-grinding_session=", "logout clears the cookie");
+check((await req("/api/sync", { headers: { cookie: session } })).status === 401, "the old session no longer works after logout");
+
+// 5. Misconfiguration and the local dev bypass.
+check((await req("/api/sync", {}, { ...env, GITHUB_CLIENT_SECRET: undefined })).status === 503, "missing secret → 503 (sync off)");
+check((await req("/api/sync", {}, { ...env, DEV_USER: "dev" })).status === 401, "DEV_USER is ignored on a real host");
+check((await worker.fetch(new Request("http://localhost:8787/api/sync"), { ...env, DEV_USER: "dev" })).status === 200, "DEV_USER works on localhost");
+check(await (await req("/")).text() === "asset", "non-API paths are served as assets");
+
+// 6. Merge rules.
 const m = mergeDocs(
   { progress: [{ id: "a", updatedAt: 2, v: "old" }, { id: "b", updatedAt: 9, v: "keep" }], code: [], attempts: [{ problemId: "a", at: 1, mode: "submit" }] },
   { progress: [{ id: "a", updatedAt: 5, v: "new" }, { id: "b", updatedAt: 3, v: "stale" }], code: [{ id: "a", updatedAt: 1 }], attempts: [{ problemId: "a", at: 1, mode: "submit" }, { problemId: "a", at: 2, mode: "run" }] },
@@ -45,11 +86,4 @@ const m = mergeDocs(
 check(m.progress.map((p) => p.v).join() === "new,keep", "merge keeps the newest record");
 check(m.attempts.length === 2 && m.code.length === 1, "merge combines attempts without duplicates");
 
-// PUT merges into what's stored instead of replacing it.
-const put = (doc) => worker.fetch(new Request("http://localhost/api/sync", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(doc) }), devEnv);
-await put({ progress: [{ id: "x", updatedAt: 10, s: "A" }] });
-const res = await (await put({ progress: [{ id: "x", updatedAt: 4, s: "B" }, { id: "y", updatedAt: 1 }] })).json();
-check(res.doc.progress.length === 2 && res.doc.progress[0].s === "A", "PUT merges with the stored copy (older change loses)");
-const bad = await worker.fetch(new Request("http://localhost/api/sync", { method: "PUT", headers: { "content-type": "application/json" }, body: "{" }), devEnv);
-check(bad.status === 400, "invalid JSON is rejected", bad.status);
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }

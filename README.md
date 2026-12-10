@@ -49,25 +49,29 @@ npm run build && npm run test:e2e         # production build + Playwright end-to
    deploy command `npx wrangler deploy`, path `app`. Every push to `main` redeploys. The first deploy creates the
    KV namespace that stores synced progress.
 
-### Email login and cross-device sync (optional, ~5 minutes)
+### Sign in with GitHub and cross-device sync (optional, ~3 minutes, free, no card)
 
-Login is **Cloudflare Access** with its email one-time PIN: you type your email, receive a code, and you're in. The
-Worker never sees a password; it verifies the token Access issues and stores one JSON document per email in KV.
+You sign in with your GitHub account; only the usernames in `ALLOWED_GITHUB_USERS` (`app/wrangler.jsonc`) get in.
+The Worker keeps a session in an HttpOnly cookie for 90 days and stores one JSON document per user in KV.
 Without these steps the app still works, with progress kept only in the browser.
 
-1. **Turn on Access for the site:** Workers & Pages → `grinding` → Settings → Domains & Routes → the `workers.dev`
-   row → **Enable Cloudflare Access**. (First time only: Cloudflare asks you to pick a Zero Trust team name, on the
-   free plan.) Click **Manage Cloudflare Access** and make sure the policy allows **only your email address**.
-   The login method "One-time PIN" is on by default.
-2. **Copy two values** from the Access application: the **team domain** (`https://<team>.cloudflareaccess.com`)
-   and the **Application Audience (AUD) Tag**.
-3. **Set them on the Worker:** Settings → Variables and Secrets → add `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
-   (plain text is fine: neither is secret). Deploy.
-4. Open the site: Access asks for your email and a code. **Settings → Account & sync** shows who you're signed in as.
+1. **Register a GitHub OAuth app:** github.com → Settings → Developer settings → OAuth Apps → **New OAuth App**.
+   - Application name: `Grinding`
+   - Homepage URL: your site, e.g. `https://grinding.<you>.workers.dev`
+   - Authorization callback URL: the same site + `/api/callback`, e.g. `https://grinding.<you>.workers.dev/api/callback`
+
+   Register, copy the **Client ID**, then **Generate a new client secret** and copy it.
+2. **Give them to the Worker:** Cloudflare → Workers & Pages → `grinding` → Settings → Variables and Secrets:
+   - `GITHUB_CLIENT_ID` = the Client ID (type: Text)
+   - `GITHUB_CLIENT_SECRET` = the client secret (type: **Secret**)
+
+   Deploy (or just save; variables apply right away).
+3. Open the site → **Settings → Sign in with GitHub**. Do this once on each device.
 
 Sync is offline-first: the app reads and writes IndexedDB, and uploads/merges with your account a few seconds after
 changes, when the tab regains focus, and when you come back online. Per problem, the newest change wins; attempts
-from all devices are combined. "Delete everything" in Settings deletes both the local and the account copy.
+from all devices are combined. "Delete everything" in Settings deletes both the local and the account copy. Sign-in only reads your public
+GitHub profile (no repository access).
 
 The generated `content.json` is committed, so the build needs only Node and no Python.
 `app/public/_headers` sets security and caching headers; the page also carries a strict Content-Security-Policy (no third-party origins).
