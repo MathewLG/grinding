@@ -51,10 +51,9 @@ function SdHeatmap({ sd }: { sd: SdContent }) {
           const lvl = sdMastery(progress[sdId("case", k)]);
           const r = best[sdId("case", k)];
           return (
-            <a key={k} href={href.caseStudy(k)} style={tone(lvl)} className="rounded-md border border-line p-2 hover:border-line-strong"
-              aria-label={`${sd.cases[k].title}: mastery ${lvl} of 5${r !== undefined ? `, best rubric ${Math.round(r * 100)}%` : ""}`}>
+            <a key={k} href={href.caseStudy(k)} style={tone(lvl)} className="rounded-md border border-line p-2 hover:border-line-strong">
               <div className="truncate text-[11px] font-medium">{sd.cases[k].title}</div>
-              <div className="font-mono text-[10px] text-muted">{lvl}{r !== undefined ? ` · rubric ${Math.round(r * 100)}%` : ""}</div>
+              <div className="font-mono text-[10px] text-muted"><span className="sr-only">mastery </span>{lvl}<span className="sr-only"> of 5</span>{r !== undefined ? ` · rubric ${Math.round(r * 100)}%` : ""}</div>
             </a>
           );
         })}

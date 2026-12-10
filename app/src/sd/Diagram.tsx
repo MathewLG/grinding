@@ -35,7 +35,7 @@ export function Diagram({ components, edges, catalog, state, selected, onSelect,
 
   return (
     <div className="overflow-x-auto scrollbar-thin">
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role={onCell ? "group" : "img"} aria-label={label} className="mx-auto block">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={label} className="mx-auto block">
         {onCell && Array.from({ length: cols * rows }, (_, i) => [i % cols, Math.floor(i / cols)]).filter(([c, r]) => !taken.has(`${c},${r}`)).map(([c, r]) => (
           <rect key={`cell-${c}-${r}`} x={PAD + c * CW} y={PAD + r * RH} width={BW} height={BH} rx={8} role="button" tabIndex={0}
             aria-label={`Empty cell, column ${c + 1}, row ${r + 1}`} onClick={() => onCell(c, r)}
@@ -61,17 +61,21 @@ export function Diagram({ components, edges, catalog, state, selected, onSelect,
           const tone = dead ? "fill-bad/10 stroke-bad" : hot ? "fill-ptr/15 stroke-ptr" : fresh ? "fill-accent/15 stroke-accent" : "fill-raised stroke-line-strong";
           const x = p.x - BW / 2, y = p.y - BH / 2;
           return (
-            <g key={c.id} role="button" tabIndex={0} aria-label={`${c.label ?? cat.label}${c.id !== c.type && !c.label ? ` (${c.id})` : ""}${dead ? ", down" : ""}`}
+            <g key={c.id} role="button" tabIndex={0} aria-description={c.note} aria-label={`${c.label ?? cat.label}${c.id !== c.type && !c.label ? ` (${c.id})` : ""}${dead ? ", down" : ""}`}
               aria-pressed={selected === c.id} onClick={() => onSelect?.(c.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(c.id); } }}
               className={cx("cursor-pointer outline-none transition-opacity duration-500 focus-visible:[&>*:first-child]:stroke-accent", dead && "opacity-70")}>
               <rect x={x} y={y} width={BW} height={BH} rx={8} className="fill-surface" />
               <Shape shape={cat.shape} x={x} y={y} className={cx(tone, selected === c.id && "stroke-[2.5]")} />
               <text x={p.x} y={p.y + (cat.shape === "cylinder" ? 6 : 2)} textAnchor="middle" className="pointer-events-none fill-ink text-[12px] font-medium">{c.label ?? cat.label}</text>
-              {c.note && <text x={p.x} y={p.y + BH / 2 + 13} textAnchor="middle" className="pointer-events-none fill-faint text-[9px]">{c.note}</text>}
-              {dead && <text x={x + BW - 10} y={y + 14} textAnchor="middle" className="fill-bad text-[13px] font-bold">✕</text>}
+              {dead && <text aria-hidden="true" x={x + BW - 10} y={y + 14} textAnchor="middle" className="fill-bad text-[13px] font-bold">✕</text>}
             </g>
           );
+        })}
+        {/* Notes sit outside the buttons so each button's visible text is exactly its name. */}
+        {shown.filter((c) => c.note).map((c) => {
+          const p = center.get(c.id)!;
+          return <text key={`note-${c.id}`} aria-hidden="true" x={p.x} y={p.y + BH / 2 + 13} textAnchor="middle" className="pointer-events-none fill-faint text-[9px]">{c.note}</text>;
         })}
         {act && center.has(act.from) && center.has(act.to) && (() => {
           const p = center.get(act.from)!, q = center.get(act.to)!;

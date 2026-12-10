@@ -159,11 +159,11 @@ export function Player({ problem, active = true, recall = false, onScore, own }:
 
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" aria-label="First step" onClick={() => { setPlaying(false); go(0); }}>⏮</Button>
-            <Button variant="secondary" aria-label="Previous step" onClick={() => { setPlaying(false); go(step - 1); }} disabled={step === 0}>◀ Prev</Button>
+            <Button variant="secondary" onClick={() => { setPlaying(false); go(step - 1); }} disabled={step === 0}><span aria-hidden="true">◀ </span>Prev<span className="sr-only">ious step</span></Button>
             <Button variant="primary" className="min-w-[5.5rem]" onClick={() => { if (step >= last) setStep(0); setPlaying((p) => !p); }}>
               {playing ? "❚❚ Pause" : step >= last ? "↺ Replay" : "▶ Play"}
             </Button>
-            <Button variant="secondary" aria-label="Next step" onClick={() => { setPlaying(false); go(step + 1); }} disabled={step >= last || blocked}>Next ▶</Button>
+            <Button variant="secondary" onClick={() => { setPlaying(false); go(step + 1); }} disabled={step >= last || blocked}>Next<span className="sr-only"> step</span><span aria-hidden="true"> ▶</span></Button>
             <input type="range" min={0} max={last} value={step} aria-label="Scrub steps"
               onChange={(e) => { setPlaying(false); go(Number(e.target.value)); }} className="mx-1 min-w-24 flex-1 accent-sky-400" />
             <div className="flex overflow-hidden rounded-lg border border-line" role="group" aria-label="Speed">

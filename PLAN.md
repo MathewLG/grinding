@@ -193,6 +193,8 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   first-try unaided solves, review recall) for 30 days and all time; mistake journal (failing edge-case tags, now
   stored on attempts, plus recently matched known mistakes); per-pattern solved/mastery/acceptance. Per-list
   progress stays on Home.
-- ⬜ Accessibility pass (keyboard, focus, contrast, screen-reader labels) across pages
+- ✅ Accessibility pass: axe-core (WCAG 2.1 A/AA) runs in Playwright on 16 pages and fails on serious or critical
+  issues. Fixed: faint text contrast (#848d97), heatmap/diagram names matching their visible text, the diagram as a
+  group of buttons, the resize separator's value, the help meter's role. Known exceptions inside the code editor.
 - ⬜ Extended tier problems, unlocked per pattern after core mastery
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

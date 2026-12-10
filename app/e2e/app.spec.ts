@@ -391,7 +391,7 @@ test("system design worksheet: answer, sketch, compare with the reference and gr
   await rubric.getByRole("group", { name: "Grade this attempt" }).getByRole("button", { name: "Hard" }).click();
   await expect(rubric).toContainText("Saved as Hard");
   await page.goto("/#/design");
-  await expect(page.getByRole("link", { name: /URL shortener: mastery \d of 5, best rubric 14%/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /URL shortener\s*mastery \d of 5 · rubric 14%/ })).toBeVisible();
 });
 
 test("system design mock interview reveals questions over time and model answers at the end", async ({ page }) => {
