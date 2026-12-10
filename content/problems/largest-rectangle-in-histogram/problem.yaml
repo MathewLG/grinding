@@ -1,0 +1,217 @@
+id: largest-rectangle-in-histogram
+title: Largest Rectangle in Histogram
+difficulty: hard
+pattern: stack
+subpattern: monotonic stack (previous / next smaller)
+lists: [neet150]
+leetcode_url: https://leetcode.com/problems/largest-rectangle-in-histogram/
+
+statement: |
+  `heights` describes a histogram: bar i has width 1 and height `heights[i]`, and the bars stand side by side.
+  Return the area of the **largest rectangle** that fits entirely inside the histogram.
+examples:
+  - input: {heights: [2, 1, 5, 6, 2, 3]}
+    output: 10
+    explanation: "Bars 2 and 3 (heights 5 and 6) support a rectangle of height 5 and width 2: area 10."
+  - input: {heights: [2, 4]}
+    output: 4
+constraints:
+  - "1 ≤ heights.length ≤ 10^5"
+  - "0 ≤ heights[i] ≤ 10^4"
+
+signature:
+  fn: largestRectangleArea
+  params: [{name: heights, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  The best rectangle with height `heights[i]` stretches from the **previous shorter bar** to the **next shorter bar**.
+  "Previous/next smaller element for every position" is exactly what a monotonic stack computes in one pass.
+
+pattern_quiz:
+  - {pattern: stack, correct: true, why: "A stack of bars with increasing heights. When a shorter bar arrives, every taller bar on top has found its right boundary: pop it and measure its rectangle."}
+  - {pattern: two-pointers, why: "Two pointers work for Container With Most Water, where only the two end walls matter. Here every bar in between limits the height."}
+  - {pattern: dp-1d, why: "You can precompute previous/next smaller arrays, but computing them efficiently is itself the monotonic stack."}
+  - {pattern: sliding-window, why: "Neither growing nor shrinking a window keeps the minimum height under control efficiently."}
+
+approach_quiz:
+  - question: "For the rectangle whose height is exactly heights[i], how wide can it be?"
+    options:
+      - {text: "From just after the previous shorter bar to just before the next shorter bar", correct: true, why: "Every bar in between is at least heights[i] tall, and the shorter bars on each side stop it."}
+      - {text: "Just bar i", why: "Neighbours that are at least as tall let the rectangle extend."}
+      - {text: "The whole histogram", why: "Any shorter bar in the way cuts the rectangle."}
+  - question: "When a shorter bar h arrives and you pop a taller rectangle, why does h inherit the popped rectangle's start?"
+    options:
+      - {text: "Every bar from that start up to i is ≥ the popped height > h, so a height-h rectangle can begin there too", correct: true, why: "The popped rectangle proved those bars are tall enough, so a shorter rectangle fits over all of them."}
+      - {text: "To keep the stack small", why: "The size isn't the point. The start index is real information about how far h can extend left."}
+      - {text: "It shouldn't: h starts at i", why: "Then [2, 1, 2] would miss the width-3 rectangle of height 1."}
+
+lesson:
+  intuition: |
+    Every rectangle's height is set by its **shortest bar**. So for each bar, ask: if this bar is the shortest one in the
+    rectangle, how far left and right can it stretch? Until it hits a shorter bar on each side. In `[2, 1, 5, 6, 2, 3]`,
+    the 5 stretches over the 6 and stops at the 1 on the left and the 2 on the right: width 2, area 10.
+  brute_force: |
+    For every start, extend to the right, tracking the minimum height so far.
+
+    {{brute}}
+  bottleneck: |
+    O(n²) pairs of (start, end), 5 · 10⁹ for n = 10⁵. The left and right boundaries ("previous and next shorter bar")
+    get rediscovered over and over by scanning.
+  key_insight: |
+    Sweep left to right with a stack of **open rectangles** (start, height) whose heights increase upward.
+    - When bar `h` arrives, every open rectangle **taller than or equal to** h can't continue: its right boundary is i.
+      Pop it and measure `height × (i − start)`.
+    - Bar h's own rectangle starts at the leftmost popped start, because all those bars were at least as tall.
+    - At the end, rectangles still open reach the right edge.
+
+    Each bar is pushed once and popped once: O(n).
+  optimal: |
+    {{solution}}
+
+    - `>=` pops equal heights too. The new bar continues the same rectangle by inheriting its start, so nothing is lost.
+    - The final loop handles rectangles that never met a shorter bar.
+  invariant: |
+    **Each stack entry (start, height) says: every bar from start to i − 1 is at least `height` tall, and the bar at start − 1
+    (if any) is shorter.** Heights increase upward. When bar i is no taller, the entry's rectangle is maximal (shorter
+    on both sides), so measuring it at that moment considers every candidate rectangle with that height and left edge.
+  complexity: |
+    - **Time O(n):** each bar is pushed once and popped at most once.
+    - **Space O(n):** the stack, which holds everything on a rising histogram.
+  edge_cases: |
+    - **One bar:** its own area.
+    - **Rising heights:** nothing pops during the scan, and everything is measured in the final loop.
+    - **Zeros:** a 0 clears the whole stack, and zero-height rectangles add nothing.
+    - **Equal heights** (`[3, 3, 3]`): they merge into one rectangle of width 3.
+
+hints:
+  - "Fix the shortest bar of the rectangle. How far left and right can the rectangle extend?"
+  - "Keep bars whose rectangles are still 'open' on a stack, with increasing heights. What happens to them when a shorter bar arrives?"
+  - "Store (start, height). On a shorter bar h: pop each taller entry, measure height × (i − start), and let h start where the last popped one started. Measure leftovers at the end with width n − start."
+pseudocode: |
+  ```
+  stack = []; best = 0
+  for i, h in enumerate(heights):
+      start = i
+      while stack and stack.top.height >= h:
+          (j, top) = stack.pop()
+          best = max(best, top * (i - j))
+          start = j
+      stack.push((start, h))
+  for (j, top) in stack: best = max(best, top * (n - j))
+  ```
+scaffold: |
+  class Solution:
+      def largestRectangleArea(self, heights: List[int]) -> int:
+          stack = []
+          best = 0
+          for i, h in enumerate(heights):
+              start = i
+              while stack and stack[-1][1] >= h:
+                  j, top = stack.pop()
+                  best = max(best, ___)
+                  ___
+              stack.append((start, h))
+          for j, top in stack:
+              best = max(best, ___)
+          return best
+scaffold_answers: ["top * (i - j)", "start = j", "top * (len(heights) - j)"]
+
+walkthrough:
+  - title: "A stack of open rectangles"
+    explain: "Each entry is (start, height): a rectangle that began at start and is still growing to the right."
+    code: |
+      class Solution:
+          def largestRectangleArea(self, heights: List[int]) -> int:
+              stack = []  # (start, height): rectangles still growing; heights increase upward
+              best = 0
+  - title: "A shorter bar closes taller rectangles"
+    explain: "Pop each rectangle at least as tall as h: it ends just before i. Measure it, and let h's rectangle start where it started."
+    code: |
+      class Solution:
+          def largestRectangleArea(self, heights: List[int]) -> int:
+              stack = []  # (start, height): rectangles still growing; heights increase upward
+              best = 0
+              for i, h in enumerate(heights):
+                  start = i
+                  while stack and stack[-1][1] >= h:
+                      j, top = stack.pop()
+                      best = max(best, top * (i - j))  # a bar of height `top` can't extend past i
+                      start = j  # height h can extend back to where the popped one started
+                  stack.append((start, h))
+  - title: "Close what's left at the right edge"
+    explain: "Rectangles still on the stack never met a shorter bar, so they extend to the end of the histogram."
+    code: |
+      class Solution:
+          def largestRectangleArea(self, heights: List[int]) -> int:
+              stack = []  # (start, height): rectangles still growing; heights increase upward
+              best = 0
+              for i, h in enumerate(heights):
+                  start = i
+                  while stack and stack[-1][1] >= h:
+                      j, top = stack.pop()
+                      best = max(best, top * (i - j))  # a bar of height `top` can't extend past i
+                      start = j  # height h can extend back to where the popped one started
+                  stack.append((start, h))
+              for j, top in stack:
+                  best = max(best, top * (len(heights) - j))  # these reach the right end
+              return best
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(n²)", space: "O(1)"}
+
+faq:
+  - q: "Some solutions append a 0 to heights instead of the final loop. Why?"
+    a: "A sentinel bar of height 0 forces every remaining rectangle to be popped and measured inside the main loop. It's the same algorithm. Just don't mutate the caller's list unless that's allowed."
+  - q: "Why store the start rather than just the index of the bar?"
+    a: "When a shorter bar pops taller ones, its rectangle can extend left over them. Storing the inherited start keeps that information. The classic alternative stores indices and computes the width from the new top after popping."
+  - q: "How is this related to Daily Temperatures?"
+    a: "Both are 'next smaller/greater element' scans with a monotonic stack. Here, each pop also uses the previous smaller element, which is implicit in the start."
+follow_ups:
+  - q: "Maximal Rectangle: the largest all-1s rectangle in a binary matrix."
+    a: "For each row, build histogram heights of consecutive 1s ending at that row and run this algorithm: O(rows × cols)."
+  - q: "Largest square instead of rectangle."
+    a: "In a histogram, a popped rectangle (height h, width w) contains a square of side min(h, w). For matrices, there's a simple DP."
+key_points:
+  - "Each rectangle's height is its shortest bar, and it extends to the nearest shorter bars on each side."
+  - "A monotonic (increasing) stack of (start, height) finds those boundaries in one pass."
+  - "A popped rectangle passes its start to the shorter bar."
+  - "Measure leftovers at the end with width n − start."
+
+tests:
+  - {input: {heights: [2, 1, 5, 6, 2, 3]}, tags: [basic], visible: true}
+  - {input: {heights: [2, 4]}, tags: [rising], visible: true}
+  - {input: {heights: [2, 1, 2]}, tags: [extend-back], visible: true}
+  - {input: {heights: [5]}, tags: [single]}
+  - {input: {heights: [1, 2, 3, 4, 5]}, tags: [rising]}
+  - {input: {heights: [5, 4, 3, 2, 1]}, tags: [extend-back]}
+  - {input: {heights: [3, 3, 3]}, tags: [equal]}
+  - {input: {heights: [0, 9, 0]}, tags: [zeros]}
+  - {input: {heights: [4, 2, 0, 3, 2, 5]}, tags: [zeros, extend-back]}
+  - {input: {heights: [6, 7, 5, 2, 4, 5, 9, 3]}, tags: [basic, extend-back]}
+  - {generated: {n: 3000, seed: 23, hi: 10000}, tags: [perf]}
+
+perf: {ratio: 10, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {heights: [2, 1, 5, 6, 2, 3]}}
+  - {label: "Extend back", input: {heights: [2, 1, 2]}}
+  - {label: "Rising", input: {heights: [1, 2, 3, 4]}}
+
+common_mistakes:
+  - id: forgets-leftovers
+    file: mutants/forgets_leftovers.py
+    tags: [rising]
+    message: "Rectangles still on the stack at the end are **never measured**. On rising bars nothing is ever popped, so you miss everything."
+    fix_hint: "After the loop, measure each remaining (start, height) with width `len(heights) - start`."
+  - id: no-extend-back
+    file: mutants/no_extend_back.py
+    tags: [extend-back]
+    message: "A shorter bar's rectangle can **extend left** over the taller bars it popped. Starting it at i misses rectangles like height 1 × width 3 in [2, 1, 2]."
+    fix_hint: "Set `start = j` for each popped entry, then push `(start, h)`."
+  - id: width-off-by-one
+    file: mutants/width_off_by_one.py
+    tags: [basic, single, rising]
+    message: "Your widths are **one too small**. A rectangle from start j that stops before i covers bars j..i−1: that's i − j bars."
+    fix_hint: "Use `i - j` (and `len(heights) - j` for leftovers)."
