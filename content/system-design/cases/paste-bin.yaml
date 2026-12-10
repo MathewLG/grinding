@@ -1,0 +1,212 @@
+id: paste-bin
+title: Paste bin
+level: starter
+order: 2
+summary: >-
+  Let people save a block of text and share it by a short link. Like a URL shortener, but each item is kilobytes of
+  text instead of one URL, so storage and where the bytes live become the main questions.
+concepts: [estimation, object-storage, cdn, caching, unique-ids, sql-vs-nosql]
+
+requirements:
+  functional:
+    - Create a paste from text (up to 1 MB) and get back a short link.
+    - Anyone with the link can read the paste.
+    - Pastes can expire after a chosen time, or never.
+    - Optional syntax highlighting, chosen by the author.
+  non_functional:
+    - Reads are fast worldwide, since a link can be shared anywhere.
+    - A saved paste is never lost or changed before it expires.
+    - Links are hard to guess, so unlisted pastes stay private in practice.
+  out_of_scope:
+    - Editing a paste after it's created.
+    - Accounts, search and comments.
+  why: >-
+    Pastes are written once and never edited, and the content is much bigger than its metadata. That splits the
+    design in two: small metadata in a database, the text itself in cheap object storage served through a CDN.
+
+estimation:
+  inputs:
+    writes_per_day: {value: 1000000, label: "New pastes per day", min: 10000, max: 100000000}
+    read_write_ratio: {value: 10, label: "Reads per paste", min: 1, max: 100}
+    paste_bytes: {value: 10000, label: "Average paste size in bytes", min: 1000, max: 1000000}
+    meta_bytes: {value: 200, label: "Metadata bytes per paste", min: 50, max: 1000}
+    years: {value: 10, label: "Years to keep pastes", min: 1, max: 20}
+  outputs:
+    - {id: write_qps, label: "Writes per second", formula: "writes_per_day / 86400", unit: qps, stated: 12,
+       note: "A million a day is only about a dozen a second; writes are easy."}
+    - {id: read_qps, label: "Reads per second", formula: "write_qps * read_write_ratio", unit: qps, stated: 120}
+    - {id: total_pastes, label: "Pastes stored", formula: "writes_per_day * 365 * years", unit: count, stated: 3600000000}
+    - {id: content_bytes, label: "Paste content stored", formula: "total_pastes * paste_bytes", unit: bytes,
+       stated: 36000000000000, note: "About 36 TB of text: fine for object storage, heavy for a database."}
+    - {id: meta_total, label: "Metadata stored", formula: "total_pastes * meta_bytes", unit: bytes, stated: 730000000000,
+       note: "Under a terabyte: one database with replicas can hold it."}
+    - {id: read_bandwidth, label: "Read bandwidth", formula: "read_qps * paste_bytes", unit: bytes_per_s, stated: 1200000,
+       note: "About 1.2 MB/s on average; spikes come from one paste going viral, which the CDN absorbs."}
+
+api:
+  - method: POST
+    path: /api/pastes
+    request: '{"text": "...", "syntax": "python", "expires_in": "1d"}'
+    response: '201 {"key": "q8Xk2pLm", "url": "https://paste.example/q8Xk2pLm"}'
+    notes: 413 if the text is over 1 MB. An idempotency key keeps a retried create from making two pastes.
+  - method: GET
+    path: /{key}
+    response: '200 text/html (the paste, highlighted)'
+    notes: 404 when unknown or expired. The raw text is also at /raw/{key}, which the CDN caches.
+
+data_model:
+  entities:
+    - name: pastes
+      key: key
+      fields:
+        - [key, "string(8)", "primary key; random enough to be unguessable"]
+        - [object_key, string, "where the text lives in object storage"]
+        - [syntax, string, "for highlighting"]
+        - [size, int, "bytes"]
+        - [created_at, timestamp, ""]
+        - [expires_at, timestamp, "null for never; indexed for cleanup"]
+  why: >-
+    The database row is small and holds what you'd filter or clean up by; the text is a large immutable blob read
+    whole, which is exactly what object storage is for. Keeping 36 TB of text out of the database keeps its replicas,
+    backups and caches small.
+
+components:
+  - {id: client, type: client, at: [0, 1]}
+  - {id: cdn, type: cdn, at: [1, 2]}
+  - {id: lb, type: load_balancer, at: [1, 1]}
+  - {id: app, type: service, at: [2, 1]}
+  - {id: cache, type: cache, at: [3, 0]}
+  - {id: db, type: database, at: [3, 1], note: "Metadata only"}
+  - {id: blobs, type: blob_store, at: [2, 2], note: "Paste text"}
+  - {id: cleaner, type: worker, at: [3, 2], label: "Cleaner", note: "Deletes expired pastes"}
+
+edges:
+  - [client, lb]
+  - [lb, app]
+  - [app, db]
+  - [app, blobs]
+  - [client, cdn]
+  - [cdn, blobs]
+  - [app, cache]
+  - [cleaner, db]
+  - [cleaner, blobs]
+
+stages:
+  - add: [client, lb, app, db]
+    title: Everything in one database
+    say: >-
+      The first version stores the text in a database column. At a dozen writes a second this works, and it's the
+      quickest thing to build.
+  - add: [blobs]
+    title: Move the text to object storage
+    trigger: "The database has grown to tens of terabytes; backups take a day and replicas lag."
+    say: >-
+      Paste text is large, written once and never edited: a perfect fit for object storage. The database keeps only
+      the metadata row with the object's key, a few hundred bytes per paste.
+  - add: [cdn, cache]
+    title: Serve reads from the edge
+    trigger: "A paste linked from a popular forum gets 5,000 reads a second, all crossing the ocean to our servers."
+    say: >-
+      Pastes never change, so their raw text can be cached at a CDN edge with a long lifetime. Metadata lookups for the
+      HTML page go through an in-memory cache. Our servers now see a small fraction of reads.
+  - add: [cleaner]
+    title: Clean up expired pastes
+    trigger: "Expired pastes still fill storage, and their links must stop working on time."
+    say: >-
+      Reads check expires_at, so an expired paste returns 404 immediately. A background worker scans the expires_at
+      index and deletes old rows and objects in batches, so storage stops growing with dead data.
+
+flows:
+  - id: create
+    title: Create a paste
+    steps:
+      - {from: client, to: lb, ms: 30, say: "The client posts the text; a 10 KB body takes a little longer than a small request."}
+      - {from: lb, to: app, ms: 1, say: "Any app server can take it."}
+      - {from: app, to: blobs, ms: 30, say: "Write the text as a new object. Object stores are slower than a database but very durable."}
+      - {from: app, to: db, ms: 5, say: "Write the metadata row, pointing at the object. Writing the object first means a row never points at nothing."}
+      - {from: app, to: lb, ms: 1, say: "Answer 201 with the link."}
+      - {from: lb, to: client, ms: 20, say: "The author shares the link."}
+  - id: read-raw
+    title: Read raw text (edge hit)
+    steps:
+      - {from: client, to: cdn, ms: 10, say: "The request goes to a nearby edge."}
+      - {from: cdn, to: client, ms: 10, say: "The edge already has it: no trip to our data center at all."}
+  - id: read-miss
+    title: Read raw text (edge miss)
+    steps:
+      - {from: client, to: cdn, ms: 10, say: "The edge doesn't have this paste yet."}
+      - {from: cdn, to: blobs, ms: 80, say: "It fetches the object from storage, our origin, across the long path once."}
+      - {from: cdn, to: client, ms: 10, say: "It serves the text and keeps a copy for the next reader nearby."}
+
+deep_dives:
+  - title: Where should the text live?
+    body: >-
+      A database column is simplest, but every byte is then copied to each replica and every backup, and the
+      database's memory fills with text nobody is reading. Object storage is cheaper per byte, built for large
+      immutable values, and can serve as a CDN origin directly. The cost is two writes per create and a little more
+      latency on a cache miss.
+    options:
+      - {name: Database column, pros: "One write, one system, transactional", cons: "Bloats replicas, backups and memory"}
+      - {name: Object storage + metadata row, pros: "Cheap, durable, CDN-friendly", cons: "Two systems; orphaned objects need cleanup"}
+  - title: Keys that can't be guessed
+    body: >-
+      Unlisted pastes are private only because nobody knows the key. Sequential IDs would let anyone walk through
+      every paste. Use random keys with enough bits (8 base-62 characters is about 47 bits, around 200 trillion
+      values) and retry on the rare collision, or scramble a counter with a keyed permutation.
+
+failures:
+  - kill: [blobs]
+    title: Object storage is unavailable
+    say: >-
+      Creates fail, because the text can't be saved. Reads of pastes cached at the edge keep working; uncached ones
+      fail. Object stores replicate across zones, so this is rare; creates can return a clear 503 so clients retry.
+  - kill: [db]
+    title: The metadata database fails over
+    say: >-
+      For the seconds of failover, creates and HTML page loads fail, but raw reads already cached at the edge still
+      work. A replica promotes; with asynchronous replication, the last few pastes may be lost, so the create path
+      can wait for one replica to confirm.
+  - kill: [cleaner]
+    title: The cleanup worker stops
+    say: >-
+      Nothing user-visible: reads still check expires_at and answer 404. Storage keeps growing until the worker
+      returns and catches up from the index.
+
+follow_ups:
+  - q: How would you allow editing pastes?
+    a: >-
+      Keep objects immutable and write each edit as a new object; the row points at the latest. CDN caching then
+      needs versioned URLs (or a short lifetime) so readers don't see an old version for long.
+  - q: What if the same text is pasted millions of times?
+    a: >-
+      Store the object under a hash of its content and let many rows point at it, so identical text is stored once.
+      Deleting then needs a reference count.
+  - q: Can the cleaner delete an object before its row?
+    a: >-
+      Delete the row first, then the object. If the worker crashes in between, an orphaned object is harmless and a
+      later sweep removes it; a row pointing at a missing object would show an error.
+
+rubric:
+  - Notices the text dwarfs its metadata and puts the text in object storage.
+  - Estimates total storage over the retention period (tens of TB).
+  - Uses a CDN for reads, justified by pastes being immutable.
+  - Makes keys unguessable and explains why.
+  - Handles expiry on read, with cleanup as a background job.
+  - Orders writes (object first, then row) so nothing points at missing data.
+
+quiz:
+  - question: Why does the paste text go to object storage instead of the database?
+    options:
+      - {text: "It's large, immutable and read whole, which object storage does cheaply", correct: true, why: "And it keeps the database small, so replicas and backups stay fast."}
+      - {text: "Databases can't store text", correct: false, why: "They can; it's about cost and size at scale."}
+      - {text: "Object storage supports search", correct: false, why: "It doesn't; search would need a separate index."}
+  - question: Why can raw pastes be cached at the CDN with a long lifetime?
+    options:
+      - {text: "A paste never changes after it's created", correct: true, why: "Nothing can make the cached copy wrong, except expiry, which is checked separately."}
+      - {text: "CDNs never serve stale data", correct: false, why: "They do; it doesn't matter here because pastes don't change."}
+      - {text: "The text is small", correct: false, why: "Size isn't the reason; immutability is."}
+  - question: A create writes the object and the row. Which order is safer?
+    options:
+      - {text: "Object first, then the row", correct: true, why: "If the second write fails, you have an orphaned object (harmless), not a row pointing at nothing."}
+      - {text: "Row first, then the object", correct: false, why: "A crash in between leaves a link that errors on read."}
+      - {text: "It doesn't matter", correct: false, why: "One failure mode is invisible, the other breaks links."}

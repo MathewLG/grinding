@@ -101,7 +101,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Questions inbox ("I still don't get…" on the lesson and debrief), Markdown export, synced across devices
 - ✅ Export/import includes questions; reviews are part of the synced attempts log
 - ✅ Visual recall review format: watch the first half of a run, predict the rest (graded by accuracy)
-- ⬜ The weekly coding/system-design mix comes with M5
+- ✅ The weekly mix: Tuesdays and Fridays are system design days, Sunday is a light day (reviews only)
 
 ## M3 — Visual depth ✅
 - ✅ Predict mode: the player stops before steps it can ask about (a pointer move: tap the cell; a new array/grid value, a pop, a
@@ -123,7 +123,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 ## M4 — Full core content ✅
 - ✅ All NeetCode 150, in batches per pattern (see "Content after M1")
 
-## M5 — System design foundations 🚧
+## M5 — System design foundations ✅
 - ✅ Content pipeline: `content/system-design/` (components.yaml catalog, concepts/*.yaml, cases/*.yaml), built into a
   lazily loaded `sd.json` and verified by `verify_content.py` (`sd` alone checks only this): flows and failures use
   existing components and edges, every stage after the first says what broke, estimation formulas evaluate and the
@@ -139,8 +139,16 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
   sliding and fixed windows), sharding (range vs hash, hot keys), queues (partitions, consumer group, lag). Concept
   YAML states scripted checks; `e2e/sims.spec.ts` runs them against the same logic in CI.
 - ✅ Concepts added: replication, rate limiting, message queues (8 in total).
-- ⬜ Auto-graded SD drills (estimation, decision quiz, spot the bottleneck, order the flow, match) in the review queue
-- ⬜ ~15 concept pages and 5 starter case studies in total
+- ✅ SD in the review queue: concepts and case studies share the FSRS queue (progress ids `sd:concept:<id>`,
+  `sd:case:<id>`), so export and sync need nothing new. "Finish and schedule" at the end of each page suggests a grade
+  from first-try quiz answers (and the ticked rubric for case studies). Auto-graded drills: decision quiz, flashcard
+  (interview questions / follow-ups), estimation (answer parsed with units, graded by how many times off), order the
+  flow. Today adds due SD drills to the warm-up and, on design days, an SD main item in curriculum order (each case's
+  concepts first). `#/design/practice` mixes drills without touching the schedule. "Spot the bottleneck" and
+  "match" wait for M6's worksheet.
+- ✅ 15 concepts (adds CDNs, choosing a database, indexes, consistency/CAP, unique IDs, object storage, API design) and
+  5 case studies: URL shortener, paste bin, rate limiter, unique ID generator, distributed key-value store. Case
+  components can override their catalog label (e.g. "Node 1").
 
 ## M6 — System design depth ⬜
 - All concept pages, ~25 case studies, design worksheet + diagram builder, mock interview script, SD heatmap

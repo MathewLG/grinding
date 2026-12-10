@@ -1,0 +1,180 @@
+id: unique-id-generator
+title: Unique ID generator
+level: starter
+order: 4
+summary: >-
+  Give every new record in a large system a 64-bit ID that never repeats and roughly follows creation time, at
+  hundreds of thousands of IDs a second, without a single database counter in the way.
+concepts: [estimation, unique-ids, consistency, replication]
+
+requirements:
+  functional:
+    - Return a new ID on request, from any server, in any data center.
+    - IDs are 64-bit integers.
+    - Sorting IDs sorts records by creation time, to within a few milliseconds.
+  non_functional:
+    - Never return the same ID twice, even across failures and restarts.
+    - Generating an ID takes well under a millisecond.
+    - Keeps working if any one machine or data center fails.
+  out_of_scope:
+    - Hiding volume from outsiders (IDs reveal creation time).
+    - Strict global ordering of IDs made in the same millisecond on different machines.
+  why: >-
+    "Never repeat" plus "no central bottleneck" means each machine must be able to make IDs alone. The 64-bit limit
+    and the time ordering decide how those bits are spent.
+
+estimation:
+  inputs:
+    peak_ids_per_s: {value: 500000, label: "IDs needed per second at peak", min: 1000, max: 10000000}
+    machines: {value: 200, label: "Machines generating IDs", min: 1, max: 5000}
+    seq_bits: {value: 12, label: "Sequence bits", min: 4, max: 20}
+    machine_bits: {value: 10, label: "Machine id bits", min: 4, max: 16}
+    time_bits: {value: 41, label: "Timestamp bits (milliseconds)", min: 32, max: 44}
+  outputs:
+    - {id: per_machine, label: "IDs per second each machine needs", formula: "peak_ids_per_s / machines", unit: qps, stated: 2500}
+    - {id: per_machine_capacity, label: "IDs per second one machine can make", formula: "2 ** seq_bits * 1000", unit: qps,
+       stated: 4100000, note: "4,096 per millisecond, so about 4 million a second: far more than needed."}
+    - {id: max_machines, label: "Machine ids available", formula: "2 ** machine_bits", unit: count, stated: 1024}
+    - {id: lifetime_years, label: "Years before timestamps run out", formula: "2 ** time_bits / 1000 / 86400 / 365", unit: count,
+       stated: 70, note: "Count milliseconds from a custom start date (say 2025), not from 1970, to get the full 69 years."}
+
+api:
+  - method: POST
+    path: /ids?count=100
+    response: '200 {"ids": [7311924011220992001, ...]}'
+    notes: Usually a library call inside each service, not a network call; the HTTP form is for services that can't embed it.
+
+data_model:
+  entities:
+    - name: machine_leases (coordination store)
+      key: machine_id
+      fields:
+        - [machine_id, int, "0..1023"]
+        - [holder, string, "host that owns this id"]
+        - [lease_until, timestamp, "renewed every few seconds"]
+    - name: id layout (64 bits)
+      key: "-"
+      fields:
+        - [sign, "1 bit", "always 0, so IDs stay positive in every language"]
+        - [timestamp, "41 bits", "milliseconds since a custom epoch"]
+        - [machine_id, "10 bits", "unique per running generator"]
+        - [sequence, "12 bits", "counter within one millisecond"]
+  why: >-
+    The only shared state is which machine owns which machine id, and that changes only when machines start or stop.
+    Everything else is local: the clock and a counter.
+
+components:
+  - {id: service, type: service, at: [0, 1]}
+  - {id: idgen, type: id_generator, at: [1, 1], note: "Embedded library"}
+  - {id: coord, type: kv_store, at: [2, 1], label: "Coordination", note: "Leases machine ids"}
+  - {id: coord2, type: replica, at: [2, 2], label: "Coord. replica"}
+  - {id: db, type: database, at: [1, 0], note: "Stores records keyed by the new IDs"}
+
+edges:
+  - [service, idgen]
+  - [idgen, coord]
+  - [coord, coord2]
+  - [service, db]
+
+stages:
+  - add: [service, db]
+    title: A database counter
+    say: >-
+      Auto-increment in one database gives unique, ordered IDs with no extra parts. It's the right answer until that
+      database can't take every insert in the system.
+  - add: [idgen]
+    title: Make IDs locally
+    trigger: "Writes moved to 16 shards; one counter can't hand out 500,000 IDs a second across them."
+    say: >-
+      Each generator builds IDs from its clock, its own machine id and a per-millisecond counter. No network call
+      per ID, and the timestamp in the high bits keeps IDs in time order.
+  - add: [coord, coord2]
+    title: Lease machine ids
+    trigger: "Two hosts were deployed with the same machine id and produced duplicate IDs."
+    say: >-
+      Hard-coding machine ids is error-prone. A small replicated coordination store hands out machine ids as leases
+      that generators renew every few seconds. A generator that can't renew its lease stops issuing IDs rather than
+      risk sharing a machine id.
+
+flows:
+  - id: startup
+    title: A generator starts
+    steps:
+      - {from: service, to: idgen, ms: 0, say: "The service starts its embedded generator."}
+      - {from: idgen, to: coord, ms: 5, say: "The generator claims a free machine id, say 417, with a lease of 30 seconds."}
+      - {from: coord, to: coord2, ms: 2, say: "The lease is replicated before it's confirmed, so a failover can't hand 417 to someone else."}
+      - {from: coord, to: idgen, ms: 5, say: "Granted. The generator remembers the last timestamp it used before restarting, if any, and waits past it."}
+  - id: new-id
+    title: Create a record with a new ID
+    steps:
+      - {from: service, to: idgen, ms: 0, say: "In-process call: read the clock (millisecond 9,412,551,000), take sequence 0 for this millisecond."}
+      - {from: idgen, to: service, ms: 0, say: "Shift and combine: timestamp, then machine 417, then sequence 0. About a microsecond."}
+      - {from: service, to: db, ms: 5, say: "Insert the record. New IDs are larger than older ones, so the index grows at its end."}
+
+deep_dives:
+  - title: Spending 64 bits
+    body: >-
+      More timestamp bits give a longer lifetime; more machine bits allow more generators; more sequence bits allow
+      more IDs per millisecond per machine. 41/10/12 is the common split: 69 years, 1,024 machines, 4,096 IDs per
+      millisecond each. With 200 machines needing 2,500 IDs a second each, there's lots of headroom, so a system
+      could trade sequence bits for more machine bits.
+    options:
+      - {name: Snowflake-style 64-bit, pros: "Compact, time-ordered, no coordination per ID", cons: "Needs unique machine ids and sane clocks"}
+      - {name: UUIDv4 (random), pros: "Zero coordination", cons: "128 bits, random order fragments indexes"}
+      - {name: Counter blocks from a service, pros: "Dense numbers, simple", cons: "Not time-ordered across servers; the service must be highly available"}
+  - title: When the clock goes backwards
+    body: >-
+      Time sync can step a clock back by a few milliseconds. If the generator then reused old timestamps, it could
+      repeat IDs it already issued. Keep the last timestamp used; if the clock reads earlier, wait until it passes
+      that value (for small steps) or stop and alert (for large ones).
+
+failures:
+  - kill: [coord]
+    title: The coordination store's leader fails
+    say: >-
+      Generators already holding leases keep making IDs. The replica takes over and renewals continue. If the store
+      stayed down longer than a lease, generators would stop issuing IDs instead of risking duplicates; leases are
+      long enough to cover a failover.
+  - kill: [idgen]
+    title: A generator host crashes
+    say: >-
+      Its lease expires and the machine id becomes free again. A new host can reuse it safely because the new host's
+      timestamps are later than anything the old one issued.
+
+follow_ups:
+  - q: Why not just use UUIDs?
+    a: >-
+      You can when 128 bits is acceptable and order doesn't matter. Time-ordered 64-bit IDs are half the size in every
+      index and foreign key, and inserts stay at the end of the index, which matters at billions of rows.
+  - q: IDs from two machines in the same millisecond aren't in true order. Does it matter?
+    a: >-
+      Rarely. Sorting is right to within a millisecond, which is fine for feeds and logs. When exact order matters,
+      a single sequencer per ordering domain (one conversation, one account) provides it.
+  - q: How do you keep IDs from revealing how many orders you get per day?
+    a: >-
+      Show users a different, opaque identifier (a random string or the ID encrypted with a secret key) and keep the
+      ordered ID internal.
+
+rubric:
+  - Explains why a single database counter becomes a bottleneck.
+  - Lays out the 64-bit split and derives lifetime and per-machine capacity.
+  - Guarantees unique machine ids (leases, not hand configuration).
+  - Handles clocks moving backwards.
+  - Compares against UUIDs and counter blocks with trade-offs.
+
+quiz:
+  - question: With 12 sequence bits, how many IDs can one machine make in one millisecond?
+    options:
+      - {text: "4,096", correct: true, why: "2 to the 12th."}
+      - {text: "1,024", correct: false, why: "That's 10 bits, the machine id field."}
+      - {text: "Unlimited", correct: false, why: "After 4,096 it must wait for the next millisecond."}
+  - question: What guarantees two machines never produce the same ID?
+    options:
+      - {text: "Each running generator holds a different machine id", correct: true, why: "Same timestamp and sequence still differ in the machine bits."}
+      - {text: "Clocks are synchronized", correct: false, why: "Sync keeps ordering roughly right; uniqueness comes from machine ids."}
+      - {text: "The database rejects duplicates", correct: false, why: "That would turn a bug into failed writes; the scheme avoids duplicates in the first place."}
+  - question: Why count milliseconds from a custom epoch instead of 1970?
+    options:
+      - {text: "To use the timestamp bits' whole 69-year range from now on", correct: true, why: "Starting at 1970 wastes the 55 years already past."}
+      - {text: "Computers can't represent 1970", correct: false, why: "They can; it just wastes range."}
+      - {text: "To hide the real time", correct: false, why: "The offset is no secret; it's about lifetime."}

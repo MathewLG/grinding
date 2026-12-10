@@ -17,7 +17,7 @@ export interface Concept {
 
 export interface EstInput { value: number; label: string; min?: number; max?: number }
 export interface EstOutput { id: string; label: string; formula: string; unit: "qps" | "count" | "bytes" | "bytes_per_s"; stated?: number; note?: string; value: number }
-export interface Component { id: string; type: string; at: [number, number]; note?: string }
+export interface Component { id: string; type: string; at: [number, number]; note?: string; label?: string }
 export interface Stage { add?: string[]; remove?: string[]; title: string; trigger?: string; say: string }
 export interface FlowStep { from: string; to: string; ms?: number; async?: boolean; say: string }
 export interface Flow { id: string; title: string; steps: FlowStep[] }

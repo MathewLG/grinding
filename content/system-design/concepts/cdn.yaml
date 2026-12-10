@@ -1,0 +1,62 @@
+id: cdn
+title: Content delivery networks
+area: traffic
+order: 2
+summary: Serve static files and cacheable responses from servers close to the user instead of from your own data center.
+why: >-
+  Light takes time: a request from Sydney to a server in Virginia spends around 200 ms on the round trip before your
+  code does anything. Most of what a page loads (images, scripts, video) is the same for everyone. Copying it to
+  hundreds of locations near users cuts that distance, and takes the load off your servers too.
+how: |
+  A CDN runs **edge servers** in many cities. DNS (or anycast routing) sends each user to a nearby edge. The edge
+  answers from its cache; on a miss it fetches the file from your **origin** (your servers or object storage), keeps
+  a copy and serves it.
+
+  **What to cache.** Files whose content never changes for a given URL are ideal: give them a version in the name
+  (`app.3f9c2.js`) and a long lifetime, and publishing a new version is just a new URL. For responses that do change,
+  a short lifetime (seconds to minutes) still absorbs bursts. Anything personal stays uncached, or is marked private.
+
+  **Pull vs push.** A *pull* CDN fetches on the first miss (simple, the default). A *push* setup uploads files ahead
+  of time, which suits large files such as video where the first miss would be slow.
+
+  **Invalidation.** Purging a URL across hundreds of edges takes time and isn't guaranteed to be instant, so prefer
+  versioned names over purges.
+tradeoffs:
+  use_when:
+    - Users are spread across regions and latency matters.
+    - Many users fetch the same bytes (assets, images, video, public pages).
+  avoid_when:
+    - Every response is personal, so nothing can be shared between users.
+    - The data must be fresh to the second and you can't tolerate any staleness.
+  alternatives:
+    - {name: "Regional deployments", note: "Run the whole app in several regions; needed for dynamic data, much more work."}
+    - {name: "Browser caching only", note: "Free and helps repeat visits, but every new visitor still crosses the world."}
+anchors:
+  - Video platforms serve almost all their bytes from edge caches, often placed inside internet providers' networks.
+  - Static sites and single-page apps are often hosted entirely on a CDN, with object storage as the origin.
+questions:
+  - q: "You deploy a new version of app.js but some users still get the old one for an hour. Why, and how do you avoid it?"
+    a: "Edges (and browsers) cached app.js with a long lifetime. Put a content hash in the file name, so the new version has a new URL that no cache has seen, and let the old URL expire on its own."
+  - q: "What happens at the origin when a popular file's cache entry expires on hundreds of edges at once?"
+    a: "Many edges miss together and all fetch from the origin. Shield it with a mid-tier cache that edges go through, and have edges collapse concurrent misses for one URL into a single fetch."
+pitfalls:
+  - Caching a response that contains one user's data under a shared URL, which shows it to other users.
+  - Relying on purges for releases instead of versioned file names.
+  - Forgetting that the origin must still survive a cold cache, for example after a purge of everything.
+quiz:
+  - question: Why does a CDN make a page load faster for a user far from your servers?
+    options:
+      - {text: "The bytes travel from a nearby edge, so each round trip is much shorter", correct: true, why: "Distance sets a floor on latency; the edge is close to the user."}
+      - {text: "CDNs compress files better than your servers do", correct: false, why: "Compression helps anywhere; the main win is distance."}
+      - {text: "The edge runs your application code faster", correct: false, why: "A plain CDN caches responses; it doesn't run your app."}
+  - question: What's the safest way to release a new version of a cached script?
+    options:
+      - {text: "Give it a new file name with a content hash", correct: true, why: "No cache has the new URL, so everyone gets the new file at once."}
+      - {text: "Purge the old URL and hope every edge drops it quickly", correct: false, why: "Purges are slow and not atomic across edges."}
+      - {text: "Set a lifetime of zero on all scripts", correct: false, why: "Then nothing is cached and the CDN stops helping."}
+  - question: Which response should not be cached at the edge under a shared URL?
+    options:
+      - {text: "A page showing the signed-in user's account balance", correct: true, why: "It's personal; a shared cache would serve it to others."}
+      - {text: "A product photo", correct: false, why: "Same bytes for everyone: ideal for a CDN."}
+      - {text: "A versioned stylesheet", correct: false, why: "Never changes for its URL: the best case."}
+related: [caching, load-balancing, object-storage]

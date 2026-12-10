@@ -1,0 +1,65 @@
+id: api-design
+title: API design
+area: communication
+order: 1
+summary: Resources, methods, status codes, pagination and idempotency; the contract clients build on.
+why: >-
+  An API is hard to change once clients depend on it. In an interview, a clear API pins down what the system must
+  do before you draw any boxes, and the details (pagination, retries, errors) show you've run real systems.
+how: |
+  **Resources and methods.** Name nouns (`/links`, `/users/{id}/posts`) and use methods for verbs: GET reads, POST
+  creates, PUT replaces, PATCH updates part, DELETE removes. GET must not change anything.
+
+  **Status codes** say what happened: 200/201 success, 400 bad input, 401/403 auth, 404 missing, 409 conflict, 429
+  slow down, 5xx our fault (safe to retry later).
+
+  **Idempotency.** Networks drop responses, so clients retry. GET, PUT and DELETE are naturally idempotent; a POST
+  that creates something isn't. Let clients send an **idempotency key**; the server stores the first result for that
+  key and returns it on retries, so a retried payment charges once.
+
+  **Pagination.** Never return an unbounded list. **Offset** pagination (`?offset=200&limit=50`) is simple but slow
+  for deep pages and skips or repeats items when data changes. **Cursor** pagination returns an opaque token
+  pointing after the last item (`?after=abc`), which stays fast and stable.
+
+  **Versioning.** Add fields freely; never change or remove one in place. Breaking changes get a new version.
+
+  REST over HTTP is the default; gRPC suits internal service-to-service calls; WebSockets or server-sent events push
+  updates to clients.
+tradeoffs:
+  use_when:
+    - "REST: public APIs and browser clients."
+    - "gRPC: internal calls where typed contracts and speed matter."
+  avoid_when:
+    - "Polling a REST endpoint every second for updates; push them instead."
+  alternatives:
+    - {name: "GraphQL", note: "Clients choose fields; helpful with many client types, harder to cache and rate limit."}
+    - {name: "WebSockets", note: "Two-way, long-lived connections for chat and live updates."}
+anchors:
+  - Payment APIs accept an idempotency key on every create request.
+  - Social feeds page with cursors so new posts don't shift the next page.
+questions:
+  - q: "A client creates an order, the response times out, and it retries. How do you avoid two orders?"
+    a: "The client sends an idempotency key with the request. The server records the key with the result of the first request; a retry with the same key gets that stored result instead of creating a second order."
+  - q: "Why do cursors beat offsets for a feed?"
+    a: "Offsets shift when new items arrive, so pages repeat or skip items, and deep offsets make the database count past many rows. A cursor says 'after this item', which is stable and uses an index directly."
+pitfalls:
+  - Endpoints that return every row with no limit.
+  - Using GET for actions that change data.
+  - Retrying non-idempotent requests without a key.
+quiz:
+  - question: Which method is not idempotent by default?
+    options:
+      - {text: "POST that creates a resource", correct: true, why: "Each call can create another resource."}
+      - {text: "PUT", correct: false, why: "Replacing with the same value twice leaves the same state."}
+      - {text: "DELETE", correct: false, why: "Deleting twice leaves it deleted."}
+  - question: New posts keep arriving while a user scrolls. Which pagination avoids duplicates?
+    options:
+      - {text: "Cursor-based (items after the last one seen)", correct: true, why: "New items at the top don't move the cursor's position."}
+      - {text: "Offset and limit", correct: false, why: "Each new post shifts the offsets, so items repeat."}
+      - {text: "Page numbers", correct: false, why: "Page numbers are offsets in disguise."}
+  - question: The server is overloaded and asks clients to slow down. Which status code?
+    options:
+      - {text: "429 Too Many Requests", correct: true, why: "It tells the client to back off, ideally with Retry-After."}
+      - {text: "404 Not Found", correct: false, why: "Nothing is missing."}
+      - {text: "400 Bad Request", correct: false, why: "The request was valid."}
+related: [rate-limiting, load-balancing]

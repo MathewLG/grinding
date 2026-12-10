@@ -22,7 +22,7 @@ export function shuffle<T>(xs: T[], seed: number): T[] {
 
 const stripComment = (line: string) => line.replace(/\s+#.*$/, "");
 
-function GradeNote({ grade, onSave, children }: { grade: Grade; onSave: () => void; children?: React.ReactNode }) {
+export function GradeNote({ grade, onSave, children }: { grade: Grade; onSave: () => void; children?: React.ReactNode }) {
   const label = ["", "Again", "Hard", "Good", "Easy"][grade];
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3 text-sm">

@@ -2,14 +2,17 @@ import { useMemo, useState } from "react";
 import { Markdown, InlineMarkdown } from "../components/Markdown";
 import { Quiz } from "../components/Quiz";
 import { TopBar } from "../components/Shell";
-import { Chip, SectionTitle, Spinner, cx } from "../components/ui";
+import { Button, Chip, SectionTitle, Spinner, cx } from "../components/ui";
 import { href } from "../lib/router";
 import { AREA_TITLES, useSd } from "../sd/data";
 import { DiagramPlayer } from "../sd/DiagramPlayer";
 import { Estimator } from "../sd/Estimator";
 import { Simulation } from "../sd/sims/Sims";
 import { failureFrames, flowFrames, stageFrames } from "../sd/frames";
-import type { Case, SdContent } from "../sd/types";
+import type { Case, Concept, SdContent } from "../sd/types";
+import { recordReview, useProgress } from "../lib/db";
+import { GRADES, describeDue, type Grade } from "../lib/srs";
+import { sdId, type SdKind } from "../sd/session";
 
 const LEVEL_TONE = { starter: "ok", core: "accent", advanced: "warn" } as const;
 
@@ -24,6 +27,10 @@ export function SdOverview() {
   const byArea = sd.areas.map((a) => ({ a, list: sd.concept_order.filter((id) => sd.concepts[id].area === a) })).filter((x) => x.list.length);
   return (
     <div className="flex flex-col gap-8">
+      <a href={href.sdPractice()} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 hover:border-line-strong">
+        <span><span className="font-semibold">Practice drills</span><span className="block text-sm text-muted">Decisions, estimates, request flows and interview questions, mixed. Doesn't touch your schedule.</span></span>
+        <span aria-hidden="true">→</span>
+      </a>
       <section>
         <h2 className="text-lg font-semibold">Case studies</h2>
         <p className="mt-1 text-sm text-muted">Each one follows the interview framework: requirements, estimates, API, data, a design that grows in stages, request flows, deep dives and failures.</p>
@@ -89,8 +96,43 @@ function QAList({ items }: { items: { q: string; a: string }[] }) {
   );
 }
 
-function Check({ quiz }: { quiz: Case["quiz"] }) {
-  return <div className="flex flex-col gap-3">{quiz.map((q) => <Quiz key={q.question} question={q.question} options={q.options} />)}</div>;
+/** The page's quiz; `onFirst` gets each question's first answer (right or wrong), which feeds the study grade. */
+function Check({ quiz, onFirst }: { quiz: Case["quiz"]; onFirst: (i: number, correct: boolean) => void }) {
+  return <div className="flex flex-col gap-3">{quiz.map((q, i) => <Quiz key={q.question} question={q.question} options={q.options} onAnswer={(_, ok) => onFirst(i, ok)} />)}</div>;
+}
+
+function useFirstTries() {
+  const [first, setFirst] = useState<Record<number, boolean>>({});
+  const record = (i: number, ok: boolean) => setFirst((f) => (i in f ? f : { ...f, [i]: ok }));
+  return [first, record] as const;
+}
+
+function gradeFromScore(score: number): Grade { return score >= 0.999 ? 4 : score >= 0.75 ? 3 : score >= 0.5 ? 2 : 1; }
+
+/** Finish studying: schedule the concept or case study for review in the shared queue (SPEC §12.6). */
+function StudyDone({ kind, id, score, ready, what }: { kind: SdKind; id: string; score: number; ready: boolean; what: string }) {
+  const p = useProgress(sdId(kind, id));
+  const [saved, setSaved] = useState(false);
+  const due = p.card?.due;
+  const suggested = gradeFromScore(score);
+  return (
+    <section className="rounded-xl border border-accent/40 bg-accent/5 p-4" aria-label="Finish studying">
+      <h2 className="font-semibold">{p.card ? "Studied" : "Finish and schedule"}</h2>
+      {due !== undefined && <p className="mt-1 text-sm text-muted">Next review {describeDue(due)}{saved ? ". Saved." : "."}</p>}
+      {!p.card && !ready && <p className="mt-1 text-sm text-muted">{what}</p>}
+      {!p.card && ready && (
+        <>
+          <p className="mt-1 text-sm text-muted">Suggested grade from your first tries: <b className="text-ink">{GRADES[suggested - 1].label}</b>. Pick one to put it in your review queue.</p>
+          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Grade this study session">
+            {GRADES.map((g) => (
+              <Button key={g.grade} variant={g.grade === suggested ? "primary" : "secondary"} title={g.hint}
+                onClick={async () => { await recordReview(sdId(kind, id), "study", g.grade); setSaved(true); }}>{g.label}</Button>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
 }
 
 export function SdConceptPage({ id }: { id: string }) {
@@ -98,6 +140,13 @@ export function SdConceptPage({ id }: { id: string }) {
   if (!sd) return <Page><Loading /></Page>;
   const c = sd.concepts[id];
   if (!c) return <Page><p className="text-muted">No concept called “{id}”.</p></Page>;
+  return <ConceptBody sd={sd} c={c} id={id} />;
+}
+
+function ConceptBody({ sd, c, id }: { sd: SdContent; c: Concept; id: string }) {
+  const [first, record] = useFirstTries();
+  const answered = Object.keys(first).length;
+  const right = Object.values(first).filter(Boolean).length;
   return (
     <Page>
       <header>
@@ -122,7 +171,9 @@ export function SdConceptPage({ id }: { id: string }) {
       <section><SectionTitle>Where you'd see it</SectionTitle><Bullets items={c.anchors} /></section>
       <section><SectionTitle>Interview questions</SectionTitle><QAList items={c.questions} /></section>
       <section><SectionTitle>Pitfalls</SectionTitle><Bullets items={c.pitfalls} mark="!" tone="text-warn" /></section>
-      <section><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} /></section>
+      <section><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} onFirst={record} /></section>
+      <StudyDone kind="concept" id={id} score={right / Math.max(1, c.quiz.length)} ready={answered === c.quiz.length}
+        what={`Answer the check (${answered}/${c.quiz.length}) to schedule this concept for review.`} />
       <Links sd={sd} cases={c.cases} concepts={c.related ?? []} />
     </Page>
   );
@@ -155,6 +206,9 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
   const flowF = useMemo(() => flowFrames(c, c.flows[flow]), [c, flow]);
   const failF = useMemo(() => failureFrames(c, c.failures[failure]), [c, failure]);
   const [ticked, setTicked] = useState<Set<number>>(new Set());
+  const [first, record] = useFirstTries();
+  const answered = Object.keys(first).length;
+  const quizScore = Object.values(first).filter(Boolean).length / Math.max(1, c.quiz.length);
   const anchor = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
 
   return (
@@ -259,7 +313,9 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
         </ul>
       </section>
 
-      <section id={anchor("Check")}><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} /></section>
+      <section id={anchor("Check")}><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} onFirst={record} /></section>
+      <StudyDone kind="case" id={c.id} score={(ticked.size / Math.max(1, c.rubric.length) + quizScore) / 2} ready={answered === c.quiz.length}
+        what={`Tick what your own design covered in the rubric, then answer the check (${answered}/${c.quiz.length}) to schedule this case study.`} />
       <Links sd={sd} cases={[]} concepts={c.concepts} />
     </Page>
   );
