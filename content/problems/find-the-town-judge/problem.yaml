@@ -1,0 +1,178 @@
+id: find-the-town-judge
+title: Find the Town Judge
+difficulty: easy
+pattern: graphs
+subpattern: in-degree and out-degree
+lists: []
+leetcode_url: https://leetcode.com/problems/find-the-town-judge/
+
+statement: |
+  A town has `n` people labelled `1..n`. `trust` lists pairs `[a, b]` meaning person `a` trusts person `b`
+  (no pair repeats and nobody trusts themselves). The town has a **judge** if some person is trusted by every
+  other person and trusts nobody. At most one person can fit that description. Return the judge's label, or -1
+  if there is none.
+examples:
+  - input: {n: 3, trust: [[1, 3], [2, 3]]}
+    output: 3
+    explanation: "Both others trust 3, and 3 trusts nobody."
+  - input: {n: 3, trust: [[1, 3], [2, 3], [3, 1]]}
+    output: -1
+    explanation: "3 is trusted by everyone but trusts 1, so 3 is not the judge."
+  - input: {n: 1, trust: []}
+    output: 1
+    explanation: "With nobody else around, person 1 is trusted by all 0 others and trusts nobody."
+constraints:
+  - "1 ≤ n ≤ 1000"
+  - "0 ≤ trust.length ≤ 10^4 (more in our perf test)"
+  - "trust pairs are distinct and a ≠ b"
+
+signature:
+  fn: findJudge
+  params: [{name: n, type: int}, {name: trust, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  The pairs are directed edges of a graph. "Trusted by everyone else and trusts nobody" is a statement about
+  degrees: in-degree n − 1 and out-degree 0. Count degrees in one pass over the edges.
+
+pattern_quiz:
+  - {pattern: graphs, correct: true, why: "Treat trust pairs as directed edges; the judge has in-degree n − 1 and out-degree 0."}
+  - {pattern: arrays-hashing, why: "You do count in an array, but the idea that makes it work is reading the pairs as a graph's edges and degrees."}
+  - {pattern: two-pointers, why: "There's no sorted order to walk from two ends."}
+  - {pattern: greedy, why: "No choices are made; the answer is fully determined by the degrees."}
+
+approach_quiz:
+  - question: "Why can one number per person (in-degree minus out-degree) replace the two separate counts?"
+    options:
+      - {text: "It equals n − 1 only when in-degree is n − 1 and out-degree is 0", correct: true, why: "In-degree is at most n − 1, so any outgoing edge pulls the score below n − 1."}
+      - {text: "Because in-degree and out-degree are always equal", why: "They usually differ; that's the point of comparing them."}
+      - {text: "It doesn't: you need both counts", why: "The bound on in-degree makes the single score enough."}
+  - question: "n = 1 and trust is empty. What's the answer?"
+    options:
+      - {text: "1", correct: true, why: "Person 1 is trusted by all 0 others and trusts nobody."}
+      - {text: "-1, since nobody is trusted", why: "'Trusted by every other person' is vacuously true when there are no others."}
+      - {text: "0", why: "Labels start at 1."}
+
+lesson:
+  intuition: |
+    Draw each pair as an arrow a → b. In Example 1 the arrows are 1 → 3 and 2 → 3: person 3 receives 2 arrows
+    (from all n − 1 = 2 others) and sends none. That's the judge's whole description, in arrows.
+  brute_force: |
+    For every person p, scan the whole trust list: does p trust anyone, and how many trust p? That's
+    O(n · t) for t pairs: 500 people and 30,000 pairs is 15 million checks.
+  bottleneck: |
+    Each scan recomputes counts that a single pass over the pairs could produce for everyone at once.
+  key_insight: |
+    One pass: for each `[a, b]`, do `score[a] -= 1` and `score[b] += 1`. Since nobody can be trusted by more than
+    n − 1 people, **score[p] == n − 1 exactly when p is trusted by all others and trusts nobody**.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing a prefix of trust, score[p] = (arrows into p) − (arrows out of p) within that prefix.**
+  complexity: |
+    - **Time O(n + t):** one pass over the pairs, one over the people.
+    - **Space O(n)** for the scores.
+  edge_cases: |
+    - **n = 1, no pairs:** 1 is the judge.
+    - **n > 1, no pairs:** nobody has n − 1 ≥ 1 votes: -1.
+    - **Everyone trusts p, but p trusts someone:** score[p] = n − 2, not the judge.
+
+hints:
+  - "Draw the pairs as arrows. Describe the judge in terms of arrows in and arrows out."
+  - "Counting in- and out-arrows for everyone takes one pass. Can a single number per person carry both facts?"
+  - "score[a] −= 1, score[b] += 1; the judge is the p with score[p] == n − 1."
+pseudocode: |
+  ```
+  score = [0] * (n + 1)
+  for a, b in trust: score[a] -= 1; score[b] += 1
+  for p in 1..n: if score[p] == n - 1: return p
+  return -1
+  ```
+scaffold: |
+  class Solution:
+      def findJudge(self, n: int, trust: list[list[int]]) -> int:
+          score = [0] * (n + 1)
+          for a, b in trust:
+              score[a] ___
+              score[b] += 1
+          for p in range(1, n + 1):
+              if score[p] == ___:
+                  return p
+          return -1
+scaffold_answers: ["-= 1", "n - 1"]
+
+walkthrough:
+  - title: "Count votes"
+    explain: "Each pair is an arrow a → b. Give b a vote; the judge must collect n − 1 votes."
+    code: |
+      class Solution:
+          def findJudge(self, n: int, trust: list[list[int]]) -> int:
+              score = [0] * (n + 1)  # score[p] = (people trusting p) - (people p trusts)
+              for a, b in trust:
+                  score[b] += 1
+              # next: also penalize trusting, then look for n - 1
+              return -1
+  - title: "Trusting someone disqualifies"
+    explain: "Subtract 1 from a for every outgoing arrow. Then only someone with n − 1 votes and no outgoing arrows reaches n − 1."
+    code: |
+      class Solution:
+          def findJudge(self, n: int, trust: list[list[int]]) -> int:
+              score = [0] * (n + 1)  # score[p] = (people trusting p) - (people p trusts)
+              for a, b in trust:
+                  score[a] -= 1  # a trusts someone: a can't be the judge
+                  score[b] += 1
+              for p in range(1, n + 1):
+                  if score[p] == n - 1:  # trusted by all n - 1 others and trusts nobody
+                      return p
+              return -1
+
+complexity:
+  solution: {time: "O(n + t)", space: "O(n)"}
+
+faq:
+  - q: "Can there be two judges?"
+    a: "No. If p and q were both judges, q would have to trust p (everyone else does), but a judge trusts nobody."
+  - q: "Why size the array n + 1?"
+    a: "Labels run from 1 to n; index 0 is simply unused, which avoids shifting every label."
+follow_ups:
+  - q: "Find the 'celebrity' when you can only ask knows(a, b) questions."
+    a: "Keep a candidate: if candidate knows x, x becomes the candidate. One pass narrows to one person; a second pass verifies. O(n) questions."
+  - q: "Return everyone trusted by at least k people."
+    a: "Count in-degrees only and filter; no score trick needed."
+key_points:
+  - "Pairs are directed edges; the judge is in-degree n − 1, out-degree 0."
+  - "One score per person: +1 per incoming arrow, −1 per outgoing one."
+  - "score == n − 1 identifies the judge; O(n + t)."
+
+tests:
+  - {input: {n: 3, trust: [[1, 3], [2, 3]]}, tags: [basic, last], visible: true}
+  - {input: {n: 3, trust: [[1, 3], [2, 3], [3, 1]]}, tags: [mutual], visible: true}
+  - {input: {n: 1, trust: []}, tags: [single], visible: true}
+  - {input: {n: 2, trust: [[1, 2], [2, 1]]}, tags: [mutual]}
+  - {input: {n: 2, trust: []}, tags: [none]}
+  - {input: {n: 4, trust: [[1, 3], [1, 4], [2, 3], [2, 4], [4, 3]]}, tags: [basic]}
+  - {input: {n: 4, trust: [[1, 2], [3, 2], [4, 2], [2, 4], [1, 4], [3, 4]]}, tags: [mutual]}
+  - {generated: {n: 600, extra: 40000, judge: false, seed: 2}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 40}
+
+viz_inputs:
+  - {label: "Example 1", input: {n: 3, trust: [[1, 3], [2, 3]]}}
+  - {label: "The candidate trusts someone", input: {n: 3, trust: [[1, 3], [2, 3], [3, 1]]}}
+
+common_mistakes:
+  - id: ignores-outgoing
+    file: mutants/ignores_outgoing.py
+    tags: [mutual]
+    message: "Only incoming votes are counted, so someone who is trusted by everyone but also trusts somebody is wrongly named judge."
+    fix_hint: "Subtract 1 from a for every pair [a, b]."
+  - id: zero-based
+    file: mutants/zero_based.py
+    tags: [last, single]
+    message: "Looping over 0..n − 1 checks a person 0 who doesn't exist and never checks person n."
+    fix_hint: "People are labelled 1..n: range(1, n + 1)."
+  - id: needs-trust
+    file: mutants/needs_trust.py
+    tags: [single]
+    message: "Returning -1 for an empty trust list is wrong when n = 1: the only person is trusted by all 0 others."
+    fix_hint: "No special case: score[1] == 0 == n − 1 already gives 1."
