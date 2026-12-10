@@ -5,6 +5,7 @@ import { Button, Chip, Kbd, Spinner, cx } from "../ui";
 import { InlineMarkdown } from "../Markdown";
 import { StructView, fmt } from "./structures";
 import { predictions, type Prediction } from "./predict";
+import { Compare } from "./Compare";
 
 const SPEEDS = [0.5, 1, 2];
 
@@ -27,7 +28,7 @@ export function Player({ problem, active = true, recall = false, onScore }: {
   const [speed, setSpeed] = useState(1);
   const frame = frames[Math.min(step, frames.length - 1)];
   const last = frames.length - 1;
-  const [mode, setMode] = useState<"watch" | "predict">(recall ? "predict" : "watch");
+  const [mode, setMode] = useState<"watch" | "predict" | "compare">(recall ? "predict" : "watch");
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const preds = useMemo(() => predictions(frames, recall ? Math.floor(frames.length / 2) : 0), [frames, recall]);
   const asks = useMemo(() => (mode === "predict" ? new Map(preds.map((p) => [p.at, p])) : new Map<number, Prediction>()), [preds, mode]);
@@ -96,7 +97,7 @@ export function Player({ problem, active = true, recall = false, onScore }: {
       {!recall && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex overflow-hidden rounded-lg border border-line" role="radiogroup" aria-label="Mode">
-            {(["watch", "predict"] as const).map((m) => (
+            {(problem.brute ? ["watch", "predict", "compare"] as const : ["watch", "predict"] as const).map((m) => (
               <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
                 className={cx("px-3 py-1 text-xs capitalize", mode === m ? "bg-raised text-ink" : "text-muted hover:text-ink")}>{m}</button>
             ))}
@@ -106,7 +107,8 @@ export function Player({ problem, active = true, recall = false, onScore }: {
             : <span className="text-xs text-faint">No prediction stops in this run; it plays like Watch.</span>)}
         </div>
       )}
-      {!recall && <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Visualization input">
+      {mode === "compare" && <Compare problem={problem} />}
+      {!recall && mode !== "compare" && <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Visualization input">
         {runs.map((r, i) => (
           <button key={r.label} role="radio" aria-checked={sel === i} onClick={() => setSel(i)}
             className={cx("rounded-full border px-2.5 py-1 text-xs transition-colors", sel === i ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-ink")}>
@@ -119,9 +121,9 @@ export function Player({ problem, active = true, recall = false, onScore }: {
         </button>
       </div>}
 
-      {sel === "custom" && <CustomInput problem={problem} onFrames={setCustom} />}
+      {mode !== "compare" && sel === "custom" && <CustomInput problem={problem} onFrames={setCustom} />}
 
-      {frame && (
+      {mode !== "compare" && frame && (
         <>
           <div
             className="rounded-xl border border-line bg-surface p-4"

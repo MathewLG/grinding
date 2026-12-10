@@ -106,7 +106,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 ## M3 — Visual depth 🚧
 - ✅ Predict mode: the player stops before steps it can ask about (a pointer move: tap the cell; a new array/grid value, a pop, a
   changed variable: pick from four), derived from consecutive frames so every visualization gets it; scored per run
-- ⬜ Compare mode: brute force vs optimal on the same inputs with operation counters
+- ✅ Compare mode: brute force vs optimal on the same generated inputs as n doubles, timed on the device (`harness/race.py`), with a table and a log-log growth chart. Timings replaced operation counters: brute forces that lean on C built-ins run fewer Python lines and still lose.
 - ⬜ Visualizing the user's own code (tracer + AST pointer inference) and the divergence finder
 - ⬜ Remaining primitives: DP table with dependency arrows, intervals timeline, union-find, bits, window bracket
 

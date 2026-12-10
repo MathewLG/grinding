@@ -219,6 +219,19 @@ test("predict mode stops before a step and checks the guess", async ({ page }) =
   await expect(card).toHaveCount(0);
 });
 
+test("compare mode races the brute force against the optimal", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/#/problem/two-sum");
+  await page.getByRole("tab", { name: /Visualize/ }).click();
+  await page.getByRole("button", { name: /Unlock/ }).click();
+  await page.getByRole("radio", { name: "compare" }).click();
+  const panel = page.getByRole("region", { name: "Compare brute force and optimal" });
+  await expect(panel).toContainText("O(n²)");
+  await panel.getByRole("button", { name: "Race them" }).click();
+  await expect(panel.getByRole("table")).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByRole("img", { name: /Brute force grows like n to the/ })).toBeVisible();
+});
+
 test("visual recall: predict the second half of a run, then grade it", async ({ page }) => {
   await page.goto("/#/review/binary-search/visual");
   await expect(page.getByText("Visual recall")).toBeVisible();
