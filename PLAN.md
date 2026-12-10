@@ -165,7 +165,11 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Core case studies: news feed, chat, notification system, web crawler, typeahead, distributed cache, leaderboard
   (12 cases in total). New concepts: pushing updates to clients (polling/SSE/WebSockets), publish–subscribe and
   fan-out (17). New catalog types: connection servers, push provider.
-- ⬜ Advanced case studies (14)
+- ✅ Advanced case studies, batch 1: video streaming, file sync, ride sharing, proximity search, ticket booking,
+  payment system, distributed message queue (19 cases). New concepts: geospatial indexing, transactions and
+  isolation, idempotency and delivery guarantees, logs and event streams (21).
+- ⬜ Advanced case studies, batch 2: metrics & monitoring, search engine, collaborative editing, top-K, ad-click
+  aggregation, hotel reservation, stock exchange
 - ⬜ Remaining concept pages from SPEC §12.1
 - ⬜ Remaining simulations: quorum, load balancing, CAP, fan-out, geospatial, probabilistic structures, clocks
 - ⬜ "Spot the bottleneck" drill (needs authored traffic numbers per case)

@@ -1,0 +1,179 @@
+id: file-sync
+title: File sync and storage
+level: advanced
+order: 14
+summary: >-
+  Keep a folder in sync across a user's laptop, phone and the web: upload changes efficiently, notify other devices,
+  and handle two devices editing the same file while offline.
+concepts: [object-storage, realtime, sql-vs-nosql, consistency, message-queues, estimation]
+
+requirements:
+  functional:
+    - Files saved on one device appear on the user's other devices.
+    - Share folders with other users.
+    - Keep previous versions for 30 days.
+    - Work offline and sync when reconnected.
+  non_functional:
+    - Changes reach other online devices within seconds.
+    - Never lose a saved version, even with conflicting edits.
+    - Upload only what changed in large files.
+  out_of_scope:
+    - Real-time collaborative editing inside a document.
+    - Full-text search over file contents.
+  why: >-
+    Files are large but edits are small, and devices go offline. That leads to splitting files into content-addressed
+    blocks (upload only new blocks), a metadata journal that devices sync from, and explicit conflict copies.
+
+estimation:
+  inputs:
+    users: {value: 100000000, label: "Users", min: 100000, max: 1000000000}
+    gb_per_user: {value: 10, label: "Stored GB per user", min: 0.1, max: 1000}
+    dedup_saving: {value: 0.3, label: "Share saved by block deduplication", min: 0, max: 0.9}
+    changes_per_user: {value: 50, label: "File changes per user per day", min: 1, max: 1000}
+  outputs:
+    - {id: storage, label: "Stored bytes after deduplication", formula: "users * gb_per_user * 1e9 * (1 - dedup_saving)", unit: bytes,
+       stated: 700000000000000000, note: "About 700 PB: object storage, with old versions in cheaper tiers."}
+    - {id: change_qps, label: "Metadata changes per second", formula: "users * changes_per_user / 86400", unit: qps, stated: 58000}
+
+api:
+  - method: POST
+    path: /api/blocks/check
+    request: '{"hashes": ["9f2c...", "11ab..."]}'
+    response: '200 {"missing": ["11ab..."]}'
+    notes: The client uploads only blocks the server doesn't already have.
+  - method: PUT
+    path: /api/blocks/{hash}
+    request: '<4 MB of bytes>'
+    response: '201'
+  - method: POST
+    path: /api/files/commit
+    request: '{"path": "/notes/plan.txt", "blocks": ["9f2c...", "11ab..."], "base_version": 41}'
+    response: '200 {"version": 42}  or  409 {"current_version": 43}'
+    notes: The base version detects that someone else changed the file first.
+  - method: GET
+    path: /api/changes?cursor=88121
+    response: '200 {"changes": [...], "cursor": 88140}'
+    notes: Devices pull the journal of changes since their cursor.
+
+data_model:
+  entities:
+    - name: blocks (object storage)
+      key: sha256
+      fields:
+        - [bytes, "up to 4 MB", "content-addressed: identical blocks are stored once"]
+    - name: file_versions
+      key: "(namespace_id, path, version)"
+      fields:
+        - [blocks, "list of hashes", "the file is the concatenation"]
+        - [size, int, ""]
+        - [device_id, id, "who made this version"]
+    - name: journal
+      key: "(namespace_id, seq)"
+      fields:
+        - [seq, "increasing per namespace", "devices sync by cursor"]
+        - [change, "path + version or delete", ""]
+  why: >-
+    Content addressing makes uploads incremental and deduplicates across versions and users. A per-namespace journal
+    with a sequence number gives every device a simple "what changed since my cursor" sync.
+
+components:
+  - {id: laptop, type: client, at: [0, 0], label: "Laptop"}
+  - {id: phone, type: client, at: [0, 2], label: "Phone"}
+  - {id: api, type: service, at: [1, 1], label: "Sync API"}
+  - {id: meta, type: database, at: [2, 1], label: "Metadata & journal"}
+  - {id: blocks, type: blob_store, at: [1, 0], label: "Block store"}
+  - {id: notify, type: realtime_gateway, at: [1, 2], label: "Change notifier"}
+  - {id: events, type: queue, at: [2, 2], label: "Change events"}
+
+edges:
+  - [laptop, api]
+  - [laptop, blocks]
+  - [phone, api]
+  - [phone, notify]
+  - [api, meta]
+  - [api, events]
+  - [events, notify]
+
+stages:
+  - add: [laptop, phone, api, meta, blocks]
+    title: Upload whole files, poll for changes
+    say: >-
+      Devices upload whole files and ask every minute whether anything changed. Editing one line of a 500 MB file
+      uploads 500 MB, and changes take up to a minute to show up.
+  - add: [events, notify]
+    title: Blocks and push notifications
+    trigger: "Users with large files burn their upload quota; polling from 300 million devices is wasted traffic."
+    say: >-
+      Split files into blocks named by their hash; upload only blocks the server lacks. A commit writes the new version
+      and appends to the journal, and a change event tells other devices (over a long-lived connection) to pull the
+      journal from their cursor.
+
+flows:
+  - id: edit
+    title: Save a change on the laptop
+    steps:
+      - {from: laptop, to: api, ms: 40, say: "The client split the edited file into blocks; it asks which of the 125 hashes are missing. Answer: one."}
+      - {from: laptop, to: blocks, ms: 200, say: "Upload that one 4 MB block."}
+      - {from: laptop, to: api, ms: 40, say: "Commit: path, block list, based on version 41."}
+      - {from: api, to: meta, ms: 10, say: "Version 41 is still current, so write version 42 and append journal entry 88140, in one transaction."}
+      - {from: api, to: events, ms: 2, async: true, say: "Publish 'namespace changed'."}
+      - {from: events, to: notify, ms: 20, async: true, say: "The notifier finds the user's connected devices."}
+      - {from: notify, to: phone, ms: 50, async: true, say: "The phone is told to sync."}
+      - {from: phone, to: api, ms: 80, say: "It pulls changes since its cursor and downloads only blocks it lacks."}
+
+deep_dives:
+  - title: Conflicts
+    body: >-
+      The laptop and the phone both edit plan.txt offline, both based on version 41. The first commit wins (version 42);
+      the second gets 409 because its base is stale. Rather than merge arbitrary files, the client saves its version as
+      "plan (conflicted copy from phone).txt" and lets the user decide. No edit is ever lost.
+  - title: Block size and chunking
+    body: >-
+      Fixed 4 MB blocks are simple, but inserting a byte at the start shifts every block. Content-defined chunking cuts
+      where a rolling hash of the content hits a pattern, so an insert changes only the blocks around it.
+
+failures:
+  - kill: [notify]
+    title: The change notifier is down
+    say: >-
+      Devices don't hear about changes instantly. They fall back to polling the journal every minute, so sync is slower
+      but complete, since the journal is the source of truth.
+  - kill: [blocks]
+    title: Block uploads fail
+    say: >-
+      Commits can't reference blocks that aren't stored, so they wait; the client queues changes locally and retries.
+      Other devices keep downloading existing versions from replicas.
+
+follow_ups:
+  - q: How do you keep 30 days of versions without storing 30 copies?
+    a: >-
+      Versions are lists of block hashes. Unchanged blocks are shared, so a version costs only its new blocks. Garbage
+      collect blocks no live version references.
+  - q: How does sharing a folder work?
+    a: >-
+      A shared folder is its own namespace with its own journal; each member's devices subscribe to it as well as to
+      their personal namespace.
+
+rubric:
+  - Splits files into content-addressed blocks and uploads only missing ones.
+  - Keeps a metadata journal with cursors for device sync.
+  - Notifies devices instead of polling, with polling as fallback.
+  - Detects conflicts with base versions and never loses an edit.
+  - Estimates storage and uses deduplication and tiers.
+
+quiz:
+  - question: Why name blocks by the hash of their content?
+    options:
+      - {text: "Identical blocks are stored once and the client can ask which are missing", correct: true, why: "Deduplication and incremental upload follow directly."}
+      - {text: "Hashes are shorter than filenames", correct: false, why: "That's not the reason."}
+      - {text: "For encryption", correct: false, why: "Hashing isn't encryption."}
+  - question: Two devices edit the same file offline. What happens on sync?
+    options:
+      - {text: "The second commit is rejected and saved as a conflicted copy", correct: true, why: "Its base version is stale; nothing is lost."}
+      - {text: "The second overwrites the first", correct: false, why: "That would lose an edit."}
+      - {text: "The files are merged line by line", correct: false, why: "Not for arbitrary files."}
+  - question: The notifier is down. How do devices learn about changes?
+    options:
+      - {text: "By polling the journal from their cursor", correct: true, why: "The journal stays the source of truth."}
+      - {text: "They don't until it returns", correct: false, why: "Polling is the fallback."}
+      - {text: "By downloading every file", correct: false, why: "The journal says what changed."}

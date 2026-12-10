@@ -1,0 +1,62 @@
+id: idempotency
+title: Idempotency and delivery guarantees
+area: distributed
+order: 3
+summary: Make retries safe, so an operation applied twice has the same effect as once; the basis of "exactly once" in practice.
+why: >-
+  Every network call can time out without telling you whether it worked. The only safe response is to retry, which
+  means every operation that matters (charging a card, sending a message, adding points) must tolerate being applied
+  more than once.
+how: |
+  **Delivery guarantees.** *At most once*: send and don't retry; messages can be lost. *At least once*: retry until
+  acknowledged; messages can be duplicated. *Exactly once*: what everyone wants, and in practice it's **at least once
+  delivery plus idempotent processing**.
+
+  **Idempotency keys.** The client generates a unique key per logical operation and sends it with every retry. The
+  server records the key with the result in the same transaction as the effect. A retry finds the key and returns the
+  stored result instead of doing the work again.
+
+  **Naturally idempotent operations.** "Set balance to 50" is idempotent; "add 10" is not. "Mark order 9 shipped" is
+  idempotent; "ship the next order" is not. Prefer designs where the operation names the exact state it produces.
+
+  **Deduplication windows.** Consumers of a queue keep the ids of recently processed messages (for longer than the
+  maximum redelivery delay) and skip repeats.
+
+  **Outbox pattern.** To update a database and publish an event without losing either, write the event into an outbox
+  table in the same transaction, and have a relay publish it afterwards (at least once, so consumers dedupe).
+tradeoffs:
+  use_when:
+    - Any operation with side effects that a client or queue may retry.
+  avoid_when:
+    - Pure reads, which are idempotent already.
+  alternatives:
+    - {name: "Distributed transactions (two-phase commit)", note: "Strong but slow and fragile across services; rarely used across company systems."}
+anchors:
+  - Payment APIs require an idempotency key on create requests.
+  - Stream processors commit their output and their input position together so a restart doesn't double count.
+questions:
+  - q: "A payment request times out. The client retries. How do you avoid charging twice?"
+    a: "The client sends the same idempotency key on both attempts. The server stored the key with the first charge's result (in the same transaction as the charge), so the retry returns that result without charging again."
+  - q: "Why is 'exactly once delivery' a misleading phrase?"
+    a: "The network can't guarantee a message arrives exactly once. Systems deliver at least once and make processing idempotent, so the effect happens once."
+pitfalls:
+  - Storing the idempotency key in a different transaction from the effect, so a crash in between breaks the guarantee.
+  - Generating the key on the server per request, so retries get new keys.
+  - Expiring dedup records sooner than retries can arrive.
+quiz:
+  - question: How is exactly-once usually achieved?
+    options:
+      - {text: "At-least-once delivery plus idempotent processing", correct: true, why: "Duplicates arrive but have no extra effect."}
+      - {text: "A perfect network protocol", correct: false, why: "Networks can't guarantee it."}
+      - {text: "At-most-once delivery", correct: false, why: "That can lose messages."}
+  - question: Who should generate the idempotency key?
+    options:
+      - {text: "The client, once per logical operation, reused on retries", correct: true, why: "Only the client knows two requests are the same attempt."}
+      - {text: "The server, per request", correct: false, why: "Each retry would get a fresh key."}
+      - {text: "The load balancer", correct: false, why: "It can't tell retries from new requests."}
+  - question: Which operation is naturally idempotent?
+    options:
+      - {text: "Set the order status to shipped", correct: true, why: "Applying it twice leaves the same state."}
+      - {text: "Add 10 points", correct: false, why: "Twice adds 20."}
+      - {text: "Send an email", correct: false, why: "Twice sends two emails."}
+related: [message-queues, transactions, api-design]
