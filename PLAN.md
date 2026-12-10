@@ -100,10 +100,15 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Pattern mastery heatmap with pattern-ID accuracy
 - ✅ Questions inbox ("I still don't get…" on the lesson and debrief), Markdown export, synced across devices
 - ✅ Export/import includes questions; reviews are part of the synced attempts log
-- ⬜ Visual recall (predict the remaining frames) comes with M3's Predict mode; the weekly coding/system-design mix comes with M5
+- ✅ Visual recall review format: watch the first half of a run, predict the rest (graded by accuracy)
+- ⬜ The weekly coding/system-design mix comes with M5
 
-## M3 — Visual depth ⬜
-- Remaining primitives, Predict and Compare modes, visualizing the user's own code (tracer + AST pointer inference), divergence finder
+## M3 — Visual depth 🚧
+- ✅ Predict mode: the player stops before steps it can ask about (a pointer move: tap the cell; a new array/grid value, a pop, a
+  changed variable: pick from four), derived from consecutive frames so every visualization gets it; scored per run
+- ✅ Compare mode: brute force vs optimal on the same generated inputs as n doubles, timed on the device (`harness/race.py`), with a table and a log-log growth chart. Timings replaced operation counters: brute forces that lean on C built-ins run fewer Python lines and still lose.
+- ⬜ Visualizing the user's own code (tracer + AST pointer inference) and the divergence finder
+- ⬜ Remaining primitives: DP table with dependency arrows, intervals timeline, union-find, bits, window bracket
 
 ## M4 — Full core content ✅
 - ✅ All NeetCode 150, in batches per pattern (see "Content after M1")

@@ -14,7 +14,7 @@ const PAD = { l: 44, r: 16, t: 12, b: 30 };
 
 /** Log-log plot of the learner's times and the reference's, with O(n), O(n log n) and O(n²) guides through the
  * learner's first point. Straight lines on a log-log plot are power laws, and steeper means faster growth. */
-export function GrowthChart({ g }: { g: Growth }) {
+export function GrowthChart({ g, mine = "Yours" }: { g: Growth; mine?: string }) {
   const xs = g.n.map((n) => Math.log(n));
   const all = [...g.ms, ...g.ref_ms].map((t) => Math.log(Math.max(t, 1e-3)));
   const n0 = g.n[0];
@@ -36,7 +36,7 @@ export function GrowthChart({ g }: { g: Growth }) {
   return (
     <figure className="flex flex-col gap-1">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" className="w-full max-w-sm"
-        aria-label={`Running time against input size, log-log scale. Yours grows like n to the ${g.exponent}; the reference like n to the ${g.ref_exponent}.`}>
+        aria-label={`Running time against input size, log-log scale. ${mine} grows like n to the ${g.exponent}; the reference like n to the ${g.ref_exponent}.`}>
         <line x1={PAD.l} y1={H - PAD.b} x2={W - PAD.r} y2={H - PAD.b} className="stroke-line" />
         <line x1={PAD.l} y1={PAD.t} x2={PAD.l} y2={H - PAD.b} className="stroke-line" />
         {guides.map((gd) => (
@@ -60,7 +60,7 @@ export function GrowthChart({ g }: { g: Growth }) {
         </text>
       </svg>
       <figcaption className="text-xs text-muted">
-        <span className="text-warn">Yours</span>: time grows like n<sup>{g.exponent}</sup> ({describeExponent(g.exponent ?? 0)}), so
+        <span className="text-warn">{mine}</span>: time grows like n<sup>{g.exponent}</sup> ({describeExponent(g.exponent ?? 0)}), so
         doubling n multiplies it by about {(2 ** (g.exponent ?? 0)).toFixed(1)}×.{" "}
         <span className="text-ok">Reference</span>: n<sup>{g.ref_exponent}</sup> ({describeExponent(g.ref_exponent ?? 0)}).
         Log-log scale: a steeper line grows faster.

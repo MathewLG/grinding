@@ -4,7 +4,7 @@ import { href } from "../lib/router";
 import { FORMAT_LABEL, type Format } from "../lib/session";
 import type { Grade } from "../lib/srs";
 import { TopBar } from "../components/Shell";
-import { ApproachRecall, ComplexityQuiz, Parsons, SpotBug } from "../components/review/formats";
+import { ApproachRecall, ComplexityQuiz, Parsons, SpotBug, VisualRecall } from "../components/review/formats";
 import { Chip, DifficultyBadge } from "../components/ui";
 
 /** One review in a fast format (SPEC §9.1). Saving moves the problem's schedule and returns to Today. */
@@ -17,7 +17,7 @@ export function ReviewPage({ id, format }: { id: string; format: string }) {
     await recordReview(id, format, grade);
     location.hash = href.today();
   };
-  const Body = { approach: ApproachRecall, parsons: Parsons, "spot-bug": SpotBug, complexity: ComplexityQuiz }[format as Format];
+  const Body = { approach: ApproachRecall, parsons: Parsons, "spot-bug": SpotBug, complexity: ComplexityQuiz, visual: VisualRecall }[format as Format];
   return (
     <div className="min-h-full">
       <TopBar />

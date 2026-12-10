@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Problem } from "../../types";
 import type { Grade } from "../../lib/srs";
 import { hash } from "../../lib/session";
 import { Markdown } from "../Markdown";
 import { Button, cx } from "../ui";
+import { Player } from "../viz/Player";
 
 type Done = (grade: Grade) => void;
 
@@ -207,6 +208,22 @@ export function ComplexityQuiz({ problem, onDone }: { problem: Problem; onDone: 
           <Markdown text={problem.lesson.complexity ?? ""} className="text-sm" />
           <GradeNote grade={grade} onSave={() => onDone(grade)}>{right} of 2 right.</GradeNote>
         </>
+      )}
+    </div>
+  );
+}
+
+/** Visual recall: watch the first half of the visualization, then predict each remaining step. */
+export function VisualRecall({ problem, onDone }: { problem: Problem; onDone: Done }) {
+  const [[right, answered, total], setScore] = useState<[number, number, number]>([0, 0, 0]);
+  const onScore = useCallback((r: number, a: number, t: number) => setScore([r, a, t]), []);
+  const grade: Grade = total && right / total >= 0.8 ? 3 : total && right / total >= 0.5 ? 2 : 1;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">Watch the first half of the run, then predict each remaining step before it happens.</p>
+      <Player problem={problem} recall onScore={onScore} />
+      {total > 0 && answered === total && (
+        <GradeNote grade={grade} onSave={() => onDone(grade)}>{right} of {total} predictions right.</GradeNote>
       )}
     </div>
   );

@@ -202,3 +202,51 @@ test("pattern ID drill asks for the pattern of a statement and explains the answ
   await expect(page.getByRole("button", { name: /Next →/ })).toBeVisible();
   await expect(page.getByText(/It was/)).toBeVisible();
 });
+
+test("predict mode stops before a step and checks the guess", async ({ page }) => {
+  await page.goto("/#/problem/two-sum");
+  await page.getByRole("tab", { name: /Visualize/ }).click();
+  await page.getByRole("button", { name: /Unlock/ }).click();
+  await page.getByRole("radio", { name: "predict" }).click();
+  const card = page.getByRole("group", { name: "Predict the next step" });
+  for (let i = 0; i < 6 && !(await card.count()); i++) await page.getByRole("button", { name: "Next step" }).click();
+  await expect(card).toContainText("Where does i go next?");
+  await expect(page.getByRole("button", { name: "Next step" })).toBeDisabled();
+  await page.getByRole("button", { name: "nums[1]" }).click();
+  await expect(card).toContainText("Right");
+  await expect(page.getByText("Predictions 1/1")).toBeVisible();
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("compare mode races the brute force against the optimal", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/#/problem/two-sum");
+  await page.getByRole("tab", { name: /Visualize/ }).click();
+  await page.getByRole("button", { name: /Unlock/ }).click();
+  await page.getByRole("radio", { name: "compare" }).click();
+  const panel = page.getByRole("region", { name: "Compare brute force and optimal" });
+  await expect(panel).toContainText("O(n²)");
+  await panel.getByRole("button", { name: "Race them" }).click();
+  await expect(panel.getByRole("table")).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByRole("img", { name: /Brute force grows like n to the/ })).toBeVisible();
+});
+
+test("visual recall: predict the second half of a run, then grade it", async ({ page }) => {
+  await page.goto("/#/review/binary-search/visual");
+  await expect(page.getByText("Visual recall")).toBeVisible();
+  const card = page.getByRole("group", { name: "Predict the next step" });
+  const save = page.getByRole("button", { name: "Save and continue" });
+  for (let i = 0; i < 40 && !(await save.count()); i++) {
+    if (await card.count()) {
+      const choices = card.getByRole("button");
+      if (await choices.count()) await choices.first().click();
+      else await page.locator("[role=button][aria-label^='nums[']").first().click();
+    }
+    const next = page.getByRole("button", { name: "Next step" });
+    if (await next.isEnabled()) await next.click();
+  }
+  await expect(page.getByText(/predictions right/)).toBeVisible();
+  await save.click();
+  await expect(page).toHaveURL(/#\/today/);
+});

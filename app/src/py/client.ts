@@ -1,6 +1,6 @@
 // Main-thread client for the Python worker: lazy start, request/response, timeouts with respawn.
 import { content } from "../content";
-import type { Problem, RunResult, SmallFailure, VizFrame } from "../types";
+import type { Growth, Problem, RunResult, SmallFailure, VizFrame } from "../types";
 
 type Pending = { resolve: (json: string) => void; reject: (e: Error) => void; onProgress?: (t: string) => void };
 export type PyState = "idle" | "loading" | "ready" | "error";
@@ -116,6 +116,18 @@ class PythonClient {
       return JSON.parse(json) as SmallFailure | null;
     } catch {
       return null;
+    }
+  }
+
+  /** Compare mode: time the brute force and the reference on the same generated inputs as n grows. */
+  async race(problem: Problem): Promise<Growth | { error: string }> {
+    if (!problem.brute) return { error: "This problem has no brute force to compare." };
+    try {
+      const json = await this.request({ type: "race", spec: JSON.stringify(problem.spec), brute: problem.brute }, SUBMIT_TIMEOUT_MS);
+      return JSON.parse(json);
+    } catch (e) {
+      if (e instanceof TimeoutError) return { error: "The comparison took too long on this device." };
+      return { error: e instanceof Error ? e.message : String(e) };
     }
   }
 

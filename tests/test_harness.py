@@ -395,3 +395,14 @@ def test_graph_viz_snapshots_nodes_edges_and_edge_marks():
     s = v.frames[0]["structs"][0]
     assert s["value"] == {"nodes": [0, 1, 2], "edges": [[0, 1], [1, 2]], "directed": True}
     assert s["pointers"] == {"cur": 1} and [[1, 2], "active"] in s["marks"] and [2, "hit"] in s["marks"]
+
+
+def test_race_times_brute_and_reference_on_the_same_sizes():
+    from content_lib import build_spec, load_problem
+    from harness import race
+    meta = load_problem(ROOT / "content" / "problems" / "two-sum")
+    r = race.race(build_spec(meta), meta["_files"]["brute"])
+    assert len(r["n"]) >= 2 and len(r["ms"]) == len(r["ref_ms"]) == len(r["n"])
+    assert r["exponent"] > 1.5 and r["ms"][-1] > r["ref_ms"][-1]
+    assert race.scaled({"n": 100, "dup": 100, "k": 3}, 25) == {"n": 25, "dup": 25, "k": 3}
+    assert "error" in json.loads(race.race_json(json.dumps({**SPEC, "generator": None}), SPEC["reference"]))
