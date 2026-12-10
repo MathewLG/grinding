@@ -11,5 +11,8 @@
   "vars": { "ALLOWED_GITHUB_USERS": "MathewLG" },
   // GITHUB_CLIENT_ID and the GITHUB_CLIENT_SECRET secret are set in the dashboard (Settings → Variables and
   // Secrets); keep them across deploys.
-  "keep_vars": true
+  "keep_vars": true,
+  // Branch builds run `wrangler preview`, which needs its own settings. Previews get no GitHub secrets, so sign-in
+  // and sync stay off there (the API answers 503) and previews never touch your real progress.
+  "previews": { "vars": { "ALLOWED_GITHUB_USERS": "MathewLG" } }
 }
