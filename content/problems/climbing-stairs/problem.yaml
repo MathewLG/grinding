@@ -1,0 +1,165 @@
+id: climbing-stairs
+title: Climbing Stairs
+difficulty: easy
+pattern: dp-1d
+subpattern: counting ways (Fibonacci)
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/climbing-stairs/
+
+statement: |
+  A staircase has `n` steps. Each move climbs either 1 or 2 steps. In how many different sequences of moves can you
+  reach the top?
+examples:
+  - input: {n: 2}
+    output: 2
+    explanation: "1 + 1, or 2."
+  - input: {n: 3}
+    output: 3
+    explanation: "1 + 1 + 1, 1 + 2, 2 + 1."
+  - input: {n: 5}
+    output: 8
+constraints:
+  - "1 ≤ n ≤ 45"
+
+signature:
+  fn: climbStairs
+  params: [{name: n, type: int}]
+  returns: int
+
+recognition: >
+  **Count the ways** to build a sequence of small choices, where the count for size n depends on the counts for
+  n - 1 and n - 2: the textbook 1-D DP (it's the Fibonacci sequence).
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "ways(n) = ways(n - 1) + ways(n - 2), filled from the bottom up."}
+  - {pattern: backtracking, why: "Listing every sequence works but takes exponential time; we only need the count."}
+  - {pattern: math-geometry, why: "There's a closed formula, but the DP recurrence is how you derive and trust it."}
+  - {pattern: greedy, why: "There's nothing to optimize; it's a count."}
+
+approach_quiz:
+  - question: "Why is ways(i) = ways(i - 1) + ways(i - 2)?"
+    options:
+      - {text: "Every sequence ends with a 1-step move (from i - 1) or a 2-step move (from i - 2), never both", correct: true, why: "So the two groups don't overlap and together cover everything."}
+      - {text: "Because you can take 1 or 2 steps at the start", why: "Splitting by the first move also works, but the formula follows from either end."}
+      - {text: "It's a coincidence for small n", why: "It holds for every n ≥ 2."}
+  - question: "What's ways(0)?"
+    options:
+      - {text: "1: the empty sequence of moves", correct: true, why: "It makes ways(2) = ways(1) + ways(0) = 2 come out right."}
+      - {text: "0: there are no moves", why: "Then ways(2) would be 1, but 1 + 1 and 2 are two ways."}
+      - {text: "Undefined", why: "Defining it as 1 is what makes the recurrence work from i = 2."}
+
+lesson:
+  intuition: |
+    n = 5: look at the **last** move. Either you were on step 4 and took 1 stair, or on step 3 and took 2. So
+    ways(5) = ways(4) + ways(3). The same split works for every step, and the counts go 1, 1, 2, 3, 5, 8: each is the
+    sum of the previous two.
+  brute_force: |
+    Recurse directly on the formula:
+
+    {{brute}}
+
+    Each call makes two more, and the same steps are recomputed again and again: O(2ⁿ) calls (about 1.6ⁿ).
+  bottleneck: |
+    `climbStairs(3)` is computed many times inside `climbStairs(5)`. Compute each step's count **once**, from the
+    bottom up, and only the last two counts are ever needed.
+  key_insight: |
+    - `prev`, `cur` = ways to reach steps i - 2 and i - 1, starting at 1, 1 (steps 0 and 1).
+    - For each step from 2 to n: `prev, cur = cur, prev + cur`.
+  optimal: |
+    {{solution}}
+
+    - The tuple assignment computes `prev + cur` with the old values before updating either.
+  invariant: |
+    **At the start of iteration i, `cur` = ways(i - 1) and `prev` = ways(i - 2).** After it, they hold ways(i) and
+    ways(i - 1).
+  complexity: |
+    - **Time O(n):** one addition per step.
+    - **Space O(1):** two numbers.
+  edge_cases: |
+    - **n = 1:** the loop doesn't run; 1 way.
+    - **n = 2:** 2 ways.
+    - **Large n (45):** about 1.8 billion; Python ints don't overflow.
+
+hints:
+  - "Think about the last move onto step n. Where could you have been just before?"
+  - "ways(n) = ways(n - 1) + ways(n - 2). What are the smallest cases?"
+  - "Keep only the last two counts and roll them forward from step 2 to n."
+pseudocode: |
+  ```
+  prev, cur = 1, 1          # steps 0 and 1
+  repeat for steps 2..n: prev, cur = cur, prev + cur
+  return cur
+  ```
+scaffold: |
+  class Solution:
+      def climbStairs(self, n: int) -> int:
+          prev, cur = ___
+          for _ in range(2, n + 1):
+              prev, cur = ___
+          return cur
+scaffold_answers: ["1, 1", "cur, prev + cur"]
+
+walkthrough:
+  - title: "The two smallest staircases"
+    explain: "One way to stand at step 0, one way to reach step 1."
+    code: |
+      class Solution:
+          def climbStairs(self, n: int) -> int:
+              prev, cur = 1, 1  # ways to reach step 0 and step 1
+              # next: roll forward to step n
+  - title: "Roll the last two counts forward"
+    explain: "Each step's count is the sum of the previous two."
+    code: |
+      class Solution:
+          def climbStairs(self, n: int) -> int:
+              prev, cur = 1, 1  # ways to reach step 0 and step 1
+              for _ in range(2, n + 1):
+                  prev, cur = cur, prev + cur  # step i is reached from i - 1 (one stair) or from i - 2 (two stairs)
+              return cur
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+  brute: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "Is this really Fibonacci?"
+    a: "Yes: ways(i) = F(i + 1) with F(1) = F(2) = 1."
+  - q: "Would @cache on the recursion be fine?"
+    a: "Yes, O(n) time, but recursion depth grows with n; the loop has no such limit."
+follow_ups:
+  - q: "Moves can be 1, 2 or 3 steps."
+    a: "ways(i) = ways(i - 1) + ways(i - 2) + ways(i - 3), keeping three values."
+  - q: "Some steps are broken and can't be stood on."
+    a: "Set ways(i) = 0 for broken steps; the recurrence handles the rest."
+key_points:
+  - "Split by the last move: 1 or 2 stairs."
+  - "ways(0) = ways(1) = 1."
+  - "Bottom-up, two variables."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {n: 2}, tags: [base, count], visible: true}
+  - {input: {n: 3}, tags: [count], visible: true}
+  - {input: {n: 5}, tags: [count], visible: true}
+  - {input: {n: 1}, tags: [base, count]}
+  - {input: {n: 10}, tags: [count]}
+  - {input: {n: 20}, tags: [count, large]}
+  - {generated: {n: 34}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "5 steps", input: {n: 5}}
+  - {label: "2 steps", input: {n: 2}}
+
+common_mistakes:
+  - id: zero-ways-at-start
+    file: mutants/zero_ways_at_start.py
+    tags: [base]
+    message: "ways(0) is set to 0, so every count is shifted down: ways(2) comes out as 1 instead of 2."
+    fix_hint: "There is exactly one way to be at step 0: start with prev, cur = 1, 1."
+  - id: one-step-short
+    file: mutants/one_step_short.py
+    tags: [count]
+    message: "The loop stops at step n - 1, so the answer is the count for the step below the top."
+    fix_hint: "Loop over range(2, n + 1)."

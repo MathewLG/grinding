@@ -1,0 +1,183 @@
+id: house-robber-ii
+title: House Robber II
+difficulty: medium
+pattern: dp-1d
+subpattern: take or skip, on a circle
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/house-robber-ii/
+
+statement: |
+  Like House Robber, but the houses stand in a **circle**: the first and the last house are neighbors too. Return the
+  most money you can take without robbing two neighbors.
+examples:
+  - input: {nums: [2, 3, 2]}
+    output: 3
+    explanation: "Houses 0 and 2 are neighbors on the circle, so 2 + 2 isn't allowed."
+  - input: {nums: [1, 2, 3, 1]}
+    output: 4
+    explanation: "Houses 0 and 2."
+  - input: {nums: [5]}
+    output: 5
+constraints:
+  - "1 ≤ nums.length ≤ 100, 0 ≤ nums[i] ≤ 1000"
+
+signature:
+  fn: rob
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  House Robber with a **wrap-around** constraint. A circle is hard to scan, but the only new conflict is first vs
+  last, so split into two **rows**: one without the first house, one without the last, and reuse the row DP.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "Two runs of the House Robber DP on rows, one excluding each end."}
+  - {pattern: greedy, why: "Greedy choices fail already on the row version."}
+  - {pattern: two-pointers, why: "The ends interact, but the fix is splitting into cases, not moving pointers."}
+  - {pattern: backtracking, why: "Exponential; the two DP passes are linear."}
+
+approach_quiz:
+  - question: "Why are the two rows nums[1:] and nums[:-1] enough?"
+    options:
+      - {text: "Any valid plan leaves out the first or the last house, so it's a valid plan for one of the rows", correct: true, why: "And each row's plans are valid on the circle."}
+      - {text: "Because the middle houses don't matter", why: "They matter; they're in both rows."}
+      - {text: "Because the answer always uses an end house", why: "It may use neither."}
+  - question: "What does nums = [5] return?"
+    options:
+      - {text: "5: a lone house isn't its own neighbor", correct: true, why: "Both slices would be empty, so handle it first."}
+      - {text: "0", why: "That's what the two empty slices give, which is why the special case exists."}
+      - {text: "10", why: "A house can be robbed once."}
+
+lesson:
+  intuition: |
+    [2, 3, 2]: on a row, 2 + 2 = 4 would be best, but on the circle houses 0 and 2 touch. Every valid plan skips
+    house 0 or skips house 2 (or both). So solve the row [3, 2] (skip house 0) and the row [2, 3] (skip house 2):
+    both give 3.
+  brute_force: |
+    The same two cases, each solved with the exponential recursion:
+
+    {{brute}}
+
+    O(2ⁿ).
+  bottleneck: |
+    Each row is plain House Robber, which runs in O(n) with two variables.
+  key_insight: |
+    - One house: return it.
+    - Otherwise: `max(line(nums[1:]), line(nums[:-1]))`, where `line` is the House Robber DP.
+  optimal: |
+    {{solution}}
+
+    - Slicing copies the list (O(n)); passing index bounds avoids that if needed.
+  invariant: |
+    **Each plan counted by `line(nums[1:])` or `line(nums[:-1])` is valid on the circle**, and every valid circle
+    plan is counted by at least one of them.
+  complexity: |
+    - **Time O(n):** two linear passes.
+    - **Space O(n)** for the slices (O(1) with indices).
+  edge_cases: |
+    - **One house:** its value.
+    - **Two houses:** the richer one.
+    - **Best plan uses neither end:** both rows find it.
+
+hints:
+  - "What's the only conflict the circle adds compared with a row?"
+  - "Any plan leaves out the first or the last house. Can you solve those two situations separately?"
+  - "Answer = max(rob_row(nums[1:]), rob_row(nums[:-1])), with a special case for one house."
+pseudocode: |
+  ```
+  if len(nums) == 1: return nums[0]
+  return max(line(nums[1:]), line(nums[:-1]))
+  line: prev, cur = 0, 0; for x: prev, cur = cur, max(cur, prev + x)
+  ```
+scaffold: |
+  class Solution:
+      def rob(self, nums: list[int]) -> int:
+          if len(nums) == 1:
+              return nums[0]
+          return max(___, ___)
+
+      def line(self, houses: list[int]) -> int:
+          prev, cur = 0, 0
+          for x in houses:
+              prev, cur = cur, max(cur, prev + x)
+          return cur
+scaffold_answers: ["self.line(nums[1:])", "self.line(nums[:-1])"]
+
+walkthrough:
+  - title: "The row version"
+    explain: "House Robber on a row: take or skip each house."
+    code: |
+      class Solution:
+          def line(self, houses: list[int]) -> int:  # House Robber on a row
+              prev, cur = 0, 0
+              for x in houses:
+                  prev, cur = cur, max(cur, prev + x)
+              return cur
+  - title: "Break the circle in two ways"
+    explain: "Leave out the first house or the last; one house alone is a special case."
+    code: |
+      class Solution:
+          def rob(self, nums: list[int]) -> int:
+              if len(nums) == 1:
+                  return nums[0]  # one house has no neighbor to conflict with
+              return max(self.line(nums[1:]), self.line(nums[:-1]))  # first and last are neighbors: drop one of them
+
+          def line(self, houses: list[int]) -> int:  # House Robber on a row
+              prev, cur = 0, 0
+              for x in houses:
+                  prev, cur = cur, max(cur, prev + x)
+              return cur
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+  brute: {time: "O(2ⁿ)", space: "O(n)"}
+
+faq:
+  - q: "Do the two cases double count?"
+    a: "They can overlap (plans using neither end), but we take a max, not a sum, so overlap doesn't matter."
+  - q: "Why not run the row DP once and subtract something?"
+    a: "The row optimum might use both ends, and there's no simple fix; the two-case split is the clean way."
+follow_ups:
+  - q: "Houses form a tree (House Robber III)."
+    a: "Post-order DFS returning (best with this node robbed, best without)."
+  - q: "No three consecutive houses can all be skipped."
+    a: "Add that to the state: track how many houses have been skipped in a row."
+key_points:
+  - "Circle ⇒ first and last can't both be robbed."
+  - "Two rows: without first, without last."
+  - "Reuse the House Robber DP."
+  - "One house: special case."
+
+tests:
+  - {input: {nums: [2, 3, 2]}, tags: [circle], visible: true}
+  - {input: {nums: [1, 2, 3, 1]}, tags: [basic], visible: true}
+  - {input: {nums: [5]}, tags: [single], visible: true}
+  - {input: {nums: [1, 2]}, tags: [basic]}
+  - {input: {nums: [5, 1, 1]}, tags: [ends]}
+  - {input: {nums: [3, 1, 2, 9]}, tags: [circle, ends]}
+  - {input: {nums: [4, 1, 2, 7, 5, 3, 1]}, tags: [circle]}
+  - {input: {nums: [0]}, tags: [single]}
+  - {generated: {n: 31}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Three houses", input: {nums: [2, 3, 2]}}
+  - {label: "Seven houses", input: {nums: [4, 1, 2, 7, 5, 3, 1]}}
+
+common_mistakes:
+  - id: ignores-circle
+    file: mutants/ignores_circle.py
+    tags: [circle]
+    message: "The houses are scanned as a row, so the first and the last can both be robbed."
+    fix_hint: "Solve two rows: nums[1:] and nums[:-1]."
+  - id: no-single-case
+    file: mutants/no_single_case.py
+    tags: [single]
+    message: "With one house, both slices are empty and the answer comes out 0."
+    fix_hint: "Return nums[0] when there's only one house."
+  - id: drops-both-ends
+    file: mutants/drops_both_ends.py
+    tags: [ends]
+    message: "Dropping both ends is too strict: one of them can be robbed."
+    fix_hint: "Drop only one end at a time and take the better result."

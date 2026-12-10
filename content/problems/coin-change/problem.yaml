@@ -1,0 +1,181 @@
+id: coin-change
+title: Coin Change
+difficulty: medium
+pattern: dp-1d
+subpattern: unbounded choices (min count)
+lists: [neet150, blind75]
+leetcode_url: https://leetcode.com/problems/coin-change/
+
+statement: |
+  You have an unlimited supply of coins of each value in `coins`. Return the fewest coins that add up exactly to
+  `amount`, or -1 if it can't be done.
+examples:
+  - input: {coins: [1, 2, 5], amount: 11}
+    output: 3
+    explanation: "5 + 5 + 1."
+  - input: {coins: [2], amount: 3}
+    output: -1
+    explanation: "Any number of 2s is even."
+  - input: {coins: [1, 3, 4], amount: 6}
+    output: 2
+    explanation: "3 + 3. Taking the 4 first would need 4 + 1 + 1."
+constraints:
+  - "1 ≤ coins.length ≤ 12, 1 ≤ coins[i] ≤ 2³¹ - 1, 0 ≤ amount ≤ 10⁴; coin values are distinct"
+
+signature:
+  fn: coinChange
+  params: [{name: coins, type: "List[int]"}, {name: amount, type: int}]
+  returns: int
+
+recognition: >
+  **Fewest pieces** to reach a total, with **unlimited reuse**: the best for amount a is 1 + the best for a - c over
+  the possible last coins c. Greedy (largest coin first) fails for some coin sets, so it's DP over amounts.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "fewest[a] = 1 + min(fewest[a - c]) over coins c ≤ a, filled from 0 up."}
+  - {pattern: greedy, why: "Largest-first fails for coins [1, 3, 4] and amount 6 (gives 3 coins, best is 2)."}
+  - {pattern: backtracking, why: "Trying combinations is exponential."}
+  - {pattern: graphs, why: "BFS over amounts also works (each coin is an edge), but the DP table is the standard form."}
+
+approach_quiz:
+  - question: "What's the recurrence for fewest[a]?"
+    options:
+      - {text: "1 + min over coins c ≤ a of fewest[a - c]", correct: true, why: "Some coin is the last one; the rest must be made optimally."}
+      - {text: "fewest[a - largest coin] + 1", why: "That's the greedy choice, which can be wrong."}
+      - {text: "a // smallest coin", why: "That ignores the larger coins."}
+  - question: "Why does fewest start as [0] + [amount + 1] * amount?"
+    options:
+      - {text: "0 coins make 0, and amount + 1 means 'not reachable yet' (no answer uses that many)", correct: true, why: "Then min() works without special cases, and the sentinel marks -1 at the end."}
+      - {text: "To count coins starting from 1", why: "The base case 0 is what makes amounts equal to a coin cost 1."}
+      - {text: "It doesn't matter", why: "With fewest[0] = ∞, nothing could ever be built."}
+
+lesson:
+  intuition: |
+    Example 3, coins [1, 3, 4], amount 6: greedy grabs 4 and needs 1 + 1 more: 3 coins. But 3 + 3 uses 2. Instead of
+    guessing the first coin, ask: whatever the **last** coin is (1, 3 or 4), the rest (5, 3 or 2) must be made with
+    as few coins as possible. Solve every smaller amount first and pick the best last coin.
+  brute_force: |
+    Recurse on the last coin:
+
+    {{brute}}
+
+    Branches once per coin at each level: exponential in amount / smallest coin.
+  bottleneck: |
+    The same amounts are solved again and again. There are only amount + 1 different amounts, so fill a table once.
+  key_insight: |
+    - `fewest[0] = 0`; all other entries start at a sentinel `amount + 1` ("unreachable").
+    - For a = 1..amount, for each coin c ≤ a: `fewest[a] = min(fewest[a], fewest[a - c] + 1)`.
+    - Answer `fewest[amount]`, or -1 if it's still the sentinel.
+  optimal: |
+    {{solution}}
+
+    - The sentinel never wins a comparison against a real answer, which is at most `amount` coins.
+  invariant: |
+    **When the loop reaches a, every fewest[b] with b < a is final.** So fewest[a] is the min over all possible last
+    coins.
+  complexity: |
+    - **Time O(amount · k)** for k coins.
+    - **Space O(amount).**
+  edge_cases: |
+    - **amount = 0:** 0 coins.
+    - **Unreachable amount:** -1.
+    - **Coins larger than the amount:** never used.
+
+hints:
+  - "Greedy fails for [1, 3, 4] and 6. What if you focus on the last coin instead of the first?"
+  - "fewest[a] = 1 + min(fewest[a - c]). Which amounts must be solved before a?"
+  - "Table from 0 to amount with a sentinel for 'impossible'; return -1 if the sentinel remains."
+pseudocode: |
+  ```
+  fewest = [0] + [amount + 1] * amount
+  for a in 1..amount:
+    for c in coins: if c <= a: fewest[a] = min(fewest[a], fewest[a - c] + 1)
+  return fewest[amount] if it's < amount + 1 else -1
+  ```
+scaffold: |
+  class Solution:
+      def coinChange(self, coins: list[int], amount: int) -> int:
+          INF = amount + 1
+          fewest = ___
+          for a in range(1, amount + 1):
+              for c in coins:
+                  if c <= a and ___ < fewest[a]:
+                      fewest[a] = fewest[a - c] + 1
+          return fewest[amount] if fewest[amount] < INF else -1
+scaffold_answers: ["[0] + [INF] * amount", "fewest[a - c] + 1"]
+
+walkthrough:
+  - title: "The table and its base case"
+    explain: "0 coins make amount 0; everything else starts unreachable."
+    code: |
+      class Solution:
+          def coinChange(self, coins: list[int], amount: int) -> int:
+              INF = amount + 1  # more coins than any real answer could need
+              fewest = [0] + [INF] * amount  # fewest[a]: fewest coins that add up to a; 0 coins make 0
+              # next: fill the table from small amounts up
+  - title: "Try every last coin"
+    explain: "For each amount, the best is 1 + the best for what remains after the last coin."
+    code: |
+      class Solution:
+          def coinChange(self, coins: list[int], amount: int) -> int:
+              INF = amount + 1  # more coins than any real answer could need
+              fewest = [0] + [INF] * amount  # fewest[a]: fewest coins that add up to a; 0 coins make 0
+              for a in range(1, amount + 1):
+                  for c in coins:
+                      if c <= a and fewest[a - c] + 1 < fewest[a]:  # last coin c, on top of the best way to make a - c
+                          fewest[a] = fewest[a - c] + 1
+              return fewest[amount] if fewest[amount] < INF else -1
+
+complexity:
+  solution: {time: "O(amount · k)", space: "O(amount)"}
+  brute: {time: "O(k^(amount / min coin))", space: "O(amount / min coin)"}
+
+faq:
+  - q: "Why does greedy work for real currencies?"
+    a: "Coin systems like 1, 5, 10, 25 are designed so greedy is optimal; arbitrary sets like 1, 3, 4 aren't."
+  - q: "Can I loop over coins outside and amounts inside?"
+    a: "For the minimum, yes: both orders give the same table. For counting combinations (Coin Change II) the order matters."
+follow_ups:
+  - q: "Count the combinations that make the amount (Coin Change II)."
+    a: "ways[0] = 1; for each coin (outer loop), for a from c up: ways[a] += ways[a - c]."
+  - q: "Each coin can be used at most once."
+    a: "0/1 knapsack: loop amounts downward for each coin so a coin isn't reused."
+key_points:
+  - "Think about the last coin."
+  - "fewest[a] = 1 + min fewest[a - c]."
+  - "Sentinel amount + 1 means unreachable."
+  - "O(amount · k)."
+
+tests:
+  - {input: {coins: [1, 2, 5], amount: 11}, tags: [basic], visible: true}
+  - {input: {coins: [2], amount: 3}, tags: [impossible], visible: true}
+  - {input: {coins: [1, 3, 4], amount: 6}, tags: [greedy], visible: true}
+  - {input: {coins: [1], amount: 0}, tags: [zero]}
+  - {input: {coins: [3, 5], amount: 9}, tags: [greedy]}
+  - {input: {coins: [2, 5, 10, 1], amount: 27}, tags: [basic]}
+  - {input: {coins: [4, 6], amount: 7}, tags: [impossible]}
+  - {input: {coins: [7], amount: 7}, tags: [basic]}
+  - {generated: {coins: [5, 7], amount: 123}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 30}
+
+viz_inputs:
+  - {label: "Greedy fails", input: {coins: [1, 3, 4], amount: 6}}
+  - {label: "Impossible", input: {coins: [2], amount: 3}}
+
+common_mistakes:
+  - id: greedy-largest
+    file: mutants/greedy_largest.py
+    tags: [greedy]
+    message: "Taking the largest coin first can lead to more coins, or to no solution where one exists."
+    fix_hint: "Try every last coin with the DP table."
+  - id: no-zero-base
+    file: mutants/no_zero_base.py
+    tags: [basic]
+    message: "fewest[0] isn't 0, so no amount can ever be built from it."
+    fix_hint: "Start with fewest = [0] + [INF] * amount."
+  - id: forgets-impossible
+    file: mutants/forgets_impossible.py
+    tags: [impossible]
+    message: "An unreachable amount returns the sentinel value instead of -1."
+    fix_hint: "Return -1 when fewest[amount] is still the sentinel."
