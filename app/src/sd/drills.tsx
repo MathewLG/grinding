@@ -20,6 +20,7 @@ export function Drill({ format, ...p }: DrillProps & { format: SdFormat }) {
     case "order-flow": return <OrderFlowDrill {...p} />;
     case "what-if": return <WhatIfDrill {...p} />;
     case "match": return <MatchDrill {...p} />;
+    case "bottleneck": return <BottleneckDrill {...p} />;
   }
 }
 
@@ -242,6 +243,51 @@ export function MatchDrill({ sd, id, seed, onDone }: DrillProps) {
       {!solved && <Button variant="primary" className="self-start" disabled={set.some((k) => !pick[k])} onClick={check}>Check</Button>}
       {result && !solved && <p className="text-sm text-bad">{set.filter((k) => !result[k]).length} wrong (red). Change them and check again.</p>}
       {solved && <GradeNote grade={grade} onSave={() => onDone(grade)}>{`All matched after ${checked} check${checked > 1 ? "s" : ""}.`}</GradeNote>}
+    </div>
+  );
+}
+
+/** Spot the bottleneck: a traffic scenario and each component's capacity; work out the demand on each and pick the
+ * one that saturates first. The reveal shows demand ÷ capacity for every component. */
+export function BottleneckDrill({ sd, id, onDone }: DrillProps) {
+  const c: Case = sd.cases[id];
+  const b = c.bottleneck!;
+  const rows = useMemo(() => Object.entries(b.load).map(([k, [demand, cap]]) => {
+    const comp = c.components.find((x) => x.id === k)!;
+    return { id: k, name: comp.label ?? sd.components[comp.type]?.label ?? k, demand, cap, ratio: demand / cap };
+  }), [b, c, sd]);
+  const answer = rows.reduce((a, r) => (r.ratio > a.ratio ? r : a), rows[0]).id;
+  const [picked, setPicked] = useState<string | null>(null);
+  const ok = picked === answer;
+  const n = (x: number) => x.toLocaleString("en-US");
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">{c.title}</p>
+      <p className="font-semibold">Which component saturates first?</p>
+      <div className="rounded-lg border border-line bg-surface p-3 text-sm"><Markdown text={b.scenario} /></div>
+      <ul className="flex flex-col gap-2" aria-label="Components and their capacity">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <button disabled={picked !== null} onClick={() => setPicked(r.id)} aria-pressed={picked === r.id}
+              className={cx("flex w-full flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm",
+                picked !== null && r.id === answer ? "border-ok bg-ok/10" : picked === r.id ? "border-bad bg-bad/10" : "border-line hover:border-line-strong")}>
+              <span>{r.name}</span>
+              <span className="font-mono text-xs text-muted">
+                {picked !== null ? <>{n(r.demand)} / {n(r.cap)} {b.unit} = <b className={r.ratio >= 1 ? "text-bad" : "text-ok"}>{Math.round(r.ratio * 100)}%</b></> : <>capacity {n(r.cap)} {b.unit}</>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {picked !== null && (
+        <>
+          <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3 text-sm">
+            <Markdown text={b.why} />
+            <p><b>Fix:</b> <InlineMarkdown text={b.fix} /></p>
+          </div>
+          <GradeNote grade={ok ? 3 : 1} onSave={() => onDone(ok ? 3 : 1)}>{ok ? "Right: that one runs out first." : "Not this one."}</GradeNote>
+        </>
+      )}
     </div>
   );
 }

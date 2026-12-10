@@ -415,3 +415,14 @@ test("system design drills: what happens if, and match the concept", async ({ pa
   await page.getByRole("button", { name: "Check" }).click();
   await expect(page.getByText(/wrong \(red\)|All matched/)).toBeVisible();
 });
+
+test("system design drill: spot the bottleneck", async ({ page }) => {
+  await page.goto("/#/design/review/case/url-shortener/bottleneck");
+  await expect(page.getByText("Which component saturates first?")).toBeVisible();
+  const list = page.getByRole("list", { name: "Components and their capacity" });
+  await expect(list).toContainText("capacity 8,000 req/s");
+  await list.getByRole("button", { name: /Load balancer/ }).click();
+  await expect(page.getByText("Not this one.")).toBeVisible();
+  await expect(list).toContainText("12,000 / 8,000 req/s = 150%");
+  await expect(page.getByText(/Fix:/)).toBeVisible();
+});

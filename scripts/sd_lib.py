@@ -97,6 +97,32 @@ def _text_list_errors(x: Any, path: str = "") -> List[str]:
     return errs
 
 
+def _bottleneck_errors(b: Any, final: set) -> List[str]:
+    """Optional "spot the bottleneck" scenario: demand and capacity per component; one clear winner over capacity."""
+    if b is None:
+        return []
+    errs = [f"bottleneck: needs {k}" for k in ("scenario", "unit", "load", "why", "fix") if not b.get(k)]
+    if errs:
+        return errs
+    ratios = {}
+    for k, v in b["load"].items():
+        if k not in final:
+            errs.append(f"bottleneck: {k!r} isn't in the final design")
+        elif not (isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) and x > 0 for x in v)):
+            errs.append(f"bottleneck: {k} needs [demand, capacity] as positive numbers")
+        else:
+            ratios[k] = v[0] / v[1]
+    if len(ratios) < 3:
+        errs.append("bottleneck: give demand and capacity for at least 3 components")
+    elif not errs:
+        top = sorted(ratios.values(), reverse=True)
+        if top[0] < 1:
+            errs.append("bottleneck: no component is over capacity")
+        if top[1] > 0.85 * top[0]:
+            errs.append("bottleneck: the busiest component must clearly stand out (second ≤ 85% of the first)")
+    return errs
+
+
 def check_case(c: Dict[str, Any], catalog: Dict[str, Any], concepts: set) -> List[str]:
     errs = [f"missing {k}" for k in CASE_REQUIRED if k not in c]
     if errs:
@@ -147,6 +173,7 @@ def check_case(c: Dict[str, Any], catalog: Dict[str, Any], concepts: set) -> Lis
         errs += [f"failure '{f.get('title')}': unknown component {x!r}" for x in f["kill"] if x not in final]
         if not f.get("say"):
             errs.append(f"failure '{f.get('title')}': needs say")
+    errs += _bottleneck_errors(c.get("bottleneck"), final)
     est = c["estimation"]
     try:
         env = run_estimation(est)

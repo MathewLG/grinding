@@ -174,3 +174,14 @@ quiz:
       - {text: "The conditional confirm fails and the payment is refunded automatically", correct: true, why: "The seat stays with the fan who holds it."}
       - {text: "Both fans get the seat", correct: false, why: "That's a double sale."}
       - {text: "The second fan's hold is cancelled", correct: false, why: "Their hold is valid."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    Sales for a stadium show open: 500,000 fans arrive in the first minute. The waiting room admits 2,000
+    users per second; each admitted user makes about 3 seat-map reads and one booking attempt.
+  load: {cdn: [8300, 1000000], waiting: [8300, 50000], api: [8000, 20000], map_cache: [6000, 100000], db: [2000, 1500]}
+  why: >-
+    Admitted users make 2,000 booking transactions per second, each locking seat rows; the database does 1,500 (133%). Seat-map
+    reads come from the cache.
+  fix: "Admit fewer users per second, or hold seats with short reservations in a fast store and write bookings in batches."

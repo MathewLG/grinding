@@ -219,3 +219,14 @@ quiz:
       - {text: "They reconnect and ask for everything after their last message id", correct: true, why: "Messages were stored, so they can be replayed."}
       - {text: "The dead server forwards them later", correct: false, why: "It's dead, and it never stored them anyway."}
       - {text: "They're lost", correct: false, why: "Storage before ack prevents loss."}
+
+bottleneck:
+  unit: "msg/s"
+  scenario: >-
+    A 200,000-member group chat gets 50 messages per second during a live event. Each message is delivered to every
+    online member (half are online) by the connection servers, and stored once.
+  load: {chat: [50, 10000], store: [50, 50000], conn: [5000000, 2000000], lb: [50, 100000]}
+  why: >-
+    Fan-out: 50 messages × 100,000 online members = 5 million deliveries per second against connection servers sized for 2
+    million (250%). Storing 50 messages is nothing.
+  fix: "Cap live fan-out for huge groups (batch updates, or let clients pull recent messages), and add connection servers."

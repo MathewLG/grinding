@@ -178,3 +178,14 @@ quiz:
       - {text: "Every request creates a new series and memory explodes", correct: true, why: "High cardinality; ingest limits should reject it."}
       - {text: "Nothing; labels are free", correct: false, why: "Each combination is a series."}
       - {text: "Queries get more precise", correct: false, why: "They get slower and the system degrades."}
+
+bottleneck:
+  unit: "points/s"
+  scenario: >-
+    After a deploy, 100,000 hosts each send 2,000 points every 10 seconds. The write buffer absorbs
+    bursts; 4 TSDB shards each ingest 4 million points per second.
+  load: {ingest: [20000000, 40000000], buffer: [20000000, 50000000], tsdb: [20000000, 16000000], query: [500, 5000]}
+  why: >-
+    100,000 × 2,000 / 10 = 20 million points per second; the 4 shards take 16 million (125%). The buffer can hold the excess only
+    for so long.
+  fix: "Add TSDB shards, drop unused high-cardinality series, or sample less often for low-value metrics."

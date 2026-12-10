@@ -179,3 +179,14 @@ quiz:
       - {text: "A player's global rank", correct: true, why: "Every shard must count its players with higher scores."}
       - {text: "Updating a score", correct: false, why: "That touches one shard."}
       - {text: "Reading one player's score", correct: false, why: "That's a single-shard lookup."}
+
+bottleneck:
+  unit: "ops/s"
+  scenario: >-
+    At the end of a tournament, 2 million players finish within 5 minutes; each finish updates the sorted set.
+    Players also refresh their rank 20,000 times per second; the top 100 is served from the CDN.
+  load: {zset: [26700, 100000], db: [6700, 5000], api: [26700, 60000], top_cache: [5000, 1000000]}
+  why: >-
+    2 million over 300 seconds is about 6,700 score writes per second. The sorted set handles that with rank reads (27%), but the
+    database that records every score durably takes only 5,000 writes per second (133%).
+  fix: "Batch score writes to the database (or append to a log first) while the sorted set serves ranks."

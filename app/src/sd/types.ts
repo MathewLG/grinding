@@ -32,6 +32,8 @@ export interface Case {
   components: Component[]; edges: [string, string][]; stages: Stage[]; flows: Flow[];
   deep_dives: { title: string; body: string; options?: { name: string; pros: string; cons: string }[] }[];
   failures: Failure[]; follow_ups: QA[]; rubric: string[]; quiz: QuizQ[];
+  /** "Spot the bottleneck": demand and capacity per component under a scenario (the answer is the highest ratio). */
+  bottleneck?: { scenario: string; unit: string; load: Record<string, [number, number]>; why: string; fix: string };
 }
 
 export interface SdContent {

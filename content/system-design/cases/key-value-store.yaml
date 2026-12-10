@@ -202,3 +202,13 @@ quiz:
       - {text: "At least 22, plus headroom for failures", correct: true, why: "The cluster must meet both needs; throughput is the binding one."}
       - {text: "15", correct: false, why: "Disk would fit, but nodes would be overloaded."}
       - {text: "37", correct: false, why: "The same nodes provide both disk and throughput; you don't add them up."}
+
+bottleneck:
+  unit: "ops/s"
+  scenario: >-
+    A product launch hits one hot key with 90,000 reads per second; the rest of the 300,000 reads per second
+    spread evenly over 3 nodes. Each node serves 100,000 reads per second; each key lives on its primary node.
+  load: {router: [300000, 1000000], n1: [160000, 100000], n2: [70000, 100000], n3: [70000, 100000]}
+  why: >-
+    The other 210,000 reads split into 70,000 per node, but node 1 also carries the hot key: 160,000 against 100,000 (160%).
+  fix: "Serve the hot key from all replicas (reads at consistency ONE), or cache it in the router."

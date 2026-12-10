@@ -172,3 +172,14 @@ quiz:
       - {text: "They're the same for everyone and change slowly", correct: true, why: "Shared, slow-changing responses are ideal for edge caching."}
       - {text: "They're small", correct: false, why: "Size helps, but sharing is the reason."}
       - {text: "They contain no text", correct: false, why: "They're text."}
+
+bottleneck:
+  unit: "req/s"
+  scenario: >-
+    Users type about 4 characters per search; 10,000 searches per second become 40,000 suggestion requests.
+    The CDN caches suggestions for 1- and 2-character prefixes, half of all requests.
+  load: {cdn: [40000, 1000000], lb: [20000, 200000], suggest: [20000, 15000], logs: [10000, 100000]}
+  why: >-
+    Half of 40,000 = 20,000 requests reach the suggestion servers, which handle 15,000 (133%). Logging only records finished
+    searches, 10,000 per second.
+  fix: "Debounce in the client (wait 100 ms between keystrokes), cache longer prefixes at the edge, or add suggestion servers."

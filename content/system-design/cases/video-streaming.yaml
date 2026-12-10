@@ -191,3 +191,14 @@ quiz:
       - {text: "Nothing; ready videos are served from the CDN", correct: true, why: "Playback doesn't touch transcoders."}
       - {text: "Playback stalls", correct: false, why: "Playback is independent of the pipeline."}
       - {text: "Lower quality", correct: false, why: "Renditions already exist."}
+
+bottleneck:
+  unit: "Gbit/s"
+  scenario: >-
+    A season finale launches: 2 million people stream at 5 Mbit/s. The CDN holds the popular segments
+    (99% hit ratio); misses read from segment storage. Uploads are normal.
+  load: {cdn: [10000, 40000], segments: [100, 60], api: [1, 50], transcoders: [5, 50]}
+  why: >-
+    2 million × 5 Mbit/s = 10,000 Gbit/s at the edge (25% of its capacity). The 1% of misses is 100 Gbit/s from segment storage,
+    which serves 60 (167%).
+  fix: "Pre-warm the CDN with the finale's segments before release, and add a mid-tier cache (origin shield)."

@@ -174,3 +174,14 @@ quiz:
       - {text: "A batch job recounts from the log and replaces the daily list", correct: true, why: "Two paths: fast approximate, slow exact."}
       - {text: "Make the sketch wider until it's exact", correct: false, why: "Memory would grow with keys again."}
       - {text: "Count everything in the database", correct: false, why: "A million writes a second to hot rows won't hold."}
+
+bottleneck:
+  unit: "events/s"
+  scenario: >-
+    A global premiere makes one song take 40% of 1 million plays per second. Events are partitioned by song id
+    over 10 aggregators, each counting 150,000 events per second.
+  load: {ingest: [1000000, 3000000], log: [1000000, 5000000], agg: [400000, 150000], merge: [100, 10000]}
+  why: >-
+    The hot song's 400,000 events per second all land on one partition and one aggregator, which counts 150,000 (267%), while the
+    others are fine.
+  fix: "Pre-aggregate in the event API (send song +1,830 once a second) or salt the hot key across partitions."
