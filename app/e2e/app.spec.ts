@@ -608,3 +608,35 @@ test("welcome card: shown before you start, hidden for good, back from Settings"
   await page.getByRole("button", { name: "Show it again" }).click();
   await expect(card).toBeVisible();
 });
+
+test("problem page: focus mode, interview timer, Vim keys and the wide visualization", async ({ page }) => {
+  await page.goto("/#/problem/two-sum");
+  await expect(page.getByRole("heading", { name: "Two Sum" })).toBeVisible();
+  // Focus mode hides the tabs and keeps the statement.
+  await page.getByRole("button", { name: "Focus" }).click();
+  await expect(page.getByRole("tab", { name: "Hints" })).toHaveCount(0);
+  await expect(page.getByText("Example 1")).toBeVisible();
+  await page.getByRole("button", { name: "Exit focus" }).click();
+  await expect(page.getByRole("tab", { name: "Hints" })).toBeVisible();
+  // Timer.
+  await page.getByRole("group", { name: "Interview timer" }).getByRole("button", { name: "25m" }).click();
+  await expect(page.getByRole("timer")).toContainText("/ 25:00");
+  await page.getByRole("button", { name: "Stop timer" }).click();
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  // Vim: in normal mode, "dd" deletes a line instead of typing.
+  await page.getByRole("button", { name: "Vim" }).click();
+  await expect(page.locator(".cm-vimMode, .cm-fat-cursor").first()).toBeAttached();
+  const before = await page.locator(".cm-line").count();
+  await page.locator(".cm-content").first().click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("dd");
+  await expect(page.locator(".cm-line")).toHaveCount(before - 1);
+  await page.getByRole("button", { name: "Vim" }).click();
+  // Wide visualization (unlocked by study mode).
+  await page.getByRole("tab", { name: /Visualize/ }).click();
+  await page.getByRole("button", { name: "Study mode: open everything" }).click();
+  await page.getByRole("button", { name: "Wide view ⤢" }).click();
+  await expect(page.getByRole("dialog", { name: "Wide visualization" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Wide visualization" })).toHaveCount(0);
+});

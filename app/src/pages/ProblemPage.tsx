@@ -1,5 +1,6 @@
 import { SearchButton } from "../components/Shell";
 import { StuckNudge } from "../components/StuckNudge";
+import { InterviewTimer } from "../components/InterviewTimer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getProblem, getPattern } from "../content";
 import { python, type PyState } from "../py/client";
@@ -63,6 +64,16 @@ function ProblemView({ problem }: { problem: Problem }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [small, setSmall] = useState<SmallFailure | null | "searching">(null);
   const [fails, setFails] = useState<string[][]>([]);
+  const [vim, setVim] = useState(() => localStorage.getItem("editor-vim") === "1");
+  const toggleVim = () => { const v = !vim; setVim(v); localStorage.setItem("editor-vim", v ? "1" : "0"); };
+  const [focus, setFocus] = useState(false);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!wide) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setWide(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [wide]);
   const editor = useRef<CodeEditorHandle | null>(null);
 
   const everSolved = progress.firstSolvedAt !== undefined;
@@ -152,7 +163,14 @@ function ProblemView({ problem }: { problem: Problem }) {
       case "problem": return <ProblemTab problem={problem} guess={progress.patternGuess} everSolved={everSolved} onRetry={retryFresh} />;
       case "hints": return <Ladder problem={problem} rung={progress.rung} onLoadScaffold={loadScaffold} />;
       case "lesson": return lessonOpen ? <Lesson problem={problem} /> : <Locked what="The lesson" rung={LESSON_RUNG} problem={problem} />;
-      case "visualize": return vizOpen ? <Player problem={problem} active={desktop ? left === "visualize" : mobile === "visualize"} /> : <Locked what="The visualization" rung={VIZ_RUNG} problem={problem} />;
+      case "visualize": return !vizOpen ? <Locked what="The visualization" rung={VIZ_RUNG} problem={problem} />
+        : wide ? <p className="text-sm text-muted">Showing in the wide view. <button className="underline" onClick={() => setWide(false)}>Bring it back</button></p>
+        : (
+          <div className="flex flex-col gap-2">
+            {desktop && <Button variant="ghost" className="self-end px-2 text-xs" onClick={() => setWide(true)}>Wide view ⤢</Button>}
+            <Player problem={problem} active={desktop ? left === "visualize" : mobile === "visualize"} />
+          </div>
+        );
     }
   };
 
@@ -176,7 +194,7 @@ function ProblemView({ problem }: { problem: Problem }) {
 
   const editorBlock = code === null ? <div className="p-4"><Spinner /></div> : (
     <CodeEditor value={code} onChange={setCode} onRun={() => execute("run")} onSubmit={() => execute("submit")}
-      errorLine={errorLine} handleRef={(h) => { editor.current = h; }} blockPaste={blockPaste}
+      errorLine={errorLine} handleRef={(h) => { editor.current = h; }} blockPaste={blockPaste} vim={vim}
       onPasteBlocked={() => setNotice("Paste is off for this rung: typing the solution yourself is what makes it stick.")} />
   );
 
@@ -184,7 +202,8 @@ function ProblemView({ problem }: { problem: Problem }) {
     <div className="flex items-center gap-2 border-b border-line px-3 py-2">
       <span className="font-mono text-xs text-muted">Python 3</span>
       <PyBadge state={pyState} />
-      <Button variant="ghost" className="ml-auto px-2 text-xs" onClick={resetCode}>Reset</Button>
+      <Button variant="ghost" className={cx("ml-auto px-2 text-xs", vim && "text-accent")} onClick={toggleVim} aria-pressed={vim} title="Vim keybindings">Vim</Button>
+      <Button variant="ghost" className="px-2 text-xs" onClick={resetCode}>Reset</Button>
       <Button variant="ghost" className={cx("px-2 text-xs", customOn && "text-accent")} onClick={() => setCustomOn(!customOn)} aria-pressed={customOn}>Custom input</Button>
       <Button onClick={() => execute("run")} disabled={running} title="Run visible tests (Ctrl/Cmd + Enter)">Run</Button>
       <Button variant="ok" onClick={() => execute("submit")} disabled={running} title="Run all tests (Ctrl/Cmd + Shift + Enter)">Submit</Button>
@@ -212,9 +231,11 @@ function ProblemView({ problem }: { problem: Problem }) {
         <DifficultyBadge d={problem.difficulty} />
         {problem.lists.includes("blind75") && <span className="hidden sm:inline"><Chip>Blind 75</Chip></span>}
       </div>
-      <RungMeter rung={progress.rung} />
-      <SearchButton />
-      <a href={problem.leetcode_url} target="_blank" rel="noreferrer" className="hidden text-xs text-muted underline-offset-2 hover:text-ink hover:underline sm:block">Original ↗</a>
+      <InterviewTimer problemId={problem.id} />
+      {!focus && <RungMeter rung={progress.rung} />}
+      {desktop && <Button variant="ghost" className={cx("px-2 text-xs", focus && "text-accent")} onClick={() => { setFocus(!focus); setLeft("problem"); }} aria-pressed={focus}>{focus ? "Exit focus" : "Focus"}</Button>}
+      {!focus && <SearchButton />}
+      {!focus && <a href={problem.leetcode_url} target="_blank" rel="noreferrer" className="hidden text-xs text-muted underline-offset-2 hover:text-ink hover:underline sm:block">Original ↗</a>}
     </header>
   );
 
@@ -229,8 +250,8 @@ function ProblemView({ problem }: { problem: Problem }) {
         <SplitPane
           left={
             <div className="flex h-full min-h-0 flex-col">
-              <Tabs tabs={tabs} value={left} onChange={setLeft} className="border-b border-line px-2 py-1.5" />
-              <div className="min-h-0 flex-1 overflow-y-auto p-5 scrollbar-thin">{leftContent(left)}</div>
+              {!focus && <Tabs tabs={tabs} value={left} onChange={setLeft} className="border-b border-line px-2 py-1.5" />}
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 scrollbar-thin">{leftContent(focus ? "problem" : left)}</div>
             </div>
           }
           right={
@@ -242,6 +263,15 @@ function ProblemView({ problem }: { problem: Problem }) {
             </div>
           }
         />
+        {wide && vizOpen && (
+          <div className="fixed inset-0 z-40 flex flex-col bg-canvas/95 p-4 backdrop-blur" role="dialog" aria-modal="true" aria-label="Wide visualization">
+            <div className="mb-2 flex items-center gap-2">
+              <h2 className="font-semibold">{problem.title}: visualization</h2>
+              <Button variant="ghost" className="ml-auto px-2 text-xs" onClick={() => setWide(false)}>Close (Esc)</Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto"><Player problem={problem} active /></div>
+          </div>
+        )}
         {toast}
       </div>
     );
