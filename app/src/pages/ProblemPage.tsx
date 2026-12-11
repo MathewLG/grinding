@@ -1,3 +1,4 @@
+import { SearchButton } from "../components/Shell";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getProblem, getPattern } from "../content";
 import { python, type PyState } from "../py/client";
@@ -115,6 +116,17 @@ function ProblemView({ problem }: { problem: Problem }) {
   }, [running, code, customOn, custom, desktop, problem, progress.rung]);
 
   const openTab = (t: LeftTab) => (desktop ? setLeft(t) : setMobile(t));
+  // Ctrl+H / ⌘H: open the hints and climb one rung (SPEC §10.1).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "h") return;
+      e.preventDefault();
+      if (desktop) setLeft("hints"); else setMobile("hints");
+      if (progress.rung < 6) void climbTo(problem.id, progress.rung + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [desktop, progress.rung, problem.id]);
   const loadScaffold = (s: string) => { setCode(s); if (!desktop) setMobile("code"); };
   const resetCode = () => { if (confirm("Replace your code with the empty starter?")) setCode(problem.starter); };
   const retryFresh = async () => {
@@ -195,6 +207,7 @@ function ProblemView({ problem }: { problem: Problem }) {
         {problem.lists.includes("blind75") && <span className="hidden sm:inline"><Chip>Blind 75</Chip></span>}
       </div>
       <RungMeter rung={progress.rung} />
+      <SearchButton />
       <a href={problem.leetcode_url} target="_blank" rel="noreferrer" className="hidden text-xs text-muted underline-offset-2 hover:text-ink hover:underline sm:block">Original ↗</a>
     </header>
   );

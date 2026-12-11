@@ -485,3 +485,31 @@ test("extended practice is listed per pattern and opens once most of the core is
   await page.getByRole("link", { name: /Majority Element/ }).click();
   await expect(page.getByRole("heading", { name: "Majority Element" })).toBeVisible();
 });
+
+test("command palette: Ctrl+K finds problems, concepts and pages", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Patterns" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("combobox", { name: "Search" });
+  await expect(box).toBeFocused();
+  await box.fill("two sum");
+  await expect(page.getByRole("option").first()).toContainText("Two Sum");
+  await box.press("Enter");
+  await expect(page.getByRole("heading", { name: "Two Sum" })).toBeVisible();
+  await page.getByRole("button", { name: /^Search/ }).click();
+  await box.fill("consistent hashing");
+  await expect(page.getByRole("option", { name: /Concept.*Consistent hashing/i })).toBeVisible();
+  await box.fill("stats");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/#\/stats/);
+  await page.keyboard.press("Control+k");
+  await box.press("Escape");
+  await expect(box).toHaveCount(0);
+});
+
+test("Ctrl+H opens the hints and climbs one rung", async ({ page }) => {
+  await page.goto("/#/problem/two-sum");
+  await expect(page.getByRole("heading", { name: "Two Sum" })).toBeVisible();
+  await page.keyboard.press("Control+h");
+  await expect(page.getByRole("heading", { name: "Nudge" })).toBeVisible();
+});
