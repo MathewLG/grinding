@@ -12,6 +12,7 @@ import { TopBar } from "../components/Shell";
 import { Button, Chip, cx } from "../components/ui";
 import { CODING_ONLY_WEEK, DEFAULT_WEEK, setPlan, usePlan, type DayKind, type Week } from "../lib/plan";
 import { pace } from "../lib/pace";
+import { WELCOME_KEY } from "../components/Welcome";
 import { IDLE_MINUTES, NUDGE_OFF_KEY, SAME_TAG_FAILS } from "../components/StuckNudge";
 import { useAllProgress } from "../lib/db";
 
@@ -70,6 +71,11 @@ export function Settings() {
             <input ref={file} type="file" accept="application/json" className="hidden" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
           </div>
           {msg && <div className="mt-3"><Chip tone={msg.tone}>{msg.text}</Chip></div>}
+        </section>
+        <section className="rounded-xl border border-line bg-surface p-5">
+          <h2 className="font-semibold">Welcome guide</h2>
+          <p className="mt-1 text-sm text-muted">The short "how it works" card shown on Home before you start.</p>
+          <Button className="mt-3" onClick={() => { localStorage.removeItem(WELCOME_KEY); location.hash = "#/"; }}>Show it again</Button>
         </section>
         <section className="rounded-xl border border-bad/30 bg-surface p-5">
           <h2 className="font-semibold">Reset</h2>
