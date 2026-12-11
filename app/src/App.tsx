@@ -9,6 +9,7 @@ import { Settings } from "./pages/Settings";
 import { MockInterviewPage, MockPickerPage } from "./pages/MockInterview";
 import { StatsPage } from "./pages/Stats";
 import { Today } from "./pages/Today";
+import { MixedPage } from "./pages/Mixed";
 import { SdCasePage, SdConceptPage } from "./pages/SdPages";
 import { SdPracticePage, SdReviewPage } from "./pages/SdReview";
 import { SdMockPage, SdWorksheetPage } from "./pages/SdPractice";
@@ -26,6 +27,7 @@ export function App() {
     case "review": return <ReviewPage id={route.id} format={route.format} />;
     case "drill": return <Drill pattern={route.pattern} />;
     case "inbox": return <Inbox />;
+    case "mixed": return <MixedPage />;
     case "sd-concept": return <SdConceptPage id={route.id} />;
     case "sd-case": return <SdCasePage id={route.id} />;
     case "sd-review": return <SdReviewPage kind={route.kind} id={route.id} format={route.format} />;

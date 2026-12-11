@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { extendedUnlock, patterns, problems, totals } from "../content";
 import { useAllProgress, useAttempts, type ProblemProgress } from "../lib/db";
 import { buildSession } from "../lib/session";
+import { readiness } from "../lib/readiness";
 import { Heatmap } from "../components/Heatmap";
 import { href } from "../lib/router";
 import { TopBar } from "../components/Shell";
@@ -28,6 +29,7 @@ export function Home({ track: initial }: { track?: "design" }) {
       neet: count(all),
       blind: count(all.filter((s) => s.lists.includes("blind75"))),
       mastered: all.filter((s) => progress[s.id]?.status === "mastered").length,
+      ready: readiness(all.map((s) => s.id), progress),
     };
   }, [all, progress]);
 
@@ -64,10 +66,11 @@ export function Home({ track: initial }: { track?: "design" }) {
 
         {track === "design" ? <SdOverview /> : (
           <>
-            <section className="grid grid-cols-3 gap-2 sm:gap-3">
+            <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               <Stat label="NeetCode 150" value={stats.neet} total={totals.neet150} />
               <Stat label="Blind 75" value={stats.blind} total={totals.blind75} />
               <Stat label="Mastered" value={stats.mastered} total={totals.neet150} hint="Solved unaided on a later day" />
+              <a href={href.stats()} className="contents"><Stat label="Readiness" value={stats.ready} total={100} unit="%" hint="Unaided solves, weighted by how well you still remember them. Details in Stats." /></a>
             </section>
 
             <a href={href.today()} className="group flex items-center justify-between gap-4 rounded-xl border border-accent/40 bg-accent/5 p-4 hover:bg-accent/10">
@@ -84,6 +87,7 @@ export function Home({ track: initial }: { track?: "design" }) {
 
             <div className="-mt-2 flex flex-wrap gap-4 text-sm">
               <a href={href.codingMockPicker()} className="text-accent underline underline-offset-2">Practice a timed mock interview →</a>
+              <a href={href.mixed()} className="text-accent underline underline-offset-2">Mixed practice (patterns hidden) →</a>
               <a href={href.stats()} className="text-accent underline underline-offset-2">Your stats →</a>
             </div>
 
@@ -198,11 +202,11 @@ function ProblemRow({ s, progress, locked }: { s: SeedProblem; progress?: Proble
   );
 }
 
-function Stat({ label, value, total, hint }: { label: string; value: number; total: number; hint?: string }) {
+function Stat({ label, value, total, hint, unit }: { label: string; value: number; total: number; hint?: string; unit?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-4" title={hint}>
       <div className="truncate text-xs font-medium text-muted">{label}</div>
-      <div className="mt-1 flex items-baseline gap-1"><span className="text-xl font-semibold sm:text-2xl">{value}</span><span className="text-xs text-faint sm:text-sm">/ {total}</span></div>
+      <div className="mt-1 flex items-baseline gap-1"><span className="text-xl font-semibold sm:text-2xl">{value}{unit}</span>{!unit && <span className="text-xs text-faint sm:text-sm">/ {total}</span>}</div>
       <div className="mt-2 h-1.5 rounded-full bg-line"><div className="h-1.5 rounded-full bg-ok" style={{ width: `${(value / total) * 100}%` }} /></div>
     </div>
   );

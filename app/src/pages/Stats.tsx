@@ -6,6 +6,7 @@ import { SectionTitle, cx } from "../components/ui";
 import { useAllProgress, useAttempts } from "../lib/db";
 import { href } from "../lib/router";
 import { DAY, masteryLevel } from "../lib/srs";
+import { readiness } from "../lib/readiness";
 import { isSolved, mistakeJournal, recentMistakes, streak, totals, unaidedShare, weekly } from "../lib/stats";
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
@@ -35,6 +36,8 @@ export function StatsPage() {
           <Tile label="Problems solved" value={String(Object.values(progress).filter(isSolved).length)} />
           <Tile label="Solved without hints" value={unaided === null ? "–" : `${Math.round(unaided * 100)}%`} />
         </section>
+
+        <ReadinessSection progress={progress} now={now} />
 
         <section aria-label="Activity">
           <SectionTitle>Last 12 weeks</SectionTitle>
@@ -93,7 +96,7 @@ export function StatsPage() {
         <section aria-label="By pattern">
           <SectionTitle>By pattern</SectionTitle>
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium">Pattern</th><th className="font-medium">Solved</th><th className="font-medium">Mastery</th><th className="font-medium">Submits accepted</th></tr></thead>
+            <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium">Pattern</th><th className="font-medium">Solved</th><th className="font-medium">Mastery</th><th className="font-medium">Readiness</th><th className="font-medium">Submits accepted</th></tr></thead>
             <tbody>
               {patterns.map((p) => {
                 const ids = p.problems.map((s) => s.id);
@@ -105,6 +108,7 @@ export function StatsPage() {
                     <td className="py-1.5"><a href={href.pattern(p.id)} className="hover:underline">{p.title}</a></td>
                     <td className="font-mono text-xs">{solved}/{ids.length}</td>
                     <td><div className="flex items-center gap-2"><div className="h-1.5 w-16 rounded bg-line"><div className={cx("h-1.5 rounded bg-ok")} style={{ width: `${(mastery / 5) * 100}%` }} /></div><span className="font-mono text-xs text-muted">{mastery.toFixed(1)}</span></div></td>
+                    <td className="font-mono text-xs">{readiness(ids, progress, now)}%</td>
                     <td className="font-mono text-xs">{pct(subs.filter((a) => a.status === "accepted").length, subs.length)}</td>
                   </tr>
                 );
@@ -128,4 +132,27 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 function Row({ label, a, b }: { label: string; a: string; b: string }) {
   return <tr className="border-t border-line"><td className="py-1.5 pr-2">{label}</td><td className="font-mono text-xs">{a}</td><td className="font-mono text-xs">{b}</td></tr>;
+}
+
+function ReadinessSection({ progress, now }: { progress: ReturnType<typeof useAllProgress>; now: number }) {
+  const core = patterns.flatMap((p) => p.problems);
+  const overall = readiness(core.map((s) => s.id), progress, now);
+  const blind = readiness(core.filter((s) => s.lists.includes("blind75")).map((s) => s.id), progress, now);
+  const ranked = patterns.map((p) => ({ p, r: readiness(p.problems.map((s) => s.id), progress, now) })).sort((a, b) => a.r - b.r);
+  return (
+    <section aria-label="Readiness" className="rounded-xl border border-line bg-surface p-4">
+      <SectionTitle>Interview readiness</SectionTitle>
+      <div className="flex flex-wrap gap-6">
+        <div><div className="text-3xl font-semibold">{overall}%</div><div className="text-xs text-muted">NeetCode 150</div></div>
+        <div><div className="text-3xl font-semibold">{blind}%</div><div className="text-xs text-muted">Blind 75</div></div>
+        <div className="min-w-0 flex-1 text-sm text-muted">
+          Weakest: {ranked.slice(0, 3).map(({ p, r }, i) => <span key={p.id}>{i > 0 && ", "}<a className="text-accent underline underline-offset-2" href={href.drill(p.id)}>{p.title}</a> ({r}%)</span>)}.
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-faint">
+        A problem solved without hints counts fully, one solved with help 60%. Either is scaled by how likely you still remember
+        it (from its review schedule), so readiness fades if you stop reviewing. Learned or attempted problems count a little.
+      </p>
+    </section>
+  );
 }

@@ -14,6 +14,7 @@ const PAGES: Entry[] = [
   { kind: "Page", title: "Home: coding patterns", keywords: "curriculum list", href: href.home() },
   { kind: "Page", title: "Home: system design", keywords: "sd design track", href: href.design() },
   { kind: "Page", title: "Pattern ID drill", keywords: "recognition quiz", href: href.drill() },
+  { kind: "Page", title: "Mixed practice", keywords: "interleaved hidden pattern", href: href.mixed() },
   { kind: "Page", title: "Coding mock interview", keywords: "timed interview", href: href.codingMockPicker() },
   { kind: "Page", title: "System design practice", keywords: "sd drills", href: href.sdPractice() },
   { kind: "Page", title: "Stats", keywords: "streak accuracy mistakes journal", href: href.stats() },
