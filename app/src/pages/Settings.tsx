@@ -1,10 +1,11 @@
+import { lang, plural, setLang, t } from "../lib/i18n";
 import { useRef, useState } from "react";
 
 const SIGNIN_MESSAGES: Record<string, { tone: "ok" | "bad"; text: string }> = {
-  ok: { tone: "ok", text: "Signed in with GitHub. Your progress now syncs across devices." },
-  denied: { tone: "bad", text: "That GitHub account isn't allowed to sign in here." },
-  expired: { tone: "bad", text: "The sign-in took too long or was started elsewhere. Please try again." },
-  failed: { tone: "bad", text: "GitHub sign-in failed. Please try again." },
+  ok: { tone: "ok", text: t("Signed in with GitHub. Your progress now syncs across devices.") },
+  denied: { tone: "bad", text: t("That GitHub account isn't allowed to sign in here.") },
+  expired: { tone: "bad", text: t("The sign-in took too long or was started elsewhere. Please try again.") },
+  failed: { tone: "bad", text: t("GitHub sign-in failed. Please try again.") },
 };
 import { db, exportData, importData } from "../lib/db";
 import { deleteRemote, signIn, signOut, syncNow, takeSignInResult, useSyncState, type SyncState } from "../lib/sync";
@@ -29,13 +30,13 @@ export function Settings() {
     a.download = `grinding-progress-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    setMsg({ tone: "ok", text: "Exported. Import this file on another device to continue there." });
+    setMsg({ tone: "ok", text: t("Exported. Import this file on another device to continue there.") });
   };
 
   const doImport = async (f: File) => {
     try {
       await importData(await f.text());
-      setMsg({ tone: "ok", text: "Imported. Your progress on this device was replaced by the file's (sync then merges it with your account, newest wins)." });
+      setMsg({ tone: "ok", text: t("Imported. Your progress on this device was replaced by the file's (sync then merges it with your account, newest wins).") });
     } catch (e) {
       setMsg({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
     }
@@ -44,10 +45,10 @@ export function Settings() {
   const reset = async () => {
     const synced = sync.kind === "ok" || sync.kind === "syncing";
     if (!confirm(synced
-      ? "Delete all progress and saved code on this device AND in your account? Other devices keep their copy until you reset them too. This can't be undone."
-      : "Delete all progress and saved code on this device? This can't be undone.")) return;
+      ? t("Delete all progress and saved code on this device AND in your account? Other devices keep their copy until you reset them too. This can't be undone.")
+      : t("Delete all progress and saved code on this device? This can't be undone."))) return;
     if (synced && !(await deleteRemote())) {
-      setMsg({ tone: "bad", text: "Couldn't delete the copy in your account, so nothing was deleted. Try again when online." });
+      setMsg({ tone: "bad", text: t("Couldn't delete the copy in your account, so nothing was deleted. Try again when online.") });
       return;
     }
     await Promise.all([db.progress.clear(), db.code.clear(), db.attempts.clear()]);
@@ -59,70 +60,75 @@ export function Settings() {
     <div className="min-h-full">
       <TopBar />
       <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="text-2xl font-semibold">{t("Settings")}</h1>
+        <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="lang-h">
+          <h2 id="lang-h" className="font-semibold">{t("Language")}</h2>
+          <p className="mt-1 text-sm text-muted">{t("The interface language. Problem statements, lessons and system design content stay in English, like the interviews.")}</p>
+          <div className="mt-3 flex gap-2" role="group" aria-label={t("Language")}>
+            <Button aria-pressed={lang === "es"} variant={lang === "es" ? "primary" : "secondary"} onClick={() => lang !== "es" && setLang("es")}>Español</Button>
+            <Button aria-pressed={lang === "en"} variant={lang === "en" ? "primary" : "secondary"} onClick={() => lang !== "en" && setLang("en")}>English</Button>
+          </div>
+        </section>
         <PlanSection />
         <SyncSection s={sync} notice={signin} />
         <section className="rounded-xl border border-line bg-surface p-5">
-          <h2 className="font-semibold">Backup file</h2>
-          <p className="mt-1 text-sm text-muted">Your progress is always kept in this browser, so the app works offline. You can also save it to a file, or restore from one.</p>
+          <h2 className="font-semibold">{t("Backup file")}</h2>
+          <p className="mt-1 text-sm text-muted">{t("Your progress is always kept in this browser, so the app works offline. You can also save it to a file, or restore from one.")}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={doExport}>Export progress</Button>
-            <Button onClick={() => file.current?.click()}>Import progress…</Button>
-            <a href="#/cheatsheet"><Button>Cheat sheet &amp; solutions export</Button></a>
+            <Button onClick={doExport}>{t("Export progress")}</Button>
+            <Button onClick={() => file.current?.click()}>{t("Import progress…")}</Button>
+            <a href="#/cheatsheet"><Button>{t("Cheat sheet & solutions export")}</Button></a>
             <input ref={file} type="file" accept="application/json" className="hidden" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
           </div>
           {msg && <div className="mt-3"><Chip tone={msg.tone}>{msg.text}</Chip></div>}
         </section>
         <section className="rounded-xl border border-line bg-surface p-5">
-          <h2 className="font-semibold">Welcome guide</h2>
-          <p className="mt-1 text-sm text-muted">The short "how it works" card shown on Home before you start.</p>
-          <Button className="mt-3" onClick={() => { localStorage.removeItem(WELCOME_KEY); location.hash = "#/"; }}>Show it again</Button>
+          <h2 className="font-semibold">{t("Welcome guide")}</h2>
+          <p className="mt-1 text-sm text-muted">{t("The short \"how it works\" card shown on Home before you start.")}</p>
+          <Button className="mt-3" onClick={() => { localStorage.removeItem(WELCOME_KEY); location.hash = "#/"; }}>{t("Show it again")}</Button>
         </section>
         <section className="rounded-xl border border-bad/30 bg-surface p-5">
-          <h2 className="font-semibold">Reset</h2>
-          <p className="mt-1 text-sm text-muted">Delete all progress and saved code on this device{sync.kind === "ok" ? " and in your account" : ""}.</p>
-          <Button className="mt-3" onClick={reset}>Delete everything</Button>
+          <h2 className="font-semibold">{t("Reset")}</h2>
+          <p className="mt-1 text-sm text-muted">{sync.kind === "ok" ? t("Delete all progress and saved code on this device and in your account.") : t("Delete all progress and saved code on this device.")}</p>
+          <Button className="mt-3" onClick={reset}>{t("Delete everything")}</Button>
         </section>
       </main>
     </div>
   );
 }
 
-const ago = (t: number) => {
-  const s = Math.round((Date.now() - t) / 1000);
-  return s < 10 ? "just now" : s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(t).toLocaleString();
+const ago = (at: number) => {
+  const s = Math.round((Date.now() - at) / 1000);
+  return s < 10 ? t("just now") : s < 60 ? t("{n} s ago", { n: s }) : s < 3600 ? t("{n} min ago", { n: Math.round(s / 60) }) : new Date(at).toLocaleString();
 };
 
 function SyncSection({ s, notice }: { s: SyncState; notice: { tone: "ok" | "bad"; text: string } | null }) {
   const user = "user" in s ? s.user : undefined;
   return (
     <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="sync-h">
-      <h2 id="sync-h" className="font-semibold">Account &amp; sync</h2>
+      <h2 id="sync-h" className="font-semibold">{t("Account & sync")}</h2>
       {s.kind === "unavailable" || s.kind === "idle" ? (
         <p className="mt-1 text-sm text-muted">
-          Sync is off: {s.kind === "idle" ? "checking…" : s.why} Your progress stays in this browser.
+          {t("Sync is off:")} {s.kind === "idle" ? t("checking…") : t(s.why)} {t("Your progress stays in this browser.")}
         </p>
       ) : s.kind === "signed-out" ? (
         <>
           <p className="mt-1 text-sm text-muted">
-            Sign in with GitHub to sync progress, saved code and attempts across your devices. Until then everything
-            stays in this browser, and nothing is lost when you sign in: this device's progress is merged into your account.
+            {t("Sign in with GitHub to sync progress, saved code and attempts across your devices. Until then everything stays in this browser, and nothing is lost when you sign in: this device's progress is merged into your account.")}
           </p>
-          <Button className="mt-3" variant="primary" onClick={signIn}>Sign in with GitHub</Button>
+          <Button className="mt-3" variant="primary" onClick={signIn}>{t("Sign in with GitHub")}</Button>
         </>
       ) : (
         <>
           <p className="mt-1 text-sm text-muted">
-            Signed in as <span className="font-medium text-ink">{user ? `@${user}` : "…"}</span> (GitHub). Progress, saved
-            code and attempts sync across your devices automatically; when two devices change the same problem, the newer
-            change wins.
+            {t("Signed in as")} <span className="font-medium text-ink">{user ? `@${user}` : "…"}</span> (GitHub). {t("Progress, saved code and attempts sync across your devices automatically; when two devices change the same problem, the newer change wins.")}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {s.kind === "ok" && <Chip tone="ok">Synced {ago(s.lastSync)}</Chip>}
-            {s.kind === "syncing" && <Chip tone="accent">Syncing…</Chip>}
-            {s.kind === "error" && <Chip tone="bad">Sync failed: {s.message}</Chip>}
-            <Button onClick={() => void syncNow()} disabled={s.kind === "syncing"}>Sync now</Button>
-            <Button onClick={() => void signOut()}>Sign out</Button>
+            {s.kind === "ok" && <Chip tone="ok">{t("Synced {when}", { when: ago(s.lastSync) })}</Chip>}
+            {s.kind === "syncing" && <Chip tone="accent">{t("Syncing…")}</Chip>}
+            {s.kind === "error" && <Chip tone="bad">{t("Sync failed: {message}", { message: s.message })}</Chip>}
+            <Button onClick={() => void syncNow()} disabled={s.kind === "syncing"}>{t("Sync now")}</Button>
+            <Button onClick={() => void signOut()}>{t("Sign out")}</Button>
           </div>
         </>
       )}
@@ -131,9 +137,9 @@ function SyncSection({ s, notice }: { s: SyncState; notice: { tone: "ok" | "bad"
   );
 }
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => t(d));
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
-const KIND_LABEL: Record<DayKind, string> = { coding: "Coding", design: "Design", light: "Light" };
+const KIND_LABEL: Record<DayKind, string> = { coding: t("Coding"), design: t("Design"), light: t("Light") };
 const NEXT: Record<DayKind, DayKind> = { coding: "design", design: "light", light: "coding" };
 const same = (a: Week, b: Week) => a.every((k, i) => k === b[i]);
 
@@ -147,12 +153,12 @@ function PlanSection() {
   const setWeek = (week: Week) => setPlan({ ...plan, week });
   return (
     <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="plan-h">
-      <h2 id="plan-h" className="font-semibold">Study plan</h2>
+      <h2 id="plan-h" className="font-semibold">{t("Study plan")}</h2>
       <p className="mt-1 text-sm text-muted">
-        Which kind of session each day brings. Tap a day to switch it between coding, system design and light (reviews and drills only).
-        Now: {count("coding")} coding, {count("design")} design and {count("light")} light days a week.
+        {t("Which kind of session each day brings. Tap a day to switch it between coding, system design and light (reviews and drills only).")}{" "}
+        {t("Now: {c} coding, {d} design and {l} {light} a week.", { c: count("coding"), d: count("design"), l: count("light"), light: plural("light day", "light days", count("light")) })}
       </p>
-      <div className="mt-3 grid grid-cols-7 gap-1.5" role="group" aria-label="Weekly mix">
+      <div className="mt-3 grid grid-cols-7 gap-1.5" role="group" aria-label={t("Weekly mix")}>
         {ORDER.map((d) => {
           const k = plan.week[d];
           return (
@@ -166,41 +172,41 @@ function PlanSection() {
         })}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => setWeek([...DEFAULT_WEEK] as Week)} disabled={same(plan.week, DEFAULT_WEEK)}>Default mix</Button>
-        <Button onClick={() => setWeek([...CODING_ONLY_WEEK] as Week)} disabled={same(plan.week, CODING_ONLY_WEEK)}>Coding only</Button>
+        <Button onClick={() => setWeek([...DEFAULT_WEEK] as Week)} disabled={same(plan.week, DEFAULT_WEEK)}>{t("Default mix")}</Button>
+        <Button onClick={() => setWeek([...CODING_ONLY_WEEK] as Week)} disabled={same(plan.week, CODING_ONLY_WEEK)}>{t("Coding only")}</Button>
       </div>
 
-      <h3 className="mt-6 text-sm font-semibold">Interview date</h3>
+      <h3 className="mt-6 text-sm font-semibold">{t("Interview date")}</h3>
       <p className="mt-1 text-sm text-muted">
-        Optional. With a date, Today shows how many new problems a coding day needs, reviews from your weakest patterns come
-        first, and if the core list can't fit, new problems come from the Blind 75.
+        {t("Optional. With a date, Today shows how many new problems a coding day needs, reviews from your weakest patterns come first, and if the core list can't fit, new problems come from the Blind 75.")}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input type="date" aria-label="Interview date" value={plan.interviewDate ?? ""}
+        <input type="date" aria-label={t("Interview date")} value={plan.interviewDate ?? ""}
           min={new Date().toISOString().slice(0, 10)}
           onChange={(e) => setPlan({ ...plan, interviewDate: e.target.value || undefined })}
           className="rounded-md border border-line bg-canvas px-2 py-1.5 text-sm [color-scheme:dark]" />
-        {plan.interviewDate && <Button variant="ghost" onClick={() => setPlan({ week: plan.week })}>Clear</Button>}
+        {plan.interviewDate && <Button variant="ghost" onClick={() => setPlan({ week: plan.week })}>{t("Clear")}</Button>}
       </div>
       {p && <p className="mt-3 text-sm" role="status"><PaceText p={p} /></p>}
 
-      <h3 className="mt-6 text-sm font-semibold">Stuck nudge</h3>
+      <h3 className="mt-6 text-sm font-semibold">{t("Stuck nudge")}</h3>
       <label className="mt-2 flex items-start gap-2 text-sm text-muted">
         <input type="checkbox" className="mt-1" checked={nudge} onChange={(e) => { setNudge(e.target.checked); if (e.target.checked) localStorage.removeItem(NUDGE_OFF_KEY); else localStorage.setItem(NUDGE_OFF_KEY, "1"); }} />
-        <span>Offer a hint after {IDLE_MINUTES} minutes without changes, or after {SAME_TAG_FAILS} failed runs on the same kind of test.</span>
+        <span>{t("Offer a hint after {m} minutes without changes, or after {n} failed runs on the same kind of test.", { m: IDLE_MINUTES, n: SAME_TAG_FAILS })}</span>
       </label>
     </section>
   );
 }
 
 export function PaceText({ p }: { p: NonNullable<ReturnType<typeof pace>> }) {
-  if (p.remaining === 0) return <>{p.daysLeft} days to go, and every core problem is solved: keep reviewing.</>;
+  if (p.remaining === 0) return <>{t("{n} days to go, and every core problem is solved: keep reviewing.", { n: p.daysLeft })}</>;
   return (
     <>
-      {p.daysLeft} days to go ({p.codingDays} coding days). {p.remaining} new {p.focus === "blind75" ? "Blind 75" : "core"} problems left:
-      {" "}<strong>{p.perDay} per coding day</strong>.
-      {p.focus === "blind75" && " The full NeetCode 150 won't fit, so the plan focuses on the Blind 75."}
-      {p.perDay > 2 && " That's more than a 30-minute session holds; consider longer sessions or more coding days."}
+      {t("{n} days to go ({c} coding days).", { n: p.daysLeft, c: p.codingDays })}{" "}
+      {t(p.focus === "blind75" ? "{n} new Blind 75 problems left:" : "{n} new core problems left:", { n: p.remaining })}
+      {" "}<strong>{t("{n} per coding day", { n: p.perDay })}</strong>.
+      {p.focus === "blind75" && " " + t("The full NeetCode 150 won't fit, so the plan focuses on the Blind 75.")}
+      {p.perDay > 2 && " " + t("That's more than a 30-minute session holds; consider longer sessions or more coding days.")}
     </>
   );
 }

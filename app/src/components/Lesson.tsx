@@ -1,22 +1,23 @@
+import { t } from "../lib/i18n";
 import { AskBox } from "./AskBox";
 import type { Problem } from "../types";
 import { Markdown } from "./Markdown";
 
 const SECTIONS: { key: keyof Problem["lesson"]; title: string }[] = [
-  { key: "intuition", title: "Intuition" },
-  { key: "brute_force", title: "Brute force" },
-  { key: "bottleneck", title: "The bottleneck" },
-  { key: "key_insight", title: "Key insight" },
-  { key: "optimal", title: "Optimal solution" },
-  { key: "invariant", title: "Why it works" },
-  { key: "complexity", title: "Complexity" },
-  { key: "edge_cases", title: "Edge cases" },
+  { key: "intuition", title: t("Intuition") },
+  { key: "brute_force", title: t("Brute force") },
+  { key: "bottleneck", title: t("The bottleneck") },
+  { key: "key_insight", title: t("Key insight") },
+  { key: "optimal", title: t("Optimal solution") },
+  { key: "invariant", title: t("Why it works") },
+  { key: "complexity", title: t("Complexity") },
+  { key: "edge_cases", title: t("Edge cases") },
 ];
 
 export function Lesson({ problem }: { problem: Problem }) {
   return (
     <article className="flex flex-col gap-6">
-      <nav aria-label="Lesson sections" className="flex flex-wrap gap-1.5">
+      <nav aria-label={t("Lesson sections")} className="flex flex-wrap gap-1.5">
         {SECTIONS.map((s) => (
           <a key={s.key} href={`#lesson-${s.key}`} onClick={(e) => { e.preventDefault(); document.getElementById(`lesson-${s.key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
             className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted hover:text-ink">{s.title}</a>
@@ -32,7 +33,7 @@ export function Lesson({ problem }: { problem: Problem }) {
       ))}
       {problem.faq && problem.faq.length > 0 && (
         <section>
-          <h3 className="mb-2 text-base font-semibold">FAQ</h3>
+          <h3 className="mb-2 text-base font-semibold">{t("FAQ")}</h3>
           <div className="flex flex-col gap-2">
             {problem.faq.map((f) => (
               <details key={f.q} className="rounded-lg border border-line bg-surface px-4 py-2">
@@ -45,7 +46,7 @@ export function Lesson({ problem }: { problem: Problem }) {
       )}
       {problem.follow_ups && problem.follow_ups.length > 0 && (
         <section>
-          <h3 className="mb-2 text-base font-semibold">Follow-ups interviewers ask</h3>
+          <h3 className="mb-2 text-base font-semibold">{t("Follow-ups interviewers ask")}</h3>
           <div className="flex flex-col gap-2">
             {problem.follow_ups.map((f) => (
               <details key={f.q} className="rounded-lg border border-line bg-surface px-4 py-2">

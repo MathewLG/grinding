@@ -1,3 +1,4 @@
+import { t, plural } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { extendedUnlock, patterns, problems, totals } from "../content";
 import { useAllProgress, useAttempts, type ProblemProgress } from "../lib/db";
@@ -56,11 +57,11 @@ export function Home({ track: initial }: { track?: "design" }) {
     <div className="min-h-full">
       <TopBar />
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Track">
-          {(["coding", "design"] as Track[]).map((t) => (
-            <button key={t} role="tab" aria-selected={track === t} onClick={() => setTrack(t)}
-              className={cx("rounded-lg px-4 py-2 text-sm font-medium", track === t ? "bg-raised text-ink" : "text-muted hover:text-ink")}>
-              {t === "coding" ? "Coding patterns" : "System design"}
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("Track")}>
+          {(["coding", "design"] as Track[]).map((tr) => (
+            <button key={tr} role="tab" aria-selected={track === tr} onClick={() => setTrack(tr)}
+              className={cx("rounded-lg px-4 py-2 text-sm font-medium", track === tr ? "bg-raised text-ink" : "text-muted hover:text-ink")}>
+              {tr === "coding" ? t("Coding patterns") : t("System design")}
             </button>
           ))}
         </div>
@@ -71,34 +72,34 @@ export function Home({ track: initial }: { track?: "design" }) {
             <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               <Stat label="NeetCode 150" value={stats.neet} total={totals.neet150} />
               <Stat label="Blind 75" value={stats.blind} total={totals.blind75} />
-              <Stat label="Mastered" value={stats.mastered} total={totals.neet150} hint="Solved unaided on a later day" />
-              <a href={href.stats()} className="contents"><Stat label="Readiness" value={stats.ready} total={100} unit="%" hint="Unaided solves, weighted by how well you still remember them. Details in Stats." /></a>
+              <Stat label={t("Mastered")} value={stats.mastered} total={totals.neet150} hint={t("Solved unaided on a later day")} />
+              <a href={href.stats()} className="contents"><Stat label={t("Readiness")} value={stats.ready} total={100} unit="%" hint={t("Unaided solves, weighted by how well you still remember them. Details in Stats.")} /></a>
             </section>
 
             <a href={href.today()} className="group flex items-center justify-between gap-4 rounded-xl border border-accent/40 bg-accent/5 p-4 hover:bg-accent/10">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-accent">Today · 30 minutes</div>
-                <div className="mt-1 text-lg font-semibold">{session.main ? problems[session.main.problemId].title : "Reviews and drills"}</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-accent">{t("Today · 30 minutes")}</div>
+                <div className="mt-1 text-lg font-semibold">{session.main ? problems[session.main.problemId].title : t("Reviews and drills")}</div>
                 <div className="text-sm text-muted">
-                  {session.warmup.length ? `${session.warmup.length} review${session.warmup.length > 1 ? "s" : ""} due, then ` : ""}
-                  {session.main ? session.main.why.toLowerCase() : "nothing new to start"}
+                  {session.warmup.length ? plural("{n} review due, then ", "{n} reviews due, then ", session.warmup.length) : ""}
+                  {session.main ? session.main.why.toLowerCase() : t("nothing new to start")}
                 </div>
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink group-hover:bg-sky-300">Start →</span>
+              <span className="shrink-0 whitespace-nowrap rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink group-hover:bg-sky-300">{t("Start →")}</span>
             </a>
 
             <div className="-mt-2 flex flex-wrap gap-4 text-sm">
-              <a href={href.codingMockPicker()} className="text-accent underline underline-offset-2">Practice a timed mock interview →</a>
-              <a href={href.mixed()} className="text-accent underline underline-offset-2">Mixed practice (patterns hidden) →</a>
-              <a href={href.stats()} className="text-accent underline underline-offset-2">Your stats →</a>
-              <a href={href.cheatsheet()} className="text-accent underline underline-offset-2">Cheat sheet →</a>
+              <a href={href.codingMockPicker()} className="text-accent underline underline-offset-2">{t("Practice a timed mock interview →")}</a>
+              <a href={href.mixed()} className="text-accent underline underline-offset-2">{t("Mixed practice (patterns hidden) →")}</a>
+              <a href={href.stats()} className="text-accent underline underline-offset-2">{t("Your stats →")}</a>
+              <a href={href.cheatsheet()} className="text-accent underline underline-offset-2">{t("Cheat sheet →")}</a>
             </div>
 
             <Heatmap progress={progress} attempts={attempts} />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">Patterns</h2>
-              <div className="flex overflow-hidden rounded-lg border border-line text-sm" role="group" aria-label="Problem list">
+              <h2 className="text-lg font-semibold">{t("Patterns")}</h2>
+              <div className="flex overflow-hidden rounded-lg border border-line text-sm" role="group" aria-label={t("Problem list")}>
                 {(["neet150", "blind75"] as Filter[]).map((f) => (
                   <button key={f} onClick={() => setF(f)} aria-pressed={filter === f} className={cx("px-3 py-1.5", filter === f ? "bg-raised text-ink" : "text-muted")}>
                     {f === "neet150" ? "NeetCode 150" : "Blind 75"}
@@ -108,10 +109,10 @@ export function Home({ track: initial }: { track?: "design" }) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 -mt-2 text-xs text-muted">
-              <span>Tap a pattern to open its problems.</span>
+              <span>{t("Tap a pattern to open its problems.")}</span>
               <span className="flex gap-3">
-                <button className="underline underline-offset-2 hover:text-ink" onClick={() => setOpen(new Set(patterns.map((p) => p.id)))}>Expand all</button>
-                <button className="underline underline-offset-2 hover:text-ink" onClick={() => setOpen(new Set())}>Collapse all</button>
+                <button className="underline underline-offset-2 hover:text-ink" onClick={() => setOpen(new Set(patterns.map((p) => p.id)))}>{t("Expand all")}</button>
+                <button className="underline underline-offset-2 hover:text-ink" onClick={() => setOpen(new Set())}>{t("Collapse all")}</button>
               </span>
             </div>
 
@@ -130,16 +131,16 @@ export function Home({ track: initial }: { track?: "design" }) {
                         <span aria-hidden="true" className={cx("inline-block w-3 text-xs text-faint transition-transform", isOpen && "rotate-90")}>▸</span>
                         <span className="font-mono text-xs text-faint">{String(i + 1).padStart(2, "0")}</span>
                         <span className="truncate font-semibold">{p.title}</span>
-                        {p.id === current && <span className="text-[10px] font-semibold uppercase tracking-wider text-accent">current</span>}
+                        {p.id === current && <span className="text-[10px] font-semibold uppercase tracking-wider text-accent">{t("current")}</span>}
                       </button>
-                      <span className="font-mono text-xs text-muted" aria-label={`${done} of ${list.length} solved`}>{done}/{list.length}</span>
+                      <span className="font-mono text-xs text-muted" aria-label={t("{done} of {total} solved", { done, total: list.length })}>{done}/{list.length}</span>
                     </div>
                     <div className="h-1 bg-line"><div className="h-1 bg-ok transition-all" style={{ width: `${(done / list.length) * 100}%` }} /></div>
                     {!isOpen && (
                       <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs">
-                        {next ? <a href={href.problem(next.id)} className="min-w-0 truncate text-muted hover:text-ink">Next: <span className="text-ink">{next.title}</span></a>
-                          : <span className="text-ok">All solved</span>}
-                        <a href={href.pattern(p.id)} className="shrink-0 text-accent hover:underline">Pattern guide →</a>
+                        {next ? <a href={href.problem(next.id)} className="min-w-0 truncate text-muted hover:text-ink">{t("Next:")} <span className="text-ink">{next.title}</span></a>
+                          : <span className="text-ok">{t("All solved")}</span>}
+                        <a href={href.pattern(p.id)} className="shrink-0 text-accent hover:underline">{t("Pattern guide →")}</a>
                       </div>
                     )}
                     {isOpen && (
@@ -147,7 +148,7 @@ export function Home({ track: initial }: { track?: "design" }) {
                         <ul className="flex flex-col py-1">
                           {list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}
                         </ul>
-                        <a href={href.pattern(p.id)} className="block border-t border-line px-4 py-2 text-xs text-accent hover:bg-raised/50">Pattern guide: the idea, signals and template →</a>
+                        <a href={href.pattern(p.id)} className="block border-t border-line px-4 py-2 text-xs text-accent hover:bg-raised/50">{t("Pattern guide: the idea, signals and template →")}</a>
                         {filter === "neet150" && p.extended && p.extended.length > 0 && <Extended list={p.extended} unlock={extendedUnlock(p, (id) => !!isDone(progress[id]))} progress={progress} />}
                       </div>
                     )}
@@ -155,7 +156,7 @@ export function Home({ track: initial }: { track?: "design" }) {
                 );
               })}
             </div>
-            <p className="text-center text-xs text-faint">{Object.keys(problems).length} problems: the core {totals.neet150}{totals.extended ? ` plus ${totals.extended} extended practice problems` : ""}.</p>
+            <p className="text-center text-xs text-faint">{totals.extended ? t("{n} problems: the core {core} plus {ext} extended practice problems.", { n: Object.keys(problems).length, core: totals.neet150, ext: totals.extended }) : t("{n} problems.", { n: Object.keys(problems).length })}</p>
           </>
         )}
       </main>
@@ -169,14 +170,14 @@ function Extended({ list, unlock, progress }: { list: SeedProblem[]; unlock: { o
   return (
     <details className="mt-auto border-t border-line">
       <summary className="flex cursor-pointer items-center justify-between gap-2 px-4 py-2 text-xs text-muted hover:bg-raised/50">
-        <span>Extended practice{unlock.open ? "" : ` · solve ${unlock.need} more to unlock`}</span>
+        <span>{unlock.open ? t("Extended practice") : t("Extended practice · solve {n} more to unlock", { n: unlock.need })}</span>
         <span className="font-mono">{done}/{list.length}</span>
       </summary>
       {unlock.open ? (
         <ul className="flex flex-col pb-1">{list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}</ul>
       ) : (
         <>
-          <p className="px-4 pb-1 text-xs text-muted">These open once you've solved most of the core problems above.</p>
+          <p className="px-4 pb-1 text-xs text-muted">{t("These open once you've solved most of the core problems above.")}</p>
           <ul className="flex flex-col pb-1">{list.map((s) => <ProblemRow key={s.id} s={s} locked />)}</ul>
         </>
       )}
@@ -191,7 +192,7 @@ function ProblemRow({ s, progress, locked }: { s: SeedProblem; progress?: Proble
       {locked ? <span className="flex w-2.5 justify-center text-faint"><LockIcon /></span> : <StatusDot status={progress?.status ?? "new"} />}
       <span className={cx("flex-1 truncate text-sm", !authored && "text-faint")}>{s.title}</span>
       {s.lists.includes("blind75") && <span className="text-[10px] font-semibold text-faint" title="Blind 75">B75</span>}
-      {s.id in problems ? <DifficultyBadge d={s.difficulty} /> : <span className="text-[11px] text-faint">planned</span>}
+      {s.id in problems ? <DifficultyBadge d={s.difficulty} /> : <span className="text-[11px] text-faint">{t("planned")}</span>}
     </>
   );
   return (

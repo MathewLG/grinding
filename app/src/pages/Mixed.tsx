@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { getPattern, problems } from "../content";
 import { recordReview, useAllProgress } from "../lib/db";
@@ -55,7 +56,7 @@ export function MixedPage() {
   const p = i < items.length ? problems[items[i]] : undefined;
   const opts = useMemo(() => (p ? shuffle(p.pattern_quiz!, seed + i) : []), [p, seed, i]);
 
-  if (!items.length) return <div><TopBar /><p className="p-6">No problems to mix yet.</p></div>;
+  if (!items.length) return <div><TopBar /><p className="p-6">{t("No problems to mix yet.")}</p></div>;
 
   const restart = () => { setSeed(seed + 1); setI(0); setStep("pattern"); setPicked(undefined); setText(""); setAnswers([]); };
 
@@ -65,21 +66,21 @@ export function MixedPage() {
       <div className="min-h-full">
         <TopBar />
         <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
-          <h1 className="text-xl font-semibold">Mixed practice: done</h1>
-          <p className="text-sm text-muted">You named {right} of {answers.length} patterns. Here's what each one was.</p>
+          <h1 className="text-xl font-semibold">{t("Mixed practice: done")}</h1>
+          <p className="text-sm text-muted">{t("You named {r} of {n} patterns. Here's what each one was.", { r: right, n: answers.length })}</p>
           <ul className="flex flex-col gap-2">
             {answers.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
                 <span className={a.patternOk ? "text-ok" : "text-bad"} aria-hidden="true">{a.patternOk ? "✓" : "✗"}</span>
                 <a className="font-medium underline-offset-2 hover:underline" href={href.problem(a.id)}>{problems[a.id].title}</a>
                 <span className="text-muted">· {getPattern(problems[a.id].pattern)?.title}</span>
-                <Chip>{["", "Again", "Hard", "Good", "Easy"][a.grade]}</Chip>
+                <Chip>{["", t("Again"), t("Hard"), t("Good"), t("Easy")][a.grade]}</Chip>
               </li>
             ))}
           </ul>
           <div className="flex gap-2">
-            <Button variant="primary" onClick={restart}>Another round</Button>
-            <a href={href.today()}><Button>Back to today</Button></a>
+            <Button variant="primary" onClick={restart}>{t("Another round")}</Button>
+            <a href={href.today()}><Button>{t("Back to today")}</Button></a>
           </div>
         </main>
       </div>
@@ -104,13 +105,13 @@ export function MixedPage() {
       <TopBar />
       <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
         <div className="flex items-center gap-2">
-          <Chip tone="accent">Mixed practice</Chip>
-          <h1 className="text-lg font-semibold">Problem {i + 1} of {items.length}</h1>
+          <Chip tone="accent">{t("Mixed practice")}</Chip>
+          <h1 className="text-lg font-semibold">{t("Problem {n} of {m}", { n: i + 1, m: items.length })}</h1>
         </div>
-        <p className="text-sm text-muted">Patterns are mixed and hidden, like in a real interview. Name the pattern, then sketch your approach.</p>
+        <p className="text-sm text-muted">{t("Patterns are mixed and hidden, like in a real interview. Name the pattern, then sketch your approach.")}</p>
         <section className="rounded-xl border border-line bg-surface p-4"><Markdown text={p.statement} /></section>
 
-        <h2 className="text-sm font-semibold">1. Which pattern fits?</h2>
+        <h2 className="text-sm font-semibold">{t("1. Which pattern fits?")}</h2>
         <div className="flex flex-col gap-2">
           {opts.map((o, k) => {
             const reveal = picked !== undefined;
@@ -129,14 +130,14 @@ export function MixedPage() {
 
         {picked !== undefined && (
           <>
-            <label htmlFor="mixed-approach" className="text-sm font-semibold">2. How would you solve it? Data structure, idea, complexity.</label>
-            <textarea id="mixed-approach" value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="I'd keep a…"
+            <label htmlFor="mixed-approach" className="text-sm font-semibold">{t("2. How would you solve it? Data structure, idea, complexity.")}</label>
+            <textarea id="mixed-approach" value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={t("I'd keep a…")}
               className="w-full rounded-md border border-line bg-canvas p-2 text-sm" />
             {step !== "check" ? (
-              <Button variant="primary" className="self-start" onClick={() => { setTicked(p.key_points.map(() => false)); setStep("check"); }}>Compare with the key points</Button>
+              <Button variant="primary" className="self-start" onClick={() => { setTicked(p.key_points.map(() => false)); setStep("check"); }}>{t("Compare with the key points")}</Button>
             ) : (
               <>
-                <p className="text-sm text-muted">Tick each point your answer covered.</p>
+                <p className="text-sm text-muted">{t("Tick each point your answer covered.")}</p>
                 <ul className="flex flex-col gap-1.5">
                   {p.key_points.map((k, j) => (
                     <li key={j}>
@@ -149,8 +150,8 @@ export function MixedPage() {
                   ))}
                 </ul>
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3 text-sm">
-                  <span>{n} of {ticked.length} key points{opts[picked]?.correct ? "" : ", wrong pattern"}. Grade: <b>{["", "Again", "Hard", "Good", "Easy"][grade]}</b>.</span>
-                  <Button variant="primary" onClick={save}>{i + 1 < items.length ? "Save and next →" : "Save and finish"}</Button>
+                  <span>{t("{n} of {m} key points", { n, m: ticked.length })}{opts[picked]?.correct ? "" : t(", wrong pattern")}. {t("Grade:")} <b>{["", t("Again"), t("Hard"), t("Good"), t("Easy")][grade]}</b>.</span>
+                  <Button variant="primary" onClick={save}>{i + 1 < items.length ? t("Save and next →") : t("Save and finish")}</Button>
                 </div>
               </>
             )}

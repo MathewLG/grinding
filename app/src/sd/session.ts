@@ -1,5 +1,6 @@
 // System design in the daily session (SPEC §12.6). Concepts and case studies share the FSRS queue with problems:
 // their progress rows use ids "sd:concept:<id>" and "sd:case:<id>", so scheduling, export and sync come for free.
+import { t } from "../lib/i18n";
 import type { ProblemProgress } from "../lib/db";
 import { isDue, dueAt } from "../lib/srs";
 import type { SdContent } from "./types";
@@ -7,8 +8,8 @@ import type { SdContent } from "./types";
 export type SdKind = "concept" | "case";
 export type SdFormat = "decision" | "flashcard" | "estimate" | "order-flow" | "what-if" | "match" | "bottleneck";
 export const SD_FORMAT_LABEL: Record<SdFormat | "study", string> = {
-  decision: "Decision quiz", flashcard: "Flashcard", estimate: "Estimation drill", "order-flow": "Order the flow",
-  "what-if": "What happens if…", match: "Match the concept", bottleneck: "Spot the bottleneck", study: "Studied",
+  decision: t("Decision quiz"), flashcard: t("Flashcard"), estimate: t("Estimation drill"), "order-flow": t("Order the flow"),
+  "what-if": t("What happens if…"), match: t("Match the concept"), bottleneck: t("Spot the bottleneck"), study: t("Studied"),
 };
 export const sdId = (kind: SdKind, id: string) => `sd:${kind}:${id}`;
 export function parseSdId(key: string): { kind: SdKind; id: string } | null {
@@ -57,8 +58,8 @@ export function buildSdSession(sd: SdContent, progress: Record<string, ProblemPr
   });
   const fresh = keyed.find((x) => !progress[x.key]?.card);
   const main: SdMain | undefined = fresh
-    ? { kind: fresh.kind, id: fresh.id, why: fresh.kind === "concept" ? "Next concept: read it, try the simulation, pass the check" : "Next case study: work through it, then grade yourself with the rubric" }
-    : due[0] ? { kind: due[0].kind, id: due[0].id, why: "Everything is studied; revisit the one due soonest" } : undefined;
+    ? { kind: fresh.kind, id: fresh.id, why: fresh.kind === "concept" ? t("Next concept: read it, try the simulation, pass the check") : t("Next case study: work through it, then grade yourself with the rubric") }
+    : due[0] ? { kind: due[0].kind, id: due[0].id, why: t("Everything is studied; revisit the one due soonest") } : undefined;
   return { warmup, main };
 }
 

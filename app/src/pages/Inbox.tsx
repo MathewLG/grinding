@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { problems } from "../content";
 import { updateQuestion, useQuestions, type Question } from "../lib/db";
 import { href } from "../lib/router";
@@ -36,26 +37,25 @@ export function Inbox() {
       <TopBar />
       <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">Questions inbox</h1>
-          <Button variant="primary" disabled={!open.length} onClick={() => download("grinding-questions.md", questionsMarkdown(qs))}>Export open questions (.md)</Button>
+          <h1 className="text-xl font-semibold">{t("Questions inbox")}</h1>
+          <Button variant="primary" disabled={!open.length} onClick={() => download("grinding-questions.md", questionsMarkdown(qs))}>{t("Export open questions (.md)")}</Button>
         </div>
         <p className="text-sm text-muted">
-          Things you didn't get, saved from problem pages. Export them and bring the file to a Claude Code session: the
-          answers are written into each problem's FAQ and deployed.
+          {t("Things you didn't get, saved from problem pages. Export them and bring the file to a Claude Code session: the answers are written into each problem's FAQ and deployed.")}
         </p>
-        {qs.length === 0 && <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">No questions yet. Use "I still don't get…" on any problem.</p>}
+        {qs.length === 0 && <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">{t("No questions yet. Use \"I still don't get…\" on any problem.")}</p>}
         <ul className="flex flex-col gap-2">
           {qs.map((q) => (
             <li key={q.id} className={cx("flex flex-col gap-2 rounded-lg border border-line bg-surface p-3", q.resolved && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <a className="font-semibold text-ink underline" href={href.problem(q.problemId)}>{problems[q.problemId]?.title ?? q.problemId}</a>
                 <span>{new Date(q.createdAt).toLocaleDateString()}</span>
-                {q.resolved && <Chip tone="ok">answered</Chip>}
+                {q.resolved && <Chip tone="ok">{t("answered")}</Chip>}
               </div>
               <p className="whitespace-pre-wrap text-sm">{q.text}</p>
               <div className="flex gap-2">
-                <Button variant="ghost" onClick={() => updateQuestion(q.id, { resolved: !q.resolved })}>{q.resolved ? "Reopen" : "Mark answered"}</Button>
-                <Button variant="ghost" onClick={() => updateQuestion(q.id, { deleted: true })}>Delete</Button>
+                <Button variant="ghost" onClick={() => updateQuestion(q.id, { resolved: !q.resolved })}>{q.resolved ? t("Reopen") : t("Mark answered")}</Button>
+                <Button variant="ghost" onClick={() => updateQuestion(q.id, { deleted: true })}>{t("Delete")}</Button>
               </div>
             </li>
           ))}

@@ -1,4 +1,5 @@
 // Cheat sheet and solutions export (SPEC §16): your takeaways and your own code, out of the app.
+import { t } from "./i18n";
 import { patterns, problems } from "../content";
 import type { ProblemProgress, SavedCode } from "./db";
 
@@ -7,20 +8,20 @@ const solved = (p?: ProblemProgress) => !!p && (p.status === "solved" || p.statu
 /** Markdown cheat sheet: per pattern, the idea, signals, template and pitfalls, then the key points of every problem
  * you've solved or learned in it. `all` includes unsolved problems too. */
 export function cheatSheet(progress: Record<string, ProblemProgress>, all = false): string {
-  const out: string[] = ["# Grinding cheat sheet", "", `_Generated ${new Date().toISOString().slice(0, 10)}._`, ""];
+  const out: string[] = ["# " + t("Grinding cheat sheet"), "", `_${t("Generated {d}.", { d: new Date().toISOString().slice(0, 10) })}_`, ""];
   for (const pat of patterns) {
     const ids = [...pat.problems, ...(pat.extended ?? [])].map((s) => s.id).filter((id) => id in problems && (all || solved(progress[id])));
     if (!ids.length && !all) continue;
     out.push(`## ${pat.title}`, "");
     if (pat.idea) out.push(pat.idea.trim(), "");
-    if (pat.signals?.length) out.push("**Reach for it when:**", ...pat.signals.map((s) => `- ${s}`), "");
+    if (pat.signals?.length) out.push(`**${t("Reach for it when:")}**`, ...pat.signals.map((s) => `- ${s}`), "");
     if (pat.template) out.push("```python", pat.template.trimEnd(), "```", "");
-    if (pat.complexity) out.push(`**Complexity:** ${pat.complexity.trim()}`, "");
-    if (pat.pitfalls?.length) out.push("**Pitfalls:**", ...pat.pitfalls.map((s) => `- ${s}`), "");
+    if (pat.complexity) out.push(`**${t("Complexity:")}** ${pat.complexity.trim()}`, "");
+    if (pat.pitfalls?.length) out.push(`**${t("Pitfalls:")}**`, ...pat.pitfalls.map((s) => `- ${s}`), "");
     for (const id of ids) {
       const p = problems[id];
       const c = p.complexity?.solution;
-      out.push(`### ${p.title}${c ? ` · ${c.time} time, ${c.space} space` : ""}`, "", `_Spot it:_ ${p.recognition.trim()}`, "", ...p.key_points.map((k) => `- ${k.trim()}`), "");
+      out.push(`### ${p.title}${c ? ` · ${t("{a} time, {b} space", { a: c.time, b: c.space })}` : ""}`, "", `_${t("Spot it:")}_ ${p.recognition.trim()}`, "", ...p.key_points.map((k) => `- ${k.trim()}`), "");
     }
   }
   return out.join("\n");

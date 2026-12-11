@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { patterns, problems } from "../content";
 import { href } from "../lib/router";
@@ -10,17 +11,17 @@ import type { Difficulty } from "../types";
 export interface Entry { kind: "Problem" | "Pattern" | "Concept" | "Case study" | "Page"; title: string; hint?: string; keywords?: string; href: string; difficulty?: Difficulty }
 
 const PAGES: Entry[] = [
-  { kind: "Page", title: "Today's session", keywords: "daily 30 minutes start", href: href.today() },
-  { kind: "Page", title: "Home: coding patterns", keywords: "curriculum list", href: href.home() },
-  { kind: "Page", title: "Home: system design", keywords: "sd design track", href: href.design() },
-  { kind: "Page", title: "Pattern ID drill", keywords: "recognition quiz", href: href.drill() },
-  { kind: "Page", title: "Mixed practice", keywords: "interleaved hidden pattern", href: href.mixed() },
-  { kind: "Page", title: "Coding mock interview", keywords: "timed interview", href: href.codingMockPicker() },
-  { kind: "Page", title: "System design practice", keywords: "sd drills", href: href.sdPractice() },
-  { kind: "Page", title: "Cheat sheet & exports", keywords: "print pdf markdown solutions zip git", href: href.cheatsheet() },
-  { kind: "Page", title: "Stats", keywords: "streak accuracy mistakes journal", href: href.stats() },
-  { kind: "Page", title: "Questions inbox", keywords: "inbox questions export", href: href.inbox() },
-  { kind: "Page", title: "Settings", keywords: "backup sync export import", href: href.settings() },
+  { kind: "Page", title: t("Today's session"), keywords: "today's session daily 30 minutes start", href: href.today() },
+  { kind: "Page", title: t("Home: coding patterns"), keywords: "home: coding patterns curriculum list", href: href.home() },
+  { kind: "Page", title: t("Home: system design"), keywords: "home: system design sd design track", href: href.design() },
+  { kind: "Page", title: t("Pattern ID drill"), keywords: "pattern id drill recognition quiz", href: href.drill() },
+  { kind: "Page", title: t("Mixed practice"), keywords: "mixed practice interleaved hidden pattern", href: href.mixed() },
+  { kind: "Page", title: t("Coding mock interview"), keywords: "coding mock interview timed interview", href: href.codingMockPicker() },
+  { kind: "Page", title: t("System design practice"), keywords: "system design practice sd drills", href: href.sdPractice() },
+  { kind: "Page", title: t("Cheat sheet & exports"), keywords: "cheat sheet & exports print pdf markdown solutions zip git", href: href.cheatsheet() },
+  { kind: "Page", title: t("Stats"), keywords: "stats streak accuracy mistakes journal", href: href.stats() },
+  { kind: "Page", title: t("Questions inbox"), keywords: "questions inbox inbox questions export", href: href.inbox() },
+  { kind: "Page", title: t("Settings"), keywords: "settings backup sync export import", href: href.settings() },
 ];
 
 const patternTitle = (id: string) => patterns.find((p) => p.id === id)?.title ?? id;
@@ -28,7 +29,7 @@ const patternTitle = (id: string) => patterns.find((p) => p.id === id)?.title ??
 export function codingEntries(): Entry[] {
   return [
     ...PAGES,
-    ...patterns.map((p): Entry => ({ kind: "Pattern", title: p.title, hint: `${p.problems.length} problems`, href: href.pattern(p.id) })),
+    ...patterns.map((p): Entry => ({ kind: "Pattern", title: p.title, hint: t("{n} problems", { n: p.problems.length }), href: href.pattern(p.id) })),
     ...Object.values(problems).map((p): Entry => ({
       kind: "Problem", title: p.title, hint: patternTitle(p.pattern.split("/")[0]), difficulty: p.difficulty,
       keywords: `${p.id} ${p.lists.join(" ")} ${p.lists.includes("blind75") ? "b75" : ""}`, href: href.problem(p.id),
@@ -38,8 +39,8 @@ export function codingEntries(): Entry[] {
 
 export function sdEntries(sd: SdContent): Entry[] {
   return [
-    ...sd.concept_order.map((id): Entry => ({ kind: "Concept", title: sd.concepts[id].title, hint: "System design concept", keywords: sd.concepts[id].area, href: href.concept(id) })),
-    ...sd.case_order.map((id): Entry => ({ kind: "Case study", title: sd.cases[id].title, hint: `${sd.cases[id].level} case study`, href: href.caseStudy(id) })),
+    ...sd.concept_order.map((id): Entry => ({ kind: "Concept", title: sd.concepts[id].title, hint: t("System design concept"), keywords: sd.concepts[id].area, href: href.concept(id) })),
+    ...sd.case_order.map((id): Entry => ({ kind: "Case study", title: sd.cases[id].title, hint: t(`${sd.cases[id].level} case study`), href: href.caseStudy(id) })),
   ];
 }
 
@@ -106,9 +107,9 @@ export function CommandPalette() {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl">
-        <input ref={input} value={query} placeholder="Search problems, patterns, concepts, pages…"
-          role="combobox" aria-expanded="true" aria-controls="palette-results" aria-label="Search"
+      <div role="dialog" aria-modal="true" aria-label={t("Search")} className="w-full max-w-xl overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl">
+        <input ref={input} value={query} placeholder={t("Search problems, patterns, concepts, pages…")}
+          role="combobox" aria-expanded="true" aria-controls="palette-results" aria-label={t("Search")}
           aria-activedescendant={results[active] ? `palette-${active}` : undefined}
           onChange={(e) => { setQuery(e.target.value); setActive(0); }}
           onKeyDown={(e) => {
@@ -118,21 +119,21 @@ export function CommandPalette() {
             else if (e.key === "Enter" && results[active]) { e.preventDefault(); go(results[active]); }
           }}
           className="w-full border-b border-line bg-transparent px-4 py-3 text-base outline-none placeholder:text-faint" />
-        <ul id="palette-results" role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto py-1">
+        <ul id="palette-results" role="listbox" aria-label={t("Results")} className="max-h-[50vh] overflow-y-auto py-1">
           {results.map((e, i) => (
             <li key={e.href} id={`palette-${i}`} role="option" aria-selected={i === active}
               onMouseMove={() => setActive(i)} onClick={() => go(e)}
               className={cx("flex cursor-pointer items-center gap-3 px-4 py-2", i === active && "bg-raised")}>
-              <span className="w-20 shrink-0 text-[11px] uppercase tracking-wider text-faint">{e.kind}</span>
+              <span className="w-20 shrink-0 text-[11px] uppercase tracking-wider text-faint">{t(e.kind)}</span>
               <span className="min-w-0 flex-1 truncate text-sm">{e.title}</span>
               {e.hint && <span className="hidden truncate text-xs text-muted sm:inline">{e.hint}</span>}
               {e.difficulty && <DifficultyBadge d={e.difficulty} />}
             </li>
           ))}
-          {!results.length && <li className="px-4 py-3 text-sm text-muted">Nothing matches “{query}”.</li>}
+          {!results.length && <li className="px-4 py-3 text-sm text-muted">{t("Nothing matches “{q}”.", { q: query })}</li>}
         </ul>
         <div className="flex gap-4 border-t border-line px-4 py-2 text-[11px] text-faint">
-          <span>↑↓ to move</span><span>Enter to open</span><span>Esc to close</span>
+          <span>{t("↑↓ to move")}</span><span>{t("Enter to open")}</span><span>{t("Esc to close")}</span>
         </div>
       </div>
     </div>

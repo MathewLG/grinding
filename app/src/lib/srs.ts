@@ -1,5 +1,6 @@
 // Spaced repetition (SPEC §9.1): FSRS per problem via ts-fsrs, scheduled in whole days (no same-day learning
 // steps: a coding problem isn't re-solved ten minutes later). Cards are stored as plain numbers so they sync.
+import { t } from "./i18n";
 import { createEmptyCard, fsrs, type Card, type Grade as FsrsGrade } from "ts-fsrs";
 import type { ProblemProgress } from "./db";
 
@@ -18,10 +19,10 @@ export interface SrsCard {
 /** 1 Again · 2 Hard · 3 Good · 4 Easy */
 export type Grade = 1 | 2 | 3 | 4;
 export const GRADES: { grade: Grade; label: string; hint: string }[] = [
-  { grade: 1, label: "Again", hint: "I couldn't do it without the solution" },
-  { grade: 2, label: "Hard", hint: "I got there with help or a struggle" },
-  { grade: 3, label: "Good", hint: "I solved it with some thinking" },
-  { grade: 4, label: "Easy", hint: "It was immediate" },
+  { grade: 1, label: t("Again"), hint: t("I couldn't do it without the solution") },
+  { grade: 2, label: t("Hard"), hint: t("I got there with help or a struggle") },
+  { grade: 3, label: t("Good"), hint: t("I solved it with some thinking") },
+  { grade: 4, label: t("Easy"), hint: t("It was immediate") },
 ];
 
 const scheduler = fsrs({ enable_short_term: false, enable_fuzz: true });
@@ -86,10 +87,10 @@ export function daysUntil(t: number, now = Date.now()): number {
   return Math.round((b.getTime() - a.getTime()) / DAY);
 }
 
-export function describeDue(t: number, now = Date.now()): string {
-  const d = daysUntil(t, now);
-  if (d <= 0) return "today";
-  if (d === 1) return "tomorrow";
-  if (d < 30) return `in ${d} days`;
-  return `in about ${Math.round(d / 30)} month${d >= 45 ? "s" : ""}`;
+export function describeDue(at: number, now = Date.now()): string {
+  const d = daysUntil(at, now);
+  if (d <= 0) return t("today");
+  if (d === 1) return t("tomorrow");
+  if (d < 30) return t("in {n} days", { n: d });
+  return d >= 45 ? t("in about {n} months", { n: Math.round(d / 30) }) : t("in about a month");
 }

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import type { OwnTrace, Problem, RunResult, SmallFailure, TestResult } from "../types";
 import { matchMistakes } from "../lib/mistakes";
@@ -9,11 +10,11 @@ import { GrowthChart } from "./GrowthChart";
 import { fmt } from "./viz/structures";
 
 const STATUS: Record<RunResult["status"], { label: string; tone: string }> = {
-  accepted: { label: "Accepted", tone: "text-ok" },
-  wrong_answer: { label: "Wrong answer", tone: "text-bad" },
-  runtime_error: { label: "Runtime error", tone: "text-bad" },
-  compile_error: { label: "Syntax error", tone: "text-bad" },
-  tle: { label: "Time limit exceeded", tone: "text-warn" },
+  accepted: { label: t("Accepted"), tone: "text-ok" },
+  wrong_answer: { label: t("Wrong answer"), tone: "text-bad" },
+  runtime_error: { label: t("Runtime error"), tone: "text-bad" },
+  compile_error: { label: t("Syntax error"), tone: "text-bad" },
+  tle: { label: t("Time limit exceeded"), tone: "text-warn" },
 };
 
 export function Results({ problem, result, running, loadingPython, progress, onJumpToLine, small, onUseInput, children }: {
@@ -33,7 +34,7 @@ export function Results({ problem, result, running, loadingPython, progress, onJ
     return (
       <div className="flex items-center gap-2 p-4 text-sm text-muted" role="status">
         <Spinner />
-        {loadingPython ? "Starting Python in your browser (first run only, a few seconds)…" : `Running tests${progress ? ` · ${progress}` : "…"}`}
+        {loadingPython ? t("Starting Python in your browser (first run only, a few seconds)…") : progress ? t("Running tests · {p}", { p: progress }) : t("Running tests…")}
       </div>
     );
   }
@@ -41,7 +42,7 @@ export function Results({ problem, result, running, loadingPython, progress, onJ
     return (
       <div className="flex flex-col gap-3 p-4 text-sm text-muted">
         {children}
-        <p><b className="text-ink">Run</b> checks the visible examples (and your custom input). <b className="text-ink">Submit</b> runs every test, including hidden edge cases and a performance test.</p>
+        <p><b className="text-ink">{t("Run")}</b> {t("checks the visible examples (and your custom input).")} <b className="text-ink">{t("Submit")}</b> {t("runs every test, including hidden edge cases and a performance test.")}</p>
       </div>
     );
   }
@@ -53,28 +54,28 @@ export function Results({ problem, result, running, loadingPython, progress, onJ
     <div className="flex flex-col gap-3 p-4" aria-live="polite">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className={cx("text-lg font-semibold", st.tone)}>{st.label}</h2>
-        {result.total !== undefined && <span className="text-sm text-muted">{result.passed}/{result.total} tests passed{result.mode === "run" ? " (visible tests)" : ""}</span>}
+        {result.total !== undefined && <span className="text-sm text-muted">{t("{p}/{n} tests passed", { p: result.passed ?? 0, n: result.total })}{result.mode === "run" ? t(" (visible tests)") : ""}</span>}
       </div>
 
       {result.status === "compile_error" && result.error && <ErrorBox error={result.error} onJumpToLine={onJumpToLine} />}
 
       {result.status === "tle" && result.tests.length === 0 && (
         <div className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm">
-          Your code didn't finish{result.timedOutTest ? <> on test <b>{result.timedOutTest}</b></> : null}, so it was stopped.
-          The most likely cause is an <b>infinite loop</b>: check that every loop moves towards its exit condition (a pointer that
-          never advances, or a <code>while</code> whose condition never becomes false).
+          {t("Your code didn't finish")}{result.timedOutTest ? <> {t("on test")} <b>{result.timedOutTest}</b></> : null}{t(", so it was stopped.")}{" "}
+          {t("The most likely cause is an")} <b>{t("infinite loop")}</b>{t(": check that every loop moves towards its exit condition (a pointer that never advances, or a")}{" "}
+          <code>while</code> {t("whose condition never becomes false).")}
         </div>
       )}
 
       {mistakes.map(({ mistake }) => (
         <div key={mistake.id} className="rounded-lg border border-warn/40 bg-warn/5 p-3 text-sm">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-warn">Likely cause</div>
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-warn">{t("Likely cause")}</div>
           <p><InlineMarkdown text={mistake.message} /></p>
-          {mistake.fix_hint && <p className="mt-1.5 text-muted"><span className="text-ink">Try:</span> <InlineMarkdown text={mistake.fix_hint} /></p>}
+          {mistake.fix_hint && <p className="mt-1.5 text-muted"><span className="text-ink">{t("Try:")}</span> <InlineMarkdown text={mistake.fix_hint} /></p>}
         </div>
       ))}
 
-      {small === "searching" && <div className="flex items-center gap-2 text-xs text-muted"><Spinner className="h-3 w-3" /> Looking for a smaller input that also fails…</div>}
+      {small === "searching" && <div className="flex items-center gap-2 text-xs text-muted"><Spinner className="h-3 w-3" /> {t("Looking for a smaller input that also fails…")}</div>}
       {small && small !== "searching" && <SmallestFailure problem={problem} f={small} onUse={onUseInput} onJumpToLine={onJumpToLine} />}
 
       {children}
@@ -95,22 +96,22 @@ function SmallestFailure({ problem, f, onUse, onJumpToLine }: { problem: Problem
   };
   return (
     <div className="rounded-lg border border-accent/40 bg-accent/5 p-3 text-sm">
-      <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">Smallest failing input found</div>
-      <p className="mb-2 text-muted">Small cases are much easier to trace by hand. Walk through your code on this one.</p>
+      <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">{t("Smallest failing input found")}</div>
+      <p className="mb-2 text-muted">{t("Small cases are much easier to trace by hand. Walk through your code on this one.")}</p>
       <div className="flex flex-col gap-2">
         {Object.entries(f.input).map(([k, v]) => <Field key={k} label={k}><Value v={v} /></Field>)}
-        <Field label="Expected"><Value v={f.expected} tone="ok" /></Field>
-        {f.error ? <ErrorBox error={f.error} onJumpToLine={onJumpToLine} /> : <Field label="Your output"><Value v={f.actual} tone="bad" /></Field>}
+        <Field label={t("Expected")}><Value v={f.expected} tone="ok" /></Field>
+        {f.error ? <ErrorBox error={f.error} onJumpToLine={onJumpToLine} /> : <Field label={t("Your output")}><Value v={f.actual} tone="bad" /></Field>}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        {traceable && own === null && <Button variant="secondary" onClick={visualize}>Visualize your run</Button>}
-        {onUse && <button className="text-xs text-accent underline underline-offset-2" onClick={() => onUse(f.input)}>Add as custom input</button>}
+        {traceable && own === null && <Button variant="secondary" onClick={visualize}>{t("Visualize your run")}</Button>}
+        {onUse && <button className="text-xs text-accent underline underline-offset-2" onClick={() => onUse(f.input)}>{t("Add as custom input")}</button>}
       </div>
-      {own === "loading" && <p className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner className="h-3 w-3" /> Tracing your code…</p>}
+      {own === "loading" && <p className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner className="h-3 w-3" /> {t("Tracing your code…")}</p>}
       {own && own !== "loading" && "error" in own && <p className="mt-2 text-xs text-muted">{own.error}</p>}
       {own && own !== "loading" && "frames" in own && (
-        <section className="mt-3 border-t border-line pt-3" aria-label="Your run, step by step">
-          <p className="mb-2 text-xs text-muted">Your code on this input, line by line. The drawing is automatic, so the narration only says what changed.</p>
+        <section className="mt-3 border-t border-line pt-3" aria-label={t("Your run, step by step")}>
+          <p className="mb-2 text-xs text-muted">{t("Your code on this input, line by line. The drawing is automatic, so the narration only says what changed.")}</p>
           <Player problem={problem} own={own} active={false} />
         </section>
       )}
@@ -124,7 +125,7 @@ function ErrorBox({ error, onJumpToLine }: { error: NonNullable<TestResult["erro
       <div className="font-mono text-xs text-bad">
         {error.type}: {error.message}
         {error.line && (
-          <button className="ml-2 underline underline-offset-2" onClick={() => onJumpToLine?.(error.line!)}>line {error.line}</button>
+          <button className="ml-2 underline underline-offset-2" onClick={() => onJumpToLine?.(error.line!)}>{t("line {n}", { n: error.line })}</button>
         )}
       </div>
       <p className="mt-1.5"><InlineMarkdown text={error.explain} /></p>
@@ -137,50 +138,50 @@ function Value({ v, tone }: { v: unknown; tone?: "ok" | "bad" }) {
   return <code className={cx("block whitespace-pre-wrap break-all rounded-md border border-line bg-canvas px-2 py-1 font-mono text-[13px]", tone === "bad" && "border-bad/50 text-bad", tone === "ok" && "text-ok")}>{text}</code>;
 }
 
-function TestRow({ t, defaultOpen, onJumpToLine }: { t: TestResult; defaultOpen: boolean; onJumpToLine?: (l: number) => void }) {
+function TestRow({ t: tr, defaultOpen, onJumpToLine }: { t: TestResult; defaultOpen: boolean; onJumpToLine?: (l: number) => void }) {
   const [open, setOpen] = useState(defaultOpen);
-  const perf = t.tags.includes("perf");
+  const perf = tr.tags.includes("perf");
   return (
-    <div className={cx("rounded-lg border", t.passed ? "border-line" : "border-bad/40")}>
+    <div className={cx("rounded-lg border", tr.passed ? "border-line" : "border-bad/40")}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm">
-        <span className={cx("font-bold", t.passed ? "text-ok" : t.tle ? "text-warn" : "text-bad")} aria-hidden="true">{t.passed ? "✓" : t.tle ? "⏱" : "✗"}</span>
-        <span className="sr-only">{t.passed ? "passed" : "failed"}</span>
-        <span className="font-medium">{t.id.startsWith("custom") ? `Custom ${t.id.split("-")[1]}` : perf ? "Performance test" : `Test ${t.id.slice(1)}`}</span>
-        {!t.visible && !perf && <Chip>hidden</Chip>}
-        <span className="flex flex-wrap gap-1">{t.tags.filter((x) => x !== "custom").map((tag) => <Chip key={tag} tone={t.passed ? "default" : "bad"}>{tag}</Chip>)}</span>
-        {t.ms !== undefined && <span className="ml-auto shrink-0 font-mono text-xs text-faint">{t.ms} ms</span>}
+        <span className={cx("font-bold", tr.passed ? "text-ok" : tr.tle ? "text-warn" : "text-bad")} aria-hidden="true">{tr.passed ? "✓" : tr.tle ? "⏱" : "✗"}</span>
+        <span className="sr-only">{tr.passed ? t("passed") : t("failed")}</span>
+        <span className="font-medium">{tr.id.startsWith("custom") ? t("Custom {n}", { n: tr.id.split("-")[1] }) : perf ? t("Performance test") : t("Test {n}", { n: tr.id.slice(1) })}</span>
+        {!tr.visible && !perf && <Chip>{t("hidden")}</Chip>}
+        <span className="flex flex-wrap gap-1">{tr.tags.filter((x) => x !== "custom").map((tag) => <Chip key={tag} tone={tr.passed ? "default" : "bad"}>{tag}</Chip>)}</span>
+        {tr.ms !== undefined && <span className="ml-auto shrink-0 font-mono text-xs text-faint">{tr.ms} ms</span>}
         <span className="text-faint" aria-hidden="true">{open ? "▾" : "▸"}</span>
       </button>
       {open && (
         <div className="flex flex-col gap-2 border-t border-line px-3 py-3 text-sm">
-          {typeof t.input === "string" ? (
-            <Field label="Input"><Value v={t.input} /></Field>
+          {typeof tr.input === "string" ? (
+            <Field label={t("Input")}><Value v={tr.input} /></Field>
           ) : (
-            Object.entries(t.input ?? {}).map(([k, v]) => <Field key={k} label={k}><Value v={v} /></Field>)
+            Object.entries(tr.input ?? {}).map(([k, v]) => <Field key={k} label={k}><Value v={v} /></Field>)
           )}
-          {t.error ? (
-            <ErrorBox error={t.error} onJumpToLine={onJumpToLine} />
+          {tr.error ? (
+            <ErrorBox error={tr.error} onJumpToLine={onJumpToLine} />
           ) : (
             <>
-              {t.expected !== null && t.expected !== undefined && <Field label="Expected"><Value v={t.expected} tone="ok" /></Field>}
-              {t.actual !== undefined && <Field label="Your output"><Value v={t.actual} tone={t.passed ? undefined : "bad"} /></Field>}
+              {tr.expected !== null && tr.expected !== undefined && <Field label={t("Expected")}><Value v={tr.expected} tone="ok" /></Field>}
+              {tr.actual !== undefined && <Field label={t("Your output")}><Value v={tr.actual} tone={tr.passed ? undefined : "bad"} /></Field>}
             </>
           )}
-          {t.tle && t.too_many_reads && (
+          {tr.tle && tr.too_many_reads && (
             <p className="rounded-md border border-warn/40 bg-warn/10 p-2">
-              Correct, but it reads too much of the input: <b>{t.reads?.toLocaleString()}</b> element reads against a limit of{" "}
-              <b>{t.read_limit?.toLocaleString()}</b>{t.read_target ? <> ({t.read_target})</> : null}.
-              A linear scan touches every element; this problem expects you to <b>discard half of the remaining range</b> with each look.
+              {t("Correct, but it reads too much of the input:")} <b>{tr.reads?.toLocaleString()}</b> {t("element reads against a limit of")}{" "}
+              <b>{tr.read_limit?.toLocaleString()}</b>{tr.read_target ? <> ({tr.read_target})</> : null}.{" "}
+              {t("A linear scan touches every element; this problem expects you to")} <b>{t("discard half of the remaining range")}</b> {t("with each look.")}
             </p>
           )}
-          {t.tle && !t.too_many_reads && (
+          {tr.tle && !tr.too_many_reads && (
             <p className="rounded-md border border-warn/40 bg-warn/10 p-2">
-              Correct, but too slow: <b>{t.ms} ms</b> against a budget of <b>{t.budget_ms} ms</b> (the reference took {t.ref_ms} ms on this device).
-              The logic is probably right, but the <b>time complexity</b> is too high. Look for a nested loop or a repeated scan you could replace with a lookup.
+              {t("Correct, but too slow:")} <b>{tr.ms} ms</b> {t("against a budget of")} <b>{tr.budget_ms} ms</b> {t("(the reference took {n} ms on this device).", { n: tr.ref_ms ?? 0 })}{" "}
+              {t("The logic is probably right, but the")} <b>{t("time complexity")}</b> {t("is too high. Look for a nested loop or a repeated scan you could replace with a lookup.")}
             </p>
           )}
-          {t.tle && !t.too_many_reads && t.growth && <GrowthChart g={t.growth} />}
-          {t.stdout && <Field label="stdout"><pre className="max-h-40 overflow-auto rounded-md border border-line bg-canvas px-2 py-1 font-mono text-xs">{t.stdout}</pre></Field>}
+          {tr.tle && !tr.too_many_reads && tr.growth && <GrowthChart g={tr.growth} />}
+          {tr.stdout && <Field label="stdout"><pre className="max-h-40 overflow-auto rounded-md border border-line bg-canvas px-2 py-1 font-mono text-xs">{tr.stdout}</pre></Field>}
         </div>
       )}
     </div>

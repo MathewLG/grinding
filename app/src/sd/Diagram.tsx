@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { cx } from "../components/ui";
 import type { CatalogEntry, Component } from "./types";
@@ -38,7 +39,7 @@ export function Diagram({ components, edges, catalog, state, selected, onSelect,
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={label} className="mx-auto block">
         {onCell && Array.from({ length: cols * rows }, (_, i) => [i % cols, Math.floor(i / cols)]).filter(([c, r]) => !taken.has(`${c},${r}`)).map(([c, r]) => (
           <rect key={`cell-${c}-${r}`} x={PAD + c * CW} y={PAD + r * RH} width={BW} height={BH} rx={8} role="button" tabIndex={0}
-            aria-label={`Empty cell, column ${c + 1}, row ${r + 1}`} onClick={() => onCell(c, r)}
+            aria-label={t("Empty cell, column {c}, row {r}", { c: c + 1, r: r + 1 })} onClick={() => onCell(c, r)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onCell(c, r); } }}
             strokeDasharray="4 4" className="cursor-pointer fill-transparent stroke-line outline-none hover:stroke-accent focus-visible:stroke-accent" />
         ))}
@@ -61,7 +62,7 @@ export function Diagram({ components, edges, catalog, state, selected, onSelect,
           const tone = dead ? "fill-bad/10 stroke-bad" : hot ? "fill-ptr/15 stroke-ptr" : fresh ? "fill-accent/15 stroke-accent" : "fill-raised stroke-line-strong";
           const x = p.x - BW / 2, y = p.y - BH / 2;
           return (
-            <g key={c.id} role="button" tabIndex={0} aria-description={c.note} aria-label={`${c.label ?? cat.label}${c.id !== c.type && !c.label ? ` (${c.id})` : ""}${dead ? ", down" : ""}`}
+            <g key={c.id} role="button" tabIndex={0} aria-description={c.note} aria-label={`${c.label ?? cat.label}${c.id !== c.type && !c.label ? ` (${c.id})` : ""}${dead ? t(", down") : ""}`}
               aria-pressed={selected === c.id} onClick={() => onSelect?.(c.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(c.id); } }}
               className={cx("cursor-pointer outline-none transition-opacity duration-500 focus-visible:[&>*:first-child]:stroke-accent", dead && "opacity-70")}>

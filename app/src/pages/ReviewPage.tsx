@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { getProblem } from "../content";
 import { recordReview } from "../lib/db";
 import { href } from "../lib/router";
@@ -11,7 +12,7 @@ import { Chip, DifficultyBadge } from "../components/ui";
 export function ReviewPage({ id, format }: { id: string; format: string }) {
   const problem = getProblem(id);
   if (!problem || !(format in FORMAT_LABEL)) {
-    return <div><TopBar /><p className="p-6">Nothing to review here. <a className="underline" href={href.today()}>Back to today</a></p></div>;
+    return <div><TopBar /><p className="p-6">{t("Nothing to review here.")} <a className="underline" href={href.today()}>{t("Back to today")}</a></p></div>;
   }
   const done = async (grade: Grade) => {
     await recordReview(id, format, grade);

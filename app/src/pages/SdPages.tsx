@@ -1,3 +1,4 @@
+import { t, plural } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { Markdown, InlineMarkdown } from "../components/Markdown";
 import { Quiz } from "../components/Quiz";
@@ -17,7 +18,7 @@ import { sdId, sdMastery, type SdKind } from "../sd/session";
 const LEVEL_TONE = { starter: "ok", core: "accent", advanced: "warn" } as const;
 
 function Loading() {
-  return <div className="flex items-center gap-2 p-6 text-sm text-muted"><Spinner /> Loading system design…</div>;
+  return <div className="flex items-center gap-2 p-6 text-sm text-muted"><Spinner /> {t("Loading system design…")}</div>;
 }
 
 /** The "System design" tab of the home page: concepts by area, then case studies. */
@@ -30,18 +31,18 @@ function SdHeatmap({ sd }: { sd: SdContent }) {
   const tone = (lvl: number) => ({ backgroundColor: `color-mix(in srgb, var(--color-ok) ${Math.round((lvl / 5) * 70)}%, var(--color-surface))` });
   const areas = sd.areas.map((a) => ({ a, ids: sd.concept_order.filter((k) => sd.concepts[k].area === a) })).filter((x) => x.ids.length);
   return (
-    <section className="flex flex-col gap-2" aria-label="System design mastery">
+    <section className="flex flex-col gap-2" aria-label={t("System design mastery")}>
       <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Mastery</h2>
-        <span className="text-xs text-faint">0 not studied · 5 remembered for weeks · rubric = best worksheet or mock</span>
+        <h2 className="text-lg font-semibold">{t("Mastery")}</h2>
+        <span className="text-xs text-faint">{t("0 not studied · 5 remembered for weeks · rubric = best worksheet or mock")}</span>
       </div>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
         {areas.map(({ a, ids }) => {
           const avg = ids.reduce((s, k) => s + sdMastery(progress[sdId("concept", k)]), 0) / ids.length;
           return (
-            <div key={a} style={tone(avg)} className="rounded-md border border-line p-2" title={`${AREA_TITLES[a] ?? a}: ${avg.toFixed(1)} of 5 over ${ids.length} concepts`}>
+            <div key={a} style={tone(avg)} className="rounded-md border border-line p-2" title={t("{area}: {v} of 5 over {n} concepts", { area: AREA_TITLES[a] ?? a, v: avg.toFixed(1), n: ids.length })}>
               <div className="truncate text-[11px] font-medium">{AREA_TITLES[a] ?? a}</div>
-              <div className="font-mono text-[10px] text-muted">{avg.toFixed(1)} · {ids.length} concept{ids.length > 1 ? "s" : ""}</div>
+              <div className="font-mono text-[10px] text-muted">{avg.toFixed(1)} · {plural("{n} concept", "{n} concepts", ids.length)}</div>
             </div>
           );
         })}
@@ -53,7 +54,7 @@ function SdHeatmap({ sd }: { sd: SdContent }) {
           return (
             <a key={k} href={href.caseStudy(k)} style={tone(lvl)} className="rounded-md border border-line p-2 hover:border-line-strong">
               <div className="truncate text-[11px] font-medium">{sd.cases[k].title}</div>
-              <div className="font-mono text-[10px] text-muted"><span className="sr-only">mastery </span>{lvl}<span className="sr-only"> of 5</span>{r !== undefined ? ` · rubric ${Math.round(r * 100)}%` : ""}</div>
+              <div className="font-mono text-[10px] text-muted"><span className="sr-only">{t("mastery")} </span>{lvl}<span className="sr-only"> {t("of 5")}</span>{r !== undefined ? ` · ${t("rubric {n}%", { n: Math.round(r * 100) })}` : ""}</div>
             </a>
           );
         })}
@@ -70,18 +71,18 @@ export function SdOverview() {
     <div className="flex flex-col gap-8">
       <SdHeatmap sd={sd} />
       <a href={href.sdPractice()} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 hover:border-line-strong">
-        <span><span className="font-semibold">Practice drills</span><span className="block text-sm text-muted">Decisions, estimates, request flows and interview questions, mixed. Doesn't touch your schedule.</span></span>
+        <span><span className="font-semibold">{t("Practice drills")}</span><span className="block text-sm text-muted">{t("Decisions, estimates, request flows and interview questions, mixed. Doesn't touch your schedule.")}</span></span>
         <span aria-hidden="true">→</span>
       </a>
       <section>
-        <h2 className="text-lg font-semibold">Case studies</h2>
-        <p className="mt-1 text-sm text-muted">Each one follows the interview framework: requirements, estimates, API, data, a design that grows in stages, request flows, deep dives and failures.</p>
+        <h2 className="text-lg font-semibold">{t("Case studies")}</h2>
+        <p className="mt-1 text-sm text-muted">{t("Each one follows the interview framework: requirements, estimates, API, data, a design that grows in stages, request flows, deep dives and failures.")}</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {sd.case_order.map((id) => {
             const c = sd.cases[id];
             return (
               <a key={id} href={href.caseStudy(id)} className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4 hover:border-line-strong">
-                <span className="flex items-center justify-between gap-2"><span className="font-semibold">{c.title}</span><Chip tone={LEVEL_TONE[c.level]}>{c.level}</Chip></span>
+                <span className="flex items-center justify-between gap-2"><span className="font-semibold">{c.title}</span><Chip tone={LEVEL_TONE[c.level]}>{t(c.level)}</Chip></span>
                 <span className="text-sm text-muted">{c.summary}</span>
               </a>
             );
@@ -89,7 +90,7 @@ export function SdOverview() {
         </div>
       </section>
       <section>
-        <h2 className="text-lg font-semibold">Concepts</h2>
+        <h2 className="text-lg font-semibold">{t("Concepts")}</h2>
         <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {byArea.map(({ a, list }) => (
             <section key={a} className="rounded-xl border border-line bg-surface">
@@ -114,7 +115,7 @@ function Page({ back, children }: { back?: boolean; children: React.ReactNode })
     <div className="min-h-full">
       <TopBar />
       <main className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-6">
-        {back !== false && <a href={href.design()} className="text-sm text-muted hover:text-ink">← System design</a>}
+        {back !== false && <a href={href.design()} className="text-sm text-muted hover:text-ink">{t("← System design")}</a>}
         {children}
       </main>
     </div>
@@ -158,14 +159,14 @@ function StudyDone({ kind, id, score, ready, what }: { kind: SdKind; id: string;
   const due = p.card?.due;
   const suggested = gradeFromScore(score);
   return (
-    <section className="rounded-xl border border-accent/40 bg-accent/5 p-4" aria-label="Finish studying">
-      <h2 className="font-semibold">{p.card ? "Studied" : "Finish and schedule"}</h2>
-      {due !== undefined && <p className="mt-1 text-sm text-muted">Next review {describeDue(due)}{saved ? ". Saved." : "."}</p>}
+    <section className="rounded-xl border border-accent/40 bg-accent/5 p-4" aria-label={t("Finish studying")}>
+      <h2 className="font-semibold">{p.card ? t("Studied") : t("Finish and schedule")}</h2>
+      {due !== undefined && <p className="mt-1 text-sm text-muted">{t("Next review {when}", { when: describeDue(due) })}{saved ? t(". Saved.") : "."}</p>}
       {!p.card && !ready && <p className="mt-1 text-sm text-muted">{what}</p>}
       {!p.card && ready && (
         <>
-          <p className="mt-1 text-sm text-muted">Suggested grade from your first tries: <b className="text-ink">{GRADES[suggested - 1].label}</b>. Pick one to put it in your review queue.</p>
-          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Grade this study session">
+          <p className="mt-1 text-sm text-muted">{t("Suggested grade from your first tries:")} <b className="text-ink">{GRADES[suggested - 1].label}</b>. {t("Pick one to put it in your review queue.")}</p>
+          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("Grade this study session")}>
             {GRADES.map((g) => (
               <Button key={g.grade} variant={g.grade === suggested ? "primary" : "secondary"} title={g.hint}
                 onClick={async () => { await recordReview(sdId(kind, id), "study", g.grade); setSaved(true); }}>{g.label}</Button>
@@ -196,26 +197,26 @@ function ConceptBody({ sd, c, id }: { sd: SdContent; c: Concept; id: string }) {
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{c.title}</h1>
         <p className="mt-2 text-lg text-muted">{c.summary}</p>
       </header>
-      <section><SectionTitle>Why it exists</SectionTitle><Markdown text={c.why} /></section>
-      {c.sim && <section><SectionTitle>Try it</SectionTitle>{c.sim.intro && <p className="mb-2 text-sm text-muted">{String(c.sim.intro)}</p>}<Simulation sim={c.sim} /></section>}
-      <section><SectionTitle>How it works</SectionTitle><Markdown text={c.how} /></section>
+      <section><SectionTitle>{t("Why it exists")}</SectionTitle><Markdown text={c.why} /></section>
+      {c.sim && <section><SectionTitle>{t("Try it")}</SectionTitle>{c.sim.intro && <p className="mb-2 text-sm text-muted">{String(c.sim.intro)}</p>}<Simulation sim={c.sim} /></section>}
+      <section><SectionTitle>{t("How it works")}</SectionTitle><Markdown text={c.how} /></section>
       <section>
-        <SectionTitle>Trade-offs</SectionTitle>
+        <SectionTitle>{t("Trade-offs")}</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><h3 className="mb-1.5 text-sm font-semibold text-ok">Use it when</h3><Bullets items={c.tradeoffs.use_when} mark="✓" tone="text-ok" /></div>
-          <div><h3 className="mb-1.5 text-sm font-semibold text-bad">Avoid it when</h3><Bullets items={c.tradeoffs.avoid_when} mark="✗" tone="text-bad" /></div>
+          <div><h3 className="mb-1.5 text-sm font-semibold text-ok">{t("Use it when")}</h3><Bullets items={c.tradeoffs.use_when} mark="✓" tone="text-ok" /></div>
+          <div><h3 className="mb-1.5 text-sm font-semibold text-bad">{t("Avoid it when")}</h3><Bullets items={c.tradeoffs.avoid_when} mark="✗" tone="text-bad" /></div>
         </div>
         {c.tradeoffs.alternatives.length > 0 && (
-          <div className="mt-3"><h3 className="mb-1.5 text-sm font-semibold">Alternatives</h3>
+          <div className="mt-3"><h3 className="mb-1.5 text-sm font-semibold">{t("Alternatives")}</h3>
             <Bullets items={c.tradeoffs.alternatives.map((a) => `**${a.name}**: ${a.note}`)} /></div>
         )}
       </section>
-      <section><SectionTitle>Where you'd see it</SectionTitle><Bullets items={c.anchors} /></section>
-      <section><SectionTitle>Interview questions</SectionTitle><QAList items={c.questions} /></section>
-      <section><SectionTitle>Pitfalls</SectionTitle><Bullets items={c.pitfalls} mark="!" tone="text-warn" /></section>
-      <section><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} onFirst={record} /></section>
+      <section><SectionTitle>{t("Where you'd see it")}</SectionTitle><Bullets items={c.anchors} /></section>
+      <section><SectionTitle>{t("Interview questions")}</SectionTitle><QAList items={c.questions} /></section>
+      <section><SectionTitle>{t("Pitfalls")}</SectionTitle><Bullets items={c.pitfalls} mark="!" tone="text-warn" /></section>
+      <section><SectionTitle>{t("Check")}</SectionTitle><Check quiz={c.quiz} onFirst={record} /></section>
       <StudyDone kind="concept" id={id} score={right / Math.max(1, c.quiz.length)} ready={answered === c.quiz.length}
-        what={`Answer the check (${answered}/${c.quiz.length}) to schedule this concept for review.`} />
+        what={t("Answer the check ({a}/{n}) to schedule this concept for review.", { a: answered, n: c.quiz.length })} />
       <Links sd={sd} cases={c.cases} concepts={c.related ?? []} />
     </Page>
   );
@@ -225,8 +226,8 @@ function Links({ sd, cases, concepts }: { sd: SdContent; cases: string[]; concep
   if (!cases.length && !concepts.length) return null;
   return (
     <section className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
-      {cases.length > 0 && <div><span className="mr-2 text-faint">Used in</span>{cases.map((x) => <a key={x} href={href.caseStudy(x)} className="mr-3 text-accent underline-offset-2 hover:underline">{sd.cases[x]?.title ?? x}</a>)}</div>}
-      {concepts.length > 0 && <div><span className="mr-2 text-faint">Related</span>{concepts.filter((x) => sd.concepts[x]).map((x) => <a key={x} href={href.concept(x)} className="mr-3 text-accent underline-offset-2 hover:underline">{sd.concepts[x].title}</a>)}</div>}
+      {cases.length > 0 && <div><span className="mr-2 text-faint">{t("Used in")}</span>{cases.map((x) => <a key={x} href={href.caseStudy(x)} className="mr-3 text-accent underline-offset-2 hover:underline">{sd.cases[x]?.title ?? x}</a>)}</div>}
+      {concepts.length > 0 && <div><span className="mr-2 text-faint">{t("Related")}</span>{concepts.filter((x) => sd.concepts[x]).map((x) => <a key={x} href={href.concept(x)} className="mr-3 text-accent underline-offset-2 hover:underline">{sd.concepts[x].title}</a>)}</div>}
     </section>
   );
 }
@@ -256,33 +257,33 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
   return (
     <Page>
       <header>
-        <Chip tone={LEVEL_TONE[c.level]}>{c.level}</Chip>
+        <Chip tone={LEVEL_TONE[c.level]}>{t(c.level)}</Chip>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{c.title}</h1>
         <p className="mt-2 text-lg text-muted">{c.summary}</p>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          <a href={href.worksheet(c.id)} className="rounded-md border border-line px-3 py-1.5 hover:border-line-strong">Design it yourself (worksheet, desktop) →</a>
-          <a href={href.mock(c.id)} className="rounded-md border border-line px-3 py-1.5 hover:border-line-strong">Mock interview →</a>
+          <a href={href.worksheet(c.id)} className="rounded-md border border-line px-3 py-1.5 hover:border-line-strong">{t("Design it yourself (worksheet, desktop) →")}</a>
+          <a href={href.mock(c.id)} className="rounded-md border border-line px-3 py-1.5 hover:border-line-strong">{t("Mock interview →")}</a>
         </div>
-        <nav className="mt-3 flex flex-wrap gap-1.5" aria-label="Sections">
+        <nav className="mt-3 flex flex-wrap gap-1.5" aria-label={t("Sections")}>
           {SECTIONS.map((s, i) => <a key={s} href={`#/design/case/${c.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(anchor(s))?.scrollIntoView({ behavior: "smooth" }); }}
-            className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted hover:text-ink">{i + 1}. {s}</a>)}
+            className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted hover:text-ink">{i + 1}. {t(s)}</a>)}
         </nav>
       </header>
 
       <section id={anchor("Requirements")}>
-        <SectionTitle>1. Requirements</SectionTitle>
+        <SectionTitle>{t("1. Requirements")}</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><h3 className="mb-1.5 text-sm font-semibold">Functional</h3><Bullets items={c.requirements.functional} /></div>
-          <div><h3 className="mb-1.5 text-sm font-semibold">Non-functional</h3><Bullets items={c.requirements.non_functional} /></div>
+          <div><h3 className="mb-1.5 text-sm font-semibold">{t("Functional")}</h3><Bullets items={c.requirements.functional} /></div>
+          <div><h3 className="mb-1.5 text-sm font-semibold">{t("Non-functional")}</h3><Bullets items={c.requirements.non_functional} /></div>
         </div>
-        <div className="mt-3"><h3 className="mb-1.5 text-sm font-semibold text-muted">Out of scope</h3><Bullets items={c.requirements.out_of_scope} mark="–" tone="text-faint" /></div>
-        <p className="mt-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm"><span className="font-semibold">Why these matter: </span>{c.requirements.why}</p>
+        <div className="mt-3"><h3 className="mb-1.5 text-sm font-semibold text-muted">{t("Out of scope")}</h3><Bullets items={c.requirements.out_of_scope} mark="–" tone="text-faint" /></div>
+        <p className="mt-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm"><span className="font-semibold">{t("Why these matter:")} </span>{c.requirements.why}</p>
       </section>
 
-      <section id={anchor("Estimation")}><SectionTitle>2. Estimation</SectionTitle><Estimator est={c.estimation} /></section>
+      <section id={anchor("Estimation")}><SectionTitle>{t("2. Estimation")}</SectionTitle><Estimator est={c.estimation} /></section>
 
       <section id={anchor("API")}>
-        <SectionTitle>3. API</SectionTitle>
+        <SectionTitle>{t("3. API")}</SectionTitle>
         <div className="flex flex-col gap-2">
           {c.api.map((a) => (
             <div key={a.method + a.path} className="rounded-lg border border-line bg-surface p-3 text-sm">
@@ -296,11 +297,11 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
       </section>
 
       <section id={anchor("Data model")}>
-        <SectionTitle>4. Data model</SectionTitle>
+        <SectionTitle>{t("4. Data model")}</SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2">
           {c.data_model.entities.map((e) => (
             <table key={e.name} className="w-full rounded-lg border border-line bg-surface text-left text-sm">
-              <caption className="px-3 pt-2 text-left font-mono font-semibold">{e.name} <span className="font-normal text-faint">key: {e.key}</span></caption>
+              <caption className="px-3 pt-2 text-left font-mono font-semibold">{e.name} <span className="font-normal text-faint">{t("key:")} {e.key}</span></caption>
               <tbody>{e.fields.map(([n, t, note]) => (
                 <tr key={n} className="border-t border-line"><td className="px-3 py-1 font-mono">{n}</td><td className="font-mono text-xs text-muted">{t}</td><td className="pr-3 text-xs text-faint">{note}</td></tr>
               ))}</tbody>
@@ -311,18 +312,18 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
       </section>
 
       <section id={anchor("Architecture")}>
-        <SectionTitle>5. Architecture, in stages</SectionTitle>
-        <DiagramPlayer c={c} catalog={sd.components} frames={stages} label={`${c.title} architecture`} />
+        <SectionTitle>{t("5. Architecture, in stages")}</SectionTitle>
+        <DiagramPlayer c={c} catalog={sd.components} frames={stages} label={t("{title} architecture", { title: c.title })} />
       </section>
 
       <section id={anchor("Request flows")}>
-        <SectionTitle>6. Request flows</SectionTitle>
-        <Picker items={c.flows.map((f) => f.title)} value={flow} onChange={setFlow} label="Flow" />
-        <DiagramPlayer c={c} catalog={sd.components} frames={flowF} label={`${c.title} request flow`} />
+        <SectionTitle>{t("6. Request flows")}</SectionTitle>
+        <Picker items={c.flows.map((f) => f.title)} value={flow} onChange={setFlow} label={t("Flow")} />
+        <DiagramPlayer c={c} catalog={sd.components} frames={flowF} label={t("{title} request flow", { title: c.title })} />
       </section>
 
       <section id={anchor("Deep dives")}>
-        <SectionTitle>7. Deep dives</SectionTitle>
+        <SectionTitle>{t("7. Deep dives")}</SectionTitle>
         <div className="flex flex-col gap-4">
           {c.deep_dives.map((d) => (
             <article key={d.title} className="rounded-lg border border-line bg-surface p-4">
@@ -330,7 +331,7 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
               <Markdown text={d.body} />
               {d.options && (
                 <table className="mt-3 w-full text-left text-sm">
-                  <thead className="text-xs text-faint"><tr><th className="font-normal">Option</th><th className="font-normal">Pros</th><th className="font-normal">Cons</th></tr></thead>
+                  <thead className="text-xs text-faint"><tr><th className="font-normal">{t("Option")}</th><th className="font-normal">{t("Pros")}</th><th className="font-normal">{t("Cons")}</th></tr></thead>
                   <tbody>{d.options.map((o) => <tr key={o.name} className="border-t border-line align-top"><td className="py-1.5 pr-3 font-medium">{o.name}</td><td className="pr-3 text-ok">{o.pros}</td><td className="text-bad">{o.cons}</td></tr>)}</tbody>
                 </table>
               )}
@@ -340,15 +341,15 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
       </section>
 
       <section id={anchor("Failures")}>
-        <SectionTitle>8. Failures</SectionTitle>
-        <Picker items={c.failures.map((f) => f.title)} value={failure} onChange={setFailure} label="Failure" />
-        <DiagramPlayer c={c} catalog={sd.components} frames={failF} label={`${c.title} failure`} />
+        <SectionTitle>{t("8. Failures")}</SectionTitle>
+        <Picker items={c.failures.map((f) => f.title)} value={failure} onChange={setFailure} label={t("Failure")} />
+        <DiagramPlayer c={c} catalog={sd.components} frames={failF} label={t("{title} failure", { title: c.title })} />
       </section>
 
-      <section id={anchor("Follow-ups")}><SectionTitle>9. Follow-up questions</SectionTitle><QAList items={c.follow_ups} /></section>
+      <section id={anchor("Follow-ups")}><SectionTitle>{t("9. Follow-up questions")}</SectionTitle><QAList items={c.follow_ups} /></section>
 
       <section id={anchor("Rubric")}>
-        <SectionTitle hint={`${ticked.size}/${c.rubric.length}`}>10. Rubric: what an interviewer expects</SectionTitle>
+        <SectionTitle hint={`${ticked.size}/${c.rubric.length}`}>{t("10. Rubric: what an interviewer expects")}</SectionTitle>
         <ul className="flex flex-col gap-1.5">
           {c.rubric.map((r, i) => (
             <li key={r}><label className="flex cursor-pointer gap-2 text-sm">
@@ -359,9 +360,9 @@ function CaseBody({ sd, c }: { sd: SdContent; c: Case }) {
         </ul>
       </section>
 
-      <section id={anchor("Check")}><SectionTitle>Check</SectionTitle><Check quiz={c.quiz} onFirst={record} /></section>
+      <section id={anchor("Check")}><SectionTitle>{t("Check")}</SectionTitle><Check quiz={c.quiz} onFirst={record} /></section>
       <StudyDone kind="case" id={c.id} score={(ticked.size / Math.max(1, c.rubric.length) + quizScore) / 2} ready={answered === c.quiz.length}
-        what={`Tick what your own design covered in the rubric, then answer the check (${answered}/${c.quiz.length}) to schedule this case study.`} />
+        what={t("Tick what your own design covered in the rubric, then answer the check ({a}/{n}) to schedule this case study.", { a: answered, n: c.quiz.length })} />
       <Links sd={sd} cases={[]} concepts={c.concepts} />
     </Page>
   );

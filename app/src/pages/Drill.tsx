@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { getPattern, patterns, problems } from "../content";
 import { recordReview, useAllProgress } from "../lib/db";
@@ -27,7 +28,7 @@ export function Drill({ pattern }: { pattern?: string }) {
   const [score, setScore] = useState(0);
   const title = pattern ? getPattern(pattern)?.title : undefined;
 
-  if (!items.length) return <div><TopBar /><p className="p-6">No problems to drill yet.</p></div>;
+  if (!items.length) return <div><TopBar /><p className="p-6">{t("No problems to drill yet.")}</p></div>;
   const finished = i >= items.length;
   const p = finished ? undefined : problems[items[i]];
   const opts = p ? shuffle(p.pattern_quiz!, seed + i) : [];
@@ -43,17 +44,17 @@ export function Drill({ pattern }: { pattern?: string }) {
       <TopBar />
       <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
         <div className="flex items-center gap-2">
-          <Chip tone="accent">Pattern ID</Chip>
-          <h1 className="text-lg font-semibold">{title ? `${title} drill` : "Which pattern?"}</h1>
-          <span className="ml-auto font-mono text-sm text-muted">{Math.min(i + 1, items.length)}/{items.length} · {score} right</span>
+          <Chip tone="accent">{t("Pattern ID")}</Chip>
+          <h1 className="text-lg font-semibold">{title ? t("{title} drill", { title }) : t("Which pattern?")}</h1>
+          <span className="ml-auto font-mono text-sm text-muted">{Math.min(i + 1, items.length)}/{items.length} · {t("{s} right", { s: score })}</span>
         </div>
         {finished ? (
           <section className="rounded-xl border border-line bg-surface p-5">
-            <p className="text-lg font-semibold">{score} of {items.length} right.</p>
-            <p className="mt-1 text-sm text-muted">Recognition is most of the battle. Missed ones count against that pattern on the heatmap.</p>
+            <p className="text-lg font-semibold">{t("{s} of {n} right.", { s: score, n: items.length })}</p>
+            <p className="mt-1 text-sm text-muted">{t("Recognition is most of the battle. Missed ones count against that pattern on the heatmap.")}</p>
             <div className="mt-3 flex gap-2">
-              <Button variant="primary" onClick={() => { setI(0); setScore(0); setPicked(undefined); }}>Another round</Button>
-              <a href={href.today()}><Button>Back to today</Button></a>
+              <Button variant="primary" onClick={() => { setI(0); setScore(0); setPicked(undefined); }}>{t("Another round")}</Button>
+              <a href={href.today()}><Button>{t("Back to today")}</Button></a>
             </div>
           </section>
         ) : p && (
@@ -79,14 +80,14 @@ export function Drill({ pattern }: { pattern?: string }) {
             </div>
             {picked !== undefined && (
               <div className="flex items-center gap-3">
-                <Button variant="primary" onClick={() => { setI(i + 1); setPicked(undefined); }}>{i + 1 < items.length ? "Next →" : "Finish"}</Button>
-                <span className="text-sm text-muted">It was <a className="underline" href={href.problem(p.id)}>{p.title}</a>.</span>
+                <Button variant="primary" onClick={() => { setI(i + 1); setPicked(undefined); }}>{i + 1 < items.length ? t("Next →") : t("Finish")}</Button>
+                <span className="text-sm text-muted">{t("It was")} <a className="underline" href={href.problem(p.id)}>{p.title}</a>.</span>
               </div>
             )}
           </>
         )}
         {!pattern && (
-          <p className="text-xs text-faint">Drill one pattern: {patterns.filter((pt) => pt.problems.some((s) => s.id in problems)).map((pt, k) => (
+          <p className="text-xs text-faint">{t("Drill one pattern:")} {patterns.filter((pt) => pt.problems.some((s) => s.id in problems)).map((pt, k) => (
             <span key={pt.id}>{k > 0 && " · "}<a className="underline" href={href.drill(pt.id)}>{pt.title}</a></span>
           ))}</p>
         )}

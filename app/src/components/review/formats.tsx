@@ -1,3 +1,4 @@
+import { t, plural } from "../../lib/i18n";
 import { useCallback, useMemo, useState } from "react";
 import type { Problem } from "../../types";
 import type { Grade } from "../../lib/srs";
@@ -23,11 +24,11 @@ export function shuffle<T>(xs: T[], seed: number): T[] {
 const stripComment = (line: string) => line.replace(/\s+#.*$/, "");
 
 export function GradeNote({ grade, onSave, children }: { grade: Grade; onSave: () => void; children?: React.ReactNode }) {
-  const label = ["", "Again", "Hard", "Good", "Easy"][grade];
+  const label = ["", t("Again"), t("Hard"), t("Good"), t("Easy")][grade];
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3 text-sm">
-      <span>{children} Grade: <b>{label}</b>.</span>
-      <Button variant="primary" onClick={onSave}>Save and continue</Button>
+      <span>{children} {t("Grade:")} <b>{label}</b>.</span>
+      <Button variant="primary" onClick={onSave}>{t("Save and continue")}</Button>
     </div>
   );
 }
@@ -42,14 +43,14 @@ export function ApproachRecall({ problem, onDone }: { problem: Problem; onDone: 
   return (
     <div className="flex flex-col gap-3">
       <Markdown text={problem.statement} />
-      <label className="text-sm font-semibold" htmlFor="recall">How would you solve it? Data structure, idea, complexity.</label>
-      <textarea id="recall" value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="I'd keep a…"
+      <label className="text-sm font-semibold" htmlFor="recall">{t("How would you solve it? Data structure, idea, complexity.")}</label>
+      <textarea id="recall" value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder={t("I'd keep a…")}
         className="w-full rounded-md border border-line bg-canvas p-2 text-sm" />
       {!shown ? (
-        <Button variant="primary" className="self-start" onClick={() => setShown(true)}>Compare with the key points</Button>
+        <Button variant="primary" className="self-start" onClick={() => setShown(true)}>{t("Compare with the key points")}</Button>
       ) : (
         <>
-          <p className="text-sm text-muted">Tick each point your answer covered.</p>
+          <p className="text-sm text-muted">{t("Tick each point your answer covered.")}</p>
           <ul className="flex flex-col gap-1.5">
             {problem.key_points.map((k, i) => (
               <li key={i}>
@@ -96,14 +97,14 @@ export function Parsons({ problem, onDone }: { problem: Problem; onDone: Done })
   return (
     <div className="flex flex-col gap-3">
       <Markdown text={problem.statement.split("\n\n")[0]} className="text-sm" />
-      <p className="text-sm text-muted">Reorder the lines of the reference solution. Indentation is kept, so it's a clue.</p>
+      <p className="text-sm text-muted">{t("Reorder the lines of the reference solution. Indentation is kept, so it's a clue.")}</p>
       <ol className="flex flex-col gap-1">
         {order.map((v, i) => (
           <li key={v} className={cx("flex items-center gap-1 rounded-md border bg-canvas",
             result ? (result[i] ? "border-ok/60" : "border-bad/60") : "border-line")}>
             <div className="flex flex-col">
-              <button aria-label={`Move line ${i + 1} up`} onClick={() => move(i, -1)} disabled={i === 0 || solved || revealed} className="px-2 text-xs text-muted hover:text-ink disabled:opacity-30">▲</button>
-              <button aria-label={`Move line ${i + 1} down`} onClick={() => move(i, 1)} disabled={i === order.length - 1 || solved || revealed} className="px-2 text-xs text-muted hover:text-ink disabled:opacity-30">▼</button>
+              <button aria-label={t("Move line {n} up", { n: i + 1 })} onClick={() => move(i, -1)} disabled={i === 0 || solved || revealed} className="px-2 text-xs text-muted hover:text-ink disabled:opacity-30">▲</button>
+              <button aria-label={t("Move line {n} down", { n: i + 1 })} onClick={() => move(i, 1)} disabled={i === order.length - 1 || solved || revealed} className="px-2 text-xs text-muted hover:text-ink disabled:opacity-30">▼</button>
             </div>
             <code className="whitespace-pre font-mono text-[13px]">{lines[v]}</code>
           </li>
@@ -111,12 +112,12 @@ export function Parsons({ problem, onDone }: { problem: Problem; onDone: Done })
       </ol>
       {!solved && !revealed && (
         <div className="flex gap-2">
-          <Button variant="primary" onClick={check}>Check</Button>
-          {checks > 0 && <Button variant="ghost" onClick={() => { setOrder(lines.map((_, i) => i)); setRevealed(true); setResult(lines.map(() => true)); }}>Show the answer</Button>}
+          <Button variant="primary" onClick={check}>{t("Check")}</Button>
+          {checks > 0 && <Button variant="ghost" onClick={() => { setOrder(lines.map((_, i) => i)); setRevealed(true); setResult(lines.map(() => true)); }}>{t("Show the answer")}</Button>}
         </div>
       )}
       {result && !solved && <p className="text-sm text-bad">{result.filter((r) => !r).length} line(s) are out of place (red).</p>}
-      {(solved || revealed) && <GradeNote grade={grade} onSave={() => onDone(grade)}>{revealed ? "You revealed the answer." : `Solved after ${checks} check${checks > 1 ? "s" : ""}.`}</GradeNote>}
+      {(solved || revealed) && <GradeNote grade={grade} onSave={() => onDone(grade)}>{revealed ? t("You revealed the answer.") : plural("Solved after {n} check.", "Solved after {n} checks.", checks)}</GradeNote>}
     </div>
   );
 }
@@ -134,7 +135,7 @@ export function SpotBug({ problem, onDone }: { problem: Problem; onDone: Done })
   return (
     <div className="flex flex-col gap-3">
       <Markdown text={problem.statement} className="text-sm" />
-      <p className="text-sm font-semibold">This solution has a bug. Tap the line where it goes wrong.</p>
+      <p className="text-sm font-semibold">{t("This solution has a bug. Tap the line where it goes wrong.")}</p>
       <div className="overflow-x-auto rounded-md border border-line bg-canvas py-1 font-mono text-[13px]">
         {lines.map((l, i) => {
           const n = i + 1;
@@ -149,14 +150,14 @@ export function SpotBug({ problem, onDone }: { problem: Problem; onDone: Done })
           );
         })}
       </div>
-      {!finished && picks.length > 0 && <p className="text-sm text-muted">Not that one. Try again, or <button className="underline" onClick={() => setRevealed(true)}>show the bug</button>.</p>}
+      {!finished && picks.length > 0 && <p className="text-sm text-muted">{t("Not that one. Try again, or")} <button className="underline" onClick={() => setRevealed(true)}>{t("show the bug")}</button>.</p>}
       {finished && (
         <>
           <div className="rounded-lg border border-bad/40 bg-bad/5 p-3 text-sm">
             <Markdown text={m.message} className="text-sm" />
-            <p className="mt-1 text-muted"><b>Fix:</b> {m.fix_hint}</p>
+            <p className="mt-1 text-muted"><b>{t("Fix:")}</b> {m.fix_hint}</p>
           </div>
-          <GradeNote grade={grade} onSave={() => onDone(grade)}>{revealed ? "You revealed the bug." : `Found in ${picks.length} tap${picks.length > 1 ? "s" : ""}.`}</GradeNote>
+          <GradeNote grade={grade} onSave={() => onDone(grade)}>{revealed ? t("You revealed the bug.") : plural("Found in {n} tap.", "Found in {n} taps.", picks.length)}</GradeNote>
         </>
       )}
     </div>
@@ -175,8 +176,8 @@ export function ComplexityQuiz({ problem, onDone }: { problem: Problem; onDone: 
   const sol = problem.complexity.solution;
   const seed = hash(problem.id);
   const qs = [
-    { label: "Time complexity of the optimal solution", answer: sol.time, opts: options(sol.time, seed) },
-    { label: "Extra space of the optimal solution", answer: sol.space, opts: options(sol.space, seed + 7) },
+    { label: t("Time complexity of the optimal solution"), answer: sol.time, opts: options(sol.time, seed) },
+    { label: t("Extra space of the optimal solution"), answer: sol.space, opts: options(sol.space, seed + 7) },
   ];
   const [picked, setPicked] = useState<(string | undefined)[]>([undefined, undefined]);
   const right = qs.filter((q, i) => picked[i] === q.answer).length;
@@ -206,7 +207,7 @@ export function ComplexityQuiz({ problem, onDone }: { problem: Problem; onDone: 
       {all && (
         <>
           <Markdown text={problem.lesson.complexity ?? ""} className="text-sm" />
-          <GradeNote grade={grade} onSave={() => onDone(grade)}>{right} of 2 right.</GradeNote>
+          <GradeNote grade={grade} onSave={() => onDone(grade)}>{t("{r} of 2 right.", { r: right })}</GradeNote>
         </>
       )}
     </div>
@@ -216,14 +217,14 @@ export function ComplexityQuiz({ problem, onDone }: { problem: Problem; onDone: 
 /** Visual recall: watch the first half of the visualization, then predict each remaining step. */
 export function VisualRecall({ problem, onDone }: { problem: Problem; onDone: Done }) {
   const [[right, answered, total], setScore] = useState<[number, number, number]>([0, 0, 0]);
-  const onScore = useCallback((r: number, a: number, t: number) => setScore([r, a, t]), []);
+  const onScore = useCallback((r: number, a: number, n: number) => setScore([r, a, n]), []);
   const grade: Grade = total && right / total >= 0.8 ? 3 : total && right / total >= 0.5 ? 2 : 1;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">Watch the first half of the run, then predict each remaining step before it happens.</p>
+      <p className="text-sm text-muted">{t("Watch the first half of the run, then predict each remaining step before it happens.")}</p>
       <Player problem={problem} recall onScore={onScore} />
       {total > 0 && answered === total && (
-        <GradeNote grade={grade} onSave={() => onDone(grade)}>{right} of {total} predictions right.</GradeNote>
+        <GradeNote grade={grade} onSave={() => onDone(grade)}>{t("{r} of {n} predictions right.", { r: right, n: total })}</GradeNote>
       )}
     </div>
   );

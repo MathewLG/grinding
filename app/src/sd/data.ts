@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import type { SdContent } from "./types";
 
@@ -18,7 +19,7 @@ export function useSd(): SdContent | null {
 }
 
 export const AREA_TITLES: Record<string, string> = {
-  basics: "Basics", traffic: "Traffic", caching: "Caching", data: "Data", distributed: "Distributed systems",
-  async: "Async", storage: "Storage & search", communication: "Communication", architecture: "Architecture",
-  operations: "Operations",
+  basics: t("Basics"), traffic: t("Traffic"), caching: t("Caching"), data: t("Data"), distributed: t("Distributed systems"),
+  async: t("Async"), storage: t("Storage & search"), communication: t("Communication"), architecture: t("Architecture"),
+  operations: t("Operations"),
 };

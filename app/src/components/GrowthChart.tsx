@@ -1,11 +1,12 @@
+import { t } from "../lib/i18n";
 import type { Growth } from "../types";
 
 /** How time grows: "doubling n multiplies the time by about 2^k". */
 export function describeExponent(k: number): string {
-  if (k < 1.3) return "about linear, O(n)";
-  if (k < 1.6) return "around O(n log n)";
-  if (k < 2.4) return "about quadratic, O(n²)";
-  return "worse than quadratic";
+  if (k < 1.3) return t("about linear, O(n)");
+  if (k < 1.6) return t("around O(n log n)");
+  if (k < 2.4) return t("about quadratic, O(n²)");
+  return t("worse than quadratic");
 }
 
 const W = 320;
@@ -14,7 +15,7 @@ const PAD = { l: 44, r: 16, t: 12, b: 30 };
 
 /** Log-log plot of the learner's times and the reference's, with O(n), O(n log n) and O(n²) guides through the
  * learner's first point. Straight lines on a log-log plot are power laws, and steeper means faster growth. */
-export function GrowthChart({ g, mine = "Yours" }: { g: Growth; mine?: string }) {
+export function GrowthChart({ g, mine = t("Yours") }: { g: Growth; mine?: string }) {
   const xs = g.n.map((n) => Math.log(n));
   const all = [...g.ms, ...g.ref_ms].map((t) => Math.log(Math.max(t, 1e-3)));
   const n0 = g.n[0];
@@ -36,7 +37,7 @@ export function GrowthChart({ g, mine = "Yours" }: { g: Growth; mine?: string })
   return (
     <figure className="flex flex-col gap-1">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" className="w-full max-w-sm"
-        aria-label={`Running time against input size, log-log scale. ${mine} grows like n to the ${g.exponent}; the reference like n to the ${g.ref_exponent}.`}>
+        aria-label={t("Running time against input size, log-log scale. {mine} grows like n to the {a}; the reference like n to the {b}.", { mine, a: String(g.exponent), b: String(g.ref_exponent) })}>
         <line x1={PAD.l} y1={H - PAD.b} x2={W - PAD.r} y2={H - PAD.b} className="stroke-line" />
         <line x1={PAD.l} y1={PAD.t} x2={PAD.l} y2={H - PAD.b} className="stroke-line" />
         {guides.map((gd) => (
@@ -60,10 +61,10 @@ export function GrowthChart({ g, mine = "Yours" }: { g: Growth; mine?: string })
         </text>
       </svg>
       <figcaption className="text-xs text-muted">
-        <span className="text-warn">{mine}</span>: time grows like n<sup>{g.exponent}</sup> ({describeExponent(g.exponent ?? 0)}), so
-        doubling n multiplies it by about {(2 ** (g.exponent ?? 0)).toFixed(1)}×.{" "}
-        <span className="text-ok">Reference</span>: n<sup>{g.ref_exponent}</sup> ({describeExponent(g.ref_exponent ?? 0)}).
-        Log-log scale: a steeper line grows faster.
+        <span className="text-warn">{mine}</span>: {t("time grows like")} n<sup>{g.exponent}</sup> ({describeExponent(g.exponent ?? 0)}),{" "}
+        {t("so doubling n multiplies it by about {x}×.", { x: (2 ** (g.exponent ?? 0)).toFixed(1) })}{" "}
+        <span className="text-ok">{t("Reference")}</span>: n<sup>{g.ref_exponent}</sup> ({describeExponent(g.ref_exponent ?? 0)}).{" "}
+        {t("Log-log scale: a steeper line grows faster.")}
       </figcaption>
     </figure>
   );
