@@ -531,3 +531,33 @@ test("study plan: coding-only week and an interview date reshape today's session
   await page.getByRole("button", { name: "Tue Coding" }).click();
   await expect(page.getByRole("button", { name: "Tue Design" })).toBeVisible();
 });
+
+test("stuck nudge: the same failing test kind three times offers the next hint", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/#/problem/two-sum");
+  await setCode(page, mutant("two-sum", "insert_before_check"));
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByRole("heading", { name: "Wrong answer" })).toBeVisible({ timeout: 60_000 });
+  }
+  await expect(page.getByText("The same kind of test keeps failing. Want a nudge?")).toBeVisible();
+  await page.getByRole("button", { name: "Show the next hint" }).click();
+  await expect(page.getByRole("heading", { name: "Nudge" })).toBeVisible();
+  await expect(page.getByText("Want a nudge?")).toHaveCount(0);
+});
+
+test("stuck nudge: idle minutes trigger it, and it can be turned off", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/#/problem/two-sum");
+  await expect(page.getByRole("heading", { name: "Two Sum" })).toBeVisible();
+  await page.clock.runFor(7 * 60_000);
+  await expect(page.getByText("No changes for 6 minutes. Want a nudge?")).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByText("Want a nudge?")).toHaveCount(0);
+  await page.goto("/#/settings");
+  await page.getByRole("checkbox", { name: /Offer a hint/ }).uncheck();
+  await page.goto("/#/problem/two-sum");
+  await page.reload();
+  await page.clock.runFor(7 * 60_000);
+  await expect(page.getByText("Want a nudge?")).toHaveCount(0);
+});
