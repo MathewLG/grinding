@@ -137,7 +137,7 @@ function Worksheet({ sd, c }: { sd: SdContent; c: Case }) {
       <p className="text-sm text-muted">{t("Work through the framework on your own first. Your answers are saved on this device as you type.")}</p>
 
       {SECTIONS.map((s) => (
-        <section key={s.key} className={cx("grid gap-4", compare && "lg:grid-cols-2")}>
+        <section key={s.key} className={cx("grid grid-cols-1 gap-4", compare && "lg:grid-cols-2")}>
           <div className="flex flex-col gap-2">
             <SectionTitle hint={s.hint}>{s.title}</SectionTitle>
             <textarea value={sheet.text[s.key] ?? ""} onChange={(e) => setText(s.key, e.target.value)} aria-label={s.title} rows={s.key === "design" ? 4 : 6}

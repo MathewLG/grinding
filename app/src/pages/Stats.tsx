@@ -96,6 +96,7 @@ export function StatsPage() {
 
         <section aria-label={t("By pattern")}>
           <SectionTitle>{t("By pattern")}</SectionTitle>
+          <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium">{t("Pattern")}</th><th className="font-medium">{t("Solved")}</th><th className="font-medium">{t("Mastery")}</th><th className="font-medium">{t("Readiness")}</th><th className="font-medium">{t("Submits accepted")}</th></tr></thead>
             <tbody>
@@ -108,7 +109,7 @@ export function StatsPage() {
                   <tr key={p.id} className="border-t border-line">
                     <td className="py-1.5"><a href={href.pattern(p.id)} className="hover:underline">{p.title}</a></td>
                     <td className="font-mono text-xs">{solved}/{ids.length}</td>
-                    <td><div className="flex items-center gap-2"><div className="h-1.5 w-16 rounded bg-line"><div className={cx("h-1.5 rounded bg-ok")} style={{ width: `${(mastery / 5) * 100}%` }} /></div><span className="font-mono text-xs text-muted">{mastery.toFixed(1)}</span></div></td>
+                    <td><div className="flex items-center gap-2"><div className="h-1.5 w-10 rounded bg-line sm:w-16"><div className={cx("h-1.5 rounded bg-ok")} style={{ width: `${(mastery / 5) * 100}%` }} /></div><span className="font-mono text-xs text-muted">{mastery.toFixed(1)}</span></div></td>
                     <td className="font-mono text-xs">{readiness(ids, progress, now)}%</td>
                     <td className="font-mono text-xs">{pct(subs.filter((a) => a.status === "accepted").length, subs.length)}</td>
                   </tr>
@@ -116,6 +117,7 @@ export function StatsPage() {
               })}
             </tbody>
           </table>
+          </div>
         </section>
       </main>
     </div>

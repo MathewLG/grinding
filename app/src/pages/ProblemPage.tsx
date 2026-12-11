@@ -199,8 +199,8 @@ function ProblemView({ problem }: { problem: Problem }) {
       onPasteBlocked={() => setNotice(t("Paste is off for this rung: typing the solution yourself is what makes it stick."))} />
   );
 
-  const toolbar = (
-    <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+  const toolbar = desktop ? (
+    <div className="flex flex-wrap items-center gap-2 whitespace-nowrap border-b border-line px-3 py-2">
       <span className="font-mono text-xs text-muted">Python 3</span>
       <PyBadge state={pyState} />
       <Button variant="ghost" className={cx("ml-auto px-2 text-xs", vim && "text-accent")} onClick={toggleVim} aria-pressed={vim} title={t("Vim keybindings")}>Vim</Button>
@@ -208,6 +208,19 @@ function ProblemView({ problem }: { problem: Problem }) {
       <Button variant="ghost" className={cx("px-2 text-xs", customOn && "text-accent")} onClick={() => setCustomOn(!customOn)} aria-pressed={customOn}>{t("Custom input")}</Button>
       <Button onClick={() => execute("run")} disabled={running} title={t("Run visible tests (Ctrl/Cmd + Enter)")}>{t("Run")}</Button>
       <Button variant="ok" onClick={() => execute("submit")} disabled={running} title={t("Run all tests (Ctrl/Cmd + Shift + Enter)")}>{t("Submit")}</Button>
+    </div>
+  ) : (
+    // Phones: only what you tap often stays in the row; Vim, Reset and custom input move into a small menu.
+    <div className="flex items-center gap-2 whitespace-nowrap border-b border-line px-3 py-2">
+      <PyBadge state={pyState} />
+      {customOn && <span className="truncate text-[11px] text-accent">{t("Custom input")}</span>}
+      <Button className="ml-auto" onClick={() => execute("run")} disabled={running}>{t("Run")}</Button>
+      <Button variant="ok" onClick={() => execute("submit")} disabled={running}>{t("Submit")}</Button>
+      <EditorMenu items={[
+        { label: t("Custom input"), on: customOn, onClick: () => setCustomOn(!customOn) },
+        { label: t("Vim keybindings"), on: vim, onClick: toggleVim },
+        { label: t("Reset"), onClick: resetCode },
+      ]} />
     </div>
   );
 
@@ -386,15 +399,46 @@ function PyBadge({ state }: { state: PyState }) {
   return <span className="flex items-center gap-1 text-[11px] text-faint"><Spinner className="h-3 w-3" />{t("loading Python")}</span>;
 }
 
-const SYMBOLS = ["(", ")", "[", "]", "{", "}", ":", "=", "<", ">", "\"", "'", "_", "+", "-"];
-function SymbolBar({ onInsert, onUndo }: { onInsert: (t: string) => void; onUndo: () => void }) {
+function EditorMenu({ items }: { items: { label: string; on?: boolean; onClick: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
   return (
-    <div className="flex gap-1 overflow-x-auto border-t border-line bg-surface px-2 py-1.5 scrollbar-thin" aria-label={t("Symbol keys")}>
-      <button className="shrink-0 rounded-md bg-raised px-3 py-1.5 font-mono text-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert("\t")}>tab</button>
+    <div ref={box} className="relative">
+      <Button variant="ghost" className="px-2" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={t("More editor options")}>⋯</Button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 flex min-w-[12rem] flex-col rounded-lg border border-line bg-raised p-1 shadow-xl">
+          {items.map((it) => (
+            <button key={it.label} role={it.on === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={it.on}
+              className={cx("flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-surface", it.on && "text-accent")}
+              onClick={() => { setOpen(false); it.onClick(); }}>
+              {it.label}{it.on && <span aria-hidden>✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Two rows that always fit the screen width, so no key hides past the right edge.
+const SYMBOLS = ["(", ")", "[", "]", "{", "}", ":", "=", ",", "<", ">", "\"", "'", "_", "+", "-"];
+function SymbolBar({ onInsert, onUndo }: { onInsert: (t: string) => void; onUndo: () => void }) {
+  const key = "rounded-md bg-raised py-1.5 text-center text-sm active:bg-line";
+  return (
+    <div className="grid grid-cols-9 gap-1 border-t border-line bg-surface px-2 py-1.5" aria-label={t("Symbol keys")}>
+      <button className={cx(key, "font-mono")} onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert("\t")}>tab</button>
       {SYMBOLS.map((s) => (
-        <button key={s} className="shrink-0 rounded-md bg-raised px-3 py-1.5 font-mono text-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert(s)}>{s}</button>
+        <button key={s} className={cx(key, "font-mono")} onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert(s)}>{s}</button>
       ))}
-      <button className="shrink-0 rounded-md bg-raised px-3 py-1.5 text-sm" onMouseDown={(e) => e.preventDefault()} onClick={onUndo}>undo</button>
+      <button className={key} onMouseDown={(e) => e.preventDefault()} onClick={onUndo} aria-label={t("Undo")}>↶</button>
     </div>
   );
 }

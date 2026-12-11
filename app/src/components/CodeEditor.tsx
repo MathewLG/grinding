@@ -34,6 +34,10 @@ const baseTheme = EditorView.theme({
 // Vim keybindings load on demand, so the editor stays small for everyone else.
 const loadVim = () => import("@replit/codemirror-vim").then((m) => m.vim());
 
+// On phone-sized screens long lines wrap instead of running off the right edge, where a sideways scroll is easy to miss.
+const NARROW = "(max-width: 767px)";
+const narrowNow = () => typeof window !== "undefined" && !!window.matchMedia?.(NARROW).matches;
+
 export interface CodeEditorHandle { insert: (text: string) => void; focus: () => void; undo: () => void }
 
 export function CodeEditor({ value, onChange, onRun, onSubmit, errorLine, readOnly, ariaLabel, handleRef, blockPaste, onPasteBlocked, vim }: {
@@ -52,12 +56,14 @@ export function CodeEditor({ value, onChange, onRun, onSubmit, errorLine, readOn
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const vimSlot = useRef(new Compartment());
+  const wrapSlot = useRef(new Compartment());
   const callbacks = useRef({ onChange, onRun, onSubmit, blockPaste, onPasteBlocked });
   callbacks.current = { onChange, onRun, onSubmit, blockPaste, onPasteBlocked };
 
   useEffect(() => {
     const extensions: Extension[] = [
       vimSlot.current.of([]),
+      wrapSlot.current.of(narrowNow() ? EditorView.lineWrapping : []),
       lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), drawSelection(), history(),
       indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), indentUnit.of("    "),
       python(), oneDark, baseTheme, errorLineField,
@@ -104,6 +110,14 @@ export function CodeEditor({ value, onChange, onRun, onSubmit, errorLine, readOn
   useEffect(() => {
     view.current?.dispatch({ effects: setErrorLine.of(errorLine ?? null) });
   }, [errorLine]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.(NARROW);
+    if (!mq) return;
+    const sync = () => view.current?.dispatch({ effects: wrapSlot.current.reconfigure(mq.matches ? EditorView.lineWrapping : []) });
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     let alive = true;
