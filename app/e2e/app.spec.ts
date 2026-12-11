@@ -12,6 +12,20 @@ test("home lists the curriculum and progress", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Two Sum" })).toBeVisible();
 });
 
+test("home opens only the current pattern and remembers what you expand", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Arrays & Hashing/ })).toHaveAttribute("aria-expanded", "true");
+  const trees = page.getByRole("button", { name: /Trees/ });
+  await expect(trees).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("link", { name: /Invert Binary Tree/ })).toBeVisible(); // the "Next:" shortcut
+  await trees.click();
+  await expect(page.getByRole("link", { name: /Diameter of Binary Tree/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Trees/ })).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect(page.getByRole("link", { name: /Diameter of Binary Tree/ })).toHaveCount(0);
+});
+
 test("reference solution is accepted and the debrief appears", async ({ page }) => {
   await page.goto("/#/problem/two-sum");
   await setCode(page, solution("two-sum"));

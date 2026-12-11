@@ -5,7 +5,7 @@ import { buildSession } from "../lib/session";
 import { Heatmap } from "../components/Heatmap";
 import { href } from "../lib/router";
 import { TopBar } from "../components/Shell";
-import { DifficultyBadge, StatusDot, cx } from "../components/ui";
+import { DifficultyBadge, LockIcon, StatusDot, cx } from "../components/ui";
 import type { SeedProblem } from "../types";
 import { SdOverview } from "./SdPages";
 
@@ -33,6 +33,21 @@ export function Home({ track: initial }: { track?: "design" }) {
 
   const attempts = useAttempts();
   const session = useMemo(() => buildSession(progress), [progress]);
+  // The pattern you're working through: the one holding today's problem, else the first with something unsolved.
+  const current = useMemo(() => {
+    const main = session.main?.problemId;
+    const owner = main && patterns.find((p) => p.problems.some((s) => s.id === main));
+    return (owner || patterns.find((p) => p.problems.some((s) => s.id in problems && !isDone(progress[s.id]))))?.id;
+  }, [session, progress]);
+  const [open, setOpenState] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem("home-open");
+    return new Set(saved ? (JSON.parse(saved) as string[]) : []);
+  });
+  const [touched, setTouched] = useState(() => localStorage.getItem("home-open") !== null);
+  const setOpen = (next: Set<string>) => { setOpenState(next); setTouched(true); localStorage.setItem("home-open", JSON.stringify([...next])); };
+  // Until you open or close something yourself, only the current pattern starts open.
+  const shownOpen = touched ? open : new Set(current ? [current] : []);
+  const toggle = (id: string) => { const n = new Set(shownOpen); if (n.has(id)) n.delete(id); else n.add(id); setOpen(n); };
 
   return (
     <div className="min-h-full">
@@ -85,27 +100,55 @@ export function Home({ track: initial }: { track?: "design" }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 -mt-2 text-xs text-muted">
+              <span>Tap a pattern to open its problems.</span>
+              <span className="flex gap-3">
+                <button className="underline underline-offset-2 hover:text-ink" onClick={() => setOpen(new Set(patterns.map((p) => p.id)))}>Expand all</button>
+                <button className="underline underline-offset-2 hover:text-ink" onClick={() => setOpen(new Set())}>Collapse all</button>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
               {patterns.map((p, i) => {
                 const list = p.problems.filter((s) => filter === "neet150" || s.lists.includes("blind75"));
                 if (!list.length) return null;
                 const done = list.filter((s) => isDone(progress[s.id])).length;
+                const next = list.find((s) => s.id in problems && !isDone(progress[s.id]));
+                const isOpen = shownOpen.has(p.id);
                 return (
-                  <section key={p.id} className="flex min-w-0 flex-col rounded-xl border border-line bg-surface">
-                    <a href={href.pattern(p.id)} className="flex items-baseline justify-between gap-2 border-b border-line px-4 py-3 hover:bg-raised/50">
-                      <span className="font-semibold"><span className="mr-2 font-mono text-xs text-faint">{String(i + 1).padStart(2, "0")}</span>{p.title}</span>
-                      <span className="font-mono text-xs text-muted">{done}/{list.length}</span>
-                    </a>
+                  <section key={p.id} className={cx("flex min-w-0 flex-col rounded-xl border bg-surface", p.id === current ? "border-accent/40" : "border-line")}>
+                    <div className="flex items-center gap-2 px-4 py-3">
+                      <button onClick={() => toggle(p.id)} aria-expanded={isOpen} aria-controls={`pl-${p.id}`}
+                        className="flex min-w-0 flex-1 items-baseline gap-2 text-left">
+                        <span aria-hidden="true" className={cx("inline-block w-3 text-xs text-faint transition-transform", isOpen && "rotate-90")}>▸</span>
+                        <span className="font-mono text-xs text-faint">{String(i + 1).padStart(2, "0")}</span>
+                        <span className="truncate font-semibold">{p.title}</span>
+                        {p.id === current && <span className="text-[10px] font-semibold uppercase tracking-wider text-accent">current</span>}
+                      </button>
+                      <span className="font-mono text-xs text-muted" aria-label={`${done} of ${list.length} solved`}>{done}/{list.length}</span>
+                    </div>
                     <div className="h-1 bg-line"><div className="h-1 bg-ok transition-all" style={{ width: `${(done / list.length) * 100}%` }} /></div>
-                    <ul className="flex flex-col py-1">
-                      {list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}
-                    </ul>
-                    {filter === "neet150" && p.extended && p.extended.length > 0 && <Extended list={p.extended} unlock={extendedUnlock(p, (id) => !!isDone(progress[id]))} progress={progress} />}
+                    {!isOpen && (
+                      <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs">
+                        {next ? <a href={href.problem(next.id)} className="min-w-0 truncate text-muted hover:text-ink">Next: <span className="text-ink">{next.title}</span></a>
+                          : <span className="text-ok">All solved</span>}
+                        <a href={href.pattern(p.id)} className="shrink-0 text-accent hover:underline">Pattern guide →</a>
+                      </div>
+                    )}
+                    {isOpen && (
+                      <div id={`pl-${p.id}`}>
+                        <ul className="flex flex-col py-1">
+                          {list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}
+                        </ul>
+                        <a href={href.pattern(p.id)} className="block border-t border-line px-4 py-2 text-xs text-accent hover:bg-raised/50">Pattern guide: the idea, signals and template →</a>
+                        {filter === "neet150" && p.extended && p.extended.length > 0 && <Extended list={p.extended} unlock={extendedUnlock(p, (id) => !!isDone(progress[id]))} progress={progress} />}
+                      </div>
+                    )}
                   </section>
                 );
               })}
             </div>
-            <p className="text-center text-xs text-faint">{Object.keys(problems).length} problems written: the core {totals.neet150}{totals.extended ? ` plus extended practice (${totals.extended} planned)` : ""}. Planned ones are listed so you can see the whole path.</p>
+            <p className="text-center text-xs text-faint">{Object.keys(problems).length} problems: the core {totals.neet150}{totals.extended ? ` plus ${totals.extended} extended practice problems` : ""}.</p>
           </>
         )}
       </main>
@@ -125,20 +168,23 @@ function Extended({ list, unlock, progress }: { list: SeedProblem[]; unlock: { o
       {unlock.open ? (
         <ul className="flex flex-col pb-1">{list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}</ul>
       ) : (
-        <p className="px-4 pb-3 text-xs text-muted">Extra problems in this pattern open once you've solved most of the core ones above: {list.map((s) => s.title).join(", ")}.</p>
+        <>
+          <p className="px-4 pb-1 text-xs text-muted">These open once you've solved most of the core problems above.</p>
+          <ul className="flex flex-col pb-1">{list.map((s) => <ProblemRow key={s.id} s={s} locked />)}</ul>
+        </>
       )}
     </details>
   );
 }
 
-function ProblemRow({ s, progress }: { s: SeedProblem; progress?: ProblemProgress }) {
-  const authored = s.id in problems;
+function ProblemRow({ s, progress, locked }: { s: SeedProblem; progress?: ProblemProgress; locked?: boolean }) {
+  const authored = s.id in problems && !locked;
   const inner = (
     <>
-      <StatusDot status={progress?.status ?? "new"} />
+      {locked ? <span className="flex w-2.5 justify-center text-faint"><LockIcon /></span> : <StatusDot status={progress?.status ?? "new"} />}
       <span className={cx("flex-1 truncate text-sm", !authored && "text-faint")}>{s.title}</span>
       {s.lists.includes("blind75") && <span className="text-[10px] font-semibold text-faint" title="Blind 75">B75</span>}
-      {authored ? <DifficultyBadge d={s.difficulty} /> : <span className="text-[11px] text-faint">planned</span>}
+      {s.id in problems ? <DifficultyBadge d={s.difficulty} /> : <span className="text-[11px] text-faint">planned</span>}
     </>
   );
   return (
