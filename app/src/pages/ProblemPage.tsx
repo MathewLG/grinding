@@ -1,4 +1,5 @@
 import { SearchButton } from "../components/Shell";
+import { StuckNudge } from "../components/StuckNudge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getProblem, getPattern } from "../content";
 import { python, type PyState } from "../py/client";
@@ -61,6 +62,7 @@ function ProblemView({ problem }: { problem: Problem }) {
     Object.fromEntries(problem.spec.params.map((p) => [p.name, JSON.stringify(problem.examples[0]?.input[p.name] ?? null)])));
   const [notice, setNotice] = useState<string | null>(null);
   const [small, setSmall] = useState<SmallFailure | null | "searching">(null);
+  const [fails, setFails] = useState<string[][]>([]);
   const editor = useRef<CodeEditorHandle | null>(null);
 
   const everSolved = progress.firstSolvedAt !== undefined;
@@ -105,6 +107,7 @@ function ProblemView({ problem }: { problem: Problem }) {
         python.shrink(problem, code).then(setSmall);
       }
       const failedTags = res.status === "accepted" ? undefined : res.failed_tags?.length ? res.failed_tags : undefined;
+      if (failedTags && failedCorrectness) setFails((f) => [...f, failedTags]);
       const mistake = res.status === "accepted" ? undefined : matchMistakes(res, problem.mistakes)[0]?.mistake.id;
       await recordAttempt({ problemId: problem.id, at: Date.now(), mode, status: res.status, passed: res.passed ?? 0, total: res.total ?? 0, rung: progress.rung,
         ...(failedTags ? { failedTags } : {}), ...(mistake ? { mistake } : {}) }, mode === "submit" && res.status === "accepted");
@@ -164,6 +167,9 @@ function ProblemView({ problem }: { problem: Problem }) {
       }}
       onJumpToLine={() => { if (!desktop) setMobile("code"); editor.current?.focus(); }}>
       <OverflowBanner problemId={problem.id} solved={accepted} onClimb={() => openTab("hints")} />
+      <StuckNudge code={code} fails={fails} active={!accepted && !everSolved && progress.rung < 6}
+        onDismiss={() => setFails([])}
+        onNudge={() => { openTab("hints"); void climbTo(problem.id, progress.rung + 1); }} />
       {accepted && <Debrief problem={problem} progress={progress} onOpen={openTab} code={code ?? ""} />}
     </Results>
   );

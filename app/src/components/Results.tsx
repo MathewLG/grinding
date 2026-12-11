@@ -39,7 +39,8 @@ export function Results({ problem, result, running, loadingPython, progress, onJ
   }
   if (!result) {
     return (
-      <div className="p-4 text-sm text-muted">
+      <div className="flex flex-col gap-3 p-4 text-sm text-muted">
+        {children}
         <p><b className="text-ink">Run</b> checks the visible examples (and your custom input). <b className="text-ink">Submit</b> runs every test, including hidden edge cases and a performance test.</p>
       </div>
     );

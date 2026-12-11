@@ -12,6 +12,7 @@ import { TopBar } from "../components/Shell";
 import { Button, Chip, cx } from "../components/ui";
 import { CODING_ONLY_WEEK, DEFAULT_WEEK, setPlan, usePlan, type DayKind, type Week } from "../lib/plan";
 import { pace } from "../lib/pace";
+import { IDLE_MINUTES, NUDGE_OFF_KEY, SAME_TAG_FAILS } from "../components/StuckNudge";
 import { useAllProgress } from "../lib/db";
 
 export function Settings() {
@@ -134,6 +135,7 @@ function PlanSection() {
   const plan = usePlan();
   const progress = useAllProgress();
   const p = pace(progress, plan);
+  const [nudge, setNudge] = useState(() => localStorage.getItem(NUDGE_OFF_KEY) !== "1");
   const count = (k: DayKind) => plan.week.filter((x) => x === k).length;
   const setWeek = (week: Week) => setPlan({ ...plan, week });
   return (
@@ -174,6 +176,12 @@ function PlanSection() {
         {plan.interviewDate && <Button variant="ghost" onClick={() => setPlan({ week: plan.week })}>Clear</Button>}
       </div>
       {p && <p className="mt-3 text-sm" role="status"><PaceText p={p} /></p>}
+
+      <h3 className="mt-6 text-sm font-semibold">Stuck nudge</h3>
+      <label className="mt-2 flex items-start gap-2 text-sm text-muted">
+        <input type="checkbox" className="mt-1" checked={nudge} onChange={(e) => { setNudge(e.target.checked); if (e.target.checked) localStorage.removeItem(NUDGE_OFF_KEY); else localStorage.setItem(NUDGE_OFF_KEY, "1"); }} />
+        <span>Offer a hint after {IDLE_MINUTES} minutes without changes, or after {SAME_TAG_FAILS} failed runs on the same kind of test.</span>
+      </label>
     </section>
   );
 }
