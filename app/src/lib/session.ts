@@ -1,4 +1,5 @@
 // The 30-minute daily session (SPEC §9.2): warm-up reviews, one main problem, a wrap-up flashcard.
+import { t } from "./i18n";
 import { extendedUnlock, patterns, problems } from "../content";
 import type { Attempt, ProblemProgress } from "./db";
 import { DAY, dueAt, isDue, masteryLevel } from "./srs";
@@ -8,13 +9,13 @@ import { pace } from "./pace";
 
 export type Format = "approach" | "parsons" | "spot-bug" | "complexity" | "visual";
 export const FORMAT_LABEL: Record<Format | "resolve" | "pattern-id", string> = {
-  approach: "Approach recall",
-  parsons: "Parsons puzzle",
-  "spot-bug": "Spot the bug",
-  complexity: "Complexity quiz",
-  visual: "Visual recall",
-  resolve: "Full re-solve",
-  "pattern-id": "Pattern ID",
+  approach: t("Approach recall"),
+  parsons: t("Parsons puzzle"),
+  "spot-bug": t("Spot the bug"),
+  complexity: t("Complexity quiz"),
+  visual: t("Visual recall"),
+  resolve: t("Full re-solve"),
+  "pattern-id": t("Pattern ID"),
 };
 
 export interface WarmupItem { problemId: string; format: Format }
@@ -69,12 +70,12 @@ export function buildSession(progress: Record<string, ProblemProgress>, now = Da
   const extra = patterns.filter((p) => extendedUnlock(p, solved).open).flatMap((p) => (p.extended ?? []).map((s) => s.id)).filter((id) => id in problems);
   const blind = (id: string) => problems[id]?.lists.includes("blind75");
   const fresh = (p?.focus === "blind75" ? ids.find((id) => isNew(id) && blind(id)) : undefined) ?? ids.find(isNew) ?? extra.find(isNew);
-  if (parked) main = { problemId: parked, kind: "parked", why: "You parked this one: it comes back first" };
-  else if (retry) main = { problemId: retry, kind: "retry", why: "Retry unaided: you solved it with a lot of help" };
-  else if (resolve) main = { problemId: resolve, kind: "resolve", why: "Due for a full re-solve" };
-  else if (cont) main = { problemId: cont, kind: "continue", why: "Pick up where you left off" };
-  else if (fresh) main = { problemId: fresh, kind: "new", why: !ids.includes(fresh) ? "Extended practice: the core is done, here's an extra one"
-    : p?.focus === "blind75" ? "Next Blind 75 problem: the interview is close, so the plan focuses on it" : "Next new problem in curriculum order" };
+  if (parked) main = { problemId: parked, kind: "parked", why: t("You parked this one: it comes back first") };
+  else if (retry) main = { problemId: retry, kind: "retry", why: t("Retry unaided: you solved it with a lot of help") };
+  else if (resolve) main = { problemId: resolve, kind: "resolve", why: t("Due for a full re-solve") };
+  else if (cont) main = { problemId: cont, kind: "continue", why: t("Pick up where you left off") };
+  else if (fresh) main = { problemId: fresh, kind: "new", why: !ids.includes(fresh) ? t("Extended practice: the core is done, here's an extra one")
+    : p?.focus === "blind75" ? t("Next Blind 75 problem: the interview is close, so the plan focuses on it") : t("Next new problem in curriculum order") };
 
   const done = ids.filter((id) => reviewedToday.has(id) && !due.includes(id));
   const warmup = [...done, ...due.filter((id) => id !== main?.problemId)]

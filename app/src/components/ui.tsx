@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import type { Difficulty } from "../types";
 import type { Status } from "../lib/db";
@@ -15,7 +16,7 @@ const DIFF_STYLE: Record<Difficulty, string> = {
 export function DifficultyBadge({ d }: { d: Difficulty }) {
   return (
     <span className={cx("inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium capitalize", DIFF_STYLE[d])}>
-      {d}
+      {t(d)}
     </span>
   );
 }
@@ -96,11 +97,11 @@ export function LockIcon({ className = "h-3 w-3" }: { className?: string }) {
 }
 
 export const STATUS_META: Record<Status, { label: string; color: string; ring: string }> = {
-  new: { label: "Not started", color: "text-faint", ring: "border-line-strong" },
-  attempted: { label: "Attempted", color: "text-warn", ring: "border-warn" },
-  learned: { label: "Learned with help: retry unaided", color: "text-accent", ring: "border-accent" },
-  solved: { label: "Solved", color: "text-ok", ring: "border-ok" },
-  mastered: { label: "Mastered", color: "text-ok", ring: "border-ok" },
+  new: { label: t("Not started"), color: "text-faint", ring: "border-line-strong" },
+  attempted: { label: t("Attempted"), color: "text-warn", ring: "border-warn" },
+  learned: { label: t("Learned with help: retry unaided"), color: "text-accent", ring: "border-accent" },
+  solved: { label: t("Solved"), color: "text-ok", ring: "border-ok" },
+  mastered: { label: t("Mastered"), color: "text-ok", ring: "border-ok" },
 };
 
 export function StatusDot({ status }: { status: Status }) {

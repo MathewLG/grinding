@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui";
 
@@ -46,11 +47,11 @@ export function StuckNudge({ code, fails, active, onNudge, onDismiss }: {
   return (
     <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
       <span className="flex-1">
-        {reason === "tag" ? "The same kind of test keeps failing. Want a nudge?" : `No changes for ${IDLE_MINUTES} minutes. Want a nudge?`}
-        <span className="text-muted"> It opens the next hint; that counts as using help.</span>
+        {reason === "tag" ? t("The same kind of test keeps failing. Want a nudge?") : t("No changes for {n} minutes. Want a nudge?", { n: IDLE_MINUTES })}
+        <span className="text-muted"> {t("It opens the next hint; that counts as using help.")}</span>
       </span>
-      <Button variant="primary" onClick={() => { dismiss(); onNudge(); }}>Show the next hint</Button>
-      <Button variant="ghost" onClick={dismiss}>Not now</Button>
+      <Button variant="primary" onClick={() => { dismiss(); onNudge(); }}>{t("Show the next hint")}</Button>
+      <Button variant="ghost" onClick={dismiss}>{t("Not now")}</Button>
     </div>
   );
 }

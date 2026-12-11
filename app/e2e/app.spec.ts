@@ -665,3 +665,13 @@ test("cheat sheet: key points of solved problems, Markdown download and a soluti
   expect(bytes.toString("latin1")).toContain("grinding-solutions/arrays-hashing/two-sum.py");
   await expect(page.getByText("Exported 1 solutions.", { exact: false })).toBeVisible();
 });
+
+test("language: Spanish interface from Settings, problem content stays in English", async ({ page }) => {
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Español" }).click();
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await page.goto("/#/problem/two-sum");
+  await expect(page.getByRole("button", { name: "Ejecutar" })).toBeVisible();
+  await expect(page.getByText("Exactly one valid pair exists", { exact: false })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("lang", "en"));
+});

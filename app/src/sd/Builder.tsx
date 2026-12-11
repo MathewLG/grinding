@@ -1,4 +1,5 @@
 // The simple diagram builder of the design worksheet (SPEC §12.5): place components on a grid, connect them.
+import { t } from "../lib/i18n";
 import { useState } from "react";
 import { Button, cx } from "../components/ui";
 import { Diagram } from "./Diagram";
@@ -35,26 +36,26 @@ export function Builder({ sketch, onChange, catalog }: { sketch: Sketch; onChang
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Components to add">
-        {types.map((t) => (
-          <button key={t} aria-pressed={adding === t} onClick={() => setAdding(adding === t ? null : t)}
-            className={cx("rounded-md border px-2 py-1 text-xs", adding === t ? "border-accent bg-accent/15 text-ink" : "border-line text-muted hover:text-ink")}>
-            {catalog[t].label}
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Components to add")}>
+        {types.map((ty) => (
+          <button key={ty} aria-pressed={adding === ty} onClick={() => setAdding(adding === ty ? null : ty)}
+            className={cx("rounded-md border px-2 py-1 text-xs", adding === ty ? "border-accent bg-accent/15 text-ink" : "border-line text-muted hover:text-ink")}>
+            {catalog[ty].label}
           </button>
         ))}
       </div>
       <p className="text-xs text-muted" aria-live="polite">
-        {adding ? `Click an empty cell to place a ${catalog[adding].label.toLowerCase()}.`
-          : selected ? "Click another component to connect it (or disconnect), or remove this one."
-          : "Pick a component above, then click an empty cell. Click two components to connect them."}
+        {adding ? t("Click an empty cell to place a {name}.", { name: catalog[adding].label.toLowerCase() })
+          : selected ? t("Click another component to connect it (or disconnect), or remove this one.")
+          : t("Pick a component above, then click an empty cell. Click two components to connect them.")}
       </p>
       <div className="rounded-lg border border-line bg-canvas p-2">
         <Diagram components={sketch.comps} edges={sketch.edges} catalog={catalog} state={{ visible: new Set(sketch.comps.map((c) => c.id)) }}
-          selected={selected} onSelect={select} label="Your diagram" grid={GRID} onCell={place} />
+          selected={selected} onSelect={select} label={t("Your diagram")} grid={GRID} onCell={place} />
       </div>
       <div className="flex gap-2">
-        <Button onClick={remove} disabled={!selected}>Remove selected</Button>
-        <Button onClick={() => { onChange(emptySketch()); setSelected(null); }} disabled={!sketch.comps.length}>Clear</Button>
+        <Button onClick={remove} disabled={!selected}>{t("Remove selected")}</Button>
+        <Button onClick={() => { onChange(emptySketch()); setSelected(null); }} disabled={!sketch.comps.length}>{t("Clear")}</Button>
       </div>
     </div>
   );

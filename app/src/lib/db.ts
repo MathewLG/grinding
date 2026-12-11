@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import Dexie, { type Table } from "dexie";
 import { useEffect, useState } from "react";
 import { review, suggestedGrade, type Grade, type SrsCard } from "./srs";
@@ -225,7 +226,7 @@ export async function exportData(): Promise<string> {
 
 export async function importData(json: string) {
   const data = JSON.parse(json);
-  if (data.app !== "grinding") throw new Error("Not a Grinding export file");
+  if (data.app !== "grinding") throw new Error(t("Not a Grinding export file"));
   await db.transaction("rw", [db.progress, db.code, db.attempts, db.questions], async () => {
     await Promise.all([db.progress.clear(), db.code.clear(), db.attempts.clear(), db.questions.clear()]);
     await db.progress.bulkPut(data.progress ?? []);

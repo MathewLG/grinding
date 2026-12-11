@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useState } from "react";
 import type { QuizOption } from "../types";
 import { getPattern } from "../content";
@@ -40,7 +41,7 @@ export function Quiz({ question, options, initial, onAnswer }: {
           );
         })}
       </div>
-      {picked !== undefined && !done && <p className="mt-2 text-xs text-faint">Not quite. Try another option.</p>}
+      {picked !== undefined && !done && <p className="mt-2 text-xs text-faint">{t("Not quite. Try another option.")}</p>}
     </fieldset>
   );
 }

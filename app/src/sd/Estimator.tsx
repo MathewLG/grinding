@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { Button } from "../components/ui";
 import { evaluate, formatValue, roundish } from "./expr";
@@ -39,10 +40,10 @@ export function Estimator({ est }: { est: Case["estimation"] }) {
           </label>
         ))}
       </div>
-      {changed && <div><Button variant="ghost" onClick={() => setVals(defaults)}>Reset to the case's numbers</Button></div>}
-      <table className="w-full text-left text-sm" aria-label="Estimates">
+      {changed && <div><Button variant="ghost" onClick={() => setVals(defaults)}>{t("Reset to the case's numbers")}</Button></div>}
+      <table className="w-full text-left text-sm" aria-label={t("Estimates")}>
         <thead className="text-xs text-faint">
-          <tr><th className="py-1 font-normal">Estimate</th><th className="font-normal">Formula</th><th className="text-right font-normal">Value</th></tr>
+          <tr><th className="py-1 font-normal">{t("Estimate")}</th><th className="font-normal">{t("Formula")}</th><th className="text-right font-normal">{t("Value")}</th></tr>
         </thead>
         <tbody>
           {results.map(({ o, v, err }) => (

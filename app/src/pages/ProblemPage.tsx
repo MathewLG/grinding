@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { SearchButton } from "../components/Shell";
 import { StuckNudge } from "../components/StuckNudge";
 import { InterviewTimer } from "../components/InterviewTimer";
@@ -102,7 +103,7 @@ function ProblemView({ problem }: { problem: Problem }) {
     let customInputs: Record<string, unknown>[] = [];
     if (customOn && mode === "run") {
       try { customInputs = [Object.fromEntries(problem.spec.params.map((p) => [p.name, JSON.parse(custom[p.name])]))]; }
-      catch { setNotice("Custom input isn't valid JSON. Strings need double quotes."); return; }
+      catch { setNotice(t("Custom input isn't valid JSON. Strings need double quotes.")); return; }
     }
     setRunning(true);
     setResult(null);
@@ -123,7 +124,7 @@ function ProblemView({ problem }: { problem: Problem }) {
       await recordAttempt({ problemId: problem.id, at: Date.now(), mode, status: res.status, passed: res.passed ?? 0, total: res.total ?? 0, rung: progress.rung,
         ...(failedTags ? { failedTags } : {}), ...(mistake ? { mistake } : {}) }, mode === "submit" && res.status === "accepted");
     } catch (e) {
-      setNotice(`Couldn't run your code: ${e instanceof Error ? e.message : String(e)}`);
+      setNotice(t("Couldn't run your code: {e}", { e: e instanceof Error ? e.message : String(e) }));
     } finally {
       setRunning(false);
     }
@@ -142,9 +143,9 @@ function ProblemView({ problem }: { problem: Problem }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [desktop, progress.rung, problem.id]);
   const loadScaffold = (s: string) => { setCode(s); if (!desktop) setMobile("code"); };
-  const resetCode = () => { if (confirm("Replace your code with the empty starter?")) setCode(problem.starter); };
+  const resetCode = () => { if (confirm(t("Replace your code with the empty starter?"))) setCode(problem.starter); };
   const retryFresh = async () => {
-    if (!confirm("Start a fresh, unaided attempt? Your code is replaced with the starter and the help counter resets.")) return;
+    if (!confirm(t("Start a fresh, unaided attempt? Your code is replaced with the starter and the help counter resets."))) return;
     await startFresh(problem.id);
     setCode(problem.starter);
     setResult(null);
@@ -152,22 +153,22 @@ function ProblemView({ problem }: { problem: Problem }) {
   };
 
   const tabs: { id: LeftTab; label: string; locked?: boolean }[] = [
-    { id: "problem", label: "Problem" },
-    { id: "hints", label: progress.rung ? `Hints · ${progress.rung}` : "Hints" },
-    { id: "lesson", label: "Lesson", locked: !lessonOpen },
-    { id: "visualize", label: "Visualize", locked: !vizOpen },
+    { id: "problem", label: t("Problem") },
+    { id: "hints", label: progress.rung ? t("Hints · {n}", { n: progress.rung }) : t("Hints") },
+    { id: "lesson", label: t("Lesson"), locked: !lessonOpen },
+    { id: "visualize", label: t("Visualize"), locked: !vizOpen },
   ];
 
   const leftContent = (tab: LeftTab) => {
     switch (tab) {
       case "problem": return <ProblemTab problem={problem} guess={progress.patternGuess} everSolved={everSolved} onRetry={retryFresh} />;
       case "hints": return <Ladder problem={problem} rung={progress.rung} onLoadScaffold={loadScaffold} />;
-      case "lesson": return lessonOpen ? <Lesson problem={problem} /> : <Locked what="The lesson" rung={LESSON_RUNG} problem={problem} />;
-      case "visualize": return !vizOpen ? <Locked what="The visualization" rung={VIZ_RUNG} problem={problem} />
-        : wide ? <p className="text-sm text-muted">Showing in the wide view. <button className="underline" onClick={() => setWide(false)}>Bring it back</button></p>
+      case "lesson": return lessonOpen ? <Lesson problem={problem} /> : <Locked what={t("The lesson")} rung={LESSON_RUNG} problem={problem} />;
+      case "visualize": return !vizOpen ? <Locked what={t("The visualization")} rung={VIZ_RUNG} problem={problem} />
+        : wide ? <p className="text-sm text-muted">{t("Showing in the wide view.")} <button className="underline" onClick={() => setWide(false)}>{t("Bring it back")}</button></p>
         : (
           <div className="flex flex-col gap-2">
-            {desktop && <Button variant="ghost" className="self-end px-2 text-xs" onClick={() => setWide(true)}>Wide view ⤢</Button>}
+            {desktop && <Button variant="ghost" className="self-end px-2 text-xs" onClick={() => setWide(true)}>{t("Wide view ⤢")}</Button>}
             <Player problem={problem} active={desktop ? left === "visualize" : mobile === "visualize"} />
           </div>
         );
@@ -181,7 +182,7 @@ function ProblemView({ problem }: { problem: Problem }) {
         setCustom(Object.fromEntries(problem.spec.params.map((p) => [p.name, JSON.stringify(input[p.name])])));
         setCustomOn(true);
         if (!desktop) setMobile("code");
-        setNotice("Added as a custom input. Press Run to try it.");
+        setNotice(t("Added as a custom input. Press Run to try it."));
       }}
       onJumpToLine={() => { if (!desktop) setMobile("code"); editor.current?.focus(); }}>
       <OverflowBanner problemId={problem.id} solved={accepted} onClimb={() => openTab("hints")} />
@@ -195,24 +196,24 @@ function ProblemView({ problem }: { problem: Problem }) {
   const editorBlock = code === null ? <div className="p-4"><Spinner /></div> : (
     <CodeEditor value={code} onChange={setCode} onRun={() => execute("run")} onSubmit={() => execute("submit")}
       errorLine={errorLine} handleRef={(h) => { editor.current = h; }} blockPaste={blockPaste} vim={vim}
-      onPasteBlocked={() => setNotice("Paste is off for this rung: typing the solution yourself is what makes it stick.")} />
+      onPasteBlocked={() => setNotice(t("Paste is off for this rung: typing the solution yourself is what makes it stick."))} />
   );
 
   const toolbar = (
     <div className="flex items-center gap-2 border-b border-line px-3 py-2">
       <span className="font-mono text-xs text-muted">Python 3</span>
       <PyBadge state={pyState} />
-      <Button variant="ghost" className={cx("ml-auto px-2 text-xs", vim && "text-accent")} onClick={toggleVim} aria-pressed={vim} title="Vim keybindings">Vim</Button>
-      <Button variant="ghost" className="px-2 text-xs" onClick={resetCode}>Reset</Button>
-      <Button variant="ghost" className={cx("px-2 text-xs", customOn && "text-accent")} onClick={() => setCustomOn(!customOn)} aria-pressed={customOn}>Custom input</Button>
-      <Button onClick={() => execute("run")} disabled={running} title="Run visible tests (Ctrl/Cmd + Enter)">Run</Button>
-      <Button variant="ok" onClick={() => execute("submit")} disabled={running} title="Run all tests (Ctrl/Cmd + Shift + Enter)">Submit</Button>
+      <Button variant="ghost" className={cx("ml-auto px-2 text-xs", vim && "text-accent")} onClick={toggleVim} aria-pressed={vim} title={t("Vim keybindings")}>Vim</Button>
+      <Button variant="ghost" className="px-2 text-xs" onClick={resetCode}>{t("Reset")}</Button>
+      <Button variant="ghost" className={cx("px-2 text-xs", customOn && "text-accent")} onClick={() => setCustomOn(!customOn)} aria-pressed={customOn}>{t("Custom input")}</Button>
+      <Button onClick={() => execute("run")} disabled={running} title={t("Run visible tests (Ctrl/Cmd + Enter)")}>{t("Run")}</Button>
+      <Button variant="ok" onClick={() => execute("submit")} disabled={running} title={t("Run all tests (Ctrl/Cmd + Shift + Enter)")}>{t("Submit")}</Button>
     </div>
   );
 
   const customBlock = customOn && (
     <div className="flex flex-col gap-1.5 border-t border-line bg-surface px-3 py-2">
-      <span className="text-xs text-muted">Custom input, added to <b>Run</b>. The expected output comes from the reference solution.</span>
+      <span className="text-xs text-muted">{t("Custom input, added to")} <b>{t("Run")}</b>. {t("The expected output comes from the reference solution.")}</span>
       {problem.spec.params.map((p) => (
         <label key={p.name} className="flex items-center gap-2">
           <span className="w-16 shrink-0 font-mono text-xs text-muted">{p.name}</span>
@@ -225,7 +226,7 @@ function ProblemView({ problem }: { problem: Problem }) {
 
   const header = (
     <header className="flex items-center gap-3 border-b border-line bg-canvas px-3 py-2">
-      <a href={href.home()} className="rounded-md px-1.5 py-1 text-muted hover:bg-raised hover:text-ink" aria-label="Back to all patterns">←</a>
+      <a href={href.home()} className="rounded-md px-1.5 py-1 text-muted hover:bg-raised hover:text-ink" aria-label={t("Back to all patterns")}>←</a>
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <h1 className="truncate font-semibold">{problem.title}</h1>
         <DifficultyBadge d={problem.difficulty} />
@@ -233,7 +234,7 @@ function ProblemView({ problem }: { problem: Problem }) {
       </div>
       <InterviewTimer problemId={problem.id} />
       {!focus && <RungMeter rung={progress.rung} />}
-      {desktop && <Button variant="ghost" className={cx("px-2 text-xs", focus && "text-accent")} onClick={() => { setFocus(!focus); setLeft("problem"); }} aria-pressed={focus}>{focus ? "Exit focus" : "Focus"}</Button>}
+      {desktop && <Button variant="ghost" className={cx("px-2 text-xs", focus && "text-accent")} onClick={() => { setFocus(!focus); setLeft("problem"); }} aria-pressed={focus}>{focus ? t("Exit focus") : t("Focus")}</Button>}
       {!focus && <SearchButton />}
       {!focus && <a href={problem.leetcode_url} target="_blank" rel="noreferrer" className="hidden text-xs text-muted underline-offset-2 hover:text-ink hover:underline sm:block">Original ↗</a>}
     </header>
@@ -264,10 +265,10 @@ function ProblemView({ problem }: { problem: Problem }) {
           }
         />
         {wide && vizOpen && (
-          <div className="fixed inset-0 z-40 flex flex-col bg-canvas/95 p-4 backdrop-blur" role="dialog" aria-modal="true" aria-label="Wide visualization">
+          <div className="fixed inset-0 z-40 flex flex-col bg-canvas/95 p-4 backdrop-blur" role="dialog" aria-modal="true" aria-label={t("Wide visualization")}>
             <div className="mb-2 flex items-center gap-2">
               <h2 className="font-semibold">{problem.title}: visualization</h2>
-              <Button variant="ghost" className="ml-auto px-2 text-xs" onClick={() => setWide(false)}>Close (Esc)</Button>
+              <Button variant="ghost" className="ml-auto px-2 text-xs" onClick={() => setWide(false)}>{t("Close (Esc)")}</Button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto"><Player problem={problem} active /></div>
           </div>
@@ -278,12 +279,12 @@ function ProblemView({ problem }: { problem: Problem }) {
   }
 
   const mobileTabs: { id: MobileTab; label: string; locked?: boolean }[] = [
-    { id: "problem", label: "Problem" },
-    { id: "hints", label: "Hints" },
-    { id: "lesson", label: "Lesson", locked: !lessonOpen },
-    { id: "visualize", label: "Visualize", locked: !vizOpen },
-    { id: "code", label: "Code" },
-    { id: "results", label: "Results" },
+    { id: "problem", label: t("Problem") },
+    { id: "hints", label: t("Hints") },
+    { id: "lesson", label: t("Lesson"), locked: !lessonOpen },
+    { id: "visualize", label: t("Visualize"), locked: !vizOpen },
+    { id: "code", label: t("Code") },
+    { id: "results", label: t("Results") },
   ];
 
   return (
@@ -301,7 +302,7 @@ function ProblemView({ problem }: { problem: Problem }) {
           <div className="p-4">{leftContent(mobile)}</div>
         )}
       </div>
-      <nav className="grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]" aria-label="Problem sections">
+      <nav className="grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]" aria-label={t("Problem sections")}>
         {mobileTabs.map((t) => (
           <button key={t.id} onClick={() => setMobile(t.id)} aria-current={mobile === t.id}
             className={cx("flex flex-col items-center gap-0.5 py-2 text-[11px]", mobile === t.id ? "text-accent" : "text-muted")}>
@@ -322,45 +323,45 @@ function ProblemTab({ problem, guess, everSolved, onRetry }: { problem: Problem;
     <div className="flex flex-col gap-5">
       {everSolved && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
-          <span className="text-muted">You've solved this before. Practising? Start a clean, unaided attempt.</span>
-          <Button onClick={onRetry}>Retry from scratch</Button>
+          <span className="text-muted">{t("You've solved this before. Practising? Start a clean, unaided attempt.")}</span>
+          <Button onClick={onRetry}>{t("Retry from scratch")}</Button>
         </div>
       )}
       <Markdown text={problem.statement} />
       <div className="flex flex-col gap-3">
         {problem.examples.map((ex, i) => (
           <div key={i} className="rounded-lg border border-line bg-surface p-3 text-sm">
-            <div className="mb-1 text-xs font-semibold text-muted">Example {i + 1}</div>
+            <div className="mb-1 text-xs font-semibold text-muted">{t("Example {n}", { n: i + 1 })}</div>
             <div className="font-mono text-[13px]">
-              <div><span className="text-faint">Input: </span>{Object.entries(ex.input).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ")}</div>
-              <div><span className="text-faint">Output: </span>{fmt(ex.output)}</div>
+              <div><span className="text-faint">{t("Input:")} </span>{Object.entries(ex.input).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ")}</div>
+              <div><span className="text-faint">{t("Output:")} </span>{fmt(ex.output)}</div>
             </div>
             {ex.explanation && <div className="mt-1 text-muted"><Markdown text={ex.explanation} className="text-sm" /></div>}
           </div>
         ))}
       </div>
       <div>
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Constraints</div>
+        <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">{t("Constraints")}</div>
         <ul className="flex flex-col gap-0.5 font-mono text-[13px] text-muted">{problem.constraints.map((c) => <li key={c}>• {c}</li>)}</ul>
       </div>
 
       {problem.pattern_quiz && (
-        <Quiz question="Before coding: which pattern fits?" options={problem.pattern_quiz}
+        <Quiz question={t("Before coding: which pattern fits?")} options={problem.pattern_quiz}
           initial={guess ? problem.pattern_quiz.findIndex((o) => o.pattern === guess) : undefined}
           onAnswer={(i, correct) => { if (correct) updateProgress(problem.id, () => ({ patternGuess: problem.pattern_quiz![i].pattern })); }} />
       )}
       {revealed && pattern && (
-        <p className="text-sm text-muted">Pattern: <a href={href.pattern(pattern.id)} className="text-accent underline underline-offset-2">{pattern.title}</a>{problem.subpattern ? ` · ${problem.subpattern}` : ""}</p>
+        <p className="text-sm text-muted">{t("Pattern:")} <a href={href.pattern(pattern.id)} className="text-accent underline underline-offset-2">{pattern.title}</a>{problem.subpattern ? ` · ${problem.subpattern}` : ""}</p>
       )}
       {revealed && problem.approach_quiz && problem.approach_quiz.length > 0 && (
         <details className="rounded-lg border border-line p-3">
-          <summary className="cursor-pointer text-sm font-semibold">Plan your approach (optional)</summary>
+          <summary className="cursor-pointer text-sm font-semibold">{t("Plan your approach (optional)")}</summary>
           <div className="mt-3 flex flex-col gap-3">
             {problem.approach_quiz.map((q) => <Quiz key={q.question} question={q.question} options={q.options} />)}
           </div>
         </details>
       )}
-      <p className="text-xs text-faint"><Kbd>Ctrl</Kbd>/<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> run · add <Kbd>Shift</Kbd> to submit</p>
+      <p className="text-xs text-faint"><Kbd>Ctrl</Kbd>/<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> {t("run · add")} <Kbd>Shift</Kbd> {t("to submit")}</p>
     </div>
   );
 }
@@ -369,26 +370,26 @@ function Locked({ what, rung, problem }: { what: string; rung: number; problem: 
   return (
     <div className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
       <LockIcon className="h-5 w-5 text-muted" />
-      <h2 className="font-semibold">{what} unlocks at rung {rung}, or when you solve the problem</h2>
-      <p className="text-sm text-muted">Struggling first is how it sticks. Try the earlier hints, or unlock now. It counts as help, and the problem will come back for an unaided retry.</p>
+      <h2 className="font-semibold">{t("{what} unlocks at rung {rung}, or when you solve the problem", { what, rung })}</h2>
+      <p className="text-sm text-muted">{t("Struggling first is how it sticks. Try the earlier hints, or unlock now. It counts as help, and the problem will come back for an unaided retry.")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => climbTo(problem.id, rung)}>Unlock (rung {rung})</Button>
-        <Button variant="ghost" onClick={() => climbTo(problem.id, 6)}>Study mode: open everything</Button>
+        <Button onClick={() => climbTo(problem.id, rung)}>{t("Unlock (rung {n})", { n: rung })}</Button>
+        <Button variant="ghost" onClick={() => climbTo(problem.id, 6)}>{t("Study mode: open everything")}</Button>
       </div>
     </div>
   );
 }
 
 function PyBadge({ state }: { state: PyState }) {
-  if (state === "ready") return <span className="flex items-center gap-1 text-[11px] text-faint"><span className="h-1.5 w-1.5 rounded-full bg-ok" />ready</span>;
-  if (state === "error") return <span className="text-[11px] text-bad">Python failed to load</span>;
-  return <span className="flex items-center gap-1 text-[11px] text-faint"><Spinner className="h-3 w-3" />loading Python</span>;
+  if (state === "ready") return <span className="flex items-center gap-1 text-[11px] text-faint"><span className="h-1.5 w-1.5 rounded-full bg-ok" />{t("ready")}</span>;
+  if (state === "error") return <span className="text-[11px] text-bad">{t("Python failed to load")}</span>;
+  return <span className="flex items-center gap-1 text-[11px] text-faint"><Spinner className="h-3 w-3" />{t("loading Python")}</span>;
 }
 
 const SYMBOLS = ["(", ")", "[", "]", "{", "}", ":", "=", "<", ">", "\"", "'", "_", "+", "-"];
 function SymbolBar({ onInsert, onUndo }: { onInsert: (t: string) => void; onUndo: () => void }) {
   return (
-    <div className="flex gap-1 overflow-x-auto border-t border-line bg-surface px-2 py-1.5 scrollbar-thin" aria-label="Symbol keys">
+    <div className="flex gap-1 overflow-x-auto border-t border-line bg-surface px-2 py-1.5 scrollbar-thin" aria-label={t("Symbol keys")}>
       <button className="shrink-0 rounded-md bg-raised px-3 py-1.5 font-mono text-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert("\t")}>tab</button>
       {SYMBOLS.map((s) => (
         <button key={s} className="shrink-0 rounded-md bg-raised px-3 py-1.5 font-mono text-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert(s)}>{s}</button>
@@ -418,7 +419,7 @@ function SplitPane({ left, right }: { left: React.ReactNode; right: React.ReactN
   return (
     <div ref={box} className="flex min-h-0 flex-1">
       <div style={{ width: `${pct}%` }} className="min-w-0">{left}</div>
-      <div role="separator" aria-orientation="vertical" aria-label="Resize panes" aria-valuenow={Math.round(pct)} aria-valuemin={28} aria-valuemax={70} tabIndex={0} onPointerDown={drag}
+      <div role="separator" aria-orientation="vertical" aria-label={t("Resize panes")} aria-valuenow={Math.round(pct)} aria-valuemin={28} aria-valuemax={70} tabIndex={0} onPointerDown={drag}
         onKeyDown={(e) => { if (e.key === "ArrowLeft") setPct((p) => Math.max(28, p - 2)); if (e.key === "ArrowRight") setPct((p) => Math.min(70, p + 2)); }}
         className="w-1.5 shrink-0 cursor-col-resize bg-line/60 transition-colors hover:bg-accent/60" />
       <div className="min-w-0 flex-1">{right}</div>

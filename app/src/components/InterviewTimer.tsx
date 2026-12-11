@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { cx } from "./ui";
 
@@ -19,8 +20,8 @@ export function InterviewTimer({ problemId }: { problemId: string }) {
 
   if (!state) {
     return (
-      <div className="hidden items-center gap-1 text-xs sm:flex" role="group" aria-label="Interview timer">
-        <span className="hidden text-muted md:inline">Timer</span>
+      <div className="hidden items-center gap-1 text-xs sm:flex" role="group" aria-label={t("Interview timer")}>
+        <span className="hidden text-muted md:inline">{t("Timer")}</span>
         {[25, 45].map((m) => (
           <button key={m} onClick={() => save({ start: Date.now(), target: m })} className="rounded-md border border-line px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink">{m}m</button>
         ))}
@@ -30,9 +31,9 @@ export function InterviewTimer({ problemId }: { problemId: string }) {
   const elapsed = now - state.start;
   const over = elapsed > state.target * 60000;
   return (
-    <div className="flex items-center gap-1.5 text-xs" role="group" aria-label="Interview timer">
+    <div className="flex items-center gap-1.5 text-xs" role="group" aria-label={t("Interview timer")}>
       <span role="timer" className={cx("font-mono", over ? "text-warn" : "text-ink")}>{fmt(elapsed)} / {state.target}:00</span>
-      <button onClick={() => save(null)} className="rounded-md px-1 text-muted hover:bg-raised hover:text-ink" aria-label="Stop timer">✕</button>
+      <button onClick={() => save(null)} className="rounded-md px-1 text-muted hover:bg-raised hover:text-ink" aria-label={t("Stop timer")}>✕</button>
     </div>
   );
 }
