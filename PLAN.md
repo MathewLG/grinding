@@ -222,4 +222,6 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     N-Queens II
   - ✅ Batch 11 (Graphs, complete): island perimeter, find the town judge, snakes and ladders, minimum genetic
     mutation, evaluate division
+  - ✅ Batch 12 (Advanced Graphs, complete): path with maximum probability, path with minimum effort, find the
+    city with the smallest number of neighbours at a threshold distance
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)
