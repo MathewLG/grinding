@@ -13,6 +13,7 @@ import io
 import itertools
 import json
 import math
+import gc
 import bisect
 import functools
 import random
@@ -128,12 +129,19 @@ def call(func: Callable, spec: Dict, raw_input: Dict[str, Any], clock: Optional[
         for name in spec["probe"]["params"]:
             i = names.index(name)
             args[i] = probes.wrap(args[i], counter)
+    # Like timeit, pause the cyclic garbage collector while timing: a collection over the reference's large output
+    # (still alive as `expected`) can land inside the user's run and blow the budget on a slow machine.
+    paused = clock is not None and gc.isenabled()
+    if paused:
+        gc.disable()
     t0 = time.perf_counter()
     try:
         out = func(*args)
     finally:
         if clock is not None:
             clock.append((time.perf_counter() - t0) * 1000)
+        if paused:
+            gc.enable()
     mutated = spec.get("mutates")
     if mutated:
         idx = [p["name"] for p in spec["params"] if not p.get("input_only")].index(mutated)
