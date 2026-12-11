@@ -71,3 +71,11 @@ body {
 
 /* Show code exactly as typed: no programming ligatures (== must not render as ═). */
 code, pre, kbd, .font-mono, .cm-content { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* Printing the cheat sheet: black on white, code blocks boxed, no page chrome. */
+@media print {
+  html, body, #root { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
+  .cheatsheet, .cheatsheet * { color: #000 !important; background: transparent !important; }
+  .cheatsheet pre { border: 1px solid #bbb; page-break-inside: avoid; }
+  .cheatsheet h2 { page-break-before: auto; page-break-after: avoid; }
+}

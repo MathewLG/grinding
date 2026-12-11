@@ -18,7 +18,8 @@ export type Route =
   | { name: "review"; id: string; format: string }
   | { name: "drill"; pattern?: string }
   | { name: "inbox" }
-  | { name: "mixed" };
+  | { name: "mixed" }
+  | { name: "cheatsheet" };
 
 export function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
@@ -33,6 +34,7 @@ export function parse(hash: string): Route {
   if (parts[0] === "drill") return { name: "drill", pattern: parts[1] };
   if (parts[0] === "inbox") return { name: "inbox" };
   if (parts[0] === "mixed") return { name: "mixed" };
+  if (parts[0] === "cheatsheet") return { name: "cheatsheet" };
   if (parts[0] === "design" && parts[1] === "concept" && parts[2]) return { name: "sd-concept", id: parts[2] };
   if (parts[0] === "design" && parts[1] === "case" && parts[2]) return { name: "sd-case", id: parts[2] };
   if (parts[0] === "design" && parts[1] === "review" && parts[2] && parts[3] && parts[4]) return { name: "sd-review", kind: parts[2], id: parts[3], format: parts[4] };
@@ -53,6 +55,7 @@ export const href = {
   drill: (pattern?: string) => (pattern ? `#/drill/${encodeURIComponent(pattern)}` : "#/drill"),
   inbox: () => "#/inbox",
   mixed: () => "#/mixed",
+  cheatsheet: () => "#/cheatsheet",
   design: () => "#/design",
   concept: (id: string) => `#/design/concept/${encodeURIComponent(id)}`,
   caseStudy: (id: string) => `#/design/case/${encodeURIComponent(id)}`,
