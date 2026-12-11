@@ -58,7 +58,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 caught by its tagged tests, viz matches the reference on 60 random inputs, scaffold and walkthrough consistent), and 9 Playwright
 end-to-end tests (desktop + mobile) on the production build with CSP.
 
-## M1 — Core loop 🚧
+## M1 — Core loop ✅
 - ✅ Support ladder (rungs 0–6) with gating of the lesson and visualizer; study mode ("open everything"); paste blocked at rung 6
 - ✅ Pattern-guess prompt + approach quiz
 - ✅ Lesson view (derivation structure), FAQ and follow-ups, debrief (optimal complexity, explain-it-back rubric, next problem)
@@ -74,7 +74,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Recursion-tree primitive (`v.calls`): call nodes labelled with their state, solutions outlined, built as the search runs
 - ✅ Heap primitive (`v.heap`): a heapq list drawn as its implicit tree, with an optional display mapping (e.g. negated max-heaps)
 - ✅ Graph primitive (`v.graph`): nodes on a circle, directed arrows, node and edge marks, edge weights; graph-node inputs (`GraphNode`) for Clone Graph
-- ⬜ More primitives: window bracket (range rendering exists)
+- ✅ More primitives: window bracket (done in M3 with the remaining primitives)
 - ✅ Class-design problems (`signature.design`): operation sequences (`ops`/`args`) or method pipelines (encode → decode)
 - ✅ Content: the first 34 problems: every NeetCode 150 problem in Arrays & Hashing, Two Pointers, Sliding Window, Stack and Binary Search
 
@@ -181,7 +181,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ "Spot the bottleneck" drill: every case has a traffic scenario with demand and capacity per component; verify
   checks that exactly one component clearly saturates first. Joins the case drill rotation.
 
-## M7 — Extended tier & polish 🚧
+## M7 — Extended tier & polish ✅
 - ✅ Installable PWA, offline: web manifest + icons; a service worker (emitted by the build with the list of built
   files) precaches the app and fetches Pyodide in the background, so coding works offline; /api/* always goes to the
   network; "Update ready: reload" in the top bar when a new deploy is waiting. Playwright checks offline loading.
@@ -196,7 +196,7 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
 - ✅ Accessibility pass: axe-core (WCAG 2.1 A/AA) runs in Playwright on 16 pages and fails on serious or critical
   issues. Fixed: faint text contrast (#848d97), heatmap/diagram names matching their visible text, the diagram as a
   group of buttons, the resize separator's value, the help meter's role. Known exceptions inside the code editor.
-- 🚧 Extended tier: 95 problems listed in seed-list.yaml under each pattern's `extended` (Top Interview 150 and
+- ✅ Extended tier: 95 problems listed in seed-list.yaml under each pattern's `extended` (Top Interview 150 and
   NeetCode 250 additions). They open per pattern once 60% of its core problems are solved (Home card, pattern page),
   and the daily session offers them when the core path has nothing new. Authored in batches:
   - ✅ Batch 1 (Arrays & Hashing): majority element, isomorphic strings, word pattern, ransom note, longest common
@@ -224,4 +224,15 @@ end-to-end tests (desktop + mobile) on the production build with CSP.
     mutation, evaluate division
   - ✅ Batch 12 (Advanced Graphs, complete): path with maximum probability, path with minimum effort, find the
     city with the smallest number of neighbours at a threshold distance
+  - ✅ Batch 13 (1-D DP, complete): N-th Tribonacci number, Pascal's triangle, perfect squares, combination sum IV,
+    delete and earn
+  - ✅ Batch 14 (2-D DP, complete): triangle, minimum path sum, unique paths II, maximal square, ones and zeroes,
+    last stone weight II
+  - ✅ Batch 15 (Greedy, complete): lemonade change, assign cookies, best time to buy and sell stock II, H-index,
+    candy
+  - ✅ Batch 16 (Intervals + Bit Manipulation, complete): minimum arrows to burst balloons, remove covered
+    intervals, add binary, single number II, bitwise AND of numbers range
+  - ✅ Batch 17 (Math & Geometry, complete): palindrome number, Excel sheet column title, Roman to integer,
+    integer to Roman, factorial trailing zeroes, zigzag conversion, Game of Life, max points on a line.
+    **The extended tier is complete (all 95 problems).**
 - (Gist sync is superseded: GitHub sign-in sync through the Worker already exists.)

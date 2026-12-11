@@ -1,0 +1,161 @@
+id: best-time-to-buy-and-sell-stock-ii
+title: Best Time to Buy and Sell Stock II
+difficulty: medium
+pattern: greedy
+subpattern: collect every gain
+lists: [top150, neet250]
+leetcode_url: https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/
+
+statement: |
+  `prices[i]` is a stock's price on day `i`. You may make as many trades as you like, but you can hold at most one
+  share at a time (sell before buying again; selling and buying again on the same day is allowed). Return the
+  maximum total profit.
+examples:
+  - input: {prices: [3, 8, 2, 6, 5, 9]}
+    output: 13
+    explanation: "Buy 3 sell 8 (+5), buy 2 sell 6 (+4), buy 5 sell 9 (+4): 13."
+  - input: {prices: [1, 5, 3, 3, 8]}
+    output: 9
+    explanation: "+4 from 1 → 5, then +5 from 3 → 8."
+  - input: {prices: [9, 7, 4, 1]}
+    output: 0
+    explanation: "Prices only fall: don't trade."
+constraints:
+  - "1 ≤ prices.length ≤ 3·10^4"
+  - "0 ≤ prices[i] ≤ 10^4"
+
+signature:
+  fn: maxProfit
+  params: [{name: prices, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  Unlimited trades with no fees: a trade from day a to day b earns exactly the sum of the daily changes between them.
+  So the best plan simply captures every positive daily change, and skips every negative one.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Add every positive day-to-day change; that's achievable and nothing can beat it."}
+  - {pattern: dp-1d, why: "A hold / not-hold state machine works and generalizes to fees and cooldowns, but here the greedy sum is enough."}
+  - {pattern: sliding-window, why: "That's the single-trade version's tool (track the lowest price so far)."}
+  - {pattern: two-pointers, why: "No pair of positions is being optimized; every rise counts."}
+
+approach_quiz:
+  - question: "Why is a trade from day a to day b worth the sum of the daily changes in between?"
+    options:
+      - {text: "The changes telescope: (p[a+1] − p[a]) + ... + (p[b] − p[b−1]) = p[b] − p[a]", correct: true, why: "So you can think in daily steps instead of whole trades."}
+      - {text: "Because prices are integers", why: "Telescoping works for any numbers."}
+      - {text: "It isn't", why: "It is, exactly; that's the key."}
+  - question: "Why can't any plan beat the sum of the positive daily changes?"
+    options:
+      - {text: "A plan's profit is a sum of some daily changes (the days you hold); picking only the positive ones is the most possible", correct: true, why: "Including a negative day can only lower the total."}
+      - {text: "Because trading more often is always better", why: "Holding through a drop would hurt; it's about which days you hold."}
+      - {text: "It can, with clever timing", why: "Every plan is a subset of daily changes."}
+
+lesson:
+  intuition: |
+    In [1, 5, 3, 3, 8], buying at 1 and selling at 8 earns 7, but selling at 5 and buying again at 3 earns 4 + 5 = 9.
+    The trick is to stop thinking in trades. Any trade is a run of consecutive days you hold the share, and its
+    profit is the sum of the day-to-day changes on those days. So hold exactly on the days the price goes up.
+  brute_force: |
+    A DP over days with two states (holding a share or not) tries both options each day: O(n) too, but more code
+    for this version of the problem. Enumerating all buy/sell pairs instead is exponential.
+  bottleneck: |
+    No choice is actually needed: whether to hold from day i − 1 to day i depends only on whether that change is
+    positive.
+  key_insight: |
+    `profit = sum(max(0, prices[i] − prices[i − 1]))` over i = 1..n − 1. It's achievable: buy at the start of each
+    rising run, sell at its end.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After day i, profit is the best total achievable using days 0..i**, ending without a share.
+  complexity: |
+    - **Time O(n).**
+    - **Space O(1).**
+  edge_cases: |
+    - **One day:** 0.
+    - **Only falling prices:** 0.
+    - **Flat stretches:** changes of 0 add nothing.
+
+hints:
+  - "Write the profit of a trade from day a to day b as a sum of daily changes."
+  - "Every plan's profit is a sum of some daily changes. Which ones would you choose?"
+  - "Add prices[i] − prices[i − 1] whenever it's positive."
+pseudocode: |
+  ```
+  profit = 0
+  for i in 1..n-1:
+    if prices[i] > prices[i-1]: profit += prices[i] - prices[i-1]
+  return profit
+  ```
+scaffold: |
+  class Solution:
+      def maxProfit(self, prices: list[int]) -> int:
+          profit = 0
+          for i in range(1, len(prices)):
+              if ___:
+                  profit += ___
+          return profit
+scaffold_answers: ["prices[i] > prices[i - 1]", "prices[i] - prices[i - 1]"]
+
+walkthrough:
+  - title: "Collect every rise"
+    explain: "A trade's profit is the sum of the daily changes it spans, so the best plan holds exactly through the rising days."
+    code: |
+      class Solution:
+          def maxProfit(self, prices: list[int]) -> int:
+              profit = 0
+              for i in range(1, len(prices)):
+                  if prices[i] > prices[i - 1]:
+                      profit += prices[i] - prices[i - 1]  # hold through every rise; any longer trade is a sum of these
+              return profit
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Does this actually correspond to real trades?"
+    a: "Yes: consecutive rising days form runs; buy at each run's start and sell at its end. The sum of the rises equals the sum of those trades."
+  - q: "What if each trade had a fee?"
+    a: "Then splitting a run into many small trades costs fees, and the greedy breaks; use the hold / not-hold DP with the fee on selling."
+follow_ups:
+  - q: "At most k trades."
+    a: "DP over (trades used, holding or not); O(n · k)."
+  - q: "One day of cooldown after selling."
+    a: "A three-state DP: holding, just sold, resting."
+key_points:
+  - "A trade's profit telescopes into daily changes."
+  - "Hold exactly on rising days: sum of positive changes."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {prices: [3, 8, 2, 6, 5, 9]}, tags: [basic, multiple, last-day], visible: true}
+  - {input: {prices: [1, 5, 3, 3, 8]}, tags: [multiple, last-day], visible: true}
+  - {input: {prices: [9, 7, 4, 1]}, tags: [falling], visible: true}
+  - {input: {prices: [4]}, tags: [single]}
+  - {input: {prices: [1, 2, 3, 4, 5]}, tags: [last-day]}
+  - {input: {prices: [2, 1, 4]}, tags: [falling, last-day]}
+  - {generated: {n: 100000, hi: 10000, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {prices: [3, 8, 2, 6, 5, 9]}}
+  - {label: "Example 2", input: {prices: [1, 5, 3, 3, 8]}}
+
+common_mistakes:
+  - id: one-trade
+    file: mutants/one_trade.py
+    tags: [multiple]
+    message: "Finding the single best buy/sell pair solves the one-trade version; here several trades can add up to more."
+    fix_hint: "Add every positive daily change."
+  - id: counts-drops
+    file: mutants/counts_drops.py
+    tags: [falling]
+    message: "Adding the size of every change, falls included, counts losses as gains."
+    fix_hint: "Only add prices[i] − prices[i − 1] when it's positive."
+  - id: skips-last-day
+    file: mutants/skips_last_day.py
+    tags: [last-day]
+    message: "The loop stops one day early, so a rise into the last day is never collected."
+    fix_hint: "Loop i over range(1, len(prices))."

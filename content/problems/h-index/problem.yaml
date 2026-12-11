@@ -1,0 +1,173 @@
+id: h-index
+title: H-Index
+difficulty: medium
+pattern: greedy
+subpattern: counting sort
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/h-index/
+
+statement: |
+  `citations[i]` is how many times a researcher's paper `i` was cited. Their **h-index** is the largest `h` such that
+  at least `h` of their papers have **at least** `h` citations each. Return it.
+examples:
+  - input: {citations: [10, 10, 10, 1]}
+    output: 3
+    explanation: "3 papers have ≥ 3 citations. For h = 4 you'd need 4 papers with ≥ 4, but there are only 3."
+  - input: {citations: [1, 1, 3, 9]}
+    output: 2
+    explanation: "Two papers (3 and 9) have ≥ 2 citations; only one has ≥ 3."
+  - input: {citations: [0]}
+    output: 0
+constraints:
+  - "1 ≤ citations.length ≤ 5000"
+  - "0 ≤ citations[i] ≤ 1000"
+
+signature:
+  fn: hIndex
+  params: [{name: citations, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Largest h such that at least h items have value ≥ h": the answer is between 0 and n, and the number of items
+  with value ≥ h only grows as h falls. Count values in buckets capped at n, then scan h downward.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Scan h from the largest possible value down and stop at the first that works; a counting sort makes each step O(1)."}
+  - {pattern: binary-search, why: "Binary search on h works too (O(n log n)), but counting gives O(n)."}
+  - {pattern: arrays-hashing, why: "The buckets are an array of counts; the insight is scanning h downward with a running total."}
+  - {pattern: two-pointers, why: "Sorting and walking an index is another O(n log n) approach, but it's a scan, not two pointers."}
+
+approach_quiz:
+  - question: "Why can counts above n be treated as n?"
+    options:
+      - {text: "h never exceeds n (there are only n papers), so a paper with 500 citations counts the same as one with n", correct: true, why: "It qualifies for every possible h."}
+      - {text: "To save memory only", why: "It saves memory, but it's correct because of the bound on h."}
+      - {text: "It loses information", why: "Nothing about h ≤ n depends on how far above n a count is."}
+  - question: "Scanning h from n down, why stop at the first h with papers ≥ h?"
+    options:
+      - {text: "It's the largest h that works, which is the definition", correct: true, why: "Larger h were already checked and failed."}
+      - {text: "Smaller h never work", why: "Smaller h always work once a larger one does; we just want the largest."}
+      - {text: "To avoid counting twice", why: "It's about the definition, not counting."}
+
+lesson:
+  intuition: |
+    In [10, 10, 10, 1], try h = 4: need four papers with ≥ 4 citations, but only three qualify. Try h = 3: three
+    papers with ≥ 3, yes. As h goes down, the bar gets lower and more papers qualify, so the first h that works,
+    scanning downward, is the answer.
+  brute_force: |
+    For each h from n down to 0, count the papers with at least h citations: O(n) per h, O(n²) total. When the
+    answer is small, it checks almost every h: 36 million comparisons for 6000 papers.
+  bottleneck: |
+    The count for h is the count for h + 1 plus the papers with exactly h citations. With papers bucketed by
+    citation count, each step adds one bucket.
+  key_insight: |
+    `count[min(c, n)] += 1` for each paper. Then for h = n down to 0: `papers += count[h]` (papers with ≥ h) and
+    return h at the first `papers >= h`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **When h is checked, papers = the number of papers with at least h citations.**
+  complexity: |
+    - **Time O(n):** one pass to bucket, one scan of n + 1 buckets.
+    - **Space O(n)** for the buckets.
+  edge_cases: |
+    - **All zeros:** 0.
+    - **One paper with many citations:** 1.
+    - **All papers cited exactly n times:** n.
+
+hints:
+  - "What's the largest h could possibly be?"
+  - "As h decreases, how does the number of papers with ≥ h citations change?"
+  - "Bucket counts capped at n; scan h from n down with a running total; return the first h with total ≥ h."
+pseudocode: |
+  ```
+  count = [0] * (n + 1)
+  for c in citations: count[min(c, n)] += 1
+  papers = 0
+  for h from n down to 0:
+    papers += count[h]
+    if papers >= h: return h
+  ```
+scaffold: |
+  class Solution:
+      def hIndex(self, citations: list[int]) -> int:
+          n = len(citations)
+          count = [0] * (n + 1)
+          for c in citations:
+              count[___] += 1
+          papers = 0
+          for h in range(n, -1, -1):
+              papers += count[h]
+              if ___:
+                  return h
+          return 0
+scaffold_answers: ["min(c, n)", "papers >= h"]
+
+walkthrough:
+  - title: "Bucket, then scan h downward"
+    explain: "Cap counts at n and bucket them. Going down from h = n, a running sum gives the papers with ≥ h citations; the first h it reaches wins."
+    code: |
+      class Solution:
+          def hIndex(self, citations: list[int]) -> int:
+              n = len(citations)
+              count = [0] * (n + 1)  # count[k]: papers with exactly k citations (k = n means n or more)
+              for c in citations:
+                  count[min(c, n)] += 1  # h can't exceed n, so bigger counts all behave like n
+              papers = 0  # papers with at least h citations
+              for h in range(n, -1, -1):
+                  papers += count[h]
+                  if papers >= h:
+                      return h  # the first (largest) h with enough papers
+              return 0
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "What's the sorting approach?"
+    a: "Sort descending; h is the number of positions i with citations[i] ≥ i + 1. O(n log n), shorter to write."
+  - q: "Why is 'return 0' at the end never reached?"
+    a: "At h = 0 the condition papers ≥ 0 always holds; the final return is just for completeness."
+follow_ups:
+  - q: "Citations are already sorted ascending (H-Index II)."
+    a: "Binary search for the first i with citations[i] ≥ n − i; the answer is n − i. O(log n)."
+  - q: "Papers arrive one at a time; report h after each."
+    a: "h never decreases; keep counts and a pointer, and raise h while enough papers have ≥ h + 1 citations."
+key_points:
+  - "h ≤ n, so cap citation counts at n."
+  - "Bucket by citations; scan h downward with a running count."
+  - "First h with papers ≥ h is the answer."
+  - "O(n) time."
+
+tests:
+  - {input: {citations: [10, 10, 10, 1]}, tags: [basic, big-cites, at-least], visible: true}
+  - {input: {citations: [1, 1, 3, 9]}, tags: [basic, big-cites], visible: true}
+  - {input: {citations: [0]}, tags: [zero], visible: true}
+  - {input: {citations: [100]}, tags: [big-cites, at-least]}
+  - {input: {citations: [2, 2, 2]}, tags: [at-least, count-vs-h]}
+  - {input: {citations: [4, 0, 6, 1, 5]}, tags: [basic, big-cites]}
+  - {input: {citations: [0, 0, 4, 4]}, tags: [at-least]}
+  - {generated: {n: 6000, hi: 1, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {citations: [10, 10, 10, 1]}}
+  - {label: "Five papers", input: {citations: [4, 0, 6, 1, 5]}}
+
+common_mistakes:
+  - id: strictly-more
+    file: mutants/strictly_more.py
+    tags: [at-least]
+    message: "h needs at least h papers with at least h citations; requiring more than h papers misses exact cases like [2, 2] → 2."
+    fix_hint: "Check papers >= h."
+  - id: no-cap
+    file: mutants/no_cap.py
+    tags: [big-cites]
+    message: "Starting the scan at min(n, max citation) without capping drops the papers whose counts are above the starting h."
+    fix_hint: "Bucket min(c, n) so every paper is counted when h reaches n."
+  - id: returns-papers
+    file: mutants/returns_papers.py
+    tags: [count-vs-h]
+    message: "The number of qualifying papers can exceed h ([2, 2, 2]: 3 papers but h = 2); the answer is h itself."
+    fix_hint: "Return h."

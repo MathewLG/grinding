@@ -1,0 +1,161 @@
+id: single-number-ii
+title: Single Number II
+difficulty: medium
+pattern: bit-manipulation
+subpattern: counting bits mod 3
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/single-number-ii/
+
+statement: |
+  In `nums`, every value appears exactly **three** times except one value, which appears exactly once. Return that
+  value. Aim for linear time and constant extra space.
+examples:
+  - input: {nums: [5, 3, 5, 5]}
+    output: 3
+  - input: {nums: [4, -7, 4, 6, 4, 6, 6]}
+    output: -7
+    explanation: "4 and 6 appear three times each; -7 once."
+  - input: {nums: [7]}
+    output: 7
+constraints:
+  - "1 ≤ nums.length ≤ 3·10^4"
+  - "-2^31 ≤ nums[i] ≤ 2^31 − 1"
+
+signature:
+  fn: singleNumber
+  params: [{name: nums, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  "Everything repeats k times except one": count each bit position modulo k. For k = 2 that's XOR; for k = 3 you
+  need two bits of state per position, kept in two integers (ones, twos).
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "Per bit, count occurrences mod 3 with two masks; the single number's bits are what remains."}
+  - {pattern: arrays-hashing, why: "A counter finds it in O(n) time but O(n) space; the bit trick needs O(1)."}
+  - {pattern: math-geometry, why: "(3 · sum(set) − sum) / 2 works with a set, which again costs O(n) space."}
+  - {pattern: two-pointers, why: "Sorting then scanning works in O(n log n), not linear."}
+
+approach_quiz:
+  - question: "Why doesn't XOR of everything work here?"
+    options:
+      - {text: "XOR cancels pairs; a value seen three times leaves one copy behind", correct: true, why: "x ^ x ^ x = x, so triples don't vanish."}
+      - {text: "XOR doesn't work with negative numbers", why: "It does; the problem is the count of three."}
+      - {text: "It does work", why: "[5, 3, 5, 5] gives 5 ^ 3 = 6, not 3."}
+  - question: "What do ones and twos represent, bit by bit?"
+    options:
+      - {text: "Whether that bit has been seen 1 or 2 times so far, modulo 3", correct: true, why: "A third sighting resets the bit in both."}
+      - {text: "The numbers seen once and twice", why: "They're per-bit counters packed into integers, not whole numbers."}
+      - {text: "The low and high halves of the answer", why: "Both cover all bit positions."}
+
+lesson:
+  intuition: |
+    Look at one bit position. Each number that appears three times contributes that bit 0 or 3 times. The single
+    number contributes it 0 or 1 time. So the count of that bit, modulo 3, is exactly the single number's bit.
+    Doing that for all positions rebuilds the single number.
+  brute_force: |
+    Count values with a dictionary and return the one with count 1: O(n) time but O(n) space. Or count each of the
+    32 bit positions with a loop over nums: O(32 n) time, O(1) space, and fiddly sign handling.
+  bottleneck: |
+    Counting each bit separately repeats the pass 32 times. Two integers can hold all positions' counters at once:
+    bit i of `ones` and `twos` encode the count (0, 1 or 2) for position i.
+  key_insight: |
+    For each x: `ones = (ones ^ x) & ~twos`, then `twos = (twos ^ x) & ~ones`. Each set bit of x moves its position's
+    state 0 → ones → twos → 0. At the end, `ones` holds exactly the bits seen once mod 3: the answer.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **For every bit position, (twos, ones) encodes the number of times that bit has been set so far, modulo 3:
+    00 = 0, 01 = 1, 10 = 2.**
+  complexity: |
+    - **Time O(n):** a few bitwise operations per number.
+    - **Space O(1).**
+  edge_cases: |
+    - **Only one number:** it's the answer.
+    - **Negative numbers:** Python's integers act like infinite two's complement, so the masks work unchanged.
+    - **The single number is 0:** ones ends at 0.
+
+hints:
+  - "Pick one bit position. How many times is it set across all numbers, modulo 3?"
+  - "Count each bit's occurrences mod 3. How many bits of state do you need per position?"
+  - "Keep two masks: ones = (ones ^ x) & ~twos; twos = (twos ^ x) & ~ones; return ones."
+pseudocode: |
+  ```
+  ones = twos = 0
+  for x in nums:
+    ones = (ones ^ x) & ~twos
+    twos = (twos ^ x) & ~ones
+  return ones
+  ```
+scaffold: |
+  class Solution:
+      def singleNumber(self, nums: list[int]) -> int:
+          ones = twos = 0
+          for x in nums:
+              ones = (ones ^ x) & ___
+              twos = (twos ^ x) & ___
+          return ones
+scaffold_answers: ["~twos", "~ones"]
+
+walkthrough:
+  - title: "A counter mod 3 for every bit"
+    explain: "ones and twos hold each bit's count mod 3. Each update moves the bits of x one step; a third hit clears them."
+    code: |
+      class Solution:
+          def singleNumber(self, nums: list[int]) -> int:
+              ones = twos = 0  # bits seen once (mod 3) and bits seen twice (mod 3)
+              for x in nums:
+                  ones = (ones ^ x) & ~twos  # a bit enters "once" unless it was already at "twice"
+                  twos = (twos ^ x) & ~ones  # it moves to "twice" only if it just left "once"
+              return ones  # bits of the triple numbers cycled back to zero; the single number's stay in ones
+
+complexity:
+  solution: {time: "O(n)", space: "O(1)"}
+
+faq:
+  - q: "Is there a simpler O(1)-space version?"
+    a: "Loop over the 32 bit positions; for each, count how many numbers have it set and keep the bit if the count % 3 is 1. Then fix the sign for bit 31. Same idea, more passes."
+  - q: "Why is ones updated before twos?"
+    a: "twos needs the new ones to know whether the bit just left the 'once' state. With the order swapped, the encoding shifts and the answer would end up in twos."
+follow_ups:
+  - q: "Every value appears k times except one."
+    a: "Count each bit mod k; with masks you need ⌈log2 k⌉ of them, or just the 32-position loop."
+  - q: "Every value appears twice except two values (Single Number III)."
+    a: "XOR everything to get a ^ b, split the numbers by any bit set in a ^ b, and XOR each group."
+key_points:
+  - "Triples don't cancel under XOR."
+  - "Count each bit position mod 3."
+  - "Two masks hold all positions' counters at once."
+  - "O(n) time, O(1) space."
+
+tests:
+  - {input: {nums: [5, 3, 5, 5]}, tags: [basic, thrice], visible: true}
+  - {input: {nums: [4, -7, 4, 6, 4, 6, 6]}, tags: [negative, thrice], visible: true}
+  - {input: {nums: [7]}, tags: [single], visible: true}
+  - {input: {nums: [-2, -2, 1, -2]}, tags: [negative, thrice]}
+  - {input: {nums: [0, 9, 9, 9]}, tags: [zero, thrice]}
+  - {input: {nums: [-5, 2, 2, 2]}, tags: [negative, thrice]}
+  - {generated: {n: 10000, lo: -100000, hi: 100000, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [5, 3, 5, 5]}}
+  - {label: "Two triples", input: {nums: [4, 1, 4, 6, 4, 6, 6]}}
+
+common_mistakes:
+  - id: xor-all
+    file: mutants/xor_all.py
+    tags: [thrice]
+    message: "XOR cancels pairs, but each repeated value appears three times, so one copy of it survives."
+    fix_hint: "Count bits modulo 3 (ones/twos masks)."
+  - id: returns-twos
+    file: mutants/returns_twos.py
+    tags: [basic]
+    message: "twos holds bits seen twice (mod 3); the single number's bits were seen once, so they're in ones."
+    fix_hint: "Return ones."
+  - id: no-mask
+    file: mutants/no_mask.py
+    tags: [thrice]
+    message: "Without & ~twos, a bit seen a third time re-enters 'once' instead of resetting, so triples leave bits behind."
+    fix_hint: "ones = (ones ^ x) & ~twos."

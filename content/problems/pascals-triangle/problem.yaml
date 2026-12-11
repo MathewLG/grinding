@@ -1,0 +1,162 @@
+id: pascals-triangle
+title: Pascal's Triangle
+difficulty: easy
+pattern: dp-1d
+subpattern: build from the previous row
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/pascals-triangle/
+
+statement: |
+  Build the first `numRows` rows of Pascal's triangle. Row 0 is `[1]`. Each following row is one number longer:
+  it starts and ends with `1`, and every number in between is the sum of the two numbers diagonally above it in
+  the previous row. Return the rows as a list of lists.
+examples:
+  - input: {numRows: 4}
+    output: [[1], [1, 1], [1, 2, 1], [1, 3, 3, 1]]
+    explanation: "Row 3: 1, then 1 + 2 = 3, 2 + 1 = 3, then 1."
+  - input: {numRows: 1}
+    output: [[1]]
+  - input: {numRows: 6}
+    output: [[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1], [1, 5, 10, 10, 5, 1]]
+constraints:
+  - "1 ≤ numRows ≤ 30"
+
+signature:
+  fn: generate
+  params: [{name: numRows, type: int}]
+  returns: "List[List[int]]"
+
+recognition: >
+  Each row is defined from the previous row. Build them in order, each one from the last: the simplest kind of
+  bottom-up DP, where the "table" is the answer itself.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "Row i is computed entirely from row i − 1: build rows bottom-up."}
+  - {pattern: math-geometry, why: "Entries are binomial coefficients C(i, j), but computing them from the row above is simpler and exact."}
+  - {pattern: two-pointers, why: "Adding prev[j − 1] and prev[j] reads two neighbours, but nothing moves toward anything."}
+  - {pattern: backtracking, why: "There are no choices to explore."}
+
+approach_quiz:
+  - question: "Row i − 1 has i numbers. How many sums go in the middle of row i?"
+    options:
+      - {text: "i − 1: one for each adjacent pair of the previous row", correct: true, why: "Plus a 1 at each end makes i + 1 numbers."}
+      - {text: "i", why: "That would make the row too long by one."}
+      - {text: "i + 1", why: "That's the full length of row i, including the two 1s."}
+  - question: "Why build a new list for each row instead of updating the previous row in place?"
+    options:
+      - {text: "The previous row is part of the answer; editing it would change rows already returned", correct: true, why: "All rows would end up as the same list."}
+      - {text: "In-place updates are slower", why: "Speed isn't the problem; the earlier rows would be overwritten."}
+      - {text: "Python lists can't grow", why: "They can; append works."}
+
+lesson:
+  intuition: |
+    Row 3 sits under row 2 = [1, 2, 1]. Its ends are 1. In between, each number sits under a pair: under (1, 2)
+    goes 3, under (2, 1) goes 3. So row 3 is [1, 3, 3, 1]. Every row is made the same way from the one above.
+  brute_force: |
+    Compute each entry as a binomial coefficient C(i, j) = i! / (j! (i − j)!) from scratch: lots of repeated
+    multiplication and big intermediate numbers. Building from the previous row needs one addition per entry.
+  bottleneck: |
+    Each entry is already the sum of two entries you computed one row earlier, so reuse them.
+  key_insight: |
+    Start with `[[1]]`. For each next row: `[1]`, then `prev[j − 1] + prev[j]` for j = 1..len(prev) − 1, then `1`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **rows[i] has i + 1 numbers, starts and ends with 1, and each inner number is the sum of the two above it.**
+  complexity: |
+    - **Time O(numRows²):** row i has i + 1 entries, one addition each; 1 + 2 + ... + numRows in total.
+    - **Space O(numRows²)** for the output (nothing extra besides it).
+  edge_cases: |
+    - **numRows = 1:** [[1]].
+    - **numRows = 2:** row 1 has no middle numbers: [1, 1].
+
+hints:
+  - "Write rows 0 to 4 by hand. What do you look at to write each number?"
+  - "How many numbers does row i have, and which of them aren't 1?"
+  - "row = [1] + [prev[j − 1] + prev[j] for j in 1..len(prev) − 1] + [1]."
+pseudocode: |
+  ```
+  rows = [[1]]
+  repeat numRows - 1 times:
+    prev = last row
+    row = [1] + [prev[j-1] + prev[j] for j in 1..len(prev)-1] + [1]
+    append row
+  return rows
+  ```
+scaffold: |
+  class Solution:
+      def generate(self, numRows: int) -> list[list[int]]:
+          rows = [[1]]
+          for _ in range(numRows - 1):
+              prev = rows[-1]
+              row = [1]
+              for j in range(1, len(prev)):
+                  row.append(___)
+              row.append(___)
+              rows.append(row)
+          return rows
+scaffold_answers: ["prev[j - 1] + prev[j]", "1"]
+
+walkthrough:
+  - title: "Each row from the one above"
+    explain: "Start with [1]. A new row starts with 1, sums adjacent pairs of the previous row, and ends with 1."
+    code: |
+      class Solution:
+          def generate(self, numRows: int) -> list[list[int]]:
+              rows = [[1]]
+              for _ in range(numRows - 1):
+                  prev = rows[-1]
+                  row = [1]  # every row starts with 1
+                  for j in range(1, len(prev)):
+                      row.append(prev[j - 1] + prev[j])  # the two numbers just above
+                  row.append(1)  # ...and ends with 1
+                  rows.append(row)
+              return rows
+
+complexity:
+  solution: {time: "O(numRows²)", space: "O(numRows²) for the output"}
+
+faq:
+  - q: "Why is the triangle symmetric?"
+    a: "Row i lists C(i, 0), ..., C(i, i), and choosing j items is the same as leaving out i − j."
+  - q: "Why no perf test?"
+    a: "numRows ≤ 30, and the output itself has numRows² / 2 numbers; any approach is instant."
+follow_ups:
+  - q: "Return only row k, using O(k) memory (Pascal's Triangle II)."
+    a: "Keep one list and update it from right to left: row[j] += row[j − 1], then append 1."
+  - q: "Return C(n, k) for huge n modulo a prime."
+    a: "Use factorials and modular inverses instead of building the triangle."
+key_points:
+  - "Row i is built from row i − 1: ends are 1, inner numbers are sums of pairs above."
+  - "Build a new list per row; earlier rows are part of the answer."
+  - "O(numRows²) time, which is the size of the output."
+
+tests:
+  - {input: {numRows: 4}, tags: [basic, ends, separate-rows], visible: true}
+  - {input: {numRows: 1}, tags: [single], visible: true}
+  - {input: {numRows: 6}, tags: [basic, ends, separate-rows], visible: true}
+  - {input: {numRows: 2}, tags: [ends, separate-rows]}
+  - {input: {numRows: 3}, tags: [basic]}
+  - {input: {numRows: 10}, tags: [basic]}
+  # No perf test: at most 30 rows, so every approach is instant.
+
+viz_inputs:
+  - {label: "4 rows", input: {numRows: 4}}
+  - {label: "6 rows", input: {numRows: 6}}
+
+common_mistakes:
+  - id: no-last-one
+    file: mutants/no_last_one.py
+    tags: [ends]
+    message: "The closing 1 is missing, so every row is one number short and the next row is built from the wrong pairs."
+    fix_hint: "Append 1 after the inner sums."
+  - id: one-extra-row
+    file: mutants/one_extra_row.py
+    tags: [basic, single]
+    message: "Row 0 is already in the list, so only numRows − 1 more rows are needed; looping numRows times builds one too many."
+    fix_hint: "Loop numRows − 1 times."
+  - id: edits-previous-row
+    file: mutants/edits_previous_row.py
+    tags: [separate-rows]
+    message: "Updating the previous row in place changes a row that is already in the answer: in the end every row is the same list."
+    fix_hint: "Build each row as a new list."

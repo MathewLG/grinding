@@ -1,0 +1,173 @@
+id: last-stone-weight-ii
+title: Last Stone Weight II
+difficulty: medium
+pattern: dp-2d
+subpattern: subset sum
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/last-stone-weight-ii/
+
+statement: |
+  You have stones with positive weights. In one turn you pick **any** two stones of weights `x ≤ y` and smash them:
+  if `x == y` both disappear, otherwise only a stone of weight `y − x` remains. Repeat until at most one stone is
+  left. Choosing the pairs wisely, return the smallest possible weight of the last stone (0 if none is left).
+examples:
+  - input: {stones: [3, 3, 4]}
+    output: 2
+    explanation: "Smashing the two 3s leaves 4. Better: smash 4 and 3 (leaves 1), then 3 and 1 (leaves 2). That's the split {3, 3} vs {4}: 6 − 4 = 2, and no split does better."
+  - input: {stones: [8, 7, 6, 5, 4]}
+    output: 0
+    explanation: "Split into {8, 7} and {6, 5, 4}: 15 vs 15. Smashing the two heaviest each time leaves 2 instead."
+  - input: {stones: [5]}
+    output: 5
+constraints:
+  - "1 ≤ stones.length ≤ 30"
+  - "1 ≤ stones[i] ≤ 100"
+
+signature:
+  fn: lastStoneWeightII
+  params: [{name: stones, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  Whatever order you smash in, each stone ends up either added or subtracted in the final weight. So the stones
+  split into two groups and the answer is the difference of their sums: a partition / subset-sum problem.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "Subset sum (items × reachable weights, rolled into one row): find the group weight closest to half the total."}
+  - {pattern: heap, why: "Smashing the two heaviest (Last Stone Weight I) is greedy and isn't optimal here."}
+  - {pattern: greedy, why: "No local smashing rule is optimal; [8, 7, 6, 5, 4] shows it."}
+  - {pattern: backtracking, why: "Trying every split is 2ⁿ, up to a billion for 30 stones."}
+
+approach_quiz:
+  - question: "Why does every smashing order correspond to a split into two groups?"
+    options:
+      - {text: "Each smash keeps y − x, so every original weight ends up with a + or − sign in the last stone", correct: true, why: "The + stones form one group and the − stones the other; the result is their difference."}
+      - {text: "Because you smash stones in pairs", why: "Pairs nest (results get smashed again); the sign argument is what makes it a split."}
+      - {text: "It doesn't; order matters beyond the split", why: "Any split can be realized by some order, and any order gives some split."}
+  - question: "The best group weighs b (≤ half). What's the answer?"
+    options:
+      - {text: "total − 2b", correct: true, why: "The other group weighs total − b; the difference is (total − b) − b."}
+      - {text: "total − b", why: "That's the other group's weight, not the difference."}
+      - {text: "half − b", why: "That's half the difference, for even totals."}
+
+lesson:
+  intuition: |
+    With [3, 3, 4], smash 4 against a 3 (leaves 1), then the other 3 against the 1 (leaves 2). Signs: 4 − 3 then
+    3 − 1 means 3 − (4 − 3) = 3 + 3 − 4 = 2. Every smash order ends as "some stones minus the others". So the
+    question is: split the stones into two groups with sums as close as possible.
+  brute_force: |
+    Try all 2ⁿ ways to split the stones and take the smallest difference: 262,144 splits for 18 stones, each summed
+    from scratch.
+  bottleneck: |
+    The only thing that matters about a group is its sum, and sums are at most 100 · 30 = 3000. Track which sums
+    are possible instead of which subsets.
+  key_insight: |
+    Subset sum: `reachable[0] = True`; for each stone w, for s from half down to w: `reachable[s] |= reachable[s − w]`.
+    Let `best` be the largest reachable s ≤ total // 2; the answer is `total − 2 · best`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing some stones, reachable[s] is True exactly when a group of them weighs s** (for s ≤ half).
+  complexity: |
+    - **Time O(n · total):** each stone sweeps up to total / 2 sums.
+    - **Space O(total)** for the reachable list.
+  edge_cases: |
+    - **One stone:** its weight.
+    - **A perfect split exists:** 0.
+    - **One huge stone:** the best group is everything else; the answer is the huge stone minus the rest.
+
+hints:
+  - "Write the last stone's weight as a formula in the original weights. What signs appear?"
+  - "So it's the difference between two groups. What group sum do you want?"
+  - "Subset sum up to total // 2 (downward loop); answer total − 2 · (largest reachable sum)."
+pseudocode: |
+  ```
+  half = total // 2
+  reachable = [True] + [False] * half
+  for w in stones:
+    for s from half down to w:
+      if reachable[s - w]: reachable[s] = True
+  best = largest s with reachable[s]
+  return total - 2 * best
+  ```
+scaffold: |
+  class Solution:
+      def lastStoneWeightII(self, stones: list[int]) -> int:
+          total = sum(stones)
+          half = total // 2
+          reachable = [True] + [False] * half
+          for w in stones:
+              for s in range(half, w - 1, -1):
+                  if ___:
+                      reachable[s] = True
+          best = max(s for s in range(half + 1) if reachable[s])
+          return ___
+scaffold_answers: ["reachable[s - w]", "total - 2 * best"]
+
+walkthrough:
+  - title: "Split as evenly as possible"
+    explain: "Find every possible group sum up to half the total (each stone used once), then the largest one gives the smallest difference."
+    code: |
+      class Solution:
+          def lastStoneWeightII(self, stones: list[int]) -> int:
+              total = sum(stones)
+              half = total // 2
+              reachable = [True] + [False] * half  # reachable[s]: some group of stones weighs exactly s
+              for w in stones:
+                  for s in range(half, w - 1, -1):  # downward, so each stone joins a group at most once
+                      if reachable[s - w]:
+                          reachable[s] = True
+              best = max(s for s in range(half + 1) if reachable[s])  # the lighter group, as close to half as possible
+              return total - 2 * best  # (total - best) - best: what's left after the two groups cancel
+
+complexity:
+  solution: {time: "O(n · total)", space: "O(total)"}
+
+faq:
+  - q: "Why only search up to half?"
+    a: "If a group weighs more than half, the other group weighs less than half; looking at the lighter group covers every split."
+  - q: "Is this the same as Partition Equal Subset Sum?"
+    a: "Same DP. That problem asks whether best == total / 2 exactly; this one asks how close you can get."
+follow_ups:
+  - q: "Return a smashing order that achieves the minimum."
+    a: "Recover one group from the DP (keep the choice per sum), then repeatedly smash a stone from each group."
+  - q: "Weights up to 10^9."
+    a: "Sums get too big for a table; with few stones, meet in the middle: enumerate sums of each half and match them by sorting."
+key_points:
+  - "Any smash order = a + / − assignment = a split into two groups."
+  - "Answer = total − 2 · (largest group sum ≤ total / 2)."
+  - "Subset-sum DP, looping sums downward."
+  - "O(n · total) time, O(total) space."
+
+tests:
+  - {input: {stones: [3, 3, 4]}, tags: [basic, twice], visible: true}
+  - {input: {stones: [8, 7, 6, 5, 4]}, tags: [greedy-trap, twice], visible: true}
+  - {input: {stones: [5]}, tags: [single], visible: true}
+  - {input: {stones: [2, 2]}, tags: [twice]}
+  - {input: {stones: [9, 2, 2]}, tags: [once, twice]}
+  - {input: {stones: [10, 3, 3, 3]}, tags: [basic, twice]}
+  - {input: {stones: [1, 1, 4, 2, 2]}, tags: [basic, twice]}
+  - {generated: {n: 18, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {stones: [3, 3, 4]}}
+  - {label: "A perfect split", input: {stones: [8, 7, 6, 5, 4]}}
+
+common_mistakes:
+  - id: smash-heaviest
+    file: mutants/smash_heaviest.py
+    tags: [greedy-trap]
+    message: "Always smashing the two heaviest stones isn't optimal: [8, 7, 6, 5, 4] ends at 2, but a perfect split gives 0."
+    fix_hint: "Think of the result as the difference of two groups and search the group sums."
+  - id: subtracts-once
+    file: mutants/subtracts_once.py
+    tags: [twice]
+    message: "total − best is the heavier group's weight, not the difference between the groups."
+    fix_hint: "Return (total − best) − best = total − 2 · best."
+  - id: upward-loop
+    file: mutants/upward_loop.py
+    tags: [once]
+    message: "Looping the sums upward lets one stone be added several times ([9, 2, 2] then 'reaches' 6 with three 2s)."
+    fix_hint: "Loop s from half down to w."

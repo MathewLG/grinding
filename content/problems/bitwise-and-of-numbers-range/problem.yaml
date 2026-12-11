@@ -1,0 +1,159 @@
+id: bitwise-and-of-numbers-range
+title: Bitwise AND of Numbers Range
+difficulty: medium
+pattern: bit-manipulation
+subpattern: common prefix
+lists: [top150, neet250]
+leetcode_url: https://leetcode.com/problems/bitwise-and-of-numbers-range/
+
+statement: |
+  Given `0 ≤ left ≤ right`, return the bitwise AND of every integer from `left` to `right`, both included.
+examples:
+  - input: {left: 12, right: 15}
+    output: 12
+    explanation: "1100 & 1101 & 1110 & 1111 = 1100: the top two bits are shared, the low two each take the value 0 somewhere."
+  - input: {left: 6, right: 9}
+    output: 0
+    explanation: "0110 and 1001 share no leading bits; 6..9 passes through 8 = 1000 and 7 = 0111."
+  - input: {left: 9, right: 9}
+    output: 9
+constraints:
+  - "0 ≤ left ≤ right ≤ 2^31 − 1"
+
+signature:
+  fn: rangeBitwiseAnd
+  params: [{name: left, type: int}, {name: right, type: int}]
+  returns: int
+
+recognition: >
+  An AND over a huge range can't be computed number by number. Think per bit: a bit survives only if it's 1 in
+  every number, which happens exactly for the leading bits that left and right share.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "The answer is the common binary prefix of left and right, followed by zeros."}
+  - {pattern: math-geometry, why: "It's a property of counting in binary, found by reasoning about bits."}
+  - {pattern: binary-search, why: "Shifting halves the numbers each step, but there's no search over a sorted space."}
+  - {pattern: sliding-window, why: "Iterating over the range is the brute force; the range can hold two billion numbers."}
+
+approach_quiz:
+  - question: "Why does every bit below the first difference between left and right end up 0?"
+    options:
+      - {text: "Counting from left to right passes a number where that bit is 0 (the lower bits roll over)", correct: true, why: "At the first differing bit, left has 0 there, so the AND already has 0; below it, the roll-over to ...1000 clears them."}
+      - {text: "Because right is bigger", why: "Size alone doesn't decide; the roll-over does."}
+      - {text: "They don't always", why: "Every number from left to right is in the AND, and some number zeroes each such bit."}
+  - question: "Why shift both numbers right until they're equal?"
+    options:
+      - {text: "Removing low bits until they match leaves exactly their common prefix", correct: true, why: "Then shift back left to restore its place value."}
+      - {text: "To divide the range by two", why: "The goal is the shared prefix, not halving."}
+      - {text: "To count the set bits", why: "We count how many low bits were removed, not set bits."}
+
+lesson:
+  intuition: |
+    12 is 1100 and 15 is 1111. Every number in between starts with 11, so those bits survive. The lower two bits
+    differ between 12 and 15, and counting 12, 13, 14, 15 passes through values where each of them is 0, so they
+    vanish. The answer is the common start of the two binary strings, padded with zeros: 1100 = 12.
+  brute_force: |
+    AND every number from left to right: up to two billion steps.
+  bottleneck: |
+    Only the binary forms of left and right matter; their common prefix decides everything.
+  key_insight: |
+    Shift `left` and `right` right together, counting the shifts, until they're equal. Then `left << shift` is the
+    common prefix with zeros in the dropped positions.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After k shifts, the answer equals (AND of the range left..right at this scale) << k**: dropping a low bit that
+    differs can't change the shared prefix.
+  complexity: |
+    - **Time O(log right):** at most 31 shifts.
+    - **Space O(1).**
+  edge_cases: |
+    - **left == right:** the number itself.
+    - **left = 0:** 0.
+    - **Range crossing a power of two:** 0 above the highest shared bit, often 0 overall.
+
+hints:
+  - "Write left and right in binary. Which leading bits does every number in between share?"
+  - "What happens to the lower bits as you count from left to right?"
+  - "Shift both right until equal, counting shifts; shift the result back."
+pseudocode: |
+  ```
+  shift = 0
+  while left != right: left >>= 1; right >>= 1; shift += 1
+  return left << shift
+  ```
+scaffold: |
+  class Solution:
+      def rangeBitwiseAnd(self, left: int, right: int) -> int:
+          shift = 0
+          while ___:
+              left >>= 1
+              right >>= 1
+              shift += 1
+          return ___
+scaffold_answers: ["left != right", "left << shift"]
+
+walkthrough:
+  - title: "Keep the common prefix"
+    explain: "Strip low bits from both numbers until they agree; what's left is the shared prefix, then restore its place."
+    code: |
+      class Solution:
+          def rangeBitwiseAnd(self, left: int, right: int) -> int:
+              shift = 0
+              while left != right:  # a bit below the common prefix flips somewhere in the range, so it ANDs to 0
+                  left >>= 1
+                  right >>= 1
+                  shift += 1
+              return left << shift  # the common prefix, with zeros below it
+
+complexity:
+  solution: {time: "O(log right)", space: "O(1)"}
+
+faq:
+  - q: "Is there another neat way?"
+    a: "Repeatedly clear right's lowest set bit (right &= right − 1) while right > left; what remains is the same prefix."
+  - q: "Why is ANDing just left and right wrong?"
+    a: "Numbers in between can clear bits that both ends have: 5 & 7 = 5, but 6 = 110 clears the last bit, so 5 & 6 & 7 = 4."
+follow_ups:
+  - q: "Bitwise OR of a range."
+    a: "Same prefix, but all bits below it become 1: (prefix << shift) | ((1 << shift) − 1)."
+  - q: "XOR of 0..n."
+    a: "It cycles with period 4: n, 1, n + 1, 0 for n % 4 = 0, 1, 2, 3."
+key_points:
+  - "Bits below the first difference all hit 0 somewhere in the range."
+  - "The answer is the common binary prefix of left and right."
+  - "Shift both until equal, then shift back."
+  - "O(log right)."
+
+tests:
+  - {input: {left: 12, right: 15}, tags: [basic, restore], visible: true}
+  - {input: {left: 6, right: 9}, tags: [cross, repeat], visible: true}
+  - {input: {left: 9, right: 9}, tags: [same], visible: true}
+  - {input: {left: 0, right: 0}, tags: [same]}
+  - {input: {left: 13, right: 15}, tags: [between, restore]}
+  - {input: {left: 1, right: 1000}, tags: [cross, between]}
+  - {input: {left: 20, right: 23}, tags: [basic, restore]}
+  - {generated: {n: 21, gap: 8000000, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {left: 12, right: 15}}
+  - {label: "Across a power of two", input: {left: 6, right: 9}}
+
+common_mistakes:
+  - id: ends-only
+    file: mutants/ends_only.py
+    tags: [between]
+    message: "left & right ignores the numbers in between, which can clear bits both ends have (13 & 15 = 13, but 14 clears bit 0)."
+    fix_hint: "Keep only the common prefix of left and right."
+  - id: no-shift-back
+    file: mutants/no_shift_back.py
+    tags: [restore]
+    message: "After shifting right, the prefix sits at the wrong place value; it has to be shifted back left."
+    fix_hint: "Return left << shift."
+  - id: one-shift
+    file: mutants/one_shift.py
+    tags: [repeat]
+    message: "Shifting once isn't enough when they differ in several low bits; keep going until they match."
+    fix_hint: "Use while left != right."

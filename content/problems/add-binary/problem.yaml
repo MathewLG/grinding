@@ -1,0 +1,182 @@
+id: add-binary
+title: Add Binary
+difficulty: easy
+pattern: bit-manipulation
+subpattern: column addition with carry
+lists: [top150, neet250]
+leetcode_url: https://leetcode.com/problems/add-binary/
+
+statement: |
+  `a` and `b` are binary numbers written as strings of `'0'` and `'1'` (no leading zeros, except the number `"0"`
+  itself). Return their sum as a binary string in the same format. Do it digit by digit: the strings can be far
+  longer than any built-in integer type in most languages.
+examples:
+  - input: {a: "1011", b: "110"}
+    output: "10001"
+    explanation: "11 + 6 = 17, which is 10001 in binary."
+  - input: {a: "111", b: "1"}
+    output: "1000"
+    explanation: "The carry ripples through every column and creates a new leading digit."
+  - input: {a: "0", b: "0"}
+    output: "0"
+constraints:
+  - "1 ≤ a.length, b.length ≤ 10^4"
+  - "a and b contain only '0' and '1' and have no leading zeros unless equal to \"0\""
+
+signature:
+  fn: addBinary
+  params: [{name: a, type: str}, {name: b, type: str}]
+  returns: str
+
+recognition: >
+  Arithmetic on numbers stored as digit strings: do school addition from the rightmost column, keeping a carry.
+  In base 2, a column's sum is 0..3: digit = sum % 2, carry = sum // 2.
+
+pattern_quiz:
+  - {pattern: bit-manipulation, correct: true, why: "Binary column addition: digit = total % 2 (XOR of the bits), carry = total // 2."}
+  - {pattern: math-geometry, why: "It's grade-school arithmetic, but the binary digit and carry rules are the bit-level core."}
+  - {pattern: two-pointers, why: "Two indices walk both strings from the right, but they move together, not toward each other."}
+  - {pattern: stack, why: "Collecting digits and reversing is like a stack, but no matching happens."}
+
+approach_quiz:
+  - question: "Why start from the right end of both strings?"
+    options:
+      - {text: "The rightmost digits are the same place value (2⁰) no matter how long each string is", correct: true, why: "Left ends line up only when the lengths are equal."}
+      - {text: "Because Python strings are reversed", why: "They're not; the reason is place value."}
+      - {text: "It doesn't matter", why: "Aligning on the left adds digits of different values."}
+  - question: "Both strings are used up but carry = 1. What now?"
+    options:
+      - {text: "Write one more 1", correct: true, why: "111 + 1: the last carry becomes the new leading digit, 1000."}
+      - {text: "Ignore it", why: "That loses the top digit: 111 + 1 would give 000."}
+      - {text: "Add it to the last digit written", why: "That column is already settled."}
+
+lesson:
+  intuition: |
+    Add 1011 and 110 the way you'd add on paper, but in base 2. Right column: 1 + 0 = 1. Next: 1 + 1 = 2, which is
+    "10" in binary, so write 0 and carry 1. Next: 0 + 1 + carry 1 = 2 → write 0, carry 1. Next: 1 + carry 1 = 2 →
+    write 0, carry 1. Nothing left but the carry: write 1. Reading the written digits backwards: 10001.
+  brute_force: |
+    Convert both strings to integers, add, and convert back. In Python that works because integers are unbounded,
+    but it hides the algorithm and doesn't carry over to languages with fixed-size integers.
+  bottleneck: |
+    Nothing is slow here; the job is to get the column arithmetic and alignment right.
+  key_insight: |
+    Walk i, j from the ends of a and b while either has digits or carry is 1. `total = carry + a[i] + b[j]`
+    (missing digits count as 0); append `total % 2`; `carry = total // 2`. Reverse at the end.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **out holds, reversed, the low digits of the sum of the suffixes processed so far, and carry is what overflows
+    into the next column.**
+  complexity: |
+    - **Time O(max(len a, len b)).**
+    - **Space O(max(len a, len b))** for the output.
+  edge_cases: |
+    - **Different lengths:** the shorter one contributes 0s on the left.
+    - **Final carry:** creates a new leading 1.
+    - **"0" + "0":** "0".
+
+hints:
+  - "Which digits of a and b have the same place value?"
+  - "In base 2, a column can add up to 0, 1, 2 or 3. What digit do you write and what do you carry?"
+  - "Loop while digits remain or carry is 1; digit = total % 2, carry = total // 2; reverse at the end."
+pseudocode: |
+  ```
+  i, j = last indices; carry = 0; out = []
+  while i >= 0 or j >= 0 or carry:
+    total = carry + (a[i] if i >= 0) + (b[j] if j >= 0)
+    out.append(total % 2); carry = total // 2
+    i -= 1; j -= 1
+  return reversed(out)
+  ```
+scaffold: |
+  class Solution:
+      def addBinary(self, a: str, b: str) -> str:
+          i, j = len(a) - 1, len(b) - 1
+          carry = 0
+          out = []
+          while i >= 0 or j >= 0 or ___:
+              total = carry
+              if i >= 0:
+                  total += int(a[i])
+                  i -= 1
+              if j >= 0:
+                  total += int(b[j])
+                  j -= 1
+              out.append(str(___))
+              carry = total // 2
+          return "".join(reversed(out))
+scaffold_answers: ["carry", "total % 2"]
+
+walkthrough:
+  - title: "Column addition from the right"
+    explain: "Add the two digits of each column plus the carry; write total % 2 and carry total // 2. Keep going while a carry remains."
+    code: |
+      class Solution:
+          def addBinary(self, a: str, b: str) -> str:
+              i, j = len(a) - 1, len(b) - 1  # start at the last digits: that's where addition starts
+              carry = 0
+              out = []
+              while i >= 0 or j >= 0 or carry:
+                  total = carry
+                  if i >= 0:
+                      total += int(a[i])
+                      i -= 1
+                  if j >= 0:
+                      total += int(b[j])
+                      j -= 1
+                  out.append(str(total % 2))  # this column's digit
+                  carry = total // 2  # 2 or 3 carries one into the next column
+              return "".join(reversed(out))  # digits were produced right to left
+
+complexity:
+  solution: {time: "O(n)", space: "O(n)"}
+
+faq:
+  - q: "Why append and reverse instead of building the string from the front?"
+    a: "Prepending to a string copies it every time (O(n²) in total); appending to a list and reversing once is O(n)."
+  - q: "Can it be done with bitwise operations only?"
+    a: "On integers, yes: repeat sum = x ^ y, carry = (x & y) << 1 until carry is 0. The column loop is the same idea digit by digit."
+follow_ups:
+  - q: "Add numbers in base k given as strings."
+    a: "Same loop: digit = total % k, carry = total // k."
+  - q: "Multiply two binary strings."
+    a: "Shift-and-add: for each 1 in one number, add a shifted copy of the other; or long multiplication column by column."
+key_points:
+  - "Align on the right: same place values."
+  - "digit = total % 2, carry = total // 2."
+  - "Don't forget the final carry."
+  - "Build reversed, then reverse once."
+
+tests:
+  - {input: {a: "1011", b: "110"}, tags: [basic, align, carry], visible: true}
+  - {input: {a: "111", b: "1"}, tags: [carry, align], visible: true}
+  - {input: {a: "0", b: "0"}, tags: [zero], visible: true}
+  - {input: {a: "1", b: "1"}, tags: [carry, digits]}
+  - {input: {a: "100", b: "11"}, tags: [align]}
+  - {input: {a: "1", b: "10"}, tags: [align]}
+  - {input: {a: "1111", b: "1111"}, tags: [carry, digits]}
+  - {generated: {n: 10000, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 60}
+
+viz_inputs:
+  - {label: "Example 1", input: {a: "1011", b: "110"}}
+  - {label: "A carry that ripples", input: {a: "111", b: "1"}}
+
+common_mistakes:
+  - id: drops-last-carry
+    file: mutants/drops_last_carry.py
+    tags: [carry]
+    message: "The loop stops when both strings run out, losing a final carry: 111 + 1 gives 000 instead of 1000."
+    fix_hint: "Keep looping while carry is 1."
+  - id: left-aligned
+    file: mutants/left_aligned.py
+    tags: [align]
+    message: "Indexing both strings from the same position lines them up on the left, adding digits of different place values."
+    fix_hint: "Walk each string from its own last index."
+  - id: keeps-full-sum
+    file: mutants/keeps_full_sum.py
+    tags: [digits]
+    message: "Writing the whole column total produces digits like 2 or 3; in binary the digit is total % 2."
+    fix_hint: "Append total % 2 and carry total // 2."

@@ -1,0 +1,178 @@
+id: integer-to-roman
+title: Integer to Roman
+difficulty: medium
+pattern: math-geometry
+subpattern: greedy over a fixed table of values
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/integer-to-roman/
+
+statement: |
+  Roman numerals use I = 1, V = 5, X = 10, L = 50, C = 100, D = 500, M = 1000, written from largest to smallest and
+  added up (XII = 12). Six values are written by subtraction instead of repetition: IV = 4, IX = 9, XL = 40,
+  XC = 90, CD = 400, CM = 900 (so 4 is IV, never IIII). Given an integer `num` from 1 to 3999, return its
+  Roman numeral.
+examples:
+  - input: {num: 490}
+    output: "CDXC"
+    explanation: "400 = CD and 90 = XC."
+  - input: {num: 2024}
+    output: "MMXXIV"
+    explanation: "2000 = MM, 20 = XX, 4 = IV."
+  - input: {num: 7}
+    output: "VII"
+constraints:
+  - "1 ≤ num ≤ 3999"
+
+signature:
+  fn: intToRoman
+  params: [{name: num, type: int}]
+  returns: str
+
+recognition: >
+  The numeral is fixed by a small table of values. If you treat the six subtractive pairs as extra symbols
+  (13 in total), the numeral is just "take the largest value that fits, repeat": a greedy walk down the table.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "A number-representation problem solved by walking a fixed table of values."}
+  - {pattern: greedy, why: "The method is greedy, but the problem is about number representation; it's filed under Math & Geometry."}
+  - {pattern: arrays-hashing, why: "There's a lookup table, but no hashing idea."}
+  - {pattern: dp-1d, why: "No subproblems: the largest fitting symbol is always right."}
+
+approach_quiz:
+  - question: "How do you avoid special-casing 4, 9, 40, 90, 400 and 900?"
+    options:
+      - {text: "Put CM, CD, XC, XL, IX, IV in the table as if they were symbols", correct: true, why: "Then the greedy walk writes them naturally: 900 fits before 500."}
+      - {text: "Write IIII first and fix it with string replacements", why: "Works, but it's six fragile replacements instead of a table."}
+      - {text: "Only handle IV and IX", why: "40, 90, 400 and 900 also use subtraction (XL, XC, CD, CM)."}
+  - question: "Why `while` and not `if` for each table entry?"
+    options:
+      - {text: "A symbol can repeat up to three times (MMM, XXX)", correct: true, why: "With `if`, 3 would become I."}
+      - {text: "It's faster", why: "It's about correctness, not speed."}
+      - {text: "Because the table is sorted", why: "Sorting decides the order, not how many times a symbol is used."}
+
+lesson:
+  intuition: |
+    Take 490. The largest value that fits is 400 (CD): write CD, 90 left. Then 90 (XC) fits: write XC, 0 left.
+    Result CDXC. Take 7: V fits (2 left), then I twice: VII. Each step writes the largest value that still fits.
+  brute_force: |
+    Split num into thousands, hundreds, tens and ones, and for each digit pick among 0, 1-3, 4, 5, 6-8, 9 with
+    if/else chains. Correct, but four nearly identical blocks of special cases.
+  bottleneck: |
+    Not speed (the answer has at most 15 symbols) but the special cases. The subtractive pairs break the simple
+    "repeat the largest symbol" rule.
+  key_insight: |
+    Treat the six subtractive pairs as symbols of their own. With 13 values sorted from 1000 down to 1, greedy
+    is always right: Roman numerals are *defined* so that the largest fitting value comes first.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **"".join(out) + numeral(num) is always the numeral of the original number**: each step moves one value from
+    num to the output.
+  complexity: |
+    - **Time O(1):** 13 table entries and at most 15 symbols written, whatever num is (num ≤ 3999).
+    - **Space O(1)** besides the output.
+  edge_cases: |
+    - **Repeats (3 = III, 3000 = MMM):** the `while` loop writes the symbol up to three times.
+    - **Every pair at once (1999 = MCMXCIX):** each pair is taken from the table in order.
+
+hints:
+  - "How would you write 3888 if there were no subtraction rule? Then what changes for 4 and 9?"
+  - "Could CM, CD, XC, XL, IX and IV be treated as ordinary symbols?"
+  - "Walk the 13 values from largest to smallest; while num ≥ value, write the symbol and subtract."
+pseudocode: |
+  ```
+  table = [(1000,M),(900,CM),(500,D),(400,CD),...,(4,IV),(1,I)]
+  out = []
+  for (value, sym) in table:
+    while num >= value: out.append(sym); num -= value
+  return join(out)
+  ```
+scaffold: |
+  class Solution:
+      def intToRoman(self, num: int) -> str:
+          symbols = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+                     (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]  # largest first
+          out = []
+          for value, sym in symbols:
+              while ___:
+                  out.append(sym)
+                  num -= ___
+          return "".join(out)
+scaffold_answers: ["num >= value", "value"]
+
+walkthrough:
+  - title: "Only the seven basic symbols"
+    explain: "Repeating the largest basic symbol gives 4 = IIII, which isn't allowed."
+    code: |
+      class Solution:
+          def intToRoman(self, num: int) -> str:
+              symbols = [(1000, "M"), (500, "D"), (100, "C"), (50, "L"), (10, "X"), (5, "V"), (1, "I")]
+              out = []
+              for value, sym in symbols:
+                  while num >= value:
+                      out.append(sym)
+                      num -= value
+              return "".join(out)
+  - title: "Add the six subtractive pairs to the table"
+    explain: "With CM, CD, XC, XL, IX, IV as extra symbols, greedy writes them where they belong."
+    code: |
+      class Solution:
+          def intToRoman(self, num: int) -> str:
+              symbols = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+                         (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]  # largest first
+              out = []
+              for value, sym in symbols:
+                  while num >= value:  # take the largest symbol that still fits, as often as it fits
+                      out.append(sym)
+                      num -= value
+              return "".join(out)
+
+complexity:
+  solution: {time: "O(1)", space: "O(1)"}
+
+faq:
+  - q: "Why is greedy always right here?"
+    a: "Roman numerals are defined digit by digit from the largest place, and with the pairs in the table each digit's spelling is exactly what greedy produces."
+  - q: "Why no perf test?"
+    a: "num ≤ 3999, so the work is bounded by a constant."
+follow_ups:
+  - q: "Roman to Integer."
+    a: "Add each symbol's value, but subtract it when the next symbol is larger."
+  - q: "Without the 13-entry table?"
+    a: "Use per-digit tables: ones = ['', 'I', 'II', ..., 'IX'], tens, hundreds, thousands, and index them with each digit."
+key_points:
+  - "Treat the six subtractive pairs as symbols."
+  - "Walk the values from largest to smallest with `while`."
+  - "O(1): the input is bounded."
+
+tests:
+  - {input: {num: 490}, tags: [basic, tens], visible: true}
+  - {input: {num: 2024}, tags: [basic, subtract, repeat], visible: true}
+  - {input: {num: 7}, tags: [repeat], visible: true}
+  - {input: {num: 3}, tags: [repeat]}
+  - {input: {num: 44}, tags: [subtract, tens]}
+  - {input: {num: 1999}, tags: [subtract, tens]}
+  - {input: {num: 9}, tags: [subtract]}
+  - {input: {num: 3888}, tags: [repeat]}
+  # No perf test: num ≤ 3999, so the work is bounded by a constant.
+
+viz_inputs:
+  - {label: "Example 1", input: {num: 490}}
+  - {label: "Example 2", input: {num: 2024}}
+
+common_mistakes:
+  - id: no-pairs
+    file: mutants/no_pairs.py
+    tags: [subtract]
+    message: "With only the seven basic symbols, 4 comes out as IIII instead of IV."
+    fix_hint: "Add CM, CD, XC, XL, IX and IV to the table."
+  - id: each-once
+    file: mutants/each_once.py
+    tags: [repeat]
+    message: "Using `if` writes each symbol at most once, so 3 becomes I."
+    fix_hint: "Use `while num >= value`."
+  - id: ones-pairs-only
+    file: mutants/ones_pairs_only.py
+    tags: [tens]
+    message: "40, 90, 400 and 900 also use subtraction (XL, XC, CD, CM), not only 4 and 9."
+    fix_hint: "Include all six subtractive pairs."

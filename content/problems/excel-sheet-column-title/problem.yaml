@@ -1,0 +1,159 @@
+id: excel-sheet-column-title
+title: Excel Sheet Column Title
+difficulty: easy
+pattern: math-geometry
+subpattern: bijective base 26
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/excel-sheet-column-title/
+
+statement: |
+  Spreadsheet columns are labelled A, B, ..., Z, then AA, AB, ..., AZ, BA, ..., ZZ, then AAA, and so on. Column 1 is
+  "A", column 26 is "Z" and column 27 is "AA". Given a positive `columnNumber`, return its label.
+examples:
+  - input: {columnNumber: 52}
+    output: "AZ"
+    explanation: "A·26 + Z = 1·26 + 26 = 52."
+  - input: {columnNumber: 731}
+    output: "ABC"
+    explanation: "1·26² + 2·26 + 3 = 676 + 52 + 3 = 731."
+  - input: {columnNumber: 26}
+    output: "Z"
+constraints:
+  - "1 ≤ columnNumber ≤ 2^31 − 1"
+
+signature:
+  fn: convertToTitle
+  params: [{name: columnNumber, type: int}]
+  returns: str
+
+recognition: >
+  A number system with 26 symbols, but the symbols mean 1..26 instead of 0..25 (there's no zero digit). Converting
+  is ordinary base conversion with one twist: subtract 1 before taking each remainder.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Base conversion where digits run 1..26: subtract 1, take % 26, divide by 26."}
+  - {pattern: bit-manipulation, why: "The base is 26, not a power of two."}
+  - {pattern: stack, why: "Collecting letters and reversing is incidental; the idea is the numbering system."}
+  - {pattern: dp-1d, why: "Nothing to optimize; it's a direct conversion."}
+
+approach_quiz:
+  - question: "Why subtract 1 before n % 26?"
+    options:
+      - {text: "Letters stand for 1..26; shifting to 0..25 makes % 26 and // 26 line up with them", correct: true, why: "Without it, 26 would give remainder 0, which has no letter."}
+      - {text: "Because columns start at 0", why: "They start at 1; that's exactly why the shift is needed."}
+      - {text: "To avoid negative numbers", why: "Nothing is negative here."}
+  - question: "Why reverse at the end?"
+    options:
+      - {text: "% 26 produces the last letter first", correct: true, why: "Like any base conversion, digits come out least significant first."}
+      - {text: "Labels are written right to left", why: "They're written left to right; the algorithm produces them backwards."}
+      - {text: "It isn't necessary", why: "ABC would come out as CBA."}
+
+lesson:
+  intuition: |
+    "AZ" means A·26 + Z, with A = 1 and Z = 26: 52. It looks like base 26, but the digits are 1..26 instead of
+    0..25, so there's no zero. That's why 26 is "Z" (one digit) instead of "A0". Shift each digit down by one and it
+    becomes ordinary base 26.
+  brute_force: |
+    Count labels one by one from "A", incrementing like an odometer: O(columnNumber) steps, two billion at worst.
+  bottleneck: |
+    Each letter can be computed directly from the number, like the digits of a base conversion.
+  key_insight: |
+    While n > 0: `n -= 1`, the last letter is `chr(ord('A') + n % 26)`, then `n //= 26`. Reverse the letters.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **The label of the original number is (label of n) followed by the reversed letters collected so far.**
+  complexity: |
+    - **Time O(log₂₆ n):** one step per letter (at most 7).
+    - **Space O(log₂₆ n)** for the letters.
+  edge_cases: |
+    - **26, 52, 702 (multiples of 26):** end in Z; the subtract-1 step handles them.
+    - **1:** "A".
+
+hints:
+  - "Write 52 as letters × powers of 26. Which values can a letter take?"
+  - "Base 26 digits would be 0..25. How do you shift 1..26 into that range?"
+  - "Loop: n -= 1; letter = n % 26; n //= 26; reverse at the end."
+pseudocode: |
+  ```
+  letters = []
+  while n > 0:
+    n -= 1
+    letters.append('A' + n % 26)
+    n //= 26
+  return reversed(letters)
+  ```
+scaffold: |
+  class Solution:
+      def convertToTitle(self, columnNumber: int) -> str:
+          letters = []
+          n = columnNumber
+          while n > 0:
+              n -= ___
+              letters.append(chr(ord("A") + ___))
+              n //= 26
+          return "".join(reversed(letters))
+scaffold_answers: ["1", "n % 26"]
+
+walkthrough:
+  - title: "Base 26 with letters 1..26"
+    explain: "Subtract 1 so each digit is 0..25, read the last letter with % 26, drop it with // 26, and reverse at the end."
+    code: |
+      class Solution:
+          def convertToTitle(self, columnNumber: int) -> str:
+              letters = []
+              n = columnNumber
+              while n > 0:
+                  n -= 1  # shift to 0..25 per digit: A..Z have no zero digit
+                  letters.append(chr(ord("A") + n % 26))  # the last letter
+                  n //= 26
+              return "".join(reversed(letters))  # letters came out last to first
+
+complexity:
+  solution: {time: "O(log n)", space: "O(log n)"}
+
+faq:
+  - q: "How do I go the other way (title to number)?"
+    a: "n = n · 26 + (letter − 'A' + 1) for each letter from the left. That's Excel Sheet Column Number."
+  - q: "Why no perf test?"
+    a: "A label has at most 7 letters."
+follow_ups:
+  - q: "Title to number."
+    a: "Horner's rule: n = n · 26 + value(letter)."
+  - q: "A 1-based system with k symbols."
+    a: "Same loop with k: subtract 1, take % k, divide by k."
+key_points:
+  - "Letters are digits 1..26 in base 26: no zero digit."
+  - "Subtract 1 before % 26 and // 26."
+  - "Digits come out last first: reverse."
+
+tests:
+  - {input: {columnNumber: 52}, tags: [z, order], visible: true}
+  - {input: {columnNumber: 731}, tags: [basic, order], visible: true}
+  - {input: {columnNumber: 26}, tags: [z], visible: true}
+  - {input: {columnNumber: 1}, tags: [single]}
+  - {input: {columnNumber: 28}, tags: [order]}
+  - {input: {columnNumber: 702}, tags: [z]}
+  - {input: {columnNumber: 2147483647}, tags: [basic, order]}
+  # No perf test: a label has at most 7 letters.
+
+viz_inputs:
+  - {label: "Example 1", input: {columnNumber: 52}}
+  - {label: "Example 2", input: {columnNumber: 731}}
+
+common_mistakes:
+  - id: no-shift
+    file: mutants/no_shift.py
+    tags: [z]
+    message: "Without subtracting 1 first, a remainder of 0 (multiples of 26) maps to the character before 'A'."
+    fix_hint: "Do n -= 1 before taking n % 26."
+  - id: not-reversed
+    file: mutants/not_reversed.py
+    tags: [order]
+    message: "% 26 produces the last letter first; joining without reversing spells the label backwards."
+    fix_hint: "Reverse the collected letters."
+  - id: z-without-borrow
+    file: mutants/z_without_borrow.py
+    tags: [z]
+    message: "Writing 'Z' for a remainder of 0 is right, but that Z is worth 26, so it must be taken from the rest: n has to drop by 1 too."
+    fix_hint: "Subtract 1 before dividing (n -= 1, then use n % 26 and n // 26)."

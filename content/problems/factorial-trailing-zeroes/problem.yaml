@@ -1,0 +1,185 @@
+id: factorial-trailing-zeroes
+title: Factorial Trailing Zeroes
+difficulty: medium
+pattern: math-geometry
+subpattern: counting prime factors
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/factorial-trailing-zeroes/
+
+statement: |
+  Given an integer `n ≥ 0`, return how many zeros `n!` (the product 1 × 2 × ... × n, with 0! = 1) ends with.
+  Try to do it without computing `n!`.
+examples:
+  - input: {n: 12}
+    output: 2
+    explanation: "12! = 479001600 ends in two zeros."
+  - input: {n: 30}
+    output: 7
+    explanation: "Six multiples of 5 (5, 10, ..., 30), and 25 contributes a second 5."
+  - input: {n: 4}
+    output: 0
+    explanation: "4! = 24."
+constraints:
+  - "0 ≤ n ≤ 10^9"
+
+signature:
+  fn: trailingZeroes
+  params: [{name: n, type: int}]
+  returns: int
+
+recognition: >
+  "How many zeros at the end" means "how many times does 10 divide it". 10 = 2 × 5 and 2s are plentiful, so it's
+  a question about counting the factor 5 in a product, which you can do with divisions instead of multiplying.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Count prime factors of 5 in 1..n with floor divisions."}
+  - {pattern: dp-1d, why: "No recurrence is needed: a closed sum of n // 5^k."}
+  - {pattern: bit-manipulation, why: "The question is about base 10 and factors of 5, not bits."}
+  - {pattern: binary-search, why: "Binary search helps in the inverse question (which n gives K zeros), not here."}
+
+approach_quiz:
+  - question: "Why count factors of 5 and not of 2?"
+    options:
+      - {text: "Every zero needs one 2 and one 5, and there are always more 2s than 5s", correct: true, why: "So the number of 5s decides the number of 10s."}
+      - {text: "Because 5 is prime and 2 isn't", why: "Both are prime."}
+      - {text: "Because odd factors matter more", why: "Each 10 needs a 2 too; there just are more than enough."}
+  - question: "Why isn't n // 5 enough?"
+    options:
+      - {text: "Multiples of 25 give two 5s, of 125 three, and so on", correct: true, why: "Add n // 25, n // 125, ... to count the extra 5s."}
+      - {text: "Because of rounding errors", why: "Floor division on integers is exact."}
+      - {text: "Because 0! = 1", why: "That's the n = 0 case, where n // 5 = 0 is already right."}
+
+lesson:
+  intuition: |
+    12! = 479001600 ends in 2 zeros. Where do they come from? Each 10 is a 2 times a 5. Among 1..12, the 5s come
+    from 5 and 10 only: two 5s, and plenty of 2s (2, 4, 6, 8, ...) to pair with them, so two zeros. For 30, the
+    multiples of 5 are 5, 10, 15, 20, 25, 30 (six), but 25 = 5 × 5 brings a second 5: seven zeros.
+  brute_force: |
+    {{brute}}
+
+    Multiply out n! and strip zeros. n! has about n·log10(n) digits, so this takes roughly O(n² log n) time and
+    is hopeless for n = 10^9.
+  bottleneck: |
+    We build a gigantic number only to look at its last digits. We need just one count: the number of 5s.
+  key_insight: |
+    The number of 5s in n! is n // 5 (one from each multiple of 5) + n // 25 (a second from each multiple of 25)
+    + n // 125 + ... until the power of 5 exceeds n.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing power = 5^k, count is the number of 5s in n! coming from the first k powers**: every
+    multiple of 5^j has been counted once for each j ≤ k.
+  complexity: |
+    - **Time O(log n):** power grows ×5 each step, so there are about log5(n) steps (13 for n = 10^9).
+    - **Space O(1).**
+  edge_cases: |
+    - **n < 5 (including 0):** no factor of 5, answer 0.
+    - **n exactly a power of 5 (25, 125):** `power <= n` must include it.
+
+hints:
+  - "A trailing zero is a factor of 10. What is 10 made of?"
+  - "Which of the two prime factors of 10 is rarer among 1..n?"
+  - "Multiples of 5 give one 5, multiples of 25 a second one, multiples of 125 a third... Sum n // 5^k."
+pseudocode: |
+  ```
+  count = 0; power = 5
+  while power <= n:
+    count += n // power
+    power *= 5
+  return count
+  ```
+scaffold: |
+  class Solution:
+      def trailingZeroes(self, n: int) -> int:
+          count = 0
+          power = 5
+          while ___:
+              count += ___
+              power *= 5
+          return count
+scaffold_answers: ["power <= n", "n // power"]
+
+walkthrough:
+  - title: "Multiply it out"
+    explain: "Correct, but n! has millions of digits for large n."
+    code: |
+      class Solution:
+          def trailingZeroes(self, n: int) -> int:
+              fact = 1
+              for i in range(2, n + 1):
+                  fact *= i
+              count = 0
+              while fact % 10 == 0:
+                  fact //= 10
+                  count += 1
+              return count
+  - title: "Count the multiples of 5"
+    explain: "Each zero is a 5 paired with a 2, and 2s are never short. But 25 hides two 5s, so this undercounts."
+    code: |
+      class Solution:
+          def trailingZeroes(self, n: int) -> int:
+              return n // 5
+  - title: "Count every power of 5"
+    explain: "Add n // 25, n // 125, ... for the extra 5s."
+    code: |
+      class Solution:
+          def trailingZeroes(self, n: int) -> int:
+              count = 0
+              power = 5
+              while power <= n:
+                  count += n // power  # numbers up to n with at least this many factors of 5
+                  power *= 5
+              return count
+
+complexity:
+  solution: {time: "O(log n)", space: "O(1)"}
+  brute: {time: "O(n² log n)", space: "O(n log n)"}
+
+faq:
+  - q: "Why are there always more 2s than 5s?"
+    a: "Every second number is even but only every fifth is a multiple of 5, and the same holds at each power."
+  - q: "Could power overflow?"
+    a: "Not in Python. In fixed-width languages, divide n by 5 repeatedly instead: count += n // 5; n //= 5."
+follow_ups:
+  - q: "How many n have n! ending in exactly K zeros?"
+    a: "The count of zeros is nondecreasing in n; binary search the first n reaching K and K + 1. The answer is always 0 or 5."
+  - q: "Trailing zeros of n! in base 12?"
+    a: "12 = 2² × 3: count 2s and 3s with the same sums, answer min(twos // 2, threes)."
+key_points:
+  - "Trailing zeros = factors of 10 = min(#2s, #5s) = #5s."
+  - "#5s = n//5 + n//25 + n//125 + ..."
+  - "O(log n) time."
+
+tests:
+  - {input: {n: 12}, tags: [basic], visible: true}
+  - {input: {n: 30}, tags: [powers], visible: true}
+  - {input: {n: 4}, tags: [small, twos], visible: true}
+  - {input: {n: 0}, tags: [small]}
+  - {input: {n: 5}, tags: [boundary]}
+  - {input: {n: 25}, tags: [boundary, powers]}
+  - {input: {n: 125}, tags: [boundary, powers]}
+  - {input: {n: 130}, tags: [powers, twos]}
+  - {generated: {value: 20000}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "n = 30", input: {n: 30}}
+  - {label: "n = 130", input: {n: 130}}
+
+common_mistakes:
+  - id: only-fives
+    file: mutants/only_fives.py
+    tags: [powers]
+    message: "n // 5 misses the extra 5s: 25 contributes two, 125 three."
+    fix_hint: "Also add n // 25, n // 125, and so on."
+  - id: counts-twos
+    file: mutants/counts_twos.py
+    tags: [twos]
+    message: "Counting 2s gives far too many: each zero needs a 5, and 5s are the scarce factor."
+    fix_hint: "Count factors of 5."
+  - id: strict-power
+    file: mutants/strict_power.py
+    tags: [boundary]
+    message: "With `power < n`, n = 5, 25, 125 miss their last power of 5."
+    fix_hint: "Loop while power <= n."

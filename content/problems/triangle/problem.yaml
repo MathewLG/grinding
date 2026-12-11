@@ -1,0 +1,160 @@
+id: triangle
+title: Triangle
+difficulty: medium
+pattern: dp-2d
+subpattern: bottom-up grid
+lists: [neet250, top150]
+leetcode_url: https://leetcode.com/problems/triangle/
+
+statement: |
+  `triangle` has rows of lengths 1, 2, 3, ... A path starts at the top and goes down one row at a time; from
+  position `j` in a row you may move to position `j` or `j + 1` in the next row. Return the smallest possible sum
+  of the numbers on a path from the top to the bottom row.
+examples:
+  - input: {triangle: [[5], [1, 9], [9, 9, -20]]}
+    output: -6
+    explanation: "5 → 9 → −20 = −6. Stepping to the smaller 1 first would trap you above the 9s."
+  - input: {triangle: [[1], [2, 1]]}
+    output: 2
+  - input: {triangle: [[-3]]}
+    output: -3
+constraints:
+  - "1 ≤ triangle.length ≤ 200"
+  - "-10^4 ≤ triangle[r][j] ≤ 10^4"
+
+signature:
+  fn: minimumTotal
+  params: [{name: triangle, type: "List[List[int]]"}]
+  returns: int
+
+recognition: >
+  Cheapest path through a grid-like structure where each step has two choices: the cost from a cell depends only
+  on the costs from the two cells below it. Fill those costs from the bottom row up.
+
+pattern_quiz:
+  - {pattern: dp-2d, correct: true, why: "best(r, j) = triangle[r][j] + min(best(r+1, j), best(r+1, j+1)), filled bottom-up."}
+  - {pattern: greedy, why: "Stepping to the smaller number below can walk into an expensive region; Example 1 shows it."}
+  - {pattern: backtracking, why: "Trying all 2^(rows − 1) paths works only for tiny triangles."}
+  - {pattern: graphs, why: "Dijkstra could find it, but the triangle has no cycles and a fixed order, so DP is simpler."}
+
+approach_quiz:
+  - question: "Why go bottom-up instead of top-down?"
+    options:
+      - {text: "From the bottom, every cell has exactly two options below, and the answer ends at a single cell, the top", correct: true, why: "Top-down needs edge cases for the row ends and a final min over the last row."}
+      - {text: "Top-down is wrong", why: "It works too, with a bit more bookkeeping."}
+      - {text: "Bottom-up uses less time", why: "Both are O(cells); bottom-up is just cleaner."}
+  - question: "Why does one list of length n suffice?"
+    options:
+      - {text: "best[j] for row r only needs best[j] and best[j + 1] from row r + 1, which are read before being overwritten", correct: true, why: "Updating j left to right, best[j + 1] still holds the row below."}
+      - {text: "Because the triangle is small", why: "It works for any size; it's about the access pattern."}
+      - {text: "It doesn't; you need a full table", why: "A full table works but isn't necessary."}
+
+lesson:
+  intuition: |
+    In Example 1, greedy stepping goes 5 → 1 (smaller than 9) and then must pick a 9: total 15. The best path goes
+    5 → 9 → −20 = −6. So look from the bottom: from the 1, the cheapest finish is 1 + 9 = 10; from the 9, it's
+    9 + (−20) = −11. Now the top knows its real options: 5 + 10 or 5 + (−11).
+  brute_force: |
+    Recursively try both moves from every cell: 2^(rows − 1) paths, over two million for 22 rows, with the same
+    sub-paths recomputed many times.
+  bottleneck: |
+    There are only about rows²/2 cells, and the cheapest path down from a cell doesn't depend on how you got
+    there. Compute it once per cell.
+  key_insight: |
+    `best` starts as the last row. For r from the second-to-last row up to 0, for j = 0..r:
+    `best[j] = triangle[r][j] + min(best[j], best[j + 1])`. The answer is `best[0]`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **After processing row r, best[j] (for j ≤ r) is the cheapest path from (r, j) to the bottom.**
+  complexity: |
+    - **Time O(n²)** for n rows: each cell is computed once.
+    - **Space O(n)** for best.
+  edge_cases: |
+    - **One row:** its only number.
+    - **Negative numbers:** nothing changes; min still picks the best.
+
+hints:
+  - "Does stepping to the smaller number below always work? Try Example 1."
+  - "What's the cheapest path from a cell in the last row? From a cell in the row above it?"
+  - "best = last row; going up, best[j] = triangle[r][j] + min(best[j], best[j + 1])."
+pseudocode: |
+  ```
+  best = copy of last row
+  for r from n-2 down to 0:
+    for j in 0..r:
+      best[j] = triangle[r][j] + min(best[j], best[j+1])
+  return best[0]
+  ```
+scaffold: |
+  class Solution:
+      def minimumTotal(self, triangle: list[list[int]]) -> int:
+          best = triangle[-1][:]
+          for r in range(len(triangle) - 2, -1, -1):
+              for j in range(r + 1):
+                  best[j] = ___
+          return ___
+scaffold_answers: ["triangle[r][j] + min(best[j], best[j + 1])", "best[0]"]
+
+walkthrough:
+  - title: "Fill from the bottom"
+    explain: "Start with the last row as the cost to finish. Each row above picks the cheaper of the two finishes below it."
+    code: |
+      class Solution:
+          def minimumTotal(self, triangle: list[list[int]]) -> int:
+              best = triangle[-1][:]  # best[j]: cheapest path from row r, position j, down to the bottom
+              for r in range(len(triangle) - 2, -1, -1):  # from the second-to-last row up to the top
+                  for j in range(r + 1):
+                      best[j] = triangle[r][j] + min(best[j], best[j + 1])  # step to the cheaper of the two below
+              return best[0]
+
+complexity:
+  solution: {time: "O(n²)", space: "O(n)"}
+
+faq:
+  - q: "Can I update the triangle itself instead of a separate list?"
+    a: "Yes, writing the costs into triangle[r][j] gives O(1) extra space, but it changes the caller's input."
+  - q: "How would top-down look?"
+    a: "cost[r][j] = triangle[r][j] + min of the one or two parents above (j − 1 and j, when they exist); the answer is min(cost[last row])."
+follow_ups:
+  - q: "Return the path, not just its sum."
+    a: "Keep the full table (or the choice per cell) and walk down from the top picking the cheaper child each time."
+  - q: "Moves to j − 1, j or j + 1."
+    a: "Same DP with three options per cell; the shape becomes a rectangle-like grid."
+key_points:
+  - "Greedy fails; each cell's best finish depends on both cells below."
+  - "Bottom-up: best[j] = value + min(best[j], best[j + 1])."
+  - "One list of length n is enough."
+  - "O(n²) time, O(n) space."
+
+tests:
+  - {input: {triangle: [[5], [1, 9], [9, 9, -20]]}, tags: [basic, greedy-trap, both-children], visible: true}
+  - {input: {triangle: [[1], [2, 1]]}, tags: [both-children], visible: true}
+  - {input: {triangle: [[-3]]}, tags: [single], visible: true}
+  - {input: {triangle: [[1], [2, 3], [1, 9, 9], [9, 9, 9, 1]]}, tags: [connected]}
+  - {input: {triangle: [[0], [4, 4], [3, 9, 9], [9, 9, 9, -50]]}, tags: [greedy-trap, connected]}
+  - {input: {triangle: [[2], [3, 4], [6, 5, 1], [4, 1, 8, 3], [0, 0, 0, 0, 0]]}, tags: [basic, both-children]}
+  - {generated: {n: 22, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {triangle: [[5], [1, 9], [9, 9, -20]]}}
+  - {label: "Five rows", input: {triangle: [[2], [3, 4], [6, 5, 1], [4, 1, 8, 3], [0, 0, 0, 0, 0]]}}
+
+common_mistakes:
+  - id: greedy-down
+    file: mutants/greedy_down.py
+    tags: [greedy-trap]
+    message: "Stepping to the smaller number just below can lead into an expensive region; the best path may start with a bigger step."
+    fix_hint: "Compute the cheapest finish from every cell (bottom-up DP)."
+  - id: smallest-per-row
+    file: mutants/smallest_per_row.py
+    tags: [connected]
+    message: "Adding the smallest number of each row ignores that consecutive picks must be adjacent: it isn't a real path."
+    fix_hint: "Only (r + 1, j) and (r + 1, j + 1) follow (r, j)."
+  - id: straight-down-only
+    file: mutants/straight_down_only.py
+    tags: [both-children]
+    message: "Only the cell directly below (j) is considered; the move to j + 1 is forgotten."
+    fix_hint: "Use min(best[j], best[j + 1])."

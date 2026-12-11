@@ -1,0 +1,165 @@
+id: assign-cookies
+title: Assign Cookies
+difficulty: easy
+pattern: greedy
+subpattern: smallest that fits
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/assign-cookies/
+
+statement: |
+  Each child `i` has a greed `g[i]`: they are content with a cookie of size at least `g[i]`. Cookie `j` has size
+  `s[j]`. Each child gets at most one cookie and each cookie goes to at most one child. Return the largest number of
+  children you can make content.
+examples:
+  - input: {g: [5, 1], s: [1, 6]}
+    output: 2
+    explanation: "Cookie 1 → greed-1 child, cookie 6 → greed-5 child."
+  - input: {g: [2, 1], s: [3, 1]}
+    output: 2
+    explanation: "Giving the 3 to the greed-1 child would leave only the 1 for the greed-2 child. Smallest-fit avoids that."
+  - input: {g: [1], s: []}
+    output: 0
+constraints:
+  - "1 ≤ g.length ≤ 3·10^4, 0 ≤ s.length ≤ 3·10^4"
+  - "1 ≤ g[i], s[j] ≤ 2^31 − 1"
+
+signature:
+  fn: findContentChildren
+  params: [{name: g, type: "List[int]"}, {name: s, type: "List[int]"}]
+  returns: int
+
+recognition: >
+  Match items to requirements, one to one, maximizing the number of matches: sort both and match the smallest
+  cookie that works with the least greedy child. Exchange arguments show this never loses a match.
+
+pattern_quiz:
+  - {pattern: greedy, correct: true, why: "Sorted, smallest cookie to the least greedy child it satisfies; no backtracking needed."}
+  - {pattern: two-pointers, why: "The implementation walks two sorted lists with two indices, but the reason it's correct is the greedy choice."}
+  - {pattern: binary-search, why: "Searching each child's smallest fitting cookie works but needs removals; the sweep is simpler."}
+  - {pattern: dp-2d, why: "A matching DP is possible but far heavier than needed."}
+
+approach_quiz:
+  - question: "Why give a cookie to the least greedy waiting child, if it fits?"
+    options:
+      - {text: "Any better plan can be rearranged to do this too without losing a match", correct: true, why: "Swapping assignments so the smallest fitting cookie goes to the least greedy child keeps every other match valid."}
+      - {text: "Because the least greedy child is first in the list", why: "Sorting puts them first, but the reason is the exchange argument."}
+      - {text: "It's a heuristic that usually works", why: "It's always optimal."}
+  - question: "A cookie doesn't fit the least greedy waiting child. What now?"
+    options:
+      - {text: "Throw it away: it fits no waiting child", correct: true, why: "Every other waiting child is at least as greedy."}
+      - {text: "Try it on the next child", why: "The next child is greedier, so it won't fit either."}
+      - {text: "Stop", why: "Bigger cookies may still come."}
+
+lesson:
+  intuition: |
+    In Example 2, the greed-1 child would accept either cookie. If they get the 3, the greed-2 child is left with
+    the 1: only one content child. Give each child the smallest cookie that satisfies them, and serve the easiest
+    children first, and big cookies stay available for the children who need them.
+  brute_force: |
+    For each child from least greedy, scan the remaining cookies for the smallest one that fits and remove it: same
+    matches, but each scan can walk past many too-small cookies, O(n · m).
+  bottleneck: |
+    A cookie that's too small for the current child is too small for every later child (they're greedier), so it
+    never needs to be looked at again. One forward pass over the cookies is enough.
+  key_insight: |
+    Sort `g` and `s`. Walk the cookies from small to large with a pointer `child` into g: if
+    `cookie >= g[child]`, that child is content (`child += 1`); otherwise the cookie is useless. Return `child`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **Children g[0..child − 1] are content, each with a cookie no larger than necessary among those seen so far.**
+  complexity: |
+    - **Time O(n log n + m log m)** for the sorts; the sweep is linear.
+    - **Space O(n + m)** for the sorted copies (O(1) extra if sorting in place).
+  edge_cases: |
+    - **No cookies:** 0.
+    - **All cookies too small:** 0.
+    - **More cookies than children:** at most len(g).
+
+hints:
+  - "Which child is the easiest to satisfy? Which cookie should they get?"
+  - "If a cookie doesn't satisfy the least greedy waiting child, can it satisfy anyone?"
+  - "Sort both; sweep cookies small to large, advancing the child pointer when the cookie fits."
+pseudocode: |
+  ```
+  sort g, sort s
+  child = 0
+  for cookie in s:
+    if child < len(g) and cookie >= g[child]: child += 1
+  return child
+  ```
+scaffold: |
+  class Solution:
+      def findContentChildren(self, g: list[int], s: list[int]) -> int:
+          g, s = ___, ___
+          child = 0
+          for cookie in s:
+              if child < len(g) and ___:
+                  child += 1
+          return child
+scaffold_answers: ["sorted(g)", "sorted(s)", "cookie >= g[child]"]
+
+walkthrough:
+  - title: "Smallest cookie to the least greedy child"
+    explain: "Sort both. Each cookie, smallest first, goes to the least greedy waiting child if it's big enough; otherwise it's useless."
+    code: |
+      class Solution:
+          def findContentChildren(self, g: list[int], s: list[int]) -> int:
+              g, s = sorted(g), sorted(s)
+              child = 0  # the least greedy child still waiting
+              for cookie in s:  # smallest cookies first
+                  if child < len(g) and cookie >= g[child]:
+                      child += 1  # the smallest cookie that satisfies this child goes to them
+              return child  # every satisfied child moved the pointer once
+
+complexity:
+  solution: {time: "O(n log n + m log m)", space: "O(n + m)"}
+
+faq:
+  - q: "Could I go from the greediest child and the biggest cookie instead?"
+    a: "Yes: give the biggest cookie to the greediest child it satisfies, skipping children it can't. Also optimal; it's the mirror image."
+  - q: "Why does skipping a small cookie never hurt?"
+    a: "It can't satisfy the least greedy waiting child, and every other waiting child is greedier."
+follow_ups:
+  - q: "Each child can eat several cookies whose sizes add up to their greed."
+    a: "That's a bin-packing flavour and is much harder (NP-hard in general)."
+  - q: "Maximize the total greed satisfied, not the number of children."
+    a: "Then children have weights; a greedy by greed size with a sorted structure of cookies (take the smallest fitting cookie for the greediest child first) works."
+key_points:
+  - "Sort both lists."
+  - "Smallest cookie that works goes to the least greedy child."
+  - "A cookie too small for the current child is useless."
+  - "O(n log n + m log m)."
+
+tests:
+  - {input: {g: [5, 1], s: [1, 6]}, tags: [basic, sorted], visible: true}
+  - {input: {g: [2, 1], s: [3, 1]}, tags: [smallest-fit, sorted], visible: true}
+  - {input: {g: [1], s: []}, tags: [no-cookies], visible: true}
+  - {input: {g: [1, 2, 3], s: [3]}, tags: [basic]}
+  - {input: {g: [3, 3], s: [1, 2, 4, 9]}, tags: [basic, sorted]}
+  - {input: {g: [1, 2], s: [2, 1]}, tags: [smallest-fit, sorted]}
+  - {input: {g: [10, 1, 1], s: [1, 1]}, tags: [easy-first]}
+  - {generated: {n: 6000, hi: 1000, glo: 500, exact: true, seed: 1}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 2", input: {g: [2, 1], s: [3, 1]}}
+  - {label: "Some cookies too small", input: {g: [3, 3], s: [1, 2, 4, 9]}}
+
+common_mistakes:
+  - id: unsorted
+    file: mutants/unsorted.py
+    tags: [sorted]
+    message: "Without sorting, the pointer walk assumes an order that isn't there: a big cookie can go to an easy child while a greedier one waits."
+    fix_hint: "Sort g and s first."
+  - id: biggest-cookie-first
+    file: mutants/biggest_cookie_first.py
+    tags: [smallest-fit]
+    message: "Handing out the biggest cookies first gives them to the least greedy children, wasting them."
+    fix_hint: "Sweep cookies from smallest to largest."
+  - id: greediest-child-first
+    file: mutants/greediest_child_first.py
+    tags: [easy-first]
+    message: "Starting with the greediest child, a small cookie that doesn't fit them is discarded even though an easier child could take it."
+    fix_hint: "Sort the children ascending too."

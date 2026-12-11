@@ -1,0 +1,165 @@
+id: combination-sum-iv
+title: Combination Sum IV
+difficulty: medium
+pattern: dp-1d
+subpattern: counting ordered sums
+lists: [neet250]
+leetcode_url: https://leetcode.com/problems/combination-sum-iv/
+
+statement: |
+  Given a list of **distinct positive** integers `nums` and a `target`, count the sequences of numbers from `nums`
+  (each may be used any number of times) that add up to `target`. **Order matters**: `1 + 2` and `2 + 1` are two
+  different sequences. The answer fits in a 32-bit integer.
+examples:
+  - input: {nums: [1, 2, 3], target: 5}
+    output: 13
+    explanation: "For example 2 + 3, 3 + 2, 1 + 1 + 3, 1 + 3 + 1, 3 + 1 + 1, 1 + 2 + 2, ... 13 orderings in all."
+  - input: {nums: [2, 3], target: 7}
+    output: 3
+    explanation: "2 + 2 + 3, 2 + 3 + 2, 3 + 2 + 2."
+  - input: {nums: [5], target: 3}
+    output: 0
+constraints:
+  - "1 ≤ nums.length ≤ 200, 1 ≤ nums[i] ≤ 1000, all distinct"
+  - "1 ≤ target ≤ 1000"
+
+signature:
+  fn: combinationSum4
+  params: [{name: nums, type: "List[int]"}, {name: target, type: int}]
+  returns: int
+
+recognition: >
+  Count ways to reach a total with unlimited pieces, where order matters: classify each sequence by its **last**
+  number. That gives a recurrence over totals 0..target, filled bottom-up.
+
+pattern_quiz:
+  - {pattern: dp-1d, correct: true, why: "ways[t] = sum of ways[t − x] over x in nums: a 1-D DP over totals."}
+  - {pattern: backtracking, why: "Listing every sequence works for tiny targets but the count grows exponentially."}
+  - {pattern: dp-2d, why: "No second dimension is needed: the total alone determines how many sequences finish it."}
+  - {pattern: greedy, why: "This counts possibilities; nothing is chosen."}
+
+approach_quiz:
+  - question: "Coin Change II loops over coins outside and totals inside. What happens here if you do that?"
+    options:
+      - {text: "It counts each multiset once (1 + 2 and 2 + 1 together), not each ordering", correct: true, why: "Coins-outside forces numbers to appear in list order; this problem wants every order."}
+      - {text: "Same answer", why: "With [1, 2, 3] and target 5 you'd get 5 instead of 13."}
+      - {text: "It double-counts", why: "It undercounts: only one order per multiset is built."}
+  - question: "Why is ways[0] = 1?"
+    options:
+      - {text: "The empty sequence adds up to 0; every sequence ending exactly at t extends it", correct: true, why: "With ways[0] = 0 nothing could ever be counted."}
+      - {text: "Because 0 is in nums", why: "nums are positive."}
+      - {text: "It should be 0", why: "Then ways[x] for x in nums would miss the one-number sequence [x]."}
+
+lesson:
+  intuition: |
+    Every sequence adding up to 5 with numbers from [1, 2, 3] ends in 1, 2 or 3. Those ending in 3 are "any sequence
+    for 2, then 3"; those ending in 2 are "any sequence for 3, then 2"; those ending in 1 are "any sequence for 4,
+    then 1". So ways(5) = ways(2) + ways(3) + ways(4). Compute ways for small totals first.
+  brute_force: |
+    Recursion on the first number: count(t) = sum of count(t − x). It's correct, but count(2) is recomputed inside
+    count(4), count(5), and so on: the number of calls equals the answer itself, over a million for target 24.
+  bottleneck: |
+    There are only target + 1 different totals. Store each count once.
+  key_insight: |
+    `ways[0] = 1`. For t = 1..target (outer loop), for each x in nums with x ≤ t: `ways[t] += ways[t − x]`.
+    The total is the **outer** loop, so all orders are counted.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **When t is processed, ways[0..t − 1] are final**, and each sequence for t is counted exactly once, by its last
+    number.
+  complexity: |
+    - **Time O(target · len(nums)).**
+    - **Space O(target)** for the table.
+  edge_cases: |
+    - **Every number bigger than target:** 0.
+    - **target equal to one of the numbers:** that one-number sequence counts (via ways[0] = 1).
+    - **A single number x:** 1 if x divides target, else 0.
+
+hints:
+  - "Classify the sequences that add up to t by their last number. How many end in x?"
+  - "ways[t] = sum of ways[t − x] for x ≤ t. What's ways[0]?"
+  - "Loop over t outside and over nums inside; Coin Change II's order counts each multiset once instead."
+pseudocode: |
+  ```
+  ways = [1] + [0] * target
+  for t in 1..target:
+    for x in nums:
+      if x <= t: ways[t] += ways[t - x]
+  return ways[target]
+  ```
+scaffold: |
+  class Solution:
+      def combinationSum4(self, nums: list[int], target: int) -> int:
+          ways = [___] + [0] * target
+          for t in range(1, target + 1):
+              for x in nums:
+                  if x <= t:
+                      ways[t] += ___
+          return ways[target]
+scaffold_answers: ["1", "ways[t - x]"]
+
+walkthrough:
+  - title: "Count by the last number"
+    explain: "A sequence for t ends with some x; before it is any sequence for t − x. Totals go outside so every order is counted."
+    code: |
+      class Solution:
+          def combinationSum4(self, nums: list[int], target: int) -> int:
+              ways = [1] + [0] * target  # ways[t]: ordered sequences adding up to t; the empty one makes 0
+              for t in range(1, target + 1):
+                  for x in nums:
+                      if x <= t:
+                          ways[t] += ways[t - x]  # sequences ending in x: any sequence for t - x, then x
+              return ways[target]
+
+complexity:
+  solution: {time: "O(target · n)", space: "O(target)"}
+
+faq:
+  - q: "Why does the loop order decide between orderings and multisets?"
+    a: "With totals outside, every number may come last at every total, so all orders appear. With numbers outside, a sequence can only use x after all smaller-index numbers are done, which fixes one order per multiset."
+  - q: "What if nums had negative numbers?"
+    a: "Then sequences could be infinitely long (add 2 and −2 forever), so the count could be infinite; you'd need a length limit."
+follow_ups:
+  - q: "Count multisets instead (order doesn't matter)."
+    a: "That's Coin Change II: loop over nums outside, totals inside."
+  - q: "Each number at most once, order irrelevant."
+    a: "0/1 knapsack counting: numbers outside, totals inside going downward."
+key_points:
+  - "Classify sequences by their last number: ways[t] = Σ ways[t − x]."
+  - "ways[0] = 1 (the empty sequence)."
+  - "Totals outside → orderings; numbers outside → multisets."
+  - "O(target · n) time, O(target) space."
+
+tests:
+  - {input: {nums: [1, 2, 3], target: 5}, tags: [basic, order], visible: true}
+  - {input: {nums: [2, 3], target: 7}, tags: [basic, order], visible: true}
+  - {input: {nums: [5], target: 3}, tags: [none, big-num], visible: true}
+  - {input: {nums: [4, 1], target: 5}, tags: [order]}
+  - {input: {nums: [3], target: 9}, tags: [single]}
+  - {input: {nums: [1, 2], target: 10}, tags: [order]}
+  - {input: {nums: [9, 2], target: 4}, tags: [big-num]}
+  - {generated: {nums: [1, 2, 3], target: 24}, tags: [perf]}
+
+perf: {ratio: 5, floor_ms: 20}
+
+viz_inputs:
+  - {label: "Example 1", input: {nums: [1, 2, 3], target: 5}}
+  - {label: "Example 2", input: {nums: [2, 3], target: 7}}
+
+common_mistakes:
+  - id: numbers-outer
+    file: mutants/numbers_outer.py
+    tags: [order]
+    message: "Looping over the numbers outside builds each multiset in one fixed order, so 1 + 2 and 2 + 1 count once instead of twice."
+    fix_hint: "Put the totals in the outer loop."
+  - id: empty-not-counted
+    file: mutants/empty_not_counted.py
+    tags: [basic]
+    message: "With ways[0] = 0 there's no base to build on: every count stays 0."
+    fix_hint: "ways[0] = 1, the empty sequence."
+  - id: no-size-check
+    file: mutants/no_size_check.py
+    tags: [big-num]
+    message: "Without checking x ≤ t, t − x goes negative and Python silently reads from the end of the list."
+    fix_hint: "Skip numbers bigger than t."

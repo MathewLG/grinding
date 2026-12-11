@@ -1,0 +1,172 @@
+id: palindrome-number
+title: Palindrome Number
+difficulty: easy
+pattern: math-geometry
+subpattern: digit manipulation
+lists: [top150]
+leetcode_url: https://leetcode.com/problems/palindrome-number/
+
+statement: |
+  Return `true` if the integer `x` reads the same forwards and backwards in base 10 (including its sign), and
+  `false` otherwise. Try to do it without converting the number to a string.
+examples:
+  - input: {x: 12321}
+    output: true
+  - input: {x: -343}
+    output: false
+    explanation: "Backwards it reads 343-, which isn't a number, so no negative number is a palindrome."
+  - input: {x: 120}
+    output: false
+    explanation: "Backwards: 021."
+constraints:
+  - "-2^31 ≤ x ≤ 2^31 − 1"
+
+signature:
+  fn: isPalindrome
+  params: [{name: x, type: int}]
+  returns: bool
+
+recognition: >
+  Reading a number's digits from the right is x % 10 and x // 10. Reverse only the second half of the digits and
+  compare it with the first half: no string, no overflow.
+
+pattern_quiz:
+  - {pattern: math-geometry, correct: true, why: "Peel digits with % 10 and // 10 and rebuild half of the number reversed."}
+  - {pattern: two-pointers, why: "Comparing str(x) from both ends works, but the goal is to avoid the string."}
+  - {pattern: stack, why: "Pushing digits and popping them works with O(digits) space; the half-reversal needs O(1)."}
+  - {pattern: bit-manipulation, why: "Palindromes here are about decimal digits, not bits."}
+
+approach_quiz:
+  - question: "Why stop when rev ≥ x?"
+    options:
+      - {text: "Then rev holds the right half (reversed) and x the left half; comparing them is enough", correct: true, why: "Reversing the whole number is unnecessary and could overflow in fixed-width languages."}
+      - {text: "To avoid an infinite loop", why: "The loop ends anyway when x becomes 0."}
+      - {text: "Because rev is now the reversed number", why: "Only half of it."}
+  - question: "Why is x = 10 handled before the loop?"
+    options:
+      - {text: "A number ending in 0 (other than 0) would need to start with 0; the half-comparison would wrongly accept it", correct: true, why: "For 10 the loop ends with x = 0 and rev = 1, and x == rev // 10 is true."}
+      - {text: "Because 10 is even", why: "Evenness isn't the issue; the trailing zero is."}
+      - {text: "It isn't special", why: "Without the check, 10 and 100 come out as palindromes."}
+
+lesson:
+  intuition: |
+    12321 is a palindrome because its right half, read backwards, equals its left half. Take digits off the end one
+    at a time: 1, then 2 (rev = 12), and stop when rev catches up with what's left (x = 123, then x = 12 with
+    rev = 123). With an odd number of digits, rev also holds the middle digit, so compare x with rev // 10.
+  brute_force: |
+    Convert to a string and compare it with its reverse: simple and O(digits), but uses extra memory and the
+    question asks you to avoid it.
+  bottleneck: |
+    Reversing the whole number works too but could overflow in languages with 32-bit integers; half is enough.
+  key_insight: |
+    Negative numbers and numbers ending in 0 (except 0) are never palindromes. Otherwise, move digits from x to
+    rev while x > rev; then the answer is `x == rev or x == rev // 10`.
+  optimal: |
+    {{solution}}
+  invariant: |
+    **x · 10^k + (rev reversed) is the original number**, where k is the number of digits moved; once rev ≥ x, rev
+    holds at least half of the digits.
+  complexity: |
+    - **Time O(log x):** half of the digits are moved.
+    - **Space O(1).**
+  edge_cases: |
+    - **0:** a palindrome.
+    - **A single digit:** a palindrome.
+    - **Negative numbers and trailing zeros:** never.
+
+hints:
+  - "How do you get the last digit of x, and how do you drop it?"
+  - "Build the reverse of the right half. When do you know you've reached the middle?"
+  - "Handle x < 0 and trailing zeros first; loop while x > rev; compare x with rev or rev // 10."
+pseudocode: |
+  ```
+  if x < 0 or (x % 10 == 0 and x != 0): return false
+  rev = 0
+  while x > rev: rev = rev * 10 + x % 10; x //= 10
+  return x == rev or x == rev // 10
+  ```
+scaffold: |
+  class Solution:
+      def isPalindrome(self, x: int) -> bool:
+          if x < 0 or (x % 10 == 0 and x != 0):
+              return False
+          rev = 0
+          while x > rev:
+              rev = ___
+              x //= 10
+          return x == rev or ___
+scaffold_answers: ["rev * 10 + x % 10", "x == rev // 10"]
+
+walkthrough:
+  - title: "Rule out signs and trailing zeros"
+    explain: "A minus sign never appears at the end, and only 0 itself may end in 0."
+    code: |
+      class Solution:
+          def isPalindrome(self, x: int) -> bool:
+              if x < 0 or (x % 10 == 0 and x != 0):
+                  return False  # a minus sign, or a trailing 0 that would need a leading 0
+              # next: reverse half of the digits
+              return True
+  - title: "Reverse half and compare"
+    explain: "Move digits from the end of x onto rev until rev catches up, then compare the halves (dropping the middle digit for odd lengths)."
+    code: |
+      class Solution:
+          def isPalindrome(self, x: int) -> bool:
+              if x < 0 or (x % 10 == 0 and x != 0):
+                  return False  # a minus sign, or a trailing 0 that would need a leading 0
+              rev = 0  # the right half of x, read backwards
+              while x > rev:
+                  rev = rev * 10 + x % 10  # move the last digit of x onto rev
+                  x //= 10
+              return x == rev or x == rev // 10  # even length, or odd length with the middle digit on rev
+
+complexity:
+  solution: {time: "O(log x)", space: "O(1)"}
+
+faq:
+  - q: "Is the string version acceptable in an interview?"
+    a: "Usually as a first answer; then you'll be asked for the no-string version."
+  - q: "Why no perf test?"
+    a: "x has at most 10 digits; everything is instant."
+follow_ups:
+  - q: "Is x a palindrome in base b?"
+    a: "Same loop with % b and // b."
+  - q: "Find the next palindrome larger than x."
+    a: "Mirror the left half onto the right; if that's not larger, increment the left half (with carries) and mirror again."
+key_points:
+  - "Negative numbers and trailing zeros: never palindromes (except 0)."
+  - "Reverse only the right half with % 10 and // 10."
+  - "Odd length: compare with rev // 10."
+  - "O(log x) time, O(1) space."
+
+tests:
+  - {input: {x: 12321}, tags: [basic, odd], visible: true}
+  - {input: {x: -343}, tags: [negative], visible: true}
+  - {input: {x: 120}, tags: [trailing-zero], visible: true}
+  - {input: {x: 1221}, tags: [basic]}
+  - {input: {x: 0}, tags: [zero]}
+  - {input: {x: 7}, tags: [odd]}
+  - {input: {x: 10}, tags: [trailing-zero]}
+  - {input: {x: 123}, tags: [basic]}
+  # No perf test: x has at most 10 digits.
+
+viz_inputs:
+  - {label: "Example 1", input: {x: 12321}}
+  - {label: "Even length", input: {x: 1221}}
+
+common_mistakes:
+  - id: ignores-sign
+    file: mutants/ignores_sign.py
+    tags: [negative]
+    message: "Taking abs(x) turns -343 into 343, but the minus sign makes a negative number read differently backwards."
+    fix_hint: "Return False for any x < 0."
+  - id: no-trailing-zero-check
+    file: mutants/no_trailing_zero_check.py
+    tags: [trailing-zero]
+    message: "Numbers ending in 0 slip through the half comparison (10: x = 0, rev = 1, and 0 == 1 // 10)."
+    fix_hint: "Return False when x % 10 == 0 and x != 0."
+  - id: even-only
+    file: mutants/even_only.py
+    tags: [odd]
+    message: "With an odd number of digits, rev ends up holding the middle digit too, so x == rev fails."
+    fix_hint: "Also accept x == rev // 10."
