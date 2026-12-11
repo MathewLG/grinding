@@ -278,7 +278,7 @@ function ProblemView({ problem }: { problem: Problem }) {
           }
         />
         {wide && vizOpen && (
-          <div className="fixed inset-0 z-40 flex flex-col bg-canvas/95 p-4 backdrop-blur" role="dialog" aria-modal="true" aria-label={t("Wide visualization")}>
+          <div className="anim-fade fixed inset-0 z-40 flex flex-col bg-canvas/95 p-4 backdrop-blur" role="dialog" aria-modal="true" aria-label={t("Wide visualization")}>
             <div className="mb-2 flex items-center gap-2">
               <h2 className="font-semibold">{problem.title}: visualization</h2>
               <Button variant="ghost" className="ml-auto px-2 text-xs" onClick={() => setWide(false)}>{t("Close (Esc)")}</Button>
@@ -414,10 +414,10 @@ function EditorMenu({ items }: { items: { label: string; on?: boolean; onClick: 
     <div ref={box} className="relative">
       <Button variant="ghost" className="px-2" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={t("More editor options")}>⋯</Button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-30 mt-1 flex min-w-[12rem] flex-col rounded-lg border border-line bg-raised p-1 shadow-xl">
+        <div role="menu" className="anim-pop absolute right-0 top-full z-30 mt-1 flex min-w-[12rem] flex-col rounded-lg border border-line bg-raised p-1 shadow-xl">
           {items.map((it) => (
             <button key={it.label} role={it.on === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={it.on}
-              className={cx("flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-surface", it.on && "text-accent")}
+              className={cx("flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors duration-100 hover:bg-surface", it.on && "text-accent")}
               onClick={() => { setOpen(false); it.onClick(); }}>
               {it.label}{it.on && <span aria-hidden>✓</span>}
             </button>

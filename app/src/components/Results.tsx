@@ -153,7 +153,7 @@ function TestRow({ t: tr, defaultOpen, onJumpToLine }: { t: TestResult; defaultO
         <span className="text-faint" aria-hidden="true">{open ? "▾" : "▸"}</span>
       </button>
       {open && (
-        <div className="flex flex-col gap-2 border-t border-line px-3 py-3 text-sm">
+        <div className="anim-rise flex flex-col gap-2 border-t border-line px-3 py-3 text-sm">
           {typeof tr.input === "string" ? (
             <Field label={t("Input")}><Value v={tr.input} /></Field>
           ) : (

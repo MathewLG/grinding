@@ -34,10 +34,10 @@ export function TopBar({ children }: { children?: ReactNode }) {
         </a>
         <div className="ml-auto flex items-center gap-1">{children}<UpdateButton /></div>
         <SearchButton />
-        <a href={href.today()} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">{t("Today")}</a>
-        <a href={href.stats()} className="hidden rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink sm:inline">{t("Stats")}</a>
-        <a href={href.inbox()} className="hidden rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink sm:inline">{t("Inbox")}</a>
-        <a href={href.settings()} className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">
+        <a href={href.today()} className="rounded-md px-2 py-1 text-sm text-muted transition-colors duration-150 hover:bg-raised hover:text-ink">{t("Today")}</a>
+        <a href={href.stats()} className="hidden rounded-md px-2 py-1 text-sm text-muted transition-colors duration-150 hover:bg-raised hover:text-ink sm:inline">{t("Stats")}</a>
+        <a href={href.inbox()} className="hidden rounded-md px-2 py-1 text-sm text-muted transition-colors duration-150 hover:bg-raised hover:text-ink sm:inline">{t("Inbox")}</a>
+        <a href={href.settings()} className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted transition-colors duration-150 hover:bg-raised hover:text-ink">
           <SyncDot />
           {t("Settings")}
         </a>
@@ -52,7 +52,7 @@ const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigat
 export function SearchButton() {
   return (
     <button onClick={openPalette} title={`${t("Search")} (${isMac ? "⌘" : "Ctrl+"}K)`}
-      className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-muted hover:bg-raised hover:text-ink">
+      className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-muted transition-colors duration-150 hover:bg-raised hover:text-ink">
       <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" strokeLinecap="round" /></svg>
       <span className="sr-only">{t("Search")}</span>
       <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] text-faint md:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>

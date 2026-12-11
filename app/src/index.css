@@ -67,6 +67,29 @@ body {
   .viz-pop { animation: none; }
 }
 
+/* UI motion: short (150-220ms), opacity/transform only so it stays cheap on phones and never widens the page. */
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes ui-pop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+.anim-fade { animation: ui-fade 160ms ease-out; }
+.anim-rise { animation: ui-rise 180ms cubic-bezier(.2,.7,.2,1); }
+.anim-pop { animation: ui-pop 180ms cubic-bezier(.2,.7,.2,1); transform-origin: top center; }
+/* Opening a <details>: its content eases in. */
+details[open] > :not(summary) { animation: ui-rise 180ms cubic-bezier(.2,.7,.2,1); }
+summary { transition: background-color 150ms, color 150ms; }
+
+/* Page changes (View Transitions API): the old page fades out quickly, the new one rises in. */
+::view-transition-old(root) { animation: page-out 120ms ease-in both; }
+::view-transition-new(root) { animation: page-in 200ms cubic-bezier(.2,.7,.2,1) 60ms both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade, .anim-rise, .anim-pop, details[open] > :not(summary) { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  *, ::before, ::after { transition-duration: 0.01ms !important; }
+}
+
 .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
 
 /* Show code exactly as typed: no programming ligatures (== must not render as ═). */

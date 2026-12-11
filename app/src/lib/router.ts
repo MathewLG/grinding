@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 export type Route =
   | { name: "home"; track?: "design" }
@@ -72,8 +73,15 @@ export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parse(location.hash));
   useEffect(() => {
     const onChange = () => {
-      setRoute(parse(location.hash));
-      window.scrollTo(0, 0);
+      const swap = () => {
+        flushSync(() => setRoute(parse(location.hash)));
+        window.scrollTo(0, 0);
+      };
+      // A short cross-fade between pages where the browser supports it; instant otherwise or with reduced motion.
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (!reduce && typeof document.startViewTransition === "function" && document.visibilityState === "visible") {
+        document.startViewTransition(swap);
+      } else swap();
     };
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
