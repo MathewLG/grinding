@@ -122,7 +122,7 @@ export function Kbd({ children }: { children: ReactNode }) {
 
 export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="mb-2 flex items-baseline justify-between gap-2">
+    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">{children}</h3>
       {hint}
     </div>

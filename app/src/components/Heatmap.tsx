@@ -13,7 +13,7 @@ export function Heatmap({ progress, attempts }: { progress: Record<string, Probl
   const acc = patternAccuracy(attempts);
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-lg font-semibold">{t("Mastery")}</h2>
         <span className="flex items-center gap-1.5 text-xs text-faint" aria-hidden="true">
           {t("new")} {[0, 1, 2, 3, 4, 5].map((l) => <span key={l} className="inline-block h-3 w-3 rounded-sm border border-line" style={shade(l)} />)} {t("mastered")}
