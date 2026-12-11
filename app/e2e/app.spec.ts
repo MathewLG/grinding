@@ -513,3 +513,21 @@ test("Ctrl+H opens the hints and climbs one rung", async ({ page }) => {
   await page.keyboard.press("Control+h");
   await expect(page.getByRole("heading", { name: "Nudge" })).toBeVisible();
 });
+
+test("study plan: coding-only week and an interview date reshape today's session", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 15, 10)); // a Tuesday: a design day by default
+  await page.goto("/#/settings");
+  await expect(page.getByRole("button", { name: "Tue Design" })).toBeVisible();
+  await page.getByRole("button", { name: "Coding only" }).click();
+  await expect(page.getByRole("button", { name: "Tue Coding" })).toBeVisible();
+  await page.getByLabel("Interview date").fill("2026-12-29");
+  await expect(page.getByRole("status")).toContainText("14 days to go (12 coding days)");
+  await expect(page.getByRole("status")).toContainText("Blind 75");
+  await page.goto("/#/today");
+  await expect(page.getByText("coding day", { exact: true })).toBeVisible();
+  await expect(page.getByText("Interview in 14 days.")).toBeVisible();
+  await expect(page.getByText(/Next Blind 75 problem/)).toBeVisible();
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Tue Coding" }).click();
+  await expect(page.getByRole("button", { name: "Tue Design" })).toBeVisible();
+});

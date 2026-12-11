@@ -3,6 +3,8 @@ import { extendedUnlock, patterns, problems } from "../content";
 import type { Attempt, ProblemProgress } from "./db";
 import { DAY, dueAt, isDue, masteryLevel } from "./srs";
 import { predictions } from "../components/viz/predict";
+import { getPlan, type Plan } from "./plan";
+import { pace } from "./pace";
 
 export type Format = "approach" | "parsons" | "spot-bug" | "complexity" | "visual";
 export const FORMAT_LABEL: Record<Format | "resolve" | "pattern-id", string> = {
@@ -45,10 +47,15 @@ export function hash(s: string): number {
 }
 
 /** `reviewedToday` keeps today's finished reviews in the list (ticked) after they've been rescheduled. */
-export function buildSession(progress: Record<string, ProblemProgress>, now = Date.now(), reviewedToday: Set<string> = new Set()): Session {
+export function buildSession(progress: Record<string, ProblemProgress>, now = Date.now(), reviewedToday: Set<string> = new Set(), plan: Plan = getPlan()): Session {
   const ids = order();
   const today = startOfDay(now);
-  const due = ids.filter((id) => isDue(progress[id], now)).sort((a, b) => (dueAt(progress[a]) ?? 0) - (dueAt(progress[b]) ?? 0));
+  // With an interview date, reviews from the weakest patterns come first and, if the core can't fit, new problems
+  // come from the Blind 75.
+  const p = pace(progress, plan, now);
+  const weakRank = (id: string) => { const i = p?.weak.indexOf(problems[id]?.pattern.split("/")[0] ?? "") ?? -1; return i < 0 ? 99 : i; };
+  const due = ids.filter((id) => isDue(progress[id], now))
+    .sort((a, b) => (p ? weakRank(a) - weakRank(b) : 0) || (dueAt(progress[a]) ?? 0) - (dueAt(progress[b]) ?? 0));
 
   // Main block: parked from an earlier day → a due retry → a due re-solve → an attempt in progress → the next new problem.
   let main: MainItem | undefined;
@@ -60,12 +67,14 @@ export function buildSession(progress: Record<string, ProblemProgress>, now = Da
   const solved = (id: string) => progress[id]?.status === "solved" || progress[id]?.status === "mastered";
   // Once the core path has nothing new, offer extended problems from patterns that are unlocked.
   const extra = patterns.filter((p) => extendedUnlock(p, solved).open).flatMap((p) => (p.extended ?? []).map((s) => s.id)).filter((id) => id in problems);
-  const fresh = ids.find(isNew) ?? extra.find(isNew);
+  const blind = (id: string) => problems[id]?.lists.includes("blind75");
+  const fresh = (p?.focus === "blind75" ? ids.find((id) => isNew(id) && blind(id)) : undefined) ?? ids.find(isNew) ?? extra.find(isNew);
   if (parked) main = { problemId: parked, kind: "parked", why: "You parked this one: it comes back first" };
   else if (retry) main = { problemId: retry, kind: "retry", why: "Retry unaided: you solved it with a lot of help" };
   else if (resolve) main = { problemId: resolve, kind: "resolve", why: "Due for a full re-solve" };
   else if (cont) main = { problemId: cont, kind: "continue", why: "Pick up where you left off" };
-  else if (fresh) main = { problemId: fresh, kind: "new", why: ids.includes(fresh) ? "Next new problem in curriculum order" : "Extended practice: the core is done, here's an extra one" };
+  else if (fresh) main = { problemId: fresh, kind: "new", why: !ids.includes(fresh) ? "Extended practice: the core is done, here's an extra one"
+    : p?.focus === "blind75" ? "Next Blind 75 problem: the interview is close, so the plan focuses on it" : "Next new problem in curriculum order" };
 
   const done = ids.filter((id) => reviewedToday.has(id) && !due.includes(id));
   const warmup = [...done, ...due.filter((id) => id !== main?.problemId)]
