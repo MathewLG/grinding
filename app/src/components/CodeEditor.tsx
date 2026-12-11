@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { EditorState, StateEffect, StateField, Prec, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, StateEffect, StateField, Prec, type Extension } from "@codemirror/state";
 import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, type DecorationSet } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from "@codemirror/commands";
 import { indentOnInput, bracketMatching, indentUnit } from "@codemirror/language";
@@ -31,9 +31,13 @@ const baseTheme = EditorView.theme({
   ".cm-content": { paddingBottom: "40vh" },
 });
 
+// Vim keybindings load on demand, so the editor stays small for everyone else.
+const loadVim = () => import("@replit/codemirror-vim").then((m) => m.vim());
+
 export interface CodeEditorHandle { insert: (text: string) => void; focus: () => void; undo: () => void }
 
-export function CodeEditor({ value, onChange, onRun, onSubmit, errorLine, readOnly, ariaLabel, handleRef, blockPaste, onPasteBlocked }: {
+export function CodeEditor({ value, onChange, onRun, onSubmit, errorLine, readOnly, ariaLabel, handleRef, blockPaste, onPasteBlocked, vim }: {
+  vim?: boolean;
   value: string;
   onChange?: (v: string) => void;
   onRun?: () => void;
@@ -47,11 +51,13 @@ export function CodeEditor({ value, onChange, onRun, onSubmit, errorLine, readOn
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const vimSlot = useRef(new Compartment());
   const callbacks = useRef({ onChange, onRun, onSubmit, blockPaste, onPasteBlocked });
   callbacks.current = { onChange, onRun, onSubmit, blockPaste, onPasteBlocked };
 
   useEffect(() => {
     const extensions: Extension[] = [
+      vimSlot.current.of([]),
       lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), drawSelection(), history(),
       indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), indentUnit.of("    "),
       python(), oneDark, baseTheme, errorLineField,
@@ -98,6 +104,13 @@ export function CodeEditor({ value, onChange, onRun, onSubmit, errorLine, readOn
   useEffect(() => {
     view.current?.dispatch({ effects: setErrorLine.of(errorLine ?? null) });
   }, [errorLine]);
+
+  useEffect(() => {
+    let alive = true;
+    if (!vim) { view.current?.dispatch({ effects: vimSlot.current.reconfigure([]) }); return; }
+    void loadVim().then((ext) => { if (alive) view.current?.dispatch({ effects: vimSlot.current.reconfigure(ext) }); });
+    return () => { alive = false; };
+  }, [vim, readOnly]);
 
   return <div ref={host} className="h-full min-h-0 overflow-hidden" />;
 }
