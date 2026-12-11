@@ -27,12 +27,8 @@ export function sdFormatsFor(sd: SdContent, kind: SdKind, id: string): SdFormat[
   return out;
 }
 
-/** The weekly mix (SPEC §12.6): 4 coding days, 2 system design days, 1 light day. */
-export type DayKind = "coding" | "design" | "light";
-export function dayKind(now = Date.now()): DayKind {
-  const d = new Date(now).getDay(); // 0 = Sunday
-  return d === 0 ? "light" : d === 2 || d === 5 ? "design" : "coding";
-}
+/** The weekly mix (SPEC §12.6) lives in the study plan: 4 coding days, 2 system design days, 1 light day by default. */
+export { dayKind, type DayKind } from "../lib/plan";
 
 /** Curriculum order: each case study's concepts (the ones not covered yet), then the case itself, then the rest. */
 export function sdOrder(sd: SdContent): { kind: SdKind; id: string }[] {

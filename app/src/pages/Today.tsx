@@ -9,6 +9,8 @@ import { Markdown } from "../components/Markdown";
 import { Button, Chip, DifficultyBadge, cx } from "../components/ui";
 import { useSd } from "../sd/data";
 import { SD_FORMAT_LABEL, buildSdSession, dayKind } from "../sd/session";
+import { usePlan } from "../lib/plan";
+import { pace } from "../lib/pace";
 
 const BLOCKS = [{ name: "Warm-up", min: 5 }, { name: "Main", min: 20 }, { name: "Wrap-up", min: 5 }];
 
@@ -17,14 +19,16 @@ export function Today() {
   const progress = useAllProgress();
   const attempts = useAttempts();
   const done = useMemo(() => doneToday(attempts), [attempts]);
-  const session = useMemo(() => buildSession(progress, Date.now(), done.reviewed), [progress, done]);
+  const plan = usePlan();
+  const session = useMemo(() => buildSession(progress, Date.now(), done.reviewed, plan), [progress, done, plan]);
   const [clock] = useState(() => sessionClock());
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t); }, []);
   const minutes = Math.floor((now - clock.start) / 60000);
   const [flipped, setFlipped] = useState(false);
   const sd = useSd();
-  const kind = dayKind(now);
+  const kind = dayKind(now, plan);
+  const pc = useMemo(() => pace(progress, plan), [progress, plan]);
   const sdSession = useMemo(() => (sd ? buildSdSession(sd, progress, Date.now(), done.reviewed, kind === "design" ? 3 : 1) : undefined), [sd, progress, done, kind]);
   const sdMain = kind === "design" ? sdSession?.main : undefined;
 
@@ -51,6 +55,13 @@ export function Today() {
             </div>;
           })}
         </div>
+
+        {pc && (
+          <a href={href.settings()} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm hover:bg-raised">
+            <span className="font-semibold">Interview in {pc.daysLeft} day{pc.daysLeft === 1 ? "" : "s"}.</span>{" "}
+            <span className="text-muted">{pc.remaining ? `${pc.remaining} new ${pc.focus === "blind75" ? "Blind 75" : "core"} problems left, about ${pc.perDay} per coding day.` : "Every core problem is solved: keep reviewing."}</span>
+          </a>
+        )}
 
         <Block title="Warm-up" minutes={5} hint="Due reviews in fast formats. Works well on a phone.">
           {session.warmup.length || sdSession?.warmup.length ? (
