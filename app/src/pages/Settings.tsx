@@ -68,6 +68,7 @@ export function Settings() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button onClick={doExport}>Export progress</Button>
             <Button onClick={() => file.current?.click()}>Import progress…</Button>
+            <a href="#/cheatsheet"><Button>Cheat sheet &amp; solutions export</Button></a>
             <input ref={file} type="file" accept="application/json" className="hidden" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
           </div>
           {msg && <div className="mt-3"><Chip tone={msg.tone}>{msg.text}</Chip></div>}

@@ -91,6 +91,7 @@ export function Home({ track: initial }: { track?: "design" }) {
               <a href={href.codingMockPicker()} className="text-accent underline underline-offset-2">Practice a timed mock interview →</a>
               <a href={href.mixed()} className="text-accent underline underline-offset-2">Mixed practice (patterns hidden) →</a>
               <a href={href.stats()} className="text-accent underline underline-offset-2">Your stats →</a>
+              <a href={href.cheatsheet()} className="text-accent underline underline-offset-2">Cheat sheet →</a>
             </div>
 
             <Heatmap progress={progress} attempts={attempts} />

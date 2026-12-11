@@ -640,3 +640,28 @@ test("problem page: focus mode, interview timer, Vim keys and the wide visualiza
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Wide visualization" })).toHaveCount(0);
 });
+
+test("cheat sheet: key points of solved problems, Markdown download and a solutions zip", async ({ page }) => {
+  await page.goto("/#/cheatsheet");
+  await expect(page.getByText(/Nothing here yet/)).toBeVisible();
+  await page.evaluate(async () => {
+    const req = indexedDB.open("grinding");
+    const db: IDBDatabase = await new Promise((ok) => { req.onsuccess = () => ok(req.result); });
+    const tx = db.transaction(["progress", "code"], "readwrite");
+    tx.objectStore("progress").put({ id: "two-sum", status: "solved", rung: 0, attempts: 1, solvedCount: 1, unaidedSolves: 1, updatedAt: Date.now() });
+    tx.objectStore("code").put({ id: "two-sum", code: "class Solution:\n    def twoSum(self, nums, target):\n        return [0, 1]\n", updatedAt: Date.now() });
+    await new Promise((ok) => { tx.oncomplete = ok; });
+  });
+  await page.reload();
+  const sheet = page.locator("article.cheatsheet");
+  await expect(sheet.getByRole("heading", { name: "Arrays & Hashing" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: /^Two Sum/ })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Two Pointers" })).toHaveCount(0);
+  const [md] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Markdown" }).click()]);
+  expect(md.suggestedFilename()).toMatch(/^grinding-cheat-sheet-.*\.md$/);
+  const [z] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Export my solutions/ }).click()]);
+  const bytes = readFileSync(await z.path());
+  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+  expect(bytes.toString("latin1")).toContain("grinding-solutions/arrays-hashing/two-sum.py");
+  await expect(page.getByText("Exported 1 solutions.", { exact: false })).toBeVisible();
+});
