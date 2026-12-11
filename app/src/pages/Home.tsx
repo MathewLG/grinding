@@ -9,6 +9,7 @@ import { TopBar } from "../components/Shell";
 import { DifficultyBadge, LockIcon, StatusDot, cx } from "../components/ui";
 import type { SeedProblem } from "../types";
 import { SdOverview } from "./SdPages";
+import { Welcome } from "../components/Welcome";
 
 type Filter = "neet150" | "blind75";
 type Track = "coding" | "design";
@@ -66,6 +67,7 @@ export function Home({ track: initial }: { track?: "design" }) {
 
         {track === "design" ? <SdOverview /> : (
           <>
+            <Welcome />
             <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               <Stat label="NeetCode 150" value={stats.neet} total={totals.neet150} />
               <Stat label="Blind 75" value={stats.blind} total={totals.blind75} />

@@ -594,3 +594,17 @@ test("readiness: an unaided solve raises it on Home and Stats", async ({ page })
   await page.goto("/");
   await expect(page.getByText("Readiness")).toBeVisible();
 });
+
+test("welcome card: shown before you start, hidden for good, back from Settings", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Welcome to Grinding" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Got it, hide this" }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Patterns" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Show it again" }).click();
+  await expect(card).toBeVisible();
+});
