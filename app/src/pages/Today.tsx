@@ -97,7 +97,7 @@ export function Today() {
           ) : (
             <p className="text-sm text-muted">
               Nothing is due{upcoming ? <> (next review {describeDue(upcoming, now)})</> : null}. Warm up with a{" "}
-              <a className="underline" href={href.drill()}>pattern ID drill</a>.
+              <a className="underline" href={href.drill()}>pattern ID drill</a> or <a className="underline" href={href.mixed()}>mixed practice</a>.
             </p>
           )}
         </Block>

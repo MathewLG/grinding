@@ -561,3 +561,36 @@ test("stuck nudge: idle minutes trigger it, and it can be turned off", async ({ 
   await page.clock.runFor(7 * 60_000);
   await expect(page.getByText("Want a nudge?")).toHaveCount(0);
 });
+
+test("mixed practice: five hidden-pattern problems from different patterns, then the reveal", async ({ page }) => {
+  await page.goto("/#/mixed");
+  for (let i = 1; i <= 5; i++) {
+    await expect(page.getByRole("heading", { name: `Problem ${i} of 5` })).toBeVisible();
+    await page.locator("main button.w-full").first().click();
+    await page.getByLabel(/How would you solve it/).fill("hash map");
+    await page.getByRole("button", { name: "Compare with the key points" }).click();
+    await page.getByRole("button", { name: /Save and (next|finish)/ }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Mixed practice: done" })).toBeVisible();
+  await expect(page.locator("main li")).toHaveCount(5);
+  const patternsShown = await page.locator("main li span", { hasText: /^· / }).allTextContents();
+  expect(new Set(patternsShown).size).toBe(5);
+});
+
+test("readiness: an unaided solve raises it on Home and Stats", async ({ page }) => {
+  await page.goto("/#/stats");
+  await expect(page.getByRole("region", { name: "Readiness" })).toContainText("0%");
+  await page.evaluate(async () => {
+    const req = indexedDB.open("grinding");
+    const db: IDBDatabase = await new Promise((ok) => { req.onsuccess = () => ok(req.result); });
+    const tx = db.transaction("progress", "readwrite");
+    for (const id of ["contains-duplicate", "valid-anagram", "two-sum"])
+      tx.objectStore("progress").put({ id, status: "solved", rung: 0, attempts: 1, solvedCount: 1, unaidedSolves: 1, updatedAt: Date.now() });
+    await new Promise((ok) => { tx.oncomplete = ok; });
+  });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Readiness" })).toContainText("2%"); // 3 of 150
+  await expect(page.getByRole("region", { name: "Readiness" })).toContainText("4%"); // 3 of 75
+  await page.goto("/");
+  await expect(page.getByText("Readiness")).toBeVisible();
+});
