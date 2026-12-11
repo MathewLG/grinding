@@ -60,12 +60,13 @@ export function Home({ track: initial }: { track?: "design" }) {
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("Track")}>
           {(["coding", "design"] as Track[]).map((tr) => (
             <button key={tr} role="tab" aria-selected={track === tr} onClick={() => setTrack(tr)}
-              className={cx("rounded-lg px-4 py-2 text-sm font-medium", track === tr ? "bg-raised text-ink" : "text-muted hover:text-ink")}>
+              className={cx("rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150", track === tr ? "bg-raised text-ink" : "text-muted hover:text-ink")}>
               {tr === "coding" ? t("Coding patterns") : t("System design")}
             </button>
           ))}
         </div>
 
+        <div key={track} className="anim-fade flex min-w-0 flex-col gap-6">
         {track === "design" ? <SdOverview /> : (
           <>
             <Welcome />
@@ -128,7 +129,7 @@ export function Home({ track: initial }: { track?: "design" }) {
                     <div className="flex items-center gap-2 px-4 py-3">
                       <button onClick={() => toggle(p.id)} aria-expanded={isOpen} aria-controls={`pl-${p.id}`}
                         className="flex min-w-0 flex-1 items-baseline gap-2 text-left">
-                        <span aria-hidden="true" className={cx("inline-block w-3 text-xs text-faint transition-transform", isOpen && "rotate-90")}>▸</span>
+                        <span aria-hidden="true" className={cx("inline-block w-3 text-xs text-faint transition-transform duration-200", isOpen && "rotate-90")}>▸</span>
                         <span className="font-mono text-xs text-faint">{String(i + 1).padStart(2, "0")}</span>
                         <span className="truncate font-semibold">{p.title}</span>
                         {p.id === current && <span className="text-[10px] font-semibold uppercase tracking-wider text-accent">{t("current")}</span>}
@@ -144,7 +145,7 @@ export function Home({ track: initial }: { track?: "design" }) {
                       </div>
                     )}
                     {isOpen && (
-                      <div id={`pl-${p.id}`}>
+                      <div id={`pl-${p.id}`} className="anim-rise">
                         <ul className="flex flex-col py-1">
                           {list.map((s) => <ProblemRow key={s.id} s={s} progress={progress[s.id]} />)}
                         </ul>
@@ -159,6 +160,7 @@ export function Home({ track: initial }: { track?: "design" }) {
             <p className="text-center text-xs text-faint">{totals.extended ? t("{n} problems: the core {core} plus {ext} extended practice problems.", { n: Object.keys(problems).length, core: totals.neet150, ext: totals.extended }) : t("{n} problems.", { n: Object.keys(problems).length })}</p>
           </>
         )}
+        </div>
       </main>
     </div>
   );

@@ -106,8 +106,8 @@ export function CommandPalette() {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div role="dialog" aria-modal="true" aria-label={t("Search")} className="w-full max-w-xl overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl">
+    <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div role="dialog" aria-modal="true" aria-label={t("Search")} className="anim-pop w-full max-w-xl overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl">
         <input ref={input} value={query} placeholder={t("Search problems, patterns, concepts, pages…")}
           role="combobox" aria-expanded="true" aria-controls="palette-results" aria-label={t("Search")}
           aria-activedescendant={results[active] ? `palette-${active}` : undefined}
@@ -123,7 +123,7 @@ export function CommandPalette() {
           {results.map((e, i) => (
             <li key={e.href} id={`palette-${i}`} role="option" aria-selected={i === active}
               onMouseMove={() => setActive(i)} onClick={() => go(e)}
-              className={cx("flex cursor-pointer items-center gap-3 px-4 py-2", i === active && "bg-raised")}>
+              className={cx("flex cursor-pointer items-center gap-3 px-4 py-2 transition-colors duration-100", i === active && "bg-raised")}>
               <span className="w-20 shrink-0 text-[11px] uppercase tracking-wider text-faint">{t(e.kind)}</span>
               <span className="min-w-0 flex-1 truncate text-sm">{e.title}</span>
               {e.hint && <span className="hidden truncate text-xs text-muted sm:inline">{e.hint}</span>}

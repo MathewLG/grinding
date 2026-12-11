@@ -48,7 +48,7 @@ export function Button({ variant = "secondary", className, children, ...rest }: 
     <button
       {...rest}
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-[color,background-color,border-color,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
         styles[variant],
         className,
       )}
@@ -73,7 +73,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: {
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
           className={cx(
-            "relative shrink-0 rounded-md px-3 py-1.5 text-sm transition-colors",
+            "relative shrink-0 rounded-md px-3 py-1.5 text-sm transition-colors duration-150",
             value === t.id ? "bg-raised text-ink" : "text-muted hover:text-ink",
           )}
         >
@@ -122,7 +122,7 @@ export function Kbd({ children }: { children: ReactNode }) {
 
 export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="mb-2 flex items-baseline justify-between gap-2">
+    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">{children}</h3>
       {hint}
     </div>

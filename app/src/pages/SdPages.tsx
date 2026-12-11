@@ -32,9 +32,9 @@ function SdHeatmap({ sd }: { sd: SdContent }) {
   const areas = sd.areas.map((a) => ({ a, ids: sd.concept_order.filter((k) => sd.concepts[k].area === a) })).filter((x) => x.ids.length);
   return (
     <section className="flex flex-col gap-2" aria-label={t("System design mastery")}>
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
         <h2 className="text-lg font-semibold">{t("Mastery")}</h2>
-        <span className="text-xs text-faint">{t("0 not studied · 5 remembered for weeks · rubric = best worksheet or mock")}</span>
+        <span className="text-xs text-faint sm:text-right">{t("0 not studied · 5 remembered for weeks · rubric = best worksheet or mock")}</span>
       </div>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
         {areas.map(({ a, ids }) => {
